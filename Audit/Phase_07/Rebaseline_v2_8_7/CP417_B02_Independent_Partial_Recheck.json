@@ -1,0 +1,1036 @@
+{
+  "checkpoint": 417,
+  "gate": "CP417-B02",
+  "status": "INCOMPLETE_GLOBAL_BASELINE_RECONCILIATION",
+  "publication_scope": "Independent partial structural recheck only; no new checkpoint or global acceptance",
+  "entry": {
+    "algorithm": "3d9550d5a146cc70228369c142808eac40c3e59c",
+    "algorithm_tree": "f8c90ed99f8e418dbc6f180599b8c826d93315e0",
+    "current_main": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+    "current_main_tree": "0d76b3b551c30ee4798839cc84634d4712cbd965",
+    "previous_main": "c99b4c957e932d9ee70c492ca03ce80711447fc1",
+    "previous_main_tree": "9e1ede6672cd5daf2bf099361c17b4a723fd21cc"
+  },
+  "tree_comparison": {
+    "untruncated": true,
+    "old_entries": 1567,
+    "new_entries": 1594,
+    "changed_leaves": 84,
+    "added": 27,
+    "removed": 0,
+    "modified": 57,
+    "changes": [
+      {
+        "path": ".github/workflows/anti-drift.yml",
+        "old_blob": "a57297005cba07aa7c1b948848210f640d83fb92",
+        "new_blob": "25867923f8ecbe9ef5bd15298c5a4206b589ad01",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "README.md",
+        "old_blob": "54104780fdb1b25fe72a0c7ad2f49cadea7f9cbb",
+        "new_blob": "c83148f6a334aaa9791401bdfcab8f9f0ce9a6e7",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/package-lock.json",
+        "old_blob": "07881e8af5d4a394b462d69ae237e3e6f9984cf0",
+        "new_blob": "76f6c74db8bbaa8fdb6757a917a96622f1f1f59e",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/package.json",
+        "old_blob": "db643cdf1c1442e9f477b8fc6f969fadc6002ee8",
+        "new_blob": "392c41ba9f08a317f41de3de3149b7cc482fe27e",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/server/api-routing.js",
+        "old_blob": null,
+        "new_blob": "ee451b5f8b01ca7554ca4d0d4f77ff1d771f47c5",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/server/error-journal.js",
+        "old_blob": null,
+        "new_blob": "decb1f67b310b16acad363310ed3c003e81290aa",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/server/faraz-candle-api.js",
+        "old_blob": "e1fe840120e619714b92fdd7b0b07def0b294900",
+        "new_blob": "36fc06f23c40cd85a49ab2546ac4145a2fb816af",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/server/live-engine-sessions.js",
+        "old_blob": "31476d916ff52d862cc8b44af7bd2eb99d8344cb",
+        "new_blob": "7199b80f82d5ce247bd648431f4267fadcb8e0bf",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/server/raw-input-identity.js",
+        "old_blob": "b9aa9437cfedc48f2f17b5ed88f36de667fa3a0a",
+        "new_blob": "b9432bc13b15831be416212b4c45996277176b77",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/server/workspace-preferences.js",
+        "old_blob": null,
+        "new_blob": "92058937c180d6d7c10fae21541602ba8fc56d62",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/algorithm/page.js",
+        "old_blob": "80da8990f0374895712bbe91f9c0c3ea6c79b431",
+        "new_blob": "4f0376aaf799b030b18f0540be73d6ee8ac0d5eb",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/chart/indicator-liquidity.js",
+        "old_blob": null,
+        "new_blob": "a04035c26dec9a639e181b693b0d24a0228a9fcf",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/chart/indicator-positions.js",
+        "old_blob": null,
+        "new_blob": "b86eec5f8cb403ef7fb76e8b18d06db2e7a68729",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/chart/indicator-renderer.js",
+        "old_blob": "8388e5a9d77115dc43446ea47398e0371522fbbd",
+        "new_blob": "9fa8fe485443f17c29e779529ce49b864bb64e57",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/chart/primary-structure.js",
+        "old_blob": "dbdf9a3ed44d6d3f64b54ac2ab86c8fab7c41dc4",
+        "new_blob": "28956fec319198b262cf8c87e235055ce9d6b8b3",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/chart/progress.js",
+        "old_blob": "90a367487d3521db13f95db35f3c5976a22bea59",
+        "new_blob": "c93d14a2c6ab0c6c249aa0a52949bd3e6e4ba3e9",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/chart/state.js",
+        "old_blob": "82ff95a9a305ab64c74a79ae9c4414ea32f00443",
+        "new_blob": "eb820becdbc65aa69a9268a4198b79ee6395c55f",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/chart/true-false-label.js",
+        "old_blob": "8b1af688e5330b28d84fffe0dd6e4df4c76088d9",
+        "new_blob": "9149b6bab7a7723b97a21d3eb5eb6638b10bf444",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/drawings/drawing-math.js",
+        "old_blob": "d448deafd528d080f249ec7823db84550f93974e",
+        "new_blob": "0cd1a164c345cc83781c3d16605ae9fafcd5640b",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/features/diagnostic-details.js",
+        "old_blob": null,
+        "new_blob": "115835331c4951d4ae30f69dce19c74f7cad67c4",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/features/error-journal.js",
+        "old_blob": null,
+        "new_blob": "d5305e7b930338c8d4478f2350c4780e3c585603",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/features/indicator-lifecycle.js",
+        "old_blob": "1b29277b9fc6ab622826056131c7e05008a6313d",
+        "new_blob": "2bd5ce19cbe2547540d381240a9969631001de51",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/features/manual-review/archive.js",
+        "old_blob": null,
+        "new_blob": "7f7f68352234adef495993b1fb16bd4816f060b3",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/features/manual-review/entry.js",
+        "old_blob": "cb7d5a702c8a5dfc1102f9efdfcfc628d8c36f5e",
+        "new_blob": "d26842e62842bfbf3cd96edc06bfd45a052d213d",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/features/manual-review/render.js",
+        "old_blob": "4d813f94eb1ba278876d0a7152f9ba85d3b7e6ac",
+        "new_blob": "312eaad6c4ec5ff41c53be5394060f63c0917f17",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/features/manual-review/review.css",
+        "old_blob": "d100b13b8593bbf2cb640f66181463deeca38467",
+        "new_blob": "935074d8b13fba9d68ac630ba5bf0ee3bb4d7591",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/features/manual-review/view.js",
+        "old_blob": null,
+        "new_blob": "2658d427177c44785c08e85cd114d6e1b7df1451",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/features/market-clock.js",
+        "old_blob": null,
+        "new_blob": "67d26ac0104e172aeb15d911a2c7b5fe0df47ff8",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/features/market-sessions.js",
+        "old_blob": null,
+        "new_blob": "fe71b1d2a68de971ec35c9412253627a4b67d403",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/features/realtime-chart.js",
+        "old_blob": "2d543ea0497e33b628da0e0f9bc0d4f4b0a16240",
+        "new_blob": "4d062a7df80e232247da4b358a507b9af55ccdee",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/features/symbol-inventory.js",
+        "old_blob": null,
+        "new_blob": "c13c4c07ec9bcc537f8d0ac9790054f372bb0d8b",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/features/workspace-preferences.js",
+        "old_blob": null,
+        "new_blob": "83c69b21949e7e7bac92348c81085e67afd92845",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/features/workspace-session.js",
+        "old_blob": "df0b3fb540c8c55446bef0aacf6693fd74e29d47",
+        "new_blob": "a10888826a0e2fca362dca86397232e050a80662",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/main.js",
+        "old_blob": "867e4afc1e7f0a223fdfb434459503136d43794e",
+        "new_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/styles/app.css",
+        "old_blob": "b88bae2b52b4f1d461718f6869b47f64c01a16d0",
+        "new_blob": "5fb845ad9037787e5ed5772325ebf27582339c6d",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/styles/market-clock.css",
+        "old_blob": null,
+        "new_blob": "7ae0d9d696d3db98c6812606c82c4d957bd7a226",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/styles/qg-modern.css",
+        "old_blob": "a8e407ee83bbb46e7b5140acb5fff69fec8ed520",
+        "new_blob": "0c078af39afed7892d7b4c314f35634f8a09f512",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/src/ui/icons.js",
+        "old_blob": "052c880c9c23b36d6d30404c45e83203e20d7ee5",
+        "new_blob": "d9694d550b748a385be4b33f0f4c106c26155ac4",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/integration/drawing-interaction.test.mjs",
+        "old_blob": "991c61f03cf893bf95ed210a6196a482324a813c",
+        "new_blob": "0d439f797aa178c98e52bd697b73d19c936fc8dc",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/integration/live-indicator-recovery.test.mjs",
+        "old_blob": "4900e50446187284228b340d99d61e1c05e26194",
+        "new_blob": "a0c32a372522ef0e7bf4e982e55b16aa11bd5ada",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/integration/workspace-preferences.test.mjs",
+        "old_blob": null,
+        "new_blob": "577c3be548cca031deb7b151f7b4357e442d952e",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/unit/calculation-report-export.test.mjs",
+        "old_blob": null,
+        "new_blob": "c688ad1e5742a8460ba732dec451e36b0514b807",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/unit/chart-update-contract.test.mjs",
+        "old_blob": "d2c877fa33dac1e3b59d30ef3471c31d625ce080",
+        "new_blob": "59a45c3a4665220497f29e8393759a7090e94b52",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/unit/faraz-candle-api.test.mjs",
+        "old_blob": "26faeca219bcd6734ea42edbb7d3c4210f853406",
+        "new_blob": "1e5a3d24c4bd259e05267d8b91918c2a08a0731d",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/unit/indicator-lifecycle.test.mjs",
+        "old_blob": "31d3744a9f0749d3ae94d032cee8c79c5c72cf38",
+        "new_blob": "45c77fe11798d635112483a69470a084056171f6",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/unit/indicator-liquidity.test.mjs",
+        "old_blob": null,
+        "new_blob": "35b1e97f4cb1f7cf2e68f58d8745ecce57f8b0ff",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/unit/indicator-probe-ownership.test.mjs",
+        "old_blob": "5d6be1192ccc2be6a5a83d9a5486d2a4d15caf02",
+        "new_blob": "c4cad0d732d95c7258a40b582d65d5809404cd29",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/unit/indicator-renderer.test.mjs",
+        "old_blob": "a68a48b7606c6981e89ce7ad4a003041984eb7a1",
+        "new_blob": "7c97849507a0112147981664e696d9985c8c78fb",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/unit/live-engine-sessions.test.mjs",
+        "old_blob": "55f0333defadf176bed4fc8d939453e54c5975ae",
+        "new_blob": "e920232a8c72b29c09715fc1143b3f7a23c0bcad",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/unit/manual-position-state.test.mjs",
+        "old_blob": "5b6b71b839d7e1c5b44dcfa8c51c93fd42ba1d39",
+        "new_blob": "f8f444ffacebdecae7c0be4950f1d61354875c93",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/unit/manual-review.test.mjs",
+        "old_blob": "5d0232caeab1f65abd582eedc3c0b392cc956909",
+        "new_blob": "ed6753cc5c33776b5ac80f66f8ca4864b2d6c4ff",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/unit/market-sessions.test.mjs",
+        "old_blob": null,
+        "new_blob": "8e7b2b51a2a8ddc00a1e384fc59eb10809f159f2",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/unit/primary-structure.test.mjs",
+        "old_blob": "3613e2006ca428dc3821e94d61d3740a171f73d8",
+        "new_blob": "ec260d072e35159952d2fa1f48b4a34367aebaac",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/unit/realtime-chart.test.mjs",
+        "old_blob": "a381f7bf8112e6db588aa735d6ccae591faa7201",
+        "new_blob": "cdfa4f635e9efb34a3136f4852ca2bde8059fb8a",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/unit/realtime-indicator-ownership.test.mjs",
+        "old_blob": "741e5d7cbadba8caf96fa46252889349a2fb6d73",
+        "new_blob": "11cab5cc3a3821d59438f430d9e5c9d050f90d6a",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/unit/true-false-label.test.mjs",
+        "old_blob": "1d64c91f9db319fb9c5ef8fb4c2b13a30731e185",
+        "new_blob": "b1b0fce3d4b68fd3b9232bd21221f9255798c594",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/unit/workspace-preferences.test.mjs",
+        "old_blob": null,
+        "new_blob": "cb7a1cd3e8cb0289809ce0abf61c1b3010d36c96",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/tests/unit/workspace-session.test.mjs",
+        "old_blob": "13c6a8056987f71b0539426014756d0877c2bc18",
+        "new_blob": "0bfa102006dc9d73303f81d679024a27399a493a",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "apps/chart/vite.config.js",
+        "old_blob": "7e379673d165778480da03b64bef34bc4b519cca",
+        "new_blob": "c52578bb34d286b09c3c247e0254a1d0e1037c7e",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+        "old_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+        "new_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+        "old_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+        "new_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "engine/algorithms/TradingBot_Buy_Position_Algorithm_Reference.md",
+        "old_blob": null,
+        "new_blob": "8ca5b729da5a7369ed258d5d4df22b805514a840",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "engine/algorithms/TradingBot_Position_Algorithm_Reference.md",
+        "old_blob": null,
+        "new_blob": "dbd2b86e5c31ae433b0a48d80f3f4b27148c9310",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "engine/algorithms/TradingBot_Primary_Structures_and_True_False_Algorithm_Reference.md",
+        "old_blob": "d6a6e19001a9c09af908a04d22994eceb07a5328",
+        "new_blob": "b6ccb336a655dbad33eed4a81417b04120882054",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "engine/algorithms/TradingBot_Sell_Position_Algorithm_Reference.md",
+        "old_blob": null,
+        "new_blob": "7a39bc99f7292ca05467f06f119f204a60b22e6b",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "engine/bridge/live_pipeline.py",
+        "old_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+        "new_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "engine/bridge/trading_pipeline.py",
+        "old_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+        "new_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "engine/buy_algorithm.py",
+        "old_blob": null,
+        "new_blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "engine/pipeline/position_rules.py",
+        "old_blob": null,
+        "new_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "engine/pipeline/true_false.py",
+        "old_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+        "new_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "engine/sell_algorithm.py",
+        "old_blob": null,
+        "new_blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "engine/tests/unit/test_position_algorithms.py",
+        "old_blob": null,
+        "new_blob": "61b6c8785d3505f0df9aa9cb9c1c6297bfd68d93",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "engine/tests/unit/test_position_liquidity.py",
+        "old_blob": null,
+        "new_blob": "d4c9ed6cb51b60acc1d25bba4b153972b62aacf1",
+        "old_mode": null,
+        "new_mode": "100644"
+      },
+      {
+        "path": "engine/tests/unit/test_true_false.py",
+        "old_blob": "e3e3a44bac08c025ea1dac4128109d35d4cdc681",
+        "new_blob": "d401d624a0db5fc6e659bacc353b0bd6ca9c3c44",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "engine/tests/verification/verify_order_references.py",
+        "old_blob": "b012719ec85883c8a9f88b025ed3f57cb9da499f",
+        "new_blob": "16dc692f78efc93579d39eab92dfa8f4110dd7b2",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "engineering/docs/README.md",
+        "old_blob": "aa36324b798c2652dc6c65026d001974ed070d22",
+        "new_blob": "b13990f33a4b1d9a4087e3d2a4e39b1b810af011",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "engineering/docs/architecture/technical-architecture.md",
+        "old_blob": "075a5f9caf44c1f28a209a7ab99c01eb465e43e3",
+        "new_blob": "9c52638b09c55386e57e97d9b4811e3074251ace",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "engineering/docs/architecture/ui-ux-reference.md",
+        "old_blob": "c1caaf5f39ac227bafad0149577df3f6a209ec0c",
+        "new_blob": "2e321462727e1835dad66db716e53e9a85142722",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "engineering/docs/operations/local-state.md",
+        "old_blob": "0be24360c71441ff6e6f9ede721b49197f80aa2e",
+        "new_blob": "bbe7429f35d4b3fa6cb83d219a297b422661077f",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "engineering/docs/verification/repository-integrity.md",
+        "old_blob": "ef90db626d843487782b6e512ec3a6e9e67b47bc",
+        "new_blob": "aa0f92ec5779f0acdb80c09ac523004095470bfd",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "scripts/git/README.md",
+        "old_blob": "20b43fd813367272a46b11d0135f8df761a9bd3e",
+        "new_blob": "4908af62d03fd793261b8f3c9b4e716700f62ee5",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "scripts/git/Test-ReleaseWorkflow.ps1",
+        "old_blob": "edc209768e4772b436594abe0b029487b908c63a",
+        "new_blob": "a461108620e72bcd2f243587e3187abde64c97ab",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "scripts/start.ps1",
+        "old_blob": "c3cf847034452aa774c9462ce227fc7b69c851ff",
+        "new_blob": "e10f3305ec895649239db8dc713cc3656b8edc39",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      },
+      {
+        "path": "scripts/verification/test-launcher.ps1",
+        "old_blob": "066a3114387d5a9dd18bc7230a04e147018c3b23",
+        "new_blob": "153f466765f3cf5310781e4e27a7c9c232164580",
+        "old_mode": "100644",
+        "new_mode": "100644"
+      }
+    ]
+  },
+  "authorities": {
+    "agents": "4b3781a7ddeb0220e8b1c4dd99c3ec1035cad241",
+    "source_only_scope": "2acc47cc6475e4a78fe45e366e1cb07c082068ab",
+    "execution_plan": "b38d74da65bc91c50962be11a19b3e4a2abbe549",
+    "completion": "ba2d0f04b1b1803a2c948e06d5476c45c0d46e96",
+    "blocked_attempt": "33365969639b2b465a4c2ae6ec0cea4d4f55b559",
+    "reconciliation": "6197c4d6d180e837e068eb30ba16b3be5c7d48ba",
+    "w2_anchor_impact": "ed9cabb644de743bf62be7e6fb5094eb18e07f1a",
+    "engine_delta": "dd2ca9589093746c4a32bec17394b320b85dc0cc",
+    "local_register": "5af278bf412e26f8e138da8206f1f54edcf717cb",
+    "exact_union": "51aad408440fbdb6b7e895ca991882d184a28e0c"
+  },
+  "unchanged_cohort": {
+    "method": "Read all 13 published canonical Static_v5 inventories directly by blob. Independently counted each of seven arrays, checked each integer row node reference is in bounds, and resolved every synthetic branch filter ID uniquely to a path-qualified node suffix. Independently confirmed all 13 source blobs match both main trees. Counts are structural local carry-forward, not renewed semantic W1/W2 or runtime acceptance.",
+    "modules": [
+      {
+        "path": "engine/__init__.py",
+        "source_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+        "inventory_blob": "046dab7223326216ebed1e45e6d3a74847291073",
+        "category_counts": {
+          "branches": 0,
+          "comparisons": 0,
+          "arithmetic": 0,
+          "calls": 0,
+          "accesses": 0,
+          "effects": 0,
+          "exits": 0
+        },
+        "filter_ids_resolved": 0,
+        "invalid_node_references": 0,
+        "w1": 0,
+        "additional": 0
+      },
+      {
+        "path": "engine/bridge/__init__.py",
+        "source_blob": "7cce7308316bd9e00f1a3687a6a84e0f1adb22d4",
+        "inventory_blob": "7a6e59aedcec49efa6c9ea8df5901f8dedb8917b",
+        "category_counts": {
+          "branches": 0,
+          "comparisons": 0,
+          "arithmetic": 0,
+          "calls": 0,
+          "accesses": 0,
+          "effects": 0,
+          "exits": 0
+        },
+        "filter_ids_resolved": 0,
+        "invalid_node_references": 0,
+        "w1": 0,
+        "additional": 0
+      },
+      {
+        "path": "engine/pipeline/PL_PH_detector.py",
+        "source_blob": "33ecb3671c7808c7f92b494d39ac5b156a8cd67e",
+        "inventory_blob": "091b5c2a23f9583cd4f6369ac5d3ea36d0537cc1",
+        "category_counts": {
+          "branches": 214,
+          "comparisons": 141,
+          "arithmetic": 48,
+          "calls": 267,
+          "accesses": 2067,
+          "effects": 132,
+          "exits": 76
+        },
+        "filter_ids_resolved": 8,
+        "invalid_node_references": 0,
+        "w1": 670,
+        "additional": 2275
+      },
+      {
+        "path": "engine/pipeline/__init__.py",
+        "source_blob": "656ba15cfbd7edab34a66cd5bc907171940af38c",
+        "inventory_blob": "08d186d1929f7372c007cbffc6ec0722ddc5277b",
+        "category_counts": {
+          "branches": 1,
+          "comparisons": 1,
+          "arithmetic": 0,
+          "calls": 4,
+          "accesses": 14,
+          "effects": 2,
+          "exits": 0
+        },
+        "filter_ids_resolved": 0,
+        "invalid_node_references": 0,
+        "w1": 6,
+        "additional": 16
+      },
+      {
+        "path": "engine/pipeline/a_zone_detector.py",
+        "source_blob": "431934d2fb597238d5281a769c29fdb51747868b",
+        "inventory_blob": "bbe3d95f2616989e772edba07c5408670cad369e",
+        "category_counts": {
+          "branches": 180,
+          "comparisons": 135,
+          "arithmetic": 69,
+          "calls": 324,
+          "accesses": 2291,
+          "effects": 82,
+          "exits": 89
+        },
+        "filter_ids_resolved": 6,
+        "invalid_node_references": 0,
+        "w1": 708,
+        "additional": 2462
+      },
+      {
+        "path": "engine/pipeline/blue_line_detector.py",
+        "source_blob": "f25efc55bbc387c6a3a592ffe3ff87ee12cf6891",
+        "inventory_blob": "f011a0c02eeb9223fe1321e404abeb66fe69bbcf",
+        "category_counts": {
+          "branches": 106,
+          "comparisons": 77,
+          "arithmetic": 58,
+          "calls": 196,
+          "accesses": 1020,
+          "effects": 29,
+          "exits": 38
+        },
+        "filter_ids_resolved": 3,
+        "invalid_node_references": 0,
+        "w1": 437,
+        "additional": 1087
+      },
+      {
+        "path": "engine/pipeline/core_utils.py",
+        "source_blob": "38a1053510c5fb114e1b4290de00a2d3b27fc373",
+        "inventory_blob": "abf63fc9afe037f5ba4c50ad5a154a1575db97d3",
+        "category_counts": {
+          "branches": 13,
+          "comparisons": 5,
+          "arithmetic": 3,
+          "calls": 21,
+          "accesses": 155,
+          "effects": 6,
+          "exits": 5
+        },
+        "filter_ids_resolved": 0,
+        "invalid_node_references": 0,
+        "w1": 42,
+        "additional": 166
+      },
+      {
+        "path": "engine/pipeline/direction_policy.py",
+        "source_blob": "f7d047abde0eb884905f86c1d2beeaaec3f6e07a",
+        "inventory_blob": "ffeef0f1ff91ca1909050d39bf7cac8ad162c67b",
+        "category_counts": {
+          "branches": 7,
+          "comparisons": 13,
+          "arithmetic": 0,
+          "calls": 6,
+          "accesses": 72,
+          "effects": 0,
+          "exits": 8
+        },
+        "filter_ids_resolved": 0,
+        "invalid_node_references": 0,
+        "w1": 26,
+        "additional": 80
+      },
+      {
+        "path": "engine/pipeline/e_zone_detector.py",
+        "source_blob": "240369edf3352006082efe094eb68ac027d6689f",
+        "inventory_blob": "f535795a7a247f3fa37307be6f426270ef9e0fbf",
+        "category_counts": {
+          "branches": 334,
+          "comparisons": 218,
+          "arithmetic": 104,
+          "calls": 453,
+          "accesses": 3765,
+          "effects": 270,
+          "exits": 113
+        },
+        "filter_ids_resolved": 18,
+        "invalid_node_references": 0,
+        "w1": 1109,
+        "additional": 4148
+      },
+      {
+        "path": "engine/pipeline/lifecycle_engine.py",
+        "source_blob": "2885dcbd3af108baadde7510ffd7968ad735c57e",
+        "inventory_blob": "5c868870029bcf1db2c5ea6050eeac84823a9f55",
+        "category_counts": {
+          "branches": 286,
+          "comparisons": 194,
+          "arithmetic": 104,
+          "calls": 595,
+          "accesses": 2652,
+          "effects": 128,
+          "exits": 106
+        },
+        "filter_ids_resolved": 21,
+        "invalid_node_references": 0,
+        "w1": 1179,
+        "additional": 2886
+      },
+      {
+        "path": "engine/pipeline/order_audit_engine.py",
+        "source_blob": "6ddb93ba097ef137af2405ef15356b6f6bcf97de",
+        "inventory_blob": "8e8de138a2e4d165994792923d427ee6d1ac9c09",
+        "category_counts": {
+          "branches": 551,
+          "comparisons": 374,
+          "arithmetic": 123,
+          "calls": 844,
+          "accesses": 5856,
+          "effects": 371,
+          "exits": 199
+        },
+        "filter_ids_resolved": 27,
+        "invalid_node_references": 0,
+        "w1": 1892,
+        "additional": 6426
+      },
+      {
+        "path": "engine/pipeline/reaction_engine.py",
+        "source_blob": "9adffb832ffa231ba0cb01de507a30fbe62be0b0",
+        "inventory_blob": "3bfa193e718fdf31b62d51f9a690b66a024d8403",
+        "category_counts": {
+          "branches": 555,
+          "comparisons": 453,
+          "arithmetic": 279,
+          "calls": 590,
+          "accesses": 6182,
+          "effects": 415,
+          "exits": 223
+        },
+        "filter_ids_resolved": 5,
+        "invalid_node_references": 0,
+        "w1": 1877,
+        "additional": 6820
+      },
+      {
+        "path": "engine/pipeline/s_zone_detector.py",
+        "source_blob": "53460e68538ac790ab969084c1c7101e5ca833d7",
+        "inventory_blob": "073719406d52ab9ea8eeb9b53fb55b3f2938af83",
+        "category_counts": {
+          "branches": 238,
+          "comparisons": 171,
+          "arithmetic": 100,
+          "calls": 453,
+          "accesses": 3061,
+          "effects": 103,
+          "exits": 122
+        },
+        "filter_ids_resolved": 4,
+        "invalid_node_references": 0,
+        "w1": 962,
+        "additional": 3286
+      }
+    ],
+    "category_counts": {
+      "branches": 2485,
+      "comparisons": 1782,
+      "arithmetic": 888,
+      "calls": 3753,
+      "accesses": 27135,
+      "effects": 1538,
+      "exits": 979
+    },
+    "total": 38560,
+    "w1": 8908,
+    "additional": 29652,
+    "filter_ids_resolved": 92,
+    "invalid_node_references": 0
+  },
+  "affected_modules": [
+    {
+      "path": "engine/bridge/live_pipeline.py",
+      "old_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "canonical_inventory": null,
+      "w1": null,
+      "additional": null
+    },
+    {
+      "path": "engine/bridge/trading_pipeline.py",
+      "old_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+      "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "canonical_inventory": null,
+      "w1": null,
+      "additional": null
+    },
+    {
+      "path": "engine/buy_algorithm.py",
+      "old_blob": null,
+      "current_blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de",
+      "canonical_inventory": null,
+      "w1": null,
+      "additional": null
+    },
+    {
+      "path": "engine/pipeline/position_rules.py",
+      "old_blob": null,
+      "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+      "canonical_inventory": null,
+      "w1": null,
+      "additional": null
+    },
+    {
+      "path": "engine/pipeline/true_false.py",
+      "old_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "canonical_inventory": null,
+      "w1": null,
+      "additional": null
+    },
+    {
+      "path": "engine/sell_algorithm.py",
+      "old_blob": null,
+      "current_blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91",
+      "canonical_inventory": null,
+      "w1": null,
+      "additional": null
+    }
+  ],
+  "current_denominator": {
+    "total": null,
+    "w1": null,
+    "additional": null,
+    "formula": "verified unchanged cohort plus freshly generated six-module canonical rows; historical affected count 11660 is not reused"
+  },
+  "w2_recheck": {
+    "method": "Fetched complete old and current sources for all three modified Python modules. Recounted all nine anchor groups in prior impact file. Every exact-remap range compared as equal line slices; identical dispositions checked for equal source blob and range metadata; changed/split anchors not promoted.",
+    "transitions": {
+      "identical": 225,
+      "remapped": 84,
+      "changed": 7
+    },
+    "contract_anchors": {
+      "identical": 64,
+      "remapped": 64,
+      "changed": 10
+    },
+    "all_anchor_occurrences": {
+      "identical": 639,
+      "remapped": 245,
+      "changed": 18,
+      "total": 902
+    },
+    "remap_text_mismatches": 0,
+    "semantic_status": "INCOMPLETE; new owner, import, downstream and operational context still requires review"
+  },
+  "local_recheck": {
+    "method": "Read canonical E inventory, local register and partition union. Independently compared every local row's category index, node ID, AST ID, span and operation. Rebuilt 25 partition category/index union and exact B06-08 membership.",
+    "canonical_rows": 5257,
+    "covered_rows": 1942,
+    "covered_w1": 352,
+    "covered_additional": 1590,
+    "canonical_w1": 1109,
+    "canonical_additional": 4148,
+    "partition_count": 25,
+    "duplicate_or_out_of_range": 0,
+    "missing": 0,
+    "extra": 0,
+    "E16_E17_rows": 207,
+    "E16_E17_w1": 51,
+    "E16_E17_additional": 156,
+    "local_identity_errors": 0,
+    "supplements_retained": 24,
+    "acceptance": "Preserve existing CP417 E16-E17 scoped local acceptance; no new semantics or full rebaseline acceptance."
+  },
+  "source_owner_review": {
+    "buy": "engine/buy_algorithm.py delegates to package-relative calculate_positions with bullish direction, forwarding inputs and optional source-event callback.",
+    "sell": "engine/sell_algorithm.py delegates to same with bearish direction.",
+    "position": "engine/pipeline/position_rules.py owns shared position events, rules, position calculation and liquidity calculation; package-relative direction_policy and lifecycle_engine. Separate new owner inventory and batch assignment pending.",
+    "bridge": "engine/bridge/trading_pipeline.py lines 31-50 and 3636-3750: conditionally inserts repository root and pipeline directory; absolute package imports for buy/sell/liquidity coexist with flat imports. Per-direction/segment T/F then positions then liquidity; empty keys popped; segment outputs flattened into parent when calculationSegments exists. Dynamic binding and downstream context not closed.",
+    "live": "engine/bridge/live_pipeline.py lines 159-233 and apps/chart/server/live-engine-sessions.js lines 16-107: seed progress exact env value 1; stdout progress messages delivered only with pending message and string event label; stderr drained; RAW_RETRY/RAW_DELTA_MISMATCH handled separately from other errors. Static observation only.",
+    "fingerprint": "apps/chart/vite.config.js lines 50-85, 279-286: buy/sell/position_rules added to calculationSources; worker source hash includes live bridge; seed progress flag passed from callback presence. Full behavior-affecting configuration review pending.",
+    "tf": "engine/pipeline/true_false.py uses flat imports and modified BasicRun/repair logic; prior delta retained; complete semantic revalidation still pending."
+  },
+  "historical_progress": {
+    "w3": [
+      28235,
+      50220
+    ],
+    "w1": [
+      6302,
+      11575
+    ],
+    "additional": [
+      21933,
+      38645
+    ],
+    "b06": [
+      1942,
+      5257
+    ],
+    "b06_w1": [
+      352,
+      1109
+    ],
+    "b06_additional": [
+      1590,
+      4148
+    ],
+    "b06_supplements": 24,
+    "b05": [
+      8318,
+      8318
+    ],
+    "b05_supplements": 159
+  },
+  "retained": "B01-B05 local only; CP321 and CP350 historical scoped only; RB02 historical WAIVED_NON_BLOCKING only. No changes to prior evidence or accepted active contracts.",
+  "open_findings": [
+    "CP351-F03",
+    "CP352-F03",
+    "CP353-F03",
+    "CP354-F03",
+    "CP355-F02",
+    "CP372-F02",
+    "CP417-B02"
+  ],
+  "limitations": [
+    "Direct Git from static-analysis container failed: Could not resolve host: github.com. GitHub connector can read source text and evidence, but no direct verified transfer of all six complete source blobs into local CPython analyzer or reproduced canonical generator in this attempt. No fresh six-module inventory or crosswalk; current denominator remains unknown.",
+    "Recount and ID checks of existing 13 reports are not independent source AST regeneration or renewed per-row W1 semantic review. B06 historical supplements retained, not individually rereviewed. W2 exact line remaps are not semantic context proof.",
+    "Full semantic analysis of 84 changed leaves, cross-owner closure, batch ownership and current W1/W2 acceptance incomplete. No update to Completion, Active Contracts or Execution Plan because their global gate remains open."
+  ],
+  "w3": "INCOMPLETE",
+  "w4": "NOT RUN",
+  "phase08": "BLOCKED",
+  "runtime": "NOT RUN",
+  "raw_payload": "NOT READ",
+  "next": "Resume CP417-B02, not CP418. Materialize pinned non-RAW source in AST-capable environment; reconstruct/reproduce canonical CP287 schema; generate and independently validate six modules, W1/additional crosswalk and exact disjoint union; finish semantic and W2 impacted-context reviews, then publish full closure only if supported."
+}
