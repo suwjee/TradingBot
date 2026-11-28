@@ -1,0 +1,278 @@
+{
+  "checkpoint": 417,
+  "baseline": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+  "previous_baseline": "c99b4c957e932d9ee70c492ca03ce80711447fc1",
+  "scope": "Current-baseline E16/E17 bounded local dependency reconciliation",
+  "source": {
+    "path": "engine/pipeline/e_zone_detector.py",
+    "blob": "240369edf3352006082efe094eb68ac027d6689f",
+    "ranges": [
+      [
+        176,
+        194
+      ],
+      [
+        368,
+        381
+      ],
+      [
+        440,
+        456
+      ],
+      [
+        458,
+        504
+      ],
+      [
+        581,
+        606
+      ]
+    ],
+    "identity": "SAME_GIT_BLOB"
+  },
+  "identical_core_modules": [
+    {
+      "path": "engine/__init__.py",
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "engine/bridge/__init__.py",
+      "blob": "7cce7308316bd9e00f1a3687a6a84e0f1adb22d4"
+    },
+    {
+      "path": "engine/pipeline/PL_PH_detector.py",
+      "blob": "33ecb3671c7808c7f92b494d39ac5b156a8cd67e"
+    },
+    {
+      "path": "engine/pipeline/__init__.py",
+      "blob": "656ba15cfbd7edab34a66cd5bc907171940af38c"
+    },
+    {
+      "path": "engine/pipeline/a_zone_detector.py",
+      "blob": "431934d2fb597238d5281a769c29fdb51747868b"
+    },
+    {
+      "path": "engine/pipeline/blue_line_detector.py",
+      "blob": "f25efc55bbc387c6a3a592ffe3ff87ee12cf6891"
+    },
+    {
+      "path": "engine/pipeline/core_utils.py",
+      "blob": "38a1053510c5fb114e1b4290de00a2d3b27fc373"
+    },
+    {
+      "path": "engine/pipeline/direction_policy.py",
+      "blob": "f7d047abde0eb884905f86c1d2beeaaec3f6e07a"
+    },
+    {
+      "path": "engine/pipeline/e_zone_detector.py",
+      "blob": "240369edf3352006082efe094eb68ac027d6689f"
+    },
+    {
+      "path": "engine/pipeline/lifecycle_engine.py",
+      "blob": "2885dcbd3af108baadde7510ffd7968ad735c57e"
+    },
+    {
+      "path": "engine/pipeline/order_audit_engine.py",
+      "blob": "6ddb93ba097ef137af2405ef15356b6f6bcf97de"
+    },
+    {
+      "path": "engine/pipeline/reaction_engine.py",
+      "blob": "9adffb832ffa231ba0cb01de507a30fbe62be0b0"
+    },
+    {
+      "path": "engine/pipeline/s_zone_detector.py",
+      "blob": "53460e68538ac790ab969084c1c7101e5ca833d7"
+    }
+  ],
+  "bridge": {
+    "old_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+    "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+    "functions": [
+      {
+        "function": "load_engine",
+        "old_range": [
+          97,
+          101
+        ],
+        "current_range": [
+          100,
+          104
+        ],
+        "exact_body_identity": true
+      },
+      {
+        "function": "load_engines",
+        "old_range": [
+          1974,
+          2009
+        ],
+        "current_range": [
+          1977,
+          2012
+        ],
+        "exact_body_identity": true
+      },
+      {
+        "function": "_prepare_market_context_from_buckets",
+        "old_range": [
+          2055,
+          2111
+        ],
+        "current_range": [
+          2058,
+          2114
+        ],
+        "exact_body_identity": true
+      },
+      {
+        "function": "create_e_detector",
+        "old_range": [
+          2153,
+          2208
+        ],
+        "current_range": [
+          2156,
+          2211
+        ],
+        "exact_body_identity": true
+      },
+      {
+        "function": "calculate_full_direction_state",
+        "old_range": [
+          2211,
+          2566
+        ],
+        "current_range": [
+          2214,
+          2569
+        ],
+        "exact_body_identity": true
+      },
+      {
+        "function": "calculate_direction_with_order_b_feedback",
+        "old_range": [
+          2569,
+          2645
+        ],
+        "current_range": [
+          2572,
+          2648
+        ],
+        "exact_body_identity": true
+      },
+      {
+        "function": "prepare_pipeline_state",
+        "old_range": [
+          2648,
+          2802
+        ],
+        "current_range": [
+          2651,
+          2805
+        ],
+        "exact_body_identity": true
+      },
+      {
+        "function": "calculate_direction_range_state",
+        "old_range": [
+          2837,
+          2936
+        ],
+        "current_range": [
+          2840,
+          2939
+        ],
+        "exact_body_identity": true
+      },
+      {
+        "function": "finalize_direction_visibility",
+        "old_range": [
+          2939,
+          3110
+        ],
+        "current_range": [
+          2942,
+          3113
+        ],
+        "exact_body_identity": true
+      },
+      {
+        "function": "build_direction_output",
+        "old_range": [
+          3461,
+          3500
+        ],
+        "current_range": [
+          3464,
+          3503
+        ],
+        "exact_body_identity": true
+      },
+      {
+        "function": "build_reversed_trend_outputs",
+        "old_range": [
+          3531,
+          3630
+        ],
+        "current_range": [
+          3534,
+          3633
+        ],
+        "exact_body_identity": true
+      },
+      {
+        "function": "calculate_live_from_buckets",
+        "old_range": [
+          3738,
+          3753
+        ],
+        "current_range": [
+          3778,
+          3793
+        ],
+        "exact_body_identity": true
+      },
+      {
+        "function": "_run_live_calculation",
+        "old_range": [
+          3756,
+          3767
+        ],
+        "current_range": [
+          3796,
+          3807
+        ],
+        "exact_body_identity": true
+      }
+    ],
+    "changed_imports": [
+      31,
+      43
+    ],
+    "changed_publication": [
+      3703,
+      3743
+    ],
+    "contract": "Source formation and E factory unchanged as bodies. Native live _run_live_calculation passes no live kwarg to prepare_pipeline_state, default None. Other injected continuation paths conditional. Changed output publication and import roots do not change E16/E17 local operation, but cannot prove global dispatch/behavior equivalence."
+  },
+  "live": {
+    "old_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+    "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+    "old_range": [
+      22,
+      70
+    ],
+    "new_range": [
+      22,
+      70
+    ],
+    "exact_class_body_identity": true
+  },
+  "native_range_index": "Reaction native range query 965–1009 uses half-open valid bounds, explicit equality tie; E sparse uses neither-strict-wins fallback. Chronology dictionary 1153–1178 same source. E15 publishes aliases only after successful sparse return; E23 may use shared index or local table. Optional LiveEContinuation separate. No runtime activation assumption.",
+  "limitations": [
+    "Local acceptance only: E16/E17 direct source, identical provider blobs and exact unchanged Bridge formation/factory bodies. New import search roots, package imports and output publication, operational transport and changed TF/Position consumers remain distinct unresolved cross-owner scopes. No runtime or arbitrary dynamic binding guarantee.",
+    "Current main has 19 discovered Python production/package modules (13 identical, 3 changed, 3 new); unchanged inventory cohort 38560 category rows. Whole current 19-module AST denominator and W1 crosswalk not generated. Historical 50220 denominator is a comparable cohort only, not current full coverage. CP321 and CP350 remain historical scoped acceptance; no blanket promotion.",
+    "Full tree delta 84 paths and 82 compare patches counted/classified; 3 changed Python files exact reconstruction; 6 changed/new Engine sources read. Not full independent per-line chart/config/reference/test semantic closure. Two missing compare patches (main.js old/new blobs read; large primary/TF reference only metadata). No SHA256 or signature verification.",
+    "Previous blocked evidence immutable; no RAW, runtime, ZIP, production/main changes, no CP418. Prior 159 B05 supplements retained; no independent repeat of each item in this turn. Previous CP417 batch tool limit recovered in prior attempt. Current oversized creation call exceeded tool call limit; split publication, no ref mutation from failed call."
+  ]
+}

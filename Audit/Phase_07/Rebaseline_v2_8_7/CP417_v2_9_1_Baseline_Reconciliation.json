@@ -1,0 +1,3666 @@
+{
+  "checkpoint": 417,
+  "scope": "Baseline reconciliation stage 1: complete tree delta and Python source owner discovery; local CP417 transfer only; global semantic and AST migration INCOMPLETE",
+  "previous_main": "c99b4c957e932d9ee70c492ca03ce80711447fc1",
+  "previous_tree": "9e1ede6672cd5daf2bf099361c17b4a723fd21cc",
+  "current_main": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+  "current_tree": "0d76b3b551c30ee4798839cc84634d4712cbd965",
+  "algorithm_entry": "9428cf50714ea815326a2fe08766883064b0d6f1",
+  "tree_comparison": {
+    "untruncated": true,
+    "old_count": 1567,
+    "new_count": 1594,
+    "added": 27,
+    "modified": 57,
+    "removed": 0,
+    "changed": 84,
+    "compare_ahead": 2,
+    "compare_behind": 0,
+    "patches_available": 82,
+    "patch_counts_verified": 82
+  },
+  "changed_files": [
+    {
+      "path": ".github/workflows/anti-drift.yml",
+      "previous_blob": "a57297005cba07aa7c1b948848210f640d83fb92",
+      "current_blob": "25867923f8ecbe9ef5bd15298c5a4206b589ad01",
+      "role": "OPERATIONAL_CONFIG_OR_TRANSPORT",
+      "change": "modified",
+      "additions": 42,
+      "deletions": 1,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          1,
+          5,
+          1,
+          5
+        ],
+        [
+          45,
+          3,
+          45,
+          44
+        ]
+      ],
+      "impact": "Adds main/PR runtime test job, Python 3.12/Node 22 setup, Engine/Chart/build/launcher checks. Not executed.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "README.md",
+      "previous_blob": "54104780fdb1b25fe72a0c7ad2f49cadea7f9cbb",
+      "current_blob": "c83148f6a334aaa9791401bdfcab8f9f0ce9a6e7",
+      "role": "REFERENCE_OR_DOCUMENTATION",
+      "change": "modified",
+      "additions": 2,
+      "deletions": 2,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          3,
+          7,
+          3,
+          7
+        ],
+        [
+          21,
+          7,
+          21,
+          7
+        ]
+      ],
+      "impact": "Updated reference/operational documentation; source is authority.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/package-lock.json",
+      "previous_blob": "07881e8af5d4a394b462d69ae237e3e6f9984cf0",
+      "current_blob": "76f6c74db8bbaa8fdb6757a917a96622f1f1f59e",
+      "role": "OPERATIONAL_CONFIG_OR_TRANSPORT",
+      "change": "modified",
+      "additions": 7,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          8,
+          6,
+          8,
+          7
+        ],
+        [
+          425,
+          6,
+          426,
+          12
+        ]
+      ],
+      "impact": "Locks added fflate dependency.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/package.json",
+      "previous_blob": "db643cdf1c1442e9f477b8fc6f969fadc6002ee8",
+      "current_blob": "392c41ba9f08a317f41de3de3149b7cc482fe27e",
+      "role": "OPERATIONAL_CONFIG_OR_TRANSPORT",
+      "change": "modified",
+      "additions": 1,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          12,
+          6,
+          12,
+          7
+        ]
+      ],
+      "impact": "Adds fflate 0.8.3 for report export.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/server/api-routing.js",
+      "previous_blob": null,
+      "current_blob": "ee451b5f8b01ca7554ca4d0d4f77ff1d771f47c5",
+      "role": "OPERATIONAL_CONFIG_OR_TRANSPORT",
+      "change": "added",
+      "additions": 25,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          25
+        ]
+      ],
+      "impact": "New exact path dispatch and API not-found behavior; routing ownership changed.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/server/error-journal.js",
+      "previous_blob": null,
+      "current_blob": "decb1f67b310b16acad363310ed3c003e81290aa",
+      "role": "OPERATIONAL_CONFIG_OR_TRANSPORT",
+      "change": "added",
+      "additions": 103,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          103
+        ]
+      ],
+      "impact": "New error journal request observation, diagnostic persistence and API; operational diagnostics, not E formation.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/server/faraz-candle-api.js",
+      "previous_blob": "e1fe840120e619714b92fdd7b0b07def0b294900",
+      "current_blob": "36fc06f23c40cd85a49ab2546ac4145a2fb816af",
+      "role": "OPERATIONAL_CONFIG_OR_TRANSPORT",
+      "change": "modified",
+      "additions": 15,
+      "deletions": 14,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          6,
+          6,
+          6,
+          7
+        ],
+        [
+          1645,
+          17,
+          1646,
+          17
+        ],
+        [
+          1666,
+          25,
+          1667,
+          25
+        ],
+        [
+          1696,
+          7,
+          1697,
+          7
+        ],
+        [
+          1705,
+          7,
+          1706,
+          7
+        ],
+        [
+          1715,
+          7,
+          1716,
+          7
+        ],
+        [
+          1731,
+          7,
+          1732,
+          7
+        ],
+        [
+          1831,
+          7,
+          1832,
+          7
+        ],
+        [
+          1853,
+          7,
+          1854,
+          7
+        ],
+        [
+          1960,
+          7,
+          1961,
+          7
+        ]
+      ],
+      "impact": "Changes prefix middleware registration to exact API routes; ingestion request routing, not direct E formula.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/server/live-engine-sessions.js",
+      "previous_blob": "31476d916ff52d862cc8b44af7bd2eb99d8344cb",
+      "current_blob": "7199b80f82d5ce247bd648431f4267fadcb8e0bf",
+      "role": "OPERATIONAL_CONFIG_OR_TRANSPORT",
+      "change": "modified",
+      "additions": 3,
+      "deletions": 13,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          18,
+          10,
+          18,
+          9
+        ],
+        [
+          36,
+          10,
+          35,
+          8
+        ],
+        [
+          70,
+          20,
+          67,
+          14
+        ],
+        [
+          101,
+          14,
+          92,
+          13
+        ]
+      ],
+      "impact": "Seed/update progress from stdout pending message; stderr drained; seed callback tied to pending receive. Worker protocol and cancellation/transport review.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/server/raw-input-identity.js",
+      "previous_blob": "b9aa9437cfedc48f2f17b5ed88f36de667fa3a0a",
+      "current_blob": "b9432bc13b15831be416212b4c45996277176b77",
+      "role": "OPERATIONAL_CONFIG_OR_TRANSPORT",
+      "change": "modified",
+      "additions": 13,
+      "deletions": 5,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          4,
+          6,
+          4,
+          12
+        ],
+        [
+          13,
+          7,
+          19,
+          7
+        ],
+        [
+          23,
+          20,
+          29,
+          22
+        ]
+      ],
+      "impact": "Typed changed-input error with cause; preserve abort, distinguish ENOENT/ENOTDIR and other failures; same stat/digest comparisons retained. Input/append recovery contract affected.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/server/workspace-preferences.js",
+      "previous_blob": null,
+      "current_blob": "92058937c180d6d7c10fae21541602ba8fc56d62",
+      "role": "OPERATIONAL_CONFIG_OR_TRANSPORT",
+      "change": "added",
+      "additions": 107,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          107
+        ]
+      ],
+      "impact": "New filesystem-backed preferences API; workspace state ownership, not price computation.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/algorithm/page.js",
+      "previous_blob": "80da8990f0374895712bbe91f9c0c3ea6c79b431",
+      "current_blob": "4f0376aaf799b030b18f0540be73d6ee8ac0d5eb",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "modified",
+      "additions": 0,
+      "deletions": 3,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          672,
+          7,
+          672,
+          6
+        ],
+        [
+          1036,
+          7,
+          1035,
+          6
+        ],
+        [
+          1051,
+          7,
+          1049,
+          6
+        ]
+      ],
+      "impact": "Removes UI display calls in Algorithm workspace; UI only at inspected hunks.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/chart/indicator-liquidity.js",
+      "previous_blob": null,
+      "current_blob": "a04035c26dec9a639e181b693b0d24a0228a9fcf",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "added",
+      "additions": 84,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          84
+        ]
+      ],
+      "impact": "New liquidity objects, endpoints, visibility and line painting from result.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/chart/indicator-positions.js",
+      "previous_blob": null,
+      "current_blob": "b86eec5f8cb403ef7fb76e8b18d06db2e7a68729",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "added",
+      "additions": 158,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          158
+        ]
+      ],
+      "impact": "New position visualization, edit override mapping, geometry and paint; separates generated result from chart edits.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/chart/indicator-renderer.js",
+      "previous_blob": "8388e5a9d77115dc43446ea47398e0371522fbbd",
+      "current_blob": "9fa8fe485443f17c29e779529ce49b864bb64e57",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "modified",
+      "additions": 172,
+      "deletions": 131,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          1,
+          5,
+          1,
+          7
+        ],
+        [
+          9,
+          24,
+          11,
+          86
+        ],
+        [
+          43,
+          52,
+          107,
+          60
+        ],
+        [
+          99,
+          45,
+          171,
+          32
+        ],
+        [
+          164,
+          9,
+          223,
+          8
+        ],
+        [
+          176,
+          23,
+          234,
+          16
+        ],
+        [
+          224,
+          29,
+          275,
+          23
+        ],
+        [
+          278,
+          24,
+          323,
+          17
+        ],
+        [
+          330,
+          31,
+          368,
+          33
+        ],
+        [
+          496,
+          5,
+          536,
+          6
+        ]
+      ],
+      "impact": "Independent decoration geometry/hits, T/F repeat labels, position and liquidity drawing; presentation owner changed.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/chart/primary-structure.js",
+      "previous_blob": "dbdf9a3ed44d6d3f64b54ac2ab86c8fab7c41dc4",
+      "current_blob": "28956fec319198b262cf8c87e235055ce9d6b8b3",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "modified",
+      "additions": 95,
+      "deletions": 68,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          1,
+          7,
+          1,
+          7
+        ],
+        [
+          32,
+          8,
+          32,
+          6
+        ],
+        [
+          59,
+          80,
+          57,
+          101
+        ],
+        [
+          151,
+          15,
+          170,
+          15
+        ],
+        [
+          224,
+          19,
+          243,
+          25
+        ],
+        [
+          303,
+          7,
+          328,
+          6
+        ],
+        [
+          315,
+          7,
+          339,
+          7
+        ],
+        [
+          333,
+          12,
+          357,
+          15
+        ]
+      ],
+      "impact": "Trend transition layout/label/hit geometry and primary marker decorations changed; presentation not native formation.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/chart/progress.js",
+      "previous_blob": "90a367487d3521db13f95db35f3c5976a22bea59",
+      "current_blob": "c93d14a2c6ab0c6c249aa0a52949bd3e6e4ba3e9",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "modified",
+      "additions": 71,
+      "deletions": 2,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          1,
+          10,
+          1,
+          76
+        ],
+        [
+          16,
+          8,
+          82,
+          11
+        ]
+      ],
+      "impact": "Planned/normalized stages, progress aggregation incl T/F/positions/liquidity; telemetry.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/chart/state.js",
+      "previous_blob": "82ff95a9a305ab64c74a79ae9c4414ea32f00443",
+      "current_blob": "eb820becdbc65aa69a9268a4198b79ee6395c55f",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "modified",
+      "additions": 3,
+      "deletions": 1,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          1,
+          3,
+          1,
+          5
+        ],
+        [
+          14,
+          7,
+          16,
+          7
+        ]
+      ],
+      "impact": "Normalize saved history snapshots with indicator-position distinction; presentation state.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/chart/true-false-label.js",
+      "previous_blob": "8b1af688e5330b28d84fffe0dd6e4df4c76088d9",
+      "current_blob": "9149b6bab7a7723b97a21d3eb5eb6638b10bf444",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "modified",
+      "additions": 66,
+      "deletions": 23,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          1,
+          5,
+          1,
+          5
+        ],
+        [
+          16,
+          44,
+          16,
+          87
+        ]
+      ],
+      "impact": "Repeat count/F decorations and distinct label geometry, visibility and hit objects.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/drawings/drawing-math.js",
+      "previous_blob": "d448deafd528d080f249ec7823db84550f93974e",
+      "current_blob": "0cd1a164c345cc83781c3d16605ae9fafcd5640b",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "modified",
+      "additions": 10,
+      "deletions": 1,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          33,
+          6,
+          33,
+          15
+        ],
+        [
+          42,
+          7,
+          51,
+          7
+        ]
+      ],
+      "impact": "Shared position level derivation; drawing calculations, not E price formation.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/features/diagnostic-details.js",
+      "previous_blob": null,
+      "current_blob": "115835331c4951d4ae30f69dce19c74f7cad67c4",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "added",
+      "additions": 25,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          25
+        ]
+      ],
+      "impact": "Diagnostic normalization/redaction helpers.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/features/error-journal.js",
+      "previous_blob": null,
+      "current_blob": "d5305e7b930338c8d4478f2350c4780e3c585603",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "added",
+      "additions": 79,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          79
+        ]
+      ],
+      "impact": "Client journal persistence and request integration.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/features/indicator-lifecycle.js",
+      "previous_blob": "1b29277b9fc6ab622826056131c7e05008a6313d",
+      "current_blob": "2bd5ce19cbe2547540d381240a9969631001de51",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "modified",
+      "additions": 4,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          33,
+          6,
+          33,
+          10
+        ]
+      ],
+      "impact": "Legacy marker color migration; configuration/presentation.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/features/manual-review/archive.js",
+      "previous_blob": null,
+      "current_blob": "7f7f68352234adef495993b1fb16bd4816f060b3",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "added",
+      "additions": 197,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          197
+        ]
+      ],
+      "impact": "New application report export formats; no audit archive generated.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/features/manual-review/entry.js",
+      "previous_blob": "cb7d5a702c8a5dfc1102f9efdfcfc628d8c36f5e",
+      "current_blob": "d26842e62842bfbf3cd96edc06bfd45a052d213d",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "modified",
+      "additions": 102,
+      "deletions": 30,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          1,
+          46,
+          1,
+          119
+        ],
+        [
+          50,
+          19,
+          123,
+          15
+        ],
+        [
+          75,
+          7,
+          144,
+          10
+        ],
+        [
+          93,
+          7,
+          165,
+          7
+        ]
+      ],
+      "impact": "Report mounting, archive/export and diagnostics integration.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/features/manual-review/render.js",
+      "previous_blob": "4d813f94eb1ba278876d0a7152f9ba85d3b7e6ac",
+      "current_blob": "312eaad6c4ec5ff41c53be5394060f63c0917f17",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "modified",
+      "additions": 173,
+      "deletions": 27,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          1,
+          8,
+          1,
+          8
+        ],
+        [
+          11,
+          11,
+          11,
+          12
+        ],
+        [
+          34,
+          6,
+          35,
+          9
+        ],
+        [
+          92,
+          6,
+          96,
+          7
+        ],
+        [
+          153,
+          7,
+          158,
+          7
+        ],
+        [
+          265,
+          9,
+          270,
+          26
+        ],
+        [
+          458,
+          7,
+          480,
+          7
+        ],
+        [
+          505,
+          14,
+          527,
+          23
+        ],
+        [
+          532,
+          10,
+          563,
+          9
+        ],
+        [
+          567,
+          14,
+          597,
+          13
+        ],
+        [
+          583,
+          7,
+          612,
+          6
+        ],
+        [
+          626,
+          17,
+          654,
+          50
+        ],
+        [
+          647,
+          8,
+          708,
+          20
+        ],
+        [
+          677,
+          15,
+          750,
+          83
+        ],
+        [
+          714,
+          19,
+          855,
+          24
+        ]
+      ],
+      "impact": "Report rows and Position/Liquidity collections, event labels, filters and Bridge detail.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/features/manual-review/review.css",
+      "previous_blob": "d100b13b8593bbf2cb640f66181463deeca38467",
+      "current_blob": "935074d8b13fba9d68ac630ba5bf0ee3bb4d7591",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "modified",
+      "additions": 54,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          364,
+          3,
+          364,
+          57
+        ]
+      ],
+      "impact": "Report controls/layout CSS.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/features/manual-review/view.js",
+      "previous_blob": null,
+      "current_blob": "2658d427177c44785c08e85cd114d6e1b7df1451",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "added",
+      "additions": 47,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          47
+        ]
+      ],
+      "impact": "New report view controls.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/features/market-clock.js",
+      "previous_blob": null,
+      "current_blob": "67d26ac0104e172aeb15d911a2c7b5fe0df47ff8",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "added",
+      "additions": 160,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          160
+        ]
+      ],
+      "impact": "New instrument market clock/popover; scheduling presentation.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/features/market-sessions.js",
+      "previous_blob": null,
+      "current_blob": "fe71b1d2a68de971ec35c9412253627a4b67d403",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "added",
+      "additions": 247,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          247
+        ]
+      ],
+      "impact": "New market session profiles, time/holiday transitions; clock scope, do not infer Engine session filtering.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/features/realtime-chart.js",
+      "previous_blob": "2d543ea0497e33b628da0e0f9bc0d4f4b0a16240",
+      "current_blob": "4d062a7df80e232247da4b358a507b9af55ccdee",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "modified",
+      "additions": 41,
+      "deletions": 13,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          203,
+          7,
+          203,
+          8
+        ],
+        [
+          297,
+          16,
+          298,
+          24
+        ],
+        [
+          401,
+          7,
+          410,
+          7
+        ],
+        [
+          514,
+          6,
+          523,
+          8
+        ],
+        [
+          551,
+          6,
+          562,
+          7
+        ],
+        [
+          633,
+          17,
+          645,
+          27
+        ],
+        [
+          681,
+          15,
+          703,
+          21
+        ]
+      ],
+      "impact": "Retry/recovery scheduling, preference restoration and progress; operational dispatch.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/features/symbol-inventory.js",
+      "previous_blob": null,
+      "current_blob": "c13c4c07ec9bcc537f8d0ac9790054f372bb0d8b",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "added",
+      "additions": 17,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          17
+        ]
+      ],
+      "impact": "Bookmark and creation-time file ordering; selection presentation.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/features/workspace-preferences.js",
+      "previous_blob": null,
+      "current_blob": "83c69b21949e7e7bac92348c81085e67afd92845",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "added",
+      "additions": 101,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          101
+        ]
+      ],
+      "impact": "Client preference persistence and replay; UI state.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/features/workspace-session.js",
+      "previous_blob": "df0b3fb540c8c55446bef0aacf6693fd74e29d47",
+      "current_blob": "a10888826a0e2fca362dca86397232e050a80662",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "modified",
+      "additions": 17,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          1,
+          4,
+          1,
+          21
+        ]
+      ],
+      "impact": "Workspace URL/deep link handling; UI routing.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/main.js",
+      "previous_blob": "867e4afc1e7f0a223fdfb434459503136d43794e",
+      "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "modified",
+      "additions": 904,
+      "deletions": 454,
+      "patch_available": false,
+      "patch_line_counts_verified": false,
+      "hunks": [],
+      "impact": "Full old/new blobs read; new diagnostic journal, workspace history/preferences, symbol bookmark ordering, position edit overrides, liquidity/trend rendering, stage progress/cancel and live reconnect/RAW supersession, activity/report labels. Compare patch absent; fine-grained client contract reconciliation pending.",
+      "review_status": "BOTH_BLOBS_READ_COARSE_DELTA_REVIEW"
+    },
+    {
+      "path": "apps/chart/src/styles/app.css",
+      "previous_blob": "b88bae2b52b4f1d461718f6869b47f64c01a16d0",
+      "current_blob": "5fb845ad9037787e5ed5772325ebf27582339c6d",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "modified",
+      "additions": 71,
+      "deletions": 8,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          126,
+          17,
+          126,
+          19
+        ],
+        [
+          323,
+          7,
+          325,
+          8
+        ],
+        [
+          688,
+          11,
+          691,
+          13
+        ],
+        [
+          740,
+          7,
+          745,
+          7
+        ],
+        [
+          927,
+          3,
+          932,
+          61
+        ]
+      ],
+      "impact": "Chart and workspace styles.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/styles/market-clock.css",
+      "previous_blob": null,
+      "current_blob": "7ae0d9d696d3db98c6812606c82c4d957bd7a226",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "added",
+      "additions": 107,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          107
+        ]
+      ],
+      "impact": "Market-clock styling.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/styles/qg-modern.css",
+      "previous_blob": "a8e407ee83bbb46e7b5140acb5fff69fec8ed520",
+      "current_blob": "0c078af39afed7892d7b4c314f35634f8a09f512",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "modified",
+      "additions": 22,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          67,
+          3,
+          67,
+          25
+        ]
+      ],
+      "impact": "Theme styling.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/src/ui/icons.js",
+      "previous_blob": "052c880c9c23b36d6d30404c45e83203e20d7ee5",
+      "current_blob": "d9694d550b748a385be4b33f0f4c106c26155ac4",
+      "role": "CHART_SOURCE_OR_PRESENTATION",
+      "change": "modified",
+      "additions": 1,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          12,
+          6,
+          12,
+          7
+        ]
+      ],
+      "impact": "Icon addition.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/integration/drawing-interaction.test.mjs",
+      "previous_blob": "991c61f03cf893bf95ed210a6196a482324a813c",
+      "current_blob": "0d439f797aa178c98e52bd697b73d19c936fc8dc",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 430,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          67,
+          6,
+          67,
+          8
+        ],
+        [
+          75,
+          6,
+          77,
+          7
+        ],
+        [
+          120,
+          7,
+          123,
+          434
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/integration/live-indicator-recovery.test.mjs",
+      "previous_blob": "4900e50446187284228b340d99d61e1c05e26194",
+      "current_blob": "a0c32a372522ef0e7bf4e982e55b16aa11bd5ada",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 102,
+      "deletions": 18,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          15,
+          6,
+          15,
+          7
+        ],
+        [
+          29,
+          10,
+          30,
+          9
+        ],
+        [
+          45,
+          8,
+          45,
+          23
+        ],
+        [
+          64,
+          10,
+          79,
+          11
+        ],
+        [
+          235,
+          10,
+          251,
+          34
+        ],
+        [
+          279,
+          8,
+          319,
+          19
+        ],
+        [
+          456,
+          9,
+          507,
+          9
+        ],
+        [
+          719,
+          15,
+          770,
+          28
+        ],
+        [
+          766,
+          6,
+          830,
+          26
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/integration/workspace-preferences.test.mjs",
+      "previous_blob": null,
+      "current_blob": "577c3be548cca031deb7b151f7b4357e442d952e",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "added",
+      "additions": 272,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          272
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/unit/calculation-report-export.test.mjs",
+      "previous_blob": null,
+      "current_blob": "c688ad1e5742a8460ba732dec451e36b0514b807",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "added",
+      "additions": 125,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          125
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/unit/chart-update-contract.test.mjs",
+      "previous_blob": "d2c877fa33dac1e3b59d30ef3471c31d625ce080",
+      "current_blob": "59a45c3a4665220497f29e8393759a7090e94b52",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 4,
+      "deletions": 4,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          46,
+          8,
+          46,
+          8
+        ],
+        [
+          64,
+          8,
+          64,
+          8
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/unit/faraz-candle-api.test.mjs",
+      "previous_blob": "26faeca219bcd6734ea42edbb7d3c4210f853406",
+      "current_blob": "1e5a3d24c4bd259e05267d8b91918c2a08a0731d",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 1,
+      "deletions": 1,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          490,
+          7,
+          490,
+          7
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/unit/indicator-lifecycle.test.mjs",
+      "previous_blob": "31d3744a9f0749d3ae94d032cee8c79c5c72cf38",
+      "current_blob": "45c77fe11798d635112483a69470a084056171f6",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 9,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          35,
+          3,
+          35,
+          12
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/unit/indicator-liquidity.test.mjs",
+      "previous_blob": null,
+      "current_blob": "35b1e97f4cb1f7cf2e68f58d8745ecce57f8b0ff",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "added",
+      "additions": 40,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          40
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/unit/indicator-probe-ownership.test.mjs",
+      "previous_blob": "5d6be1192ccc2be6a5a83d9a5486d2a4d15caf02",
+      "current_blob": "c4cad0d732d95c7258a40b582d65d5809404cd29",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 3,
+      "deletions": 2,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          34,
+          7,
+          34,
+          8
+        ],
+        [
+          57,
+          7,
+          58,
+          7
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/unit/indicator-renderer.test.mjs",
+      "previous_blob": "a68a48b7606c6981e89ce7ad4a003041984eb7a1",
+      "current_blob": "7c97849507a0112147981664e696d9985c8c78fb",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 194,
+      "deletions": 5,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          1,
+          6,
+          1,
+          52
+        ],
+        [
+          49,
+          14,
+          95,
+          21
+        ],
+        [
+          70,
+          12,
+          123,
+          14
+        ],
+        [
+          89,
+          6,
+          144,
+          12
+        ],
+        [
+          119,
+          7,
+          180,
+          7
+        ],
+        [
+          129,
+          7,
+          190,
+          7
+        ],
+        [
+          163,
+          7,
+          224,
+          8
+        ],
+        [
+          173,
+          3,
+          235,
+          130
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/unit/live-engine-sessions.test.mjs",
+      "previous_blob": "55f0333defadf176bed4fc8d939453e54c5975ae",
+      "current_blob": "e920232a8c72b29c09715fc1143b3f7a23c0bcad",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 10,
+      "deletions": 2,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          273,
+          9,
+          273,
+          11
+        ],
+        [
+          293,
+          9,
+          295,
+          15
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/unit/manual-position-state.test.mjs",
+      "previous_blob": "5b6b71b839d7e1c5b44dcfa8c51c93fd42ba1d39",
+      "current_blob": "f8f444ffacebdecae7c0be4950f1d61354875c93",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 4,
+      "deletions": 2,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          12,
+          12,
+          12,
+          14
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/unit/manual-review.test.mjs",
+      "previous_blob": "5d0232caeab1f65abd582eedc3c0b392cc956909",
+      "current_blob": "ed6753cc5c33776b5ac80f66f8ca4864b2d6c4ff",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 43,
+      "deletions": 5,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          100,
+          21,
+          100,
+          24
+        ],
+        [
+          128,
+          12,
+          131,
+          47
+        ],
+        [
+          223,
+          7,
+          261,
+          7
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/unit/market-sessions.test.mjs",
+      "previous_blob": null,
+      "current_blob": "8e7b2b51a2a8ddc00a1e384fc59eb10809f159f2",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "added",
+      "additions": 88,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          88
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/unit/primary-structure.test.mjs",
+      "previous_blob": "3613e2006ca428dc3821e94d61d3740a171f73d8",
+      "current_blob": "ec260d072e35159952d2fa1f48b4a34367aebaac",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 32,
+      "deletions": 28,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          3,
+          33,
+          3,
+          22
+        ],
+        [
+          115,
+          15,
+          104,
+          9
+        ],
+        [
+          134,
+          9,
+          117,
+          9
+        ],
+        [
+          155,
+          10,
+          138,
+          10
+        ],
+        [
+          169,
+          6,
+          152,
+          27
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/unit/realtime-chart.test.mjs",
+      "previous_blob": "a381f7bf8112e6db588aa735d6ccae591faa7201",
+      "current_blob": "cdfa4f635e9efb34a3136f4852ca2bde8059fb8a",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 20,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          22,
+          6,
+          22,
+          24
+        ],
+        [
+          60,
+          6,
+          78,
+          7
+        ],
+        [
+          116,
+          6,
+          135,
+          7
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/unit/realtime-indicator-ownership.test.mjs",
+      "previous_blob": "741e5d7cbadba8caf96fa46252889349a2fb6d73",
+      "current_blob": "11cab5cc3a3821d59438f430d9e5c9d050f90d6a",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 144,
+      "deletions": 8,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          3,
+          6,
+          3,
+          7
+        ],
+        [
+          11,
+          12,
+          12,
+          13
+        ],
+        [
+          47,
+          10,
+          49,
+          13
+        ],
+        [
+          66,
+          8,
+          71,
+          11
+        ],
+        [
+          76,
+          9,
+          84,
+          11
+        ],
+        [
+          175,
+          6,
+          185,
+          38
+        ],
+        [
+          186,
+          7,
+          228,
+          7
+        ],
+        [
+          203,
+          6,
+          245,
+          100
+        ],
+        [
+          412,
+          7,
+          548,
+          7
+        ],
+        [
+          425,
+          7,
+          561,
+          7
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/unit/true-false-label.test.mjs",
+      "previous_blob": "1d64c91f9db319fb9c5ef8fb4c2b13a30731e185",
+      "current_blob": "b1b0fce3d4b68fd3b9232bd21221f9255798c594",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 18,
+      "deletions": 4,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          1,
+          6,
+          1,
+          6
+        ],
+        [
+          25,
+          7,
+          25,
+          7
+        ],
+        [
+          35,
+          7,
+          35,
+          21
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/unit/workspace-preferences.test.mjs",
+      "previous_blob": null,
+      "current_blob": "cb7a1cd3e8cb0289809ce0abf61c1b3010d36c96",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "added",
+      "additions": 78,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          78
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/tests/unit/workspace-session.test.mjs",
+      "previous_blob": "13c6a8056987f71b0539426014756d0877c2bc18",
+      "current_blob": "0bfa102006dc9d73303f81d679024a27399a493a",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 15,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          5,
+          6,
+          5,
+          8
+        ],
+        [
+          72,
+          3,
+          74,
+          16
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "apps/chart/vite.config.js",
+      "previous_blob": "7e379673d165778480da03b64bef34bc4b519cca",
+      "current_blob": "c52578bb34d286b09c3c247e0254a1d0e1037c7e",
+      "role": "OPERATIONAL_CONFIG_OR_TRANSPORT",
+      "change": "modified",
+      "additions": 101,
+      "deletions": 55,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          1,
+          3,
+          1,
+          4
+        ],
+        [
+          14,
+          8,
+          15,
+          10
+        ],
+        [
+          43,
+          8,
+          46,
+          13
+        ],
+        [
+          169,
+          6,
+          177,
+          8
+        ],
+        [
+          272,
+          7,
+          282,
+          8
+        ],
+        [
+          288,
+          15,
+          299,
+          16
+        ],
+        [
+          494,
+          6,
+          506,
+          10
+        ],
+        [
+          509,
+          7,
+          525,
+          7
+        ],
+        [
+          522,
+          7,
+          538,
+          7
+        ],
+        [
+          575,
+          7,
+          591,
+          7
+        ],
+        [
+          592,
+          7,
+          608,
+          7
+        ],
+        [
+          609,
+          7,
+          625,
+          7
+        ],
+        [
+          622,
+          7,
+          638,
+          7
+        ],
+        [
+          635,
+          7,
+          651,
+          7
+        ],
+        [
+          706,
+          7,
+          722,
+          7
+        ],
+        [
+          739,
+          7,
+          755,
+          7
+        ],
+        [
+          759,
+          7,
+          775,
+          7
+        ],
+        [
+          779,
+          7,
+          795,
+          7
+        ],
+        [
+          797,
+          7,
+          813,
+          7
+        ],
+        [
+          812,
+          7,
+          828,
+          7
+        ],
+        [
+          837,
+          7,
+          853,
+          7
+        ],
+        [
+          852,
+          13,
+          868,
+          14
+        ],
+        [
+          867,
+          9,
+          884,
+          8
+        ],
+        [
+          883,
+          27,
+          899,
+          21
+        ],
+        [
+          966,
+          17,
+          976,
+          20
+        ],
+        [
+          993,
+          7,
+          1006,
+          13
+        ],
+        [
+          1021,
+          9,
+          1040,
+          12
+        ],
+        [
+          1067,
+          14,
+          1089,
+          26
+        ],
+        [
+          1088,
+          6,
+          1122,
+          12
+        ],
+        [
+          1103,
+          6,
+          1143,
+          7
+        ],
+        [
+          1115,
+          9,
+          1156,
+          11
+        ],
+        [
+          1146,
+          7,
+          1189,
+          7
+        ],
+        [
+          1156,
+          5,
+          1199,
+          8
+        ]
+      ],
+      "impact": "Source fingerprint includes three position files. New exact API routes, diagnostics, preference endpoints, pinned digest checks, superseded 409 status, append-lineage fallback and publication recheck, progress and seed environment, review build entry. Behavior-affecting operational scope reopened.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "role": "REFERENCE_OR_DOCUMENTATION",
+      "change": "modified",
+      "additions": 879,
+      "deletions": 285,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          1,
+          16,
+          1,
+          16
+        ],
+        [
+          125,
+          14,
+          125,
+          16
+        ],
+        [
+          144,
+          7,
+          146,
+          10
+        ],
+        [
+          807,
+          212,
+          812,
+          209
+        ],
+        [
+          1978,
+          19,
+          1980,
+          74
+        ],
+        [
+          2104,
+          13,
+          2161,
+          14
+        ],
+        [
+          2344,
+          7,
+          2402,
+          7
+        ],
+        [
+          2371,
+          9,
+          2429,
+          9
+        ],
+        [
+          2539,
+          9,
+          2597,
+          13
+        ],
+        [
+          2555,
+          9,
+          2617,
+          12
+        ],
+        [
+          2607,
+          9,
+          2672,
+          9
+        ],
+        [
+          2646,
+          10,
+          2711,
+          13
+        ],
+        [
+          2658,
+          8,
+          2726,
+          8
+        ],
+        [
+          6312,
+          10,
+          6380,
+          47
+        ],
+        [
+          19529,
+          9,
+          19634,
+          9
+        ],
+        [
+          19550,
+          6,
+          19655,
+          8
+        ],
+        [
+          19568,
+          11,
+          19675,
+          12
+        ],
+        [
+          19581,
+          6,
+          19689,
+          14
+        ],
+        [
+          19593,
+          8,
+          19709,
+          11
+        ],
+        [
+          19606,
+          12,
+          19725,
+          11
+        ],
+        [
+          19621,
+          20,
+          19739,
+          25
+        ],
+        [
+          19643,
+          26,
+          19766,
+          42
+        ],
+        [
+          19707,
+          6,
+          19846,
+          8
+        ],
+        [
+          19725,
+          3,
+          19866,
+          456
+        ]
+      ],
+      "impact": "Updated reference/operational documentation; source is authority.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "role": "REFERENCE_OR_DOCUMENTATION",
+      "change": "modified",
+      "additions": 879,
+      "deletions": 285,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          1,
+          16,
+          1,
+          16
+        ],
+        [
+          125,
+          14,
+          125,
+          16
+        ],
+        [
+          144,
+          7,
+          146,
+          10
+        ],
+        [
+          807,
+          212,
+          812,
+          209
+        ],
+        [
+          1978,
+          19,
+          1980,
+          74
+        ],
+        [
+          2104,
+          13,
+          2161,
+          14
+        ],
+        [
+          2344,
+          7,
+          2402,
+          7
+        ],
+        [
+          2371,
+          9,
+          2429,
+          9
+        ],
+        [
+          2539,
+          9,
+          2597,
+          13
+        ],
+        [
+          2555,
+          9,
+          2617,
+          12
+        ],
+        [
+          2607,
+          9,
+          2672,
+          9
+        ],
+        [
+          2646,
+          10,
+          2711,
+          13
+        ],
+        [
+          2658,
+          8,
+          2726,
+          8
+        ],
+        [
+          6312,
+          10,
+          6380,
+          47
+        ],
+        [
+          19529,
+          9,
+          19634,
+          9
+        ],
+        [
+          19550,
+          6,
+          19655,
+          8
+        ],
+        [
+          19568,
+          11,
+          19675,
+          12
+        ],
+        [
+          19581,
+          6,
+          19689,
+          14
+        ],
+        [
+          19593,
+          8,
+          19709,
+          11
+        ],
+        [
+          19606,
+          12,
+          19725,
+          11
+        ],
+        [
+          19621,
+          20,
+          19739,
+          25
+        ],
+        [
+          19643,
+          26,
+          19766,
+          42
+        ],
+        [
+          19707,
+          6,
+          19846,
+          8
+        ],
+        [
+          19725,
+          3,
+          19866,
+          456
+        ]
+      ],
+      "impact": "Updated reference/operational documentation; source is authority.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Buy_Position_Algorithm_Reference.md",
+      "previous_blob": null,
+      "current_blob": "8ca5b729da5a7369ed258d5d4df22b805514a840",
+      "role": "REFERENCE_OR_DOCUMENTATION",
+      "change": "added",
+      "additions": 29,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          29
+        ]
+      ],
+      "impact": "New Buy reference; secondary to source.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Position_Algorithm_Reference.md",
+      "previous_blob": null,
+      "current_blob": "dbd2b86e5c31ae433b0a48d80f3f4b27148c9310",
+      "role": "REFERENCE_OR_DOCUMENTATION",
+      "change": "added",
+      "additions": 129,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          129
+        ]
+      ],
+      "impact": "New shared Position/Liquidity reference; secondary to source.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Primary_Structures_and_True_False_Algorithm_Reference.md",
+      "previous_blob": "d6a6e19001a9c09af908a04d22994eceb07a5328",
+      "current_blob": "b6ccb336a655dbad33eed4a81417b04120882054",
+      "role": "REFERENCE_OR_DOCUMENTATION",
+      "change": "modified",
+      "additions": 1639,
+      "deletions": 522,
+      "patch_available": false,
+      "patch_line_counts_verified": false,
+      "hunks": [],
+      "impact": "Reference synchronization changed; compare patch unavailable; documentation is not implementation authority.",
+      "review_status": "METADATA_ONLY_REFERENCE_REVIEW_PENDING"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Sell_Position_Algorithm_Reference.md",
+      "previous_blob": null,
+      "current_blob": "7a39bc99f7292ca05467f06f119f204a60b22e6b",
+      "role": "REFERENCE_OR_DOCUMENTATION",
+      "change": "added",
+      "additions": 29,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          29
+        ]
+      ],
+      "impact": "New Sell reference; secondary to source.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "engine/bridge/live_pipeline.py",
+      "previous_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "role": "ENGINE_OPERATIONAL_SOURCE",
+      "change": "modified",
+      "additions": 11,
+      "deletions": 4,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          160,
+          9,
+          160,
+          13
+        ],
+        [
+          176,
+          9,
+          180,
+          12
+        ]
+      ],
+      "impact": "Seed progress now optionally sent as stdout worker protocol events under TRADINGBOT_LIVE_SEED_PROGRESS; seed context wraps load_engines and append; payload sent after context exits. Existing LivePipelineContinuation body unchanged; transport/error/progress contract reopened.",
+      "review_status": "SOURCE_CONTENT_READ_DELTA_REVIEWED"
+    },
+    {
+      "path": "engine/bridge/trading_pipeline.py",
+      "previous_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+      "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "role": "ENGINE_OPERATIONAL_SOURCE",
+      "change": "modified",
+      "additions": 48,
+      "deletions": 8,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          31,
+          10,
+          31,
+          13
+        ],
+        [
+          43,
+          8,
+          46,
+          8
+        ],
+        [
+          3697,
+          10,
+          3700,
+          47
+        ]
+      ],
+      "impact": "Import search roots add repository root plus new package imports; build_response_payload now creates source-event resolver and visible close lookup, calls T/F then directional positions then liquidity per segment, removes empty keys, flattens segment lists to parent, records timing. Detector calculation and native live state preparation bodies unchanged. Import/module resolution and downstream failures/publication must be separately reviewed.",
+      "review_status": "SOURCE_CONTENT_READ_DELTA_REVIEWED"
+    },
+    {
+      "path": "engine/buy_algorithm.py",
+      "previous_blob": null,
+      "current_blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de",
+      "role": "ENGINE_OPERATIONAL_SOURCE",
+      "change": "added",
+      "additions": 9,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          9
+        ]
+      ],
+      "impact": "New bullish wrapper of shared position calculation, forwards callbacks and boundaries unchanged.",
+      "review_status": "SOURCE_CONTENT_READ_DELTA_REVIEWED"
+    },
+    {
+      "path": "engine/pipeline/position_rules.py",
+      "previous_blob": null,
+      "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+      "role": "ENGINE_OPERATIONAL_SOURCE",
+      "change": "added",
+      "additions": 402,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          402
+        ]
+      ],
+      "impact": "New source-owner events, exact RAW-source price lookup, confirmed trigger close/strict stop callbacks, seven labels per direction, 4R target, independent liquidity movement/visibility/sweep/repeat logic and capped line geometry. New owner not covered by old AST inventory.",
+      "review_status": "SOURCE_CONTENT_READ_DELTA_REVIEWED"
+    },
+    {
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "role": "ENGINE_OPERATIONAL_SOURCE",
+      "change": "modified",
+      "additions": 73,
+      "deletions": 37,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          13,
+          6,
+          13,
+          8
+        ],
+        [
+          31,
+          11,
+          33,
+          12
+        ],
+        [
+          44,
+          6,
+          47,
+          14
+        ],
+        [
+          56,
+          8,
+          67,
+          11
+        ],
+        [
+          69,
+          12,
+          83,
+          11
+        ],
+        [
+          84,
+          20,
+          97,
+          25
+        ],
+        [
+          106,
+          26,
+          124,
+          42
+        ],
+        [
+          170,
+          6,
+          204,
+          8
+        ]
+      ],
+      "impact": "BasicRepeat replaced by BasicRun stack with rank/history id; direct predecessor repeat only, resets clear references/increment history, pop lower runs and repair singleton F; mixed T/F repeat counts and latest F replacements independent; new repeat-count and repeat-F keys cleared during output ownership. StopAll and primary rules unchanged in function bodies but output integration affected.",
+      "review_status": "SOURCE_CONTENT_READ_DELTA_REVIEWED"
+    },
+    {
+      "path": "engine/sell_algorithm.py",
+      "previous_blob": null,
+      "current_blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91",
+      "role": "ENGINE_OPERATIONAL_SOURCE",
+      "change": "added",
+      "additions": 9,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          9
+        ]
+      ],
+      "impact": "New bearish wrapper of shared position calculation, forwards callbacks and boundaries unchanged.",
+      "review_status": "SOURCE_CONTENT_READ_DELTA_REVIEWED"
+    },
+    {
+      "path": "engine/tests/unit/test_position_algorithms.py",
+      "previous_blob": null,
+      "current_blob": "61b6c8785d3505f0df9aa9cb9c1c6297bfd68d93",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "added",
+      "additions": 176,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          176
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "engine/tests/unit/test_position_liquidity.py",
+      "previous_blob": null,
+      "current_blob": "d4c9ed6cb51b60acc1d25bba4b153972b62aacf1",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "added",
+      "additions": 98,
+      "deletions": 0,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          98
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "engine/tests/unit/test_true_false.py",
+      "previous_blob": "e3e3a44bac08c025ea1dac4128109d35d4cdc681",
+      "current_blob": "d401d624a0db5fc6e659bacc353b0bd6ca9c3c44",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 174,
+      "deletions": 22,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          22,
+          7,
+          22,
+          7
+        ],
+        [
+          43,
+          7,
+          43,
+          8
+        ],
+        [
+          58,
+          6,
+          59,
+          8
+        ],
+        [
+          105,
+          14,
+          108,
+          14
+        ],
+        [
+          124,
+          7,
+          127,
+          7
+        ],
+        [
+          140,
+          17,
+          143,
+          73
+        ],
+        [
+          159,
+          10,
+          218,
+          7
+        ],
+        [
+          182,
+          7,
+          238,
+          7
+        ],
+        [
+          322,
+          6,
+          378,
+          100
+        ],
+        [
+          330,
+          8,
+          480,
+          10
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "engine/tests/verification/verify_order_references.py",
+      "previous_blob": "b012719ec85883c8a9f88b025ed3f57cb9da499f",
+      "current_blob": "16dc692f78efc93579d39eab92dfa8f4110dd7b2",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 6,
+      "deletions": 1,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          12,
+          8,
+          12,
+          13
+        ]
+      ],
+      "impact": "Changed test expectations/harness; no execution or runtime acceptance.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "engineering/docs/README.md",
+      "previous_blob": "aa36324b798c2652dc6c65026d001974ed070d22",
+      "current_blob": "b13990f33a4b1d9a4087e3d2a4e39b1b810af011",
+      "role": "REFERENCE_OR_DOCUMENTATION",
+      "change": "modified",
+      "additions": 2,
+      "deletions": 2,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          3,
+          7,
+          3,
+          7
+        ],
+        [
+          25,
+          4,
+          25,
+          4
+        ]
+      ],
+      "impact": "Updated reference/operational documentation; source is authority.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "engineering/docs/architecture/technical-architecture.md",
+      "previous_blob": "075a5f9caf44c1f28a209a7ab99c01eb465e43e3",
+      "current_blob": "9c52638b09c55386e57e97d9b4811e3074251ace",
+      "role": "REFERENCE_OR_DOCUMENTATION",
+      "change": "modified",
+      "additions": 11,
+      "deletions": 7,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          10,
+          7,
+          10,
+          7
+        ],
+        [
+          82,
+          6,
+          82,
+          8
+        ],
+        [
+          90,
+          13,
+          92,
+          15
+        ],
+        [
+          120,
+          7,
+          124,
+          7
+        ],
+        [
+          193,
+          7,
+          197,
+          7
+        ],
+        [
+          316,
+          7,
+          320,
+          7
+        ],
+        [
+          377,
+          7,
+          381,
+          7
+        ]
+      ],
+      "impact": "Updated reference/operational documentation; source is authority.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "engineering/docs/architecture/ui-ux-reference.md",
+      "previous_blob": "c1caaf5f39ac227bafad0149577df3f6a209ec0c",
+      "current_blob": "2e321462727e1835dad66db716e53e9a85142722",
+      "role": "REFERENCE_OR_DOCUMENTATION",
+      "change": "modified",
+      "additions": 52,
+      "deletions": 23,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          12,
+          7,
+          12,
+          7
+        ],
+        [
+          121,
+          7,
+          121,
+          7
+        ],
+        [
+          201,
+          7,
+          201,
+          7
+        ],
+        [
+          211,
+          7,
+          211,
+          9
+        ],
+        [
+          248,
+          16,
+          250,
+          15
+        ],
+        [
+          271,
+          10,
+          272,
+          16
+        ],
+        [
+          283,
+          7,
+          290,
+          7
+        ],
+        [
+          307,
+          7,
+          314,
+          7
+        ],
+        [
+          329,
+          23,
+          336,
+          25
+        ],
+        [
+          359,
+          6,
+          368,
+          24
+        ],
+        [
+          370,
+          7,
+          397,
+          7
+        ],
+        [
+          429,
+          7,
+          456,
+          7
+        ],
+        [
+          453,
+          15,
+          480,
+          15
+        ],
+        [
+          541,
+          7,
+          568,
+          9
+        ]
+      ],
+      "impact": "Updated reference/operational documentation; source is authority.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "engineering/docs/operations/local-state.md",
+      "previous_blob": "0be24360c71441ff6e6f9ede721b49197f80aa2e",
+      "current_blob": "bbe7429f35d4b3fa6cb83d219a297b422661077f",
+      "role": "REFERENCE_OR_DOCUMENTATION",
+      "change": "modified",
+      "additions": 8,
+      "deletions": 2,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          9,
+          7,
+          9,
+          7
+        ],
+        [
+          32,
+          6,
+          32,
+          7
+        ],
+        [
+          71,
+          7,
+          72,
+          12
+        ]
+      ],
+      "impact": "Updated reference/operational documentation; source is authority.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "engineering/docs/verification/repository-integrity.md",
+      "previous_blob": "ef90db626d843487782b6e512ec3a6e9e67b47bc",
+      "current_blob": "aa0f92ec5779f0acdb80c09ac523004095470bfd",
+      "role": "REFERENCE_OR_DOCUMENTATION",
+      "change": "modified",
+      "additions": 2,
+      "deletions": 2,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          9,
+          7,
+          9,
+          7
+        ],
+        [
+          440,
+          7,
+          440,
+          7
+        ]
+      ],
+      "impact": "Updated reference/operational documentation; source is authority.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "scripts/git/README.md",
+      "previous_blob": "20b43fd813367272a46b11d0135f8df761a9bd3e",
+      "current_blob": "4908af62d03fd793261b8f3c9b4e716700f62ee5",
+      "role": "REFERENCE_OR_DOCUMENTATION",
+      "change": "modified",
+      "additions": 2,
+      "deletions": 2,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          3,
+          7,
+          3,
+          7
+        ],
+        [
+          56,
+          7,
+          56,
+          7
+        ]
+      ],
+      "impact": "Updated reference/operational documentation; source is authority.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "scripts/git/Test-ReleaseWorkflow.ps1",
+      "previous_blob": "edc209768e4772b436594abe0b029487b908c63a",
+      "current_blob": "a461108620e72bcd2f243587e3187abde64c97ab",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 17,
+      "deletions": 6,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          308,
+          17,
+          308,
+          28
+        ]
+      ],
+      "impact": "Production closure tests expanded to new root source coverage and release validation. Not executed.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "scripts/start.ps1",
+      "previous_blob": "c3cf847034452aa774c9462ce227fc7b69c851ff",
+      "current_blob": "e10f3305ec895649239db8dc713cc3656b8edc39",
+      "role": "OPERATIONAL_CONFIG_OR_TRANSPORT",
+      "change": "modified",
+      "additions": 10,
+      "deletions": 1,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          23,
+          6,
+          23,
+          7
+        ],
+        [
+          533,
+          7,
+          534,
+          7
+        ],
+        [
+          630,
+          6,
+          631,
+          14
+        ]
+      ],
+      "impact": "Syntax discovery expands root Python modules; browser auto-open after readiness. Not executed.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    },
+    {
+      "path": "scripts/verification/test-launcher.ps1",
+      "previous_blob": "066a3114387d5a9dd18bc7230a04e147018c3b23",
+      "current_blob": "153f466765f3cf5310781e4e27a7c9c232164580",
+      "role": "TEST_OR_VERIFICATION",
+      "change": "modified",
+      "additions": 20,
+      "deletions": 2,
+      "patch_available": true,
+      "patch_line_counts_verified": true,
+      "hunks": [
+        [
+          24,
+          7,
+          24,
+          16
+        ],
+        [
+          218,
+          6,
+          227,
+          8
+        ],
+        [
+          226,
+          6,
+          237,
+          13
+        ],
+        [
+          263,
+          7,
+          281,
+          7
+        ]
+      ],
+      "impact": "Launcher verification changes readiness/browser/test handling. Not executed.",
+      "review_status": "PATCH_AVAILABLE_CLASSIFIED_NOT_FULL_SEMANTIC_CLOSURE"
+    }
+  ],
+  "inventory": {
+    "previous": {
+      "modules": 16,
+      "category_rows": 50220,
+      "w1": 11575,
+      "additional": 38645
+    },
+    "current_discovered_python_production_and_packages": 19,
+    "exact_unchanged_modules": 13,
+    "changed_modules": 3,
+    "new_modules": 3,
+    "unchanged_cohort": {
+      "category_counts": {
+        "branches": 2485,
+        "comparisons": 1782,
+        "arithmetic": 888,
+        "calls": 3753,
+        "accesses": 27135,
+        "effects": 1538,
+        "exits": 979
+      },
+      "total": 38560,
+      "w1": 8908,
+      "additional": 29652
+    },
+    "changed_old_cohort": {
+      "total": 11660,
+      "w1": 2667,
+      "additional": 8993
+    },
+    "current_full_denominator": null,
+    "current_full_w1_denominator": null,
+    "current_full_additional_denominator": null,
+    "reason": "No fresh canonical seven-category AST inventory for six changed/new modules. Do not equate patch/lexical counts with AST category counts. Prior CP287 waiver retained only for old scope; no new waiver.",
+    "modules": [
+      {
+        "path": "engine/__init__.py",
+        "old_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+        "current_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+        "old_category_counts": {
+          "branches": 0,
+          "comparisons": 0,
+          "arithmetic": 0,
+          "calls": 0,
+          "accesses": 0,
+          "effects": 0,
+          "exits": 0
+        },
+        "old_w1": 0,
+        "old_additional": 0,
+        "current_category_counts": {
+          "branches": 0,
+          "comparisons": 0,
+          "arithmetic": 0,
+          "calls": 0,
+          "accesses": 0,
+          "effects": 0,
+          "exits": 0
+        },
+        "current_w1": 0,
+        "current_additional": 0,
+        "disposition": "EXACT_SOURCE_IDENTITY_RETAIN_LOCAL_INVENTORY_ONLY"
+      },
+      {
+        "path": "engine/bridge/__init__.py",
+        "old_blob": "7cce7308316bd9e00f1a3687a6a84e0f1adb22d4",
+        "current_blob": "7cce7308316bd9e00f1a3687a6a84e0f1adb22d4",
+        "old_category_counts": {
+          "branches": 0,
+          "comparisons": 0,
+          "arithmetic": 0,
+          "calls": 0,
+          "accesses": 0,
+          "effects": 0,
+          "exits": 0
+        },
+        "old_w1": 0,
+        "old_additional": 0,
+        "current_category_counts": {
+          "branches": 0,
+          "comparisons": 0,
+          "arithmetic": 0,
+          "calls": 0,
+          "accesses": 0,
+          "effects": 0,
+          "exits": 0
+        },
+        "current_w1": 0,
+        "current_additional": 0,
+        "disposition": "EXACT_SOURCE_IDENTITY_RETAIN_LOCAL_INVENTORY_ONLY"
+      },
+      {
+        "path": "engine/bridge/live_pipeline.py",
+        "old_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+        "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+        "old_category_counts": {
+          "branches": 50,
+          "comparisons": 32,
+          "arithmetic": 14,
+          "calls": 97,
+          "accesses": 450,
+          "effects": 55,
+          "exits": 27
+        },
+        "old_w1": 193,
+        "old_additional": 532,
+        "current_category_counts": null,
+        "current_w1": null,
+        "current_additional": null,
+        "disposition": "REINVENTORY_AND_SEMANTIC_DELTA_REQUIRED"
+      },
+      {
+        "path": "engine/bridge/trading_pipeline.py",
+        "old_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+        "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+        "old_category_counts": {
+          "branches": 562,
+          "comparisons": 337,
+          "arithmetic": 173,
+          "calls": 1245,
+          "accesses": 7416,
+          "effects": 431,
+          "exits": 183
+        },
+        "old_w1": 2317,
+        "old_additional": 8030,
+        "current_category_counts": null,
+        "current_w1": null,
+        "current_additional": null,
+        "disposition": "REINVENTORY_AND_SEMANTIC_DELTA_REQUIRED"
+      },
+      {
+        "path": "engine/pipeline/PL_PH_detector.py",
+        "old_blob": "33ecb3671c7808c7f92b494d39ac5b156a8cd67e",
+        "current_blob": "33ecb3671c7808c7f92b494d39ac5b156a8cd67e",
+        "old_category_counts": {
+          "branches": 214,
+          "comparisons": 141,
+          "arithmetic": 48,
+          "calls": 267,
+          "accesses": 2067,
+          "effects": 132,
+          "exits": 76
+        },
+        "old_w1": 670,
+        "old_additional": 2275,
+        "current_category_counts": {
+          "branches": 214,
+          "comparisons": 141,
+          "arithmetic": 48,
+          "calls": 267,
+          "accesses": 2067,
+          "effects": 132,
+          "exits": 76
+        },
+        "current_w1": 670,
+        "current_additional": 2275,
+        "disposition": "EXACT_SOURCE_IDENTITY_RETAIN_LOCAL_INVENTORY_ONLY"
+      },
+      {
+        "path": "engine/pipeline/__init__.py",
+        "old_blob": "656ba15cfbd7edab34a66cd5bc907171940af38c",
+        "current_blob": "656ba15cfbd7edab34a66cd5bc907171940af38c",
+        "old_category_counts": {
+          "branches": 1,
+          "comparisons": 1,
+          "arithmetic": 0,
+          "calls": 4,
+          "accesses": 14,
+          "effects": 2,
+          "exits": 0
+        },
+        "old_w1": 6,
+        "old_additional": 16,
+        "current_category_counts": {
+          "branches": 1,
+          "comparisons": 1,
+          "arithmetic": 0,
+          "calls": 4,
+          "accesses": 14,
+          "effects": 2,
+          "exits": 0
+        },
+        "current_w1": 6,
+        "current_additional": 16,
+        "disposition": "EXACT_SOURCE_IDENTITY_RETAIN_LOCAL_INVENTORY_ONLY"
+      },
+      {
+        "path": "engine/pipeline/a_zone_detector.py",
+        "old_blob": "431934d2fb597238d5281a769c29fdb51747868b",
+        "current_blob": "431934d2fb597238d5281a769c29fdb51747868b",
+        "old_category_counts": {
+          "branches": 180,
+          "comparisons": 135,
+          "arithmetic": 69,
+          "calls": 324,
+          "accesses": 2291,
+          "effects": 82,
+          "exits": 89
+        },
+        "old_w1": 708,
+        "old_additional": 2462,
+        "current_category_counts": {
+          "branches": 180,
+          "comparisons": 135,
+          "arithmetic": 69,
+          "calls": 324,
+          "accesses": 2291,
+          "effects": 82,
+          "exits": 89
+        },
+        "current_w1": 708,
+        "current_additional": 2462,
+        "disposition": "EXACT_SOURCE_IDENTITY_RETAIN_LOCAL_INVENTORY_ONLY"
+      },
+      {
+        "path": "engine/pipeline/blue_line_detector.py",
+        "old_blob": "f25efc55bbc387c6a3a592ffe3ff87ee12cf6891",
+        "current_blob": "f25efc55bbc387c6a3a592ffe3ff87ee12cf6891",
+        "old_category_counts": {
+          "branches": 106,
+          "comparisons": 77,
+          "arithmetic": 58,
+          "calls": 196,
+          "accesses": 1020,
+          "effects": 29,
+          "exits": 38
+        },
+        "old_w1": 437,
+        "old_additional": 1087,
+        "current_category_counts": {
+          "branches": 106,
+          "comparisons": 77,
+          "arithmetic": 58,
+          "calls": 196,
+          "accesses": 1020,
+          "effects": 29,
+          "exits": 38
+        },
+        "current_w1": 437,
+        "current_additional": 1087,
+        "disposition": "EXACT_SOURCE_IDENTITY_RETAIN_LOCAL_INVENTORY_ONLY"
+      },
+      {
+        "path": "engine/pipeline/core_utils.py",
+        "old_blob": "38a1053510c5fb114e1b4290de00a2d3b27fc373",
+        "current_blob": "38a1053510c5fb114e1b4290de00a2d3b27fc373",
+        "old_category_counts": {
+          "branches": 13,
+          "comparisons": 5,
+          "arithmetic": 3,
+          "calls": 21,
+          "accesses": 155,
+          "effects": 6,
+          "exits": 5
+        },
+        "old_w1": 42,
+        "old_additional": 166,
+        "current_category_counts": {
+          "branches": 13,
+          "comparisons": 5,
+          "arithmetic": 3,
+          "calls": 21,
+          "accesses": 155,
+          "effects": 6,
+          "exits": 5
+        },
+        "current_w1": 42,
+        "current_additional": 166,
+        "disposition": "EXACT_SOURCE_IDENTITY_RETAIN_LOCAL_INVENTORY_ONLY"
+      },
+      {
+        "path": "engine/pipeline/direction_policy.py",
+        "old_blob": "f7d047abde0eb884905f86c1d2beeaaec3f6e07a",
+        "current_blob": "f7d047abde0eb884905f86c1d2beeaaec3f6e07a",
+        "old_category_counts": {
+          "branches": 7,
+          "comparisons": 13,
+          "arithmetic": 0,
+          "calls": 6,
+          "accesses": 72,
+          "effects": 0,
+          "exits": 8
+        },
+        "old_w1": 26,
+        "old_additional": 80,
+        "current_category_counts": {
+          "branches": 7,
+          "comparisons": 13,
+          "arithmetic": 0,
+          "calls": 6,
+          "accesses": 72,
+          "effects": 0,
+          "exits": 8
+        },
+        "current_w1": 26,
+        "current_additional": 80,
+        "disposition": "EXACT_SOURCE_IDENTITY_RETAIN_LOCAL_INVENTORY_ONLY"
+      },
+      {
+        "path": "engine/pipeline/e_zone_detector.py",
+        "old_blob": "240369edf3352006082efe094eb68ac027d6689f",
+        "current_blob": "240369edf3352006082efe094eb68ac027d6689f",
+        "old_category_counts": {
+          "branches": 334,
+          "comparisons": 218,
+          "arithmetic": 104,
+          "calls": 453,
+          "accesses": 3765,
+          "effects": 270,
+          "exits": 113
+        },
+        "old_w1": 1109,
+        "old_additional": 4148,
+        "current_category_counts": {
+          "branches": 334,
+          "comparisons": 218,
+          "arithmetic": 104,
+          "calls": 453,
+          "accesses": 3765,
+          "effects": 270,
+          "exits": 113
+        },
+        "current_w1": 1109,
+        "current_additional": 4148,
+        "disposition": "EXACT_SOURCE_IDENTITY_RETAIN_LOCAL_INVENTORY_ONLY"
+      },
+      {
+        "path": "engine/pipeline/lifecycle_engine.py",
+        "old_blob": "2885dcbd3af108baadde7510ffd7968ad735c57e",
+        "current_blob": "2885dcbd3af108baadde7510ffd7968ad735c57e",
+        "old_category_counts": {
+          "branches": 286,
+          "comparisons": 194,
+          "arithmetic": 104,
+          "calls": 595,
+          "accesses": 2652,
+          "effects": 128,
+          "exits": 106
+        },
+        "old_w1": 1179,
+        "old_additional": 2886,
+        "current_category_counts": {
+          "branches": 286,
+          "comparisons": 194,
+          "arithmetic": 104,
+          "calls": 595,
+          "accesses": 2652,
+          "effects": 128,
+          "exits": 106
+        },
+        "current_w1": 1179,
+        "current_additional": 2886,
+        "disposition": "EXACT_SOURCE_IDENTITY_RETAIN_LOCAL_INVENTORY_ONLY"
+      },
+      {
+        "path": "engine/pipeline/order_audit_engine.py",
+        "old_blob": "6ddb93ba097ef137af2405ef15356b6f6bcf97de",
+        "current_blob": "6ddb93ba097ef137af2405ef15356b6f6bcf97de",
+        "old_category_counts": {
+          "branches": 551,
+          "comparisons": 374,
+          "arithmetic": 123,
+          "calls": 844,
+          "accesses": 5856,
+          "effects": 371,
+          "exits": 199
+        },
+        "old_w1": 1892,
+        "old_additional": 6426,
+        "current_category_counts": {
+          "branches": 551,
+          "comparisons": 374,
+          "arithmetic": 123,
+          "calls": 844,
+          "accesses": 5856,
+          "effects": 371,
+          "exits": 199
+        },
+        "current_w1": 1892,
+        "current_additional": 6426,
+        "disposition": "EXACT_SOURCE_IDENTITY_RETAIN_LOCAL_INVENTORY_ONLY"
+      },
+      {
+        "path": "engine/pipeline/reaction_engine.py",
+        "old_blob": "9adffb832ffa231ba0cb01de507a30fbe62be0b0",
+        "current_blob": "9adffb832ffa231ba0cb01de507a30fbe62be0b0",
+        "old_category_counts": {
+          "branches": 555,
+          "comparisons": 453,
+          "arithmetic": 279,
+          "calls": 590,
+          "accesses": 6182,
+          "effects": 415,
+          "exits": 223
+        },
+        "old_w1": 1877,
+        "old_additional": 6820,
+        "current_category_counts": {
+          "branches": 555,
+          "comparisons": 453,
+          "arithmetic": 279,
+          "calls": 590,
+          "accesses": 6182,
+          "effects": 415,
+          "exits": 223
+        },
+        "current_w1": 1877,
+        "current_additional": 6820,
+        "disposition": "EXACT_SOURCE_IDENTITY_RETAIN_LOCAL_INVENTORY_ONLY"
+      },
+      {
+        "path": "engine/pipeline/s_zone_detector.py",
+        "old_blob": "53460e68538ac790ab969084c1c7101e5ca833d7",
+        "current_blob": "53460e68538ac790ab969084c1c7101e5ca833d7",
+        "old_category_counts": {
+          "branches": 238,
+          "comparisons": 171,
+          "arithmetic": 100,
+          "calls": 453,
+          "accesses": 3061,
+          "effects": 103,
+          "exits": 122
+        },
+        "old_w1": 962,
+        "old_additional": 3286,
+        "current_category_counts": {
+          "branches": 238,
+          "comparisons": 171,
+          "arithmetic": 100,
+          "calls": 453,
+          "accesses": 3061,
+          "effects": 103,
+          "exits": 122
+        },
+        "current_w1": 962,
+        "current_additional": 3286,
+        "disposition": "EXACT_SOURCE_IDENTITY_RETAIN_LOCAL_INVENTORY_ONLY"
+      },
+      {
+        "path": "engine/pipeline/true_false.py",
+        "old_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+        "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+        "old_category_counts": {
+          "branches": 56,
+          "comparisons": 37,
+          "arithmetic": 14,
+          "calls": 50,
+          "accesses": 383,
+          "effects": 40,
+          "exits": 8
+        },
+        "old_w1": 157,
+        "old_additional": 431,
+        "current_category_counts": null,
+        "current_w1": null,
+        "current_additional": null,
+        "disposition": "REINVENTORY_AND_SEMANTIC_DELTA_REQUIRED"
+      },
+      {
+        "path": "engine/buy_algorithm.py",
+        "old_blob": null,
+        "current_blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de",
+        "current_category_counts": null,
+        "current_w1": null,
+        "current_additional": null,
+        "disposition": "NEW_OWNER_INVENTORY_REQUIRED"
+      },
+      {
+        "path": "engine/sell_algorithm.py",
+        "old_blob": null,
+        "current_blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91",
+        "current_category_counts": null,
+        "current_w1": null,
+        "current_additional": null,
+        "disposition": "NEW_OWNER_INVENTORY_REQUIRED"
+      },
+      {
+        "path": "engine/pipeline/position_rules.py",
+        "old_blob": null,
+        "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+        "current_category_counts": null,
+        "current_w1": null,
+        "current_additional": null,
+        "disposition": "NEW_OWNER_INVENTORY_REQUIRED"
+      }
+    ]
+  },
+  "acceptance": {
+    "B01_B05": "Retain existing local source-only contracts on identical owner blobs; no cross-owner or runtime promotion.",
+    "B06": "Identical E source and relevant provider/core blobs; exact local CP417 transfer eligible, bounded Bridge factory/formation function remap and unchanged native live preparation, post-formation payload changed.",
+    "W1_CP321": "Historical accepted scope retained; exact local inventory for 13 identical modules; changed Bridge/Live/TF and new Position owners require review. No new baseline-wide W1 acceptance.",
+    "W2_CP350": "Historical accepted scope retained; remapped/changed source anchors separated, downstream context must be rechecked; no baseline-wide acceptance.",
+    "W3": "Historical cohort comparable only; W4 NOT RUN; Phase08 BLOCKED."
+  },
+  "limitations": [
+    "Full 84-file tree diff verified. 82 compare patches counted and path-classified; not full per-line independent semantic closure of chart/config/test/reference files. main.js full old/new content inspected by function/import delta but compare patch omitted; large primary/TF reference patch omitted. Six Engine source owners read and analyzed, exact old/new patch reconstruction for 3 changed Python files. Source-only, no execution.",
+    "New full AST denominator, new W1 crosswalk and current changed-owner/full consumer semantic closure remain incomplete. No silent global rebaseline; local source acceptance is separated from global acceptance.",
+    "No independent cryptographic signature or new SHA256 verification; Git blob identity and text readback. Historical evidence immutable."
+  ]
+}

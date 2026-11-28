@@ -1,0 +1,590 @@
+{
+  "checkpoint": 417,
+  "phase": "07/W3",
+  "status": "PASS_SCOPED_W3_B06_E_SPARSE_AND_EXTREME_POSITION_LOCAL_ONLY",
+  "baseline": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+  "previous_baseline": "c99b4c957e932d9ee70c492ca03ce80711447fc1",
+  "previous_baseline_tree": "9e1ede6672cd5daf2bf099361c17b4a723fd21cc",
+  "baseline_tree": "0d76b3b551c30ee4798839cc84634d4712cbd965",
+  "entry_algorithm": "9428cf50714ea815326a2fe08766883064b0d6f1",
+  "entry_tree": "219be79ad32c230280603a976f2fdb06f8b664ec",
+  "scope": "E16–E17 lines 458–506 current-baseline local source contract only",
+  "evidence": [
+    {
+      "path": "Audit/Phase_07/Rebaseline_v2_8_7/CP417_v2_9_1_Baseline_Reconciliation.json",
+      "sha": "6197c4d6d180e837e068eb30ba16b3be5c7d48ba"
+    },
+    {
+      "path": "Audit/Phase_07/Rebaseline_v2_8_7/CP417_v2_9_1_W2_Anchor_Impact.json",
+      "sha": "ed9cabb644de743bf62be7e6fb5094eb18e07f1a"
+    },
+    {
+      "path": "Audit/Phase_07/Rebaseline_v2_8_7/CP417_v2_9_1_Engine_Semantic_Delta.json",
+      "sha": "dd2ca9589093746c4a32bec17394b320b85dc0cc"
+    },
+    {
+      "path": "Audit/Phase_07/Rebaseline_v2_8_7/CP417_W3_B06_E_Sparse_And_Extreme_Position_Local_Forensic_Register.json",
+      "sha": "5af278bf412e26f8e138da8206f1f54edcf717cb"
+    },
+    {
+      "path": "Audit/Phase_07/Rebaseline_v2_8_7/CP417_W3_B06_E_Sparse_And_Extreme_Position_Consumer_Boundaries.json",
+      "sha": "e1ceeb4e509000596f5e0e105b8cb28c75b23a6d"
+    },
+    {
+      "path": "Audit/Phase_07/Rebaseline_v2_8_7/CP417_W3_B06_Partition_Union_Verification.json",
+      "sha": "51aad408440fbdb6b7e895ca991882d184a28e0c"
+    },
+    {
+      "path": "Algorithms/V3/Chronology/CP417_W3_B06_E_Sparse_And_Extreme_Position.md",
+      "sha": "315522428ad3fcf4fae85ac6b0511737c0977c51"
+    },
+    {
+      "path": "Algorithms/V3/09_E_Zone.md",
+      "sha": "0a63177f89783c86affca285ccb9dce9fef32d1d"
+    },
+    {
+      "path": "Audit/Phase_07/Rebaseline_v2_8_7/Rebaseline_v2_8_7_Execution_Plan.json",
+      "sha": "b38d74da65bc91c50962be11a19b3e4a2abbe549"
+    }
+  ],
+  "progress": {
+    "local_modules": {
+      "reviewed": 10,
+      "denominator": 16
+    },
+    "local_owner_batches": {
+      "reviewed": 5,
+      "denominator": 10
+    },
+    "local_category_rows": {
+      "reviewed": 28235,
+      "denominator": 50220
+    },
+    "w1_category_rows": {
+      "reviewed": 6302,
+      "denominator": 11575
+    },
+    "additional_category_rows": {
+      "reviewed": 21933,
+      "denominator": 38645
+    },
+    "b01_category_rows": {
+      "reviewed": 336,
+      "denominator": 336
+    },
+    "b01_supplemental": {
+      "reviewed": 14,
+      "denominator": 14
+    },
+    "cross_owner_denominator": null,
+    "b02_category_rows": {
+      "reviewed": 8697,
+      "denominator": 8697
+    },
+    "b02_w1": {
+      "reviewed": 1877,
+      "denominator": 1877
+    },
+    "b02_additional": {
+      "reviewed": 6820,
+      "denominator": 6820
+    },
+    "b02_completed_ranges": [
+      [
+        1,
+        234
+      ],
+      [
+        235,
+        327
+      ],
+      [
+        886,
+        1131
+      ],
+      [
+        1132,
+        1369
+      ],
+      [
+        328,
+        689
+      ],
+      [
+        690,
+        885
+      ],
+      [
+        1370,
+        1480
+      ],
+      [
+        1481,
+        1616
+      ],
+      [
+        1617,
+        1852
+      ],
+      [
+        1853,
+        1946
+      ],
+      [
+        1947,
+        2067
+      ],
+      [
+        2068,
+        2290
+      ],
+      [
+        2291,
+        2433
+      ],
+      [
+        2434,
+        2783
+      ],
+      [
+        2784,
+        2908
+      ]
+    ],
+    "b02_historical_supplemental_reviewed": 114,
+    "b02_local_status": "PASS_SCOPED_LOCAL_ONLY",
+    "b03_category_rows": {
+      "reviewed": 4694,
+      "denominator": 4694
+    },
+    "b03_w1": {
+      "reviewed": 1145,
+      "denominator": 1145
+    },
+    "b03_additional": {
+      "reviewed": 3549,
+      "denominator": 3549
+    },
+    "b03_blue_category_rows": {
+      "reviewed": 1524,
+      "denominator": 1524
+    },
+    "b03_blue_w1": {
+      "reviewed": 437,
+      "denominator": 437
+    },
+    "b03_blue_additional": {
+      "reviewed": 1087,
+      "denominator": 1087
+    },
+    "b03_blue_completed_ranges": [
+      [
+        1,
+        232
+      ],
+      [
+        233,
+        461
+      ],
+      [
+        462,
+        591
+      ]
+    ],
+    "b03_historical_supplemental_reviewed": 77,
+    "b03_blue_local_status": "PASS_SCOPED_LOCAL_ONLY",
+    "b03_a_category_rows": {
+      "reviewed": 3170,
+      "denominator": 3170
+    },
+    "b03_a_w1": {
+      "reviewed": 708,
+      "denominator": 708
+    },
+    "b03_a_additional": {
+      "reviewed": 2462,
+      "denominator": 2462
+    },
+    "b03_a_completed_ranges": [
+      [
+        1,
+        215
+      ],
+      [
+        216,
+        336
+      ],
+      [
+        337,
+        591
+      ],
+      [
+        592,
+        733
+      ],
+      [
+        734,
+        847
+      ],
+      [
+        848,
+        1070
+      ]
+    ],
+    "b03_a_historical_supplemental_reviewed": 53,
+    "b03_a_local_status": "PASS_SCOPED_LOCAL_ONLY",
+    "b03_local_status": "PASS_SCOPED_LOCAL_ONLY",
+    "b04_category_rows": {
+      "reviewed": 4248,
+      "denominator": 4248
+    },
+    "b04_w1": {
+      "reviewed": 962,
+      "denominator": 962
+    },
+    "b04_additional": {
+      "reviewed": 3286,
+      "denominator": 3286
+    },
+    "b04_local_status": "PASS_SCOPED_LOCAL_ONLY",
+    "b04_completed_ranges": [
+      [
+        1,
+        177
+      ],
+      [
+        178,
+        402
+      ],
+      [
+        403,
+        586
+      ],
+      [
+        587,
+        695
+      ],
+      [
+        696,
+        869
+      ],
+      [
+        870,
+        1053
+      ],
+      [
+        1054,
+        1224
+      ],
+      [
+        1225,
+        1423
+      ],
+      [
+        1424,
+        1552
+      ]
+    ],
+    "b04_historical_supplemental_reviewed": 71,
+    "b05_category_rows": {
+      "reviewed": 8318,
+      "denominator": 8318
+    },
+    "b05_w1": {
+      "reviewed": 1892,
+      "denominator": 1892
+    },
+    "b05_additional": {
+      "reviewed": 6426,
+      "denominator": 6426
+    },
+    "b05_local_status": "PASS_SCOPED_LOCAL_ONLY",
+    "b05_completed_ranges": [
+      [
+        1,
+        197
+      ],
+      [
+        198,
+        377
+      ],
+      [
+        378,
+        441
+      ],
+      [
+        442,
+        553
+      ],
+      [
+        554,
+        688
+      ],
+      [
+        689,
+        808
+      ],
+      [
+        809,
+        920
+      ],
+      [
+        921,
+        1088
+      ],
+      [
+        1089,
+        1134
+      ],
+      [
+        1135,
+        1201
+      ],
+      [
+        1202,
+        1249
+      ],
+      [
+        1250,
+        1338
+      ],
+      [
+        1339,
+        1435
+      ],
+      [
+        1436,
+        1523
+      ],
+      [
+        1524,
+        1643
+      ],
+      [
+        1644,
+        1721
+      ],
+      [
+        1722,
+        1797
+      ],
+      [
+        1798,
+        1878
+      ],
+      [
+        1879,
+        2019
+      ],
+      [
+        2020,
+        2045
+      ],
+      [
+        2046,
+        2233
+      ],
+      [
+        2234,
+        2290
+      ],
+      [
+        2291,
+        2461
+      ],
+      [
+        2462,
+        2516
+      ],
+      [
+        2517,
+        2621
+      ],
+      [
+        2622,
+        2714
+      ]
+    ],
+    "b05_historical_supplemental_reviewed": 159,
+    "b06_category_rows": {
+      "reviewed": 1942,
+      "denominator": 5257
+    },
+    "b06_w1": {
+      "reviewed": 352,
+      "denominator": 1109
+    },
+    "b06_additional": {
+      "reviewed": 1590,
+      "denominator": 4148
+    },
+    "b06_completed_ranges": [
+      [
+        1,
+        152
+      ],
+      [
+        153,
+        195
+      ],
+      [
+        196,
+        219
+      ],
+      [
+        220,
+        311
+      ],
+      [
+        312,
+        393
+      ],
+      [
+        394,
+        419
+      ],
+      [
+        420,
+        457
+      ],
+      [
+        458,
+        506
+      ]
+    ],
+    "b06_historical_supplemental_reviewed": 24,
+    "b06_local_status": "INCOMPLETE"
+  },
+  "progress_basis": "Historical comparable denominators only; current full 19-module denominator unknown; unchanged cohort local rows 28235/38560.",
+  "current_baseline": {
+    "status": "INCOMPLETE_GLOBAL_RECONCILIATION",
+    "modules": 19,
+    "identical_modules": 13,
+    "changed_modules": 3,
+    "new_modules": 3,
+    "full_category_denominator": null,
+    "full_w1_denominator": null,
+    "full_additional_denominator": null,
+    "unchanged_cohort": {
+      "reviewed": 28235,
+      "total": 38560,
+      "w1_reviewed": 6302,
+      "w1_total": 8908,
+      "additional_reviewed": 21933,
+      "additional_total": 29652
+    }
+  },
+  "validation": {
+    "local": {
+      "status": "VERIFIED_LOCAL_SOURCE_ONLY_CURRENT_BASELINE",
+      "baseline": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+      "source_blob": "240369edf3352006082efe094eb68ac027d6689f",
+      "range": [
+        458,
+        506
+      ],
+      "category_counts": {
+        "branches": 14,
+        "comparisons": 15,
+        "arithmetic": 16,
+        "calls": 6,
+        "accesses": 144,
+        "effects": 6,
+        "exits": 6
+      },
+      "rows": 207,
+      "w1": 51,
+      "additional": 156,
+      "supplemental": 2,
+      "identity_errors": 0,
+      "cp317_link_total": 1109,
+      "cp317_link_errors": 0,
+      "filter_resolution_count": 18,
+      "partition_count": 25,
+      "canonical_total": 5257,
+      "covered_union": 1942,
+      "remaining": 3315,
+      "overlap": 0,
+      "missing": 0,
+      "extra": 0,
+      "prior_rows": 1735,
+      "prior_supplemental": 22,
+      "prior_revalidation": "Retained from CP417 blocked evidence; all prior row and supplement identities checked in that attempt; current source blob is identical.",
+      "method": "Current tree exact E source identity and core dependency identity; current canonical/historical inventory arrays/nodes equality and 18 AST filters; all 1109 CP317 links to canonical category/index, W1 crosswalk site/span and partition; 25 partitions exact category-index union; provisional 207 rows independently rejoined to current inventory and historical W1 records, 2 supplemental spans/text matched. No new AST regeneration.",
+      "global_baseline_reconciliation": "INCOMPLETE; current full denominator unknown",
+      "runtime": "NOT RUN",
+      "raw_payload": "NOT READ"
+    },
+    "predecessor_publication": {
+      "algorithm": "9428cf50714ea815326a2fe08766883064b0d6f1",
+      "tree": "219be79ad32c230280603a976f2fdb06f8b664ec",
+      "parent": "97541e97919b0f5035e944a28cdf7968ca49f130",
+      "tree_diff": 6,
+      "removed": 0,
+      "prior_blocked_evidence_retained": true
+    },
+    "baseline_reconciliation": {
+      "changed_paths": 84,
+      "modified": 57,
+      "added": 27,
+      "patches": 82,
+      "exact_source_modules": 13,
+      "current_modules": 19,
+      "bridge_body_identity": 13,
+      "live_class_identity": true,
+      "w2_transition_impact": {
+        "IDENTICAL_SOURCE_ANCHOR_LOCAL_ONLY": 225,
+        "EXACT_LINE_REMAP_CONTEXT_REVIEW_REQUIRED": 84,
+        "REOPEN_CHANGED_OR_SPLIT_ANCHOR": 7
+      },
+      "w2_contract_anchor_impact": {
+        "IDENTICAL_SOURCE_ANCHOR_LOCAL_ONLY": 64,
+        "REOPEN_CHANGED_OR_SPLIT_ANCHOR": 10,
+        "EXACT_LINE_REMAP_CONTEXT_REVIEW_REQUIRED": 64
+      },
+      "global_gate": "INCOMPLETE"
+    }
+  },
+  "findings": [
+    {
+      "id": "CP417-F01",
+      "status": "RESOLVED_SCOPED_LOCAL",
+      "historical": "B06-08-F01",
+      "description": "E16/E17 source contract: strict first then reverse only if first fails, neither wins chooses smaller position; no price equality predicate. E17 reads values and direction before inclusive length guard; nonpositive length returns original left before table access. Negative/out-of-range behavior and malformed data errors not clamped or caught."
+    },
+    {
+      "id": "CP417-B01",
+      "status": "RESOLVED_FOR_E16_E17_LOCAL_ONLY",
+      "description": "Current main E and native provider blobs unchanged; formation/factory bodies remapped exactly. Does not close whole-baseline migration."
+    },
+    {
+      "id": "CP417-B02",
+      "status": "OPEN_BLOCKING_GLOBAL_BASELINE_RECONCILIATION",
+      "description": "Fresh six-module canonical inventory/crosswalk, changed owner and dependent semantic closure, all current denominators and operational scope incomplete. CP418 held pending reconciliation."
+    }
+  ],
+  "open_findings": [
+    "CP351-F03",
+    "CP352-F03",
+    "CP353-F03",
+    "CP354-F03",
+    "CP355-F02",
+    "CP372-F02",
+    "CP417-B02"
+  ],
+  "prior_w1": "CP321 historical scoped acceptance retained; unchanged local inventory only",
+  "prior_w2": "CP350 historical scoped acceptance retained; no current global W2 acceptance",
+  "w3": "INCOMPLETE",
+  "w4": "NOT RUN",
+  "rb02": "WAIVED_NON_BLOCKING historical scope",
+  "phase08": "BLOCKED",
+  "publication_gate": "Expected HEAD CAS, untruncated candidate recursive tree diff, exact blob readback, observed main unchanged; local acceptance only. Global baseline gate incomplete; do not start CP418.",
+  "prohibitions": "No RAW payload, runtime, ZIP, production/main changes",
+  "next": "CP417 global v2.9.1 reconciliation continuation (CP417-B02); CP418 held. Verify published algorithm HEAD/tree and current main eb43ea730e82f4002ab51b214a7775b8afd4d160 tree 0d76b3b551c30ee4798839cc84634d4712cbd965; re-resolve main and adapt to drift. Read AGENTS.md, Operating Protocol, Source Only Scope, CP417_Completion.json, CP417_Blocked_Attempt.json, Baseline_Reconciliation, W2_Anchor_Impact, Engine_Semantic_Delta, local register and union. Current discovered modules 19; 13 exact identity modules retain 38560 rows (8908 W1,29652 additional); six changed/new modules require canonical seven-category inventory, stable source anchors/crosswalk and denominator reconciliation: engine/bridge/trading_pipeline.py, engine/bridge/live_pipeline.py, engine/pipeline/true_false.py, engine/buy_algorithm.py, engine/sell_algorithm.py, engine/pipeline/position_rules.py. Old affected cohort 11660 rows (2667 W1,8993 additional); do not reuse as new denominator. Complete exact changed owner/source/config semantic and dependency review (including Vite source fingerprint, import resolution, live transport, T/F/positions/liquidity, chart operational consumers), W2 remapped/changed anchors (316 transitions: 225 identical,84 exact remap,7 changed/split; 138 anchors:64 identical,64 remap,10 changed/split); no automatic semantic transfer. Retain prior six open findings and CP417-B02, old W1 CP321/W2 CP350 historical scoped, RB02 WAIVED_NON_BLOCKING old scope only. CP417 local E16–E17 accepted; historical-comparable W3 28235/50220, W1 6302/11575, Additional 21933/38645, B06 1942/5257,352/1109 W1,1590/4148 additional,24 supplements; B05 8318/8318 and159 supplements. Current full denominators unknown until fresh inventory. Preserve B01–B05 local and B06 accepted records. Publish English individual evidence using expected HEAD atomic fast-forward; full recursive diff and remote readback. No RAW, runtime, ZIP, production/main edits. W3 INCOMPLETE W4 NOT RUN Phase08 BLOCKED. Do not execute CP418 until reconciliation gate resolved; then next planned B06-09 E18–E21 etc lines 507–580 historical 7b43cd377e7791c32138204277383b6876b93443,47 W1,258 total.",
+  "limitations": [
+    "Local acceptance only: E16/E17 direct source, identical provider blobs and exact unchanged Bridge formation/factory bodies. New import search roots, package imports and output publication, operational transport and changed TF/Position consumers remain distinct unresolved cross-owner scopes. No runtime or arbitrary dynamic binding guarantee.",
+    "Current main has 19 discovered Python production/package modules (13 identical, 3 changed, 3 new); unchanged inventory cohort 38560 category rows. Whole current 19-module AST denominator and W1 crosswalk not generated. Historical 50220 denominator is a comparable cohort only, not current full coverage. CP321 and CP350 remain historical scoped acceptance; no blanket promotion.",
+    "Full tree delta 84 paths and 82 compare patches counted/classified; 3 changed Python files exact reconstruction; 6 changed/new Engine sources read. Not full independent per-line chart/config/reference/test semantic closure. Two missing compare patches (main.js old/new blobs read; large primary/TF reference only metadata). No SHA256 or signature verification.",
+    "Previous blocked evidence immutable; no RAW, runtime, ZIP, production/main changes, no CP418. Prior 159 B05 supplements retained; no independent repeat of each item in this turn. Previous CP417 batch tool limit recovered in prior attempt. Current oversized creation call exceeded tool call limit; split publication, no ref mutation from failed call."
+  ]
+}

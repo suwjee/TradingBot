@@ -1,0 +1,103 @@
+{
+  "checkpoint": 417,
+  "baseline": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+  "scope": "Source-derived delta of changed/new Python owners; analysis not complete owner inventory or W2 closure",
+  "owners": [
+    {
+      "path": "engine/bridge/trading_pipeline.py",
+      "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "ranges": [
+        [
+          31,
+          50
+        ],
+        [
+          3636,
+          3750
+        ]
+      ],
+      "contract": "Repository root and pipeline import search paths inserted only if absent; new absolute package imports for buy/sell/liquidity. Existing preparation/formation functions unchanged as bodies. build_response_payload constructs source-event lookup and visible inclusive close dict; tuple of dict keys preserves insertion order. Per direction and per calculation segment (default singleton only if missing key), timed T/F then positions then liquidity; empty results pop respective keys; if calculationSegments key exists flatten ordered segment lists and pop empty parent keys. T/F annotations and position/liquidity computation are downstream of state construction; exceptions can prevent publication. No price rounding introduced in E; timing rounded separately. Import resolution and shared dynamic objects conditional."
+    },
+    {
+      "path": "engine/bridge/live_pipeline.py",
+      "blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "ranges": [
+        [
+          160,
+          193
+        ]
+      ],
+      "contract": "New stdout progress helper, existing update forwarding filter started or completedStages. Seed progress context enabled only exact env value 1, wraps load and append; result emitted after context exits; selected/payload deleted. LivePipelineContinuation class unchanged. Server now consumes seed and update progress on pending stdout message and drains stderr; raw snapshot error classification and operational recovery changed."
+    },
+    {
+      "path": "engine/pipeline/true_false.py",
+      "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "ranges": [
+        [
+          13,
+          32
+        ],
+        [
+          35,
+          162
+        ],
+        [
+          165,
+          224
+        ]
+      ],
+      "contract": "BasicRun stack stores first, history id, count, latest F, singleton F. Non S/E boundary clears references, increments history, resets started but leaves runs; S starts, E before S ignored. Pop lower ranks; only immediate predecessor (E1 same-family S, later E previous number) in same history with count>=2 directly grants T; singleton F repair at current source. Decimal directional transform, largest smaller crossed rank lookup strict bisect, inversion or number parity. Reference tail >= new price popped. Same rank in current history increments all-verdict run count; first gets count1 and repeated at second, later row current count. T clears singleton F only; F links previous F independently, marks both repeatF, repairs old from its own source then removes crossing >= new source, repairs new. Final ownership priority primary/StopAll/E/S, remove five keys even invalid rows, exclude exact False, first source wins, sorted. Primary 1 T/2,3 F; StopAll unchanged logic. No runtime closure."
+    },
+    {
+      "path": "engine/buy_algorithm.py",
+      "blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de",
+      "ranges": [
+        [
+          1,
+          9
+        ]
+      ],
+      "contract": "Thin bullish wrapper forwards group, close/crossing callbacks, timeframe, closed horizon and optional source event resolver unchanged."
+    },
+    {
+      "path": "engine/sell_algorithm.py",
+      "blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91",
+      "ranges": [
+        [
+          1,
+          9
+        ]
+      ],
+      "contract": "Thin bearish wrapper forwards same arguments."
+    },
+    {
+      "path": "engine/pipeline/position_rules.py",
+      "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+      "ranges": [
+        [
+          13,
+          84
+        ],
+        [
+          87,
+          144
+        ],
+        [
+          146,
+          239
+        ],
+        [
+          242,
+          305
+        ],
+        [
+          308,
+          402
+        ]
+      ],
+      "contract": "Source event lookup bisects half-open candle window and returns first exact directional price occurrence else supplied source. Source owner selection primary/StopAll/E/S, exclude duplicate source, source>=closed limit, absent decision or exact invalid False; decision-event falsey fallback, closure decision+TF, Decimal price, source sorted. Per-direction stop callback from formation and strict horizon; cache by frozen event. Entry at confirmed trigger decision close, missing close no setup; first S rejects future/not-ready/before cutoff, bad confirmation order, formation not strictly later, directional breach or equality under strict, anchor stop <= formation. Two-stage T then F only if first stop non-null, later readiness and F formation>=stop. Foundation windows split by StopAll/primary, F anchors only new larger rank, S signals confirmation order; StopAll windows split primary, latest StopAll owns S; primary 1/2/3 source order, strict first S before second closure, second/third gated by stop before time (missing setup counts stopped). Serialize seven labels per direction, target entry +/- 4*abs(entry-stop), string prices, preEntryStop only strict stop<trigger closure, sorted entry/type/anchor. Limit min(closed_through,calculationEndTime if present). Liquidity uses confirmed foundation runs separated by larger ranks and boundaries, F anchors only, repeated confirmation second-smallest closure, reverse run sweep propagation, direct crossing after formation+1 and strict global horizon, favorable crossing opposite direction before limit/direct, separate ordinary favorable geometry visibility before sweep, minimum evidence and repeated grouping; omit if both move and visible None, line end at direct sweep candle <=1500 cap else cap or projected future by timeframe, exact source time required, sorted by source. No claim of complete row inventory, tests or runtime behavior."
+    }
+  ],
+  "dependencies": "Position package-relative direction_policy and lifecycle_engine; T/F uses top-level imports; Bridge passes source-event and repair-crossing callbacks, visible close lookup and closed horizon. These distinct module-binding forms must be verified during global rebaseline; no implied dynamic equivalence.",
+  "status": "DELTA_ANALYZED_NEW_OWNER_FORENSIC_AND_INVENTORY_PENDING"
+}
