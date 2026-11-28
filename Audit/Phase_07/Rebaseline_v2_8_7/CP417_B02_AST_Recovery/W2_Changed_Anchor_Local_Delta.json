@@ -1,0 +1,16 @@
+{
+  "status": "LOCAL_DELTA_REVIEW_ONLY",
+  "baseline": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+  "observations": [
+    "True/False introduces BasicRun and changed same-history predecessor, repeat and repair logic; previous semantics cannot be transferred wholesale.",
+    "Live seed progress and update filter differ; structural crosswalk does not establish semantic equivalence.",
+    "Bridge invokes T/F, positions and liquidity, with per-segment cleanup and flattening; import resolution and downstream consumers require further review.",
+    "Buy and Sell are separate wrappers sharing Position Rules ownership; proposed new batch B11 is not active. Liquidity is shared; seven position labels per direction require downstream contract review."
+  ],
+  "w2": {
+    "remapped_context_pending": 245,
+    "changed_anchor_occurrences_pending": 18
+  },
+  "changed_files_review_complete": false,
+  "acceptance": "NONE_NEW"
+}

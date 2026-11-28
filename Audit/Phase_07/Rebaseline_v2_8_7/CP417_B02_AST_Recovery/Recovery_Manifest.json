@@ -1,0 +1,147 @@
+{
+  "checkpoint": "CP417-B02",
+  "status": "INCOMPLETE",
+  "entry_head": "1dfed3191e6b3da95be6ac3d9e87c38368e0fe36",
+  "entry_tree": "73ec2bb0985a6b31e52f7cabf9053f58df067f40",
+  "baseline": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+  "baseline_tree": "0d76b3b551c30ee4798839cc84634d4712cbd965",
+  "prior_evidence": "f108178305fe1666f2f944ea414e61650b49a2d6",
+  "python": "3.13.5",
+  "method": "Exact Git source blob identity checked for five current modules. ast.parse only; deterministic repeat, independent AST walk, node and scope references, seven category census. 36 normalized section SHA256 matches across four historical controls. Restricted recovery scanner, not full original CP287 17-category generator. Effect policy requires further review.",
+  "categories": [
+    "Branch",
+    "Comparison",
+    "Arithmetic",
+    "Call",
+    "Access",
+    "Effect",
+    "Exit"
+  ],
+  "modules": [
+    {
+      "name": "buy",
+      "source": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de",
+      "counts": [
+        0,
+        0,
+        0,
+        1,
+        7,
+        0,
+        1
+      ],
+      "report": "d1e0c280f2ce400fdefa636bb364f37b7178139f",
+      "publication": "full blob"
+    },
+    {
+      "name": "sell",
+      "source": "36126d0e6469e8ce8114d04f99fccbf47334ab91",
+      "counts": [
+        0,
+        0,
+        0,
+        1,
+        7,
+        0,
+        1
+      ],
+      "report": "3ab9b53241e6615f9d94d1bb8c6046e03db5fffe",
+      "publication": "full blob"
+    },
+    {
+      "name": "live",
+      "source": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "counts": [
+        52,
+        33,
+        14,
+        100,
+        462,
+        56,
+        27
+      ],
+      "report": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "publication": "full blob"
+    },
+    {
+      "name": "true_false",
+      "source": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "counts": [
+        57,
+        40,
+        18,
+        52,
+        424,
+        48,
+        12
+      ],
+      "expected_local_report_blob": "4d486ca8820b6c88ec2a586897ba4422c46f469e",
+      "report_sha256": "a6a184905e5155fff33f054f0f1c478effd8887daaf07784c20550309b6f7adc",
+      "publication": "not uploaded"
+    },
+    {
+      "name": "position_rules",
+      "source": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+      "counts": [
+        145,
+        104,
+        32,
+        109,
+        943,
+        46,
+        49
+      ],
+      "expected_local_report_blob": "b7e6ae7da5e7e96887280a5d99b42a52210eff64",
+      "report_sha256": "a97de654b94c8dd29f361fdce7a7d8399e2257b402f7168a599f3071921bc1e5",
+      "publication": "not uploaded"
+    },
+    {
+      "name": "trading_pipeline",
+      "source": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "counts": null,
+      "publication": "not generated"
+    }
+  ],
+  "candidate_totals": {
+    "local_five": 2841,
+    "w1": 758,
+    "additional": 2083,
+    "full_remote_three": 762,
+    "local_only": 2079,
+    "unchanged": 38560,
+    "partial_18_modules": 41401,
+    "full_19_modules": null
+  },
+  "crosswalk": {
+    "live_structural_reuse": 703,
+    "old_unmatched": 22,
+    "new_unmatched": 41,
+    "semantic_transfer": false
+  },
+  "blockers": [
+    "Container Git and HTTPS DNS failure; connector does not provide direct file bridge to local parser.",
+    "Old canonical T/F report fetch returned 404.",
+    "Bridge AST not generated; T/F and Position full reports not transferred; global exact disjoint union and original W1 crosswalk incomplete.",
+    "Full changed-file semantic review, W2 context, downstream contracts and execution plan remain incomplete."
+  ],
+  "historical_acceptance_unchanged": true,
+  "open_findings": [
+    "CP351-F03",
+    "CP352-F03",
+    "CP353-F03",
+    "CP354-F03",
+    "CP355-F02",
+    "CP372-F02",
+    "CP417-B02"
+  ],
+  "cp418": "BLOCKED",
+  "files": {
+    "scan7.py": "663c9bbb6b0087a5447ace692bb34da7551f490f",
+    "Inventory_Buy.json": "d1e0c280f2ce400fdefa636bb364f37b7178139f",
+    "Inventory_Sell.json": "3ab9b53241e6615f9d94d1bb8c6046e03db5fffe",
+    "Inventory_Live.json": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+    "Live_Transfer_Recipe.json": "0e6ae9c4a23f71d79015dc8f615dbb1a0d6d23eb",
+    "Structural_Crosswalk.json": "17a9f382090d608dd5899643c7e738f2f4b6d4cb",
+    "W2_Changed_Anchor_Local_Delta.json": "0901334a18eb27db69d68b185d92d00b28bf21fe"
+  }
+}
