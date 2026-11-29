@@ -1,0 +1,178 @@
+{
+  "checkpoint": "CP417-B02",
+  "status": "INCOMPLETE_GLOBAL_BASELINE_RECONCILIATION",
+  "entry": {
+    "algorithm": "31844e20b31b675ff5f25d34c058f18b0f41e768",
+    "algorithm_tree": "d4b822ecc510a7757469348dfbb1ff996af42ffd",
+    "main": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+    "main_tree": "0d76b3b551c30ee4798839cc84634d4712cbd965",
+    "previous_main": "c99b4c957e932d9ee70c492ca03ce80711447fc1",
+    "previous_main_tree": "9e1ede6672cd5daf2bf099361c17b4a723fd21cc"
+  },
+  "authorities": {
+    "agents": "4b3781a7ddeb0220e8b1c4dd99c3ec1035cad241",
+    "source_only": "2acc47cc6475e4a78fe45e366e1cb07c082068ab",
+    "execution_plan": "b38d74da65bc91c50962be11a19b3e4a2abbe549",
+    "completion": "ba2d0f04b1b1803a2c948e06d5476c45c0d46e96",
+    "blocked": "33365969639b2b465a4c2ae6ec0cea4d4f55b559",
+    "prior_partial": "f108178305fe1666f2f944ea414e61650b49a2d6",
+    "recovery_manifest": "7d4a40444f7e80accd4a1b63862e7ef4b2c9f91b",
+    "scanner": "663c9bbb6b0087a5447ace692bb34da7551f490f",
+    "live_crosswalk": "17a9f382090d608dd5899643c7e738f2f4b6d4cb"
+  },
+  "new_evidence": {
+    "Inventory_TF.json": "4d486ca8820b6c88ec2a586897ba4422c46f469e",
+    "Inventory_Position.json": "b7e6ae7da5e7e96887280a5d99b42a52210eff64",
+    "Historical_TF_SevenCategory_Recovery.json": "a0d3b431671c2e90ce58fb71bcfb34a8e951e455",
+    "TF_Structural_Crosswalk.json": "f1eb76ac277cb73ad5e885a7325ca00ea98b0b26",
+    "Partial_18_Module_Exact_Union.json": "44d791609dfea1b6471fab648c19488875e12a20",
+    "W2_Remap_Owner_Context_Triage.json": "a780ea8785ff771cea98fef70c071e1deb96c205"
+  },
+  "recovery": {
+    "python": "3.13.5",
+    "method": "Manually materialized pinned current and historical T/F and current Position source bytes through connector text, verified exact Git blob identity, reproduced published scan7.py exact Git blob, executed ast.parse and independent AST walk only. Repeated deterministic generation. Compact lossless text transfer, decoded to ordinary canonical JSON; exact previously expected Git identities for both current reports. No ZIP or production code committed. Historical T/F seven-category report uses explicit prior baseline metadata; exact 588 CP309 index/node/scope/span identities. Full 17-category historical report still unavailable.",
+    "current_newly_recovered_rows": 2079,
+    "old_tf_reconstructed_rows": 588,
+    "full_current_five_reports": 2841,
+    "partial_totals": {
+      "total": 41401,
+      "w1": 9666,
+      "additional": 31735
+    },
+    "global_denominator": null,
+    "tf_crosswalk": {
+      "all": {
+        "old_total": 588,
+        "current_total": 651,
+        "matched": 402,
+        "old_unmatched": 186,
+        "current_unmatched": 249,
+        "cp309_exact_node_scope_span_matches": 588
+      },
+      "w1": {
+        "old_total": 157,
+        "current_total": 167,
+        "matched": 106,
+        "old_unmatched": 51,
+        "current_unmatched": 61,
+        "cp309_exact_node_scope_span_matches": 157
+      },
+      "additional": {
+        "old_total": 431,
+        "current_total": 484,
+        "matched": 296,
+        "old_unmatched": 135,
+        "current_unmatched": 188,
+        "cp309_exact_node_scope_span_matches": 431
+      }
+    },
+    "w2_remap_context": {
+      "engine/bridge/trading_pipeline.py": {
+        "total": 226,
+        "owner_equal": 186,
+        "owner_changed": 2,
+        "no_owner": 38
+      },
+      "engine/bridge/live_pipeline.py": {
+        "total": 10,
+        "owner_equal": 6,
+        "owner_changed": 2,
+        "no_owner": 2
+      },
+      "engine/pipeline/true_false.py": {
+        "total": 9,
+        "owner_equal": 8,
+        "owner_changed": 1,
+        "no_owner": 0
+      }
+    },
+    "changed_anchor_occurrences_remaining": 18,
+    "live_crosswalk_retained": {
+      "mapped": 703,
+      "old_unmatched": 22,
+      "current_unmatched": 41
+    }
+  },
+  "bridge": {
+    "current_source_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+    "previous_source_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+    "previous_full_report_missing": "d1c6eba3253651e485cd4c7a26cb3c851bd63abd",
+    "older_full_report_available": "0f0ac9496634808eb76847494cdedcf71dc2dae0",
+    "older_source_blob": "7b28fa7e93c8980c082cb277fb75556959b1abcf",
+    "older_baseline": "466eb875070f02cd0dbfb105033422bbe2fd8c70",
+    "assessment": "Old full canonical inventory contains 118 top-level column-zero statement ranges. Exact unique source line matching against current source found 102 unchanged ranges, 16 nonmatching ranges; this is a recovery planning diagnostic only, not current AST inventory or denominator. Full current source still not transferred into CPython; direct Git DNS unavailable. Need byte-exact full source transfer and expanded scanner plus historic controls, not lexical counts or historic row reuse as a final denominator."
+  },
+  "preserved": {
+    "historical_progress": {
+      "w3": [
+        28235,
+        50220
+      ],
+      "w1": [
+        6302,
+        11575
+      ],
+      "additional": [
+        21933,
+        38645
+      ],
+      "b06": [
+        1942,
+        5257
+      ],
+      "b06_w1": [
+        352,
+        1109
+      ],
+      "b06_additional": [
+        1590,
+        4148
+      ],
+      "b06_supplements": 24,
+      "b05": [
+        8318,
+        8318
+      ],
+      "b05_supplements": 159
+    },
+    "open_findings": [
+      "CP351-F03",
+      "CP352-F03",
+      "CP353-F03",
+      "CP354-F03",
+      "CP355-F02",
+      "CP372-F02",
+      "CP417-B02"
+    ],
+    "cp417_local": {
+      "method": "Read canonical E inventory, local register and partition union. Independently compared every local row's category index, node ID, AST ID, span and operation. Rebuilt 25 partition category/index union and exact B06-08 membership.",
+      "canonical_rows": 5257,
+      "covered_rows": 1942,
+      "covered_w1": 352,
+      "covered_additional": 1590,
+      "canonical_w1": 1109,
+      "canonical_additional": 4148,
+      "partition_count": 25,
+      "duplicate_or_out_of_range": 0,
+      "missing": 0,
+      "extra": 0,
+      "E16_E17_rows": 207,
+      "E16_E17_w1": 51,
+      "E16_E17_additional": 156,
+      "local_identity_errors": 0,
+      "supplements_retained": 24,
+      "acceptance": "Preserve existing CP417 E16-E17 scoped local acceptance; no new semantics or full rebaseline acceptance."
+    },
+    "prior_acceptances": "B01–B05 local only; CP321/CP350 historical scoped; RB02 historical waiver only; W3 INCOMPLETE, W4 NOT RUN, Phase08 BLOCKED"
+  },
+  "proposed_owner_partition": "B11 only proposed; exact local Position row partition in union file, no active batch reassignment.",
+  "remaining": [
+    "Full Trading Pipeline AST generation and historical Bridge canonical seven-category recovery; exact global 19-module union and original W1 ID reconciliation.",
+    "W2 complete semantic context review of 245 remapped and 18 changed occurrences, 84 changed leaf semantic and dependency review, source fingerprint and downstream contracts, final batch structure.",
+    "Active contracts, execution plan and completion unchanged pending substantive gate; no CP418."
+  ],
+  "runtime": "NOT_RUN",
+  "raw_payload": "NOT_READ",
+  "production_main_changes": false,
+  "archive": "NONE"
+}
