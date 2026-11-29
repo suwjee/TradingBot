@@ -1,0 +1,320 @@
+{
+  "checkpoint": "CP417-B02",
+  "baseline": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+  "source_anchor_register": "ed9cabb644de743bf62be7e6fb5094eb18e07f1a",
+  "status": "BOUNDED_LOCAL_REVIEW_ONLY",
+  "rows": [
+    {
+      "id": "CP329-S34",
+      "path": "engine/bridge/trading_pipeline.py",
+      "previous_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+      "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "previous_range": [
+        3680,
+        3710
+      ],
+      "current_range": [
+        3683,
+        3750
+      ],
+      "disposition": "SOURCE_LOCAL_DELTA_REVIEWED_CROSS_OWNER_ACCEPTANCE_OPEN",
+      "group": "transitions",
+      "review": "Per-segment TF precedes position/liquidity calls; directional wrapper is selected by bullish else sell, empty keys removed, aggregate segment results flattened without aggregate reanalysis. Reversal selection and inclusive lower-time closure horizon retained; source-event lookup and close map feed new consumers."
+    },
+    {
+      "id": "CP329-S36",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        33,
+        55
+      ],
+      "current_range": [
+        35,
+        66
+      ],
+      "disposition": "SOURCE_LOCAL_DELTA_REVIEWED_CROSS_OWNER_ACCEPTANCE_OPEN",
+      "group": "transitions",
+      "review": "BasicRun replaces BasicRepeat; priority rank and strict crossed reference search retained; immediate predecessor is same-family S for E1, previous E otherwise."
+    },
+    {
+      "id": "CP329-S37",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        58,
+        100
+      ],
+      "current_range": [
+        69,
+        119
+      ],
+      "disposition": "SOURCE_LOCAL_DELTA_REVIEWED_CROSS_OWNER_ACCEPTANCE_OPEN",
+      "group": "transitions",
+      "review": "Restart clears reference frontier and increments history; runs retain old singleton repair eligibility but only immediate predecessor in same history with count >=2 forces T. S starts analysis; smaller ranks popped; normalized Decimal comparison and parity fallback retained."
+    },
+    {
+      "id": "CP329-S38",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        101,
+        128
+      ],
+      "current_range": [
+        119,
+        162
+      ],
+      "disposition": "SOURCE_LOCAL_DELTA_REVIEWED_CROSS_OWNER_ACCEPTANCE_OPEN",
+      "group": "transitions",
+      "review": "Reference frontier pops >= current; runs are replaced on history change; count independent of verdict. Second repeat annotates first count1, subsequent rows count; T clears singleton; repeated F marks both, repairs prior from its source, drops crossing >= current time, then attempts latest repair."
+    },
+    {
+      "id": "CP329-S40",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        162,
+        188
+      ],
+      "current_range": [
+        196,
+        224
+      ],
+      "disposition": "SOURCE_LOCAL_DELTA_REVIEWED_CROSS_OWNER_ACCEPTANCE_OPEN",
+      "group": "transitions",
+      "review": "Clear all five TF annotations before analysis, including repeatCount and repeatF. Source ownership, sorting, validity, primary T/F and StopAll flush retained; only final dictionaries mutated."
+    },
+    {
+      "id": "CP330-S29",
+      "path": "engine/bridge/live_pipeline.py",
+      "previous_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "previous_range": [
+        159,
+        165
+      ],
+      "current_range": [
+        159,
+        169
+      ],
+      "disposition": "SOURCE_LOCAL_DELTA_REVIEWED_CROSS_OWNER_ACCEPTANCE_OPEN",
+      "group": "transitions",
+      "review": "Worker sends flushed JSON lines. Seed progress optionally forwards every event; updates retain started/completedStages filter. Distinct seed and update progress protocols."
+    },
+    {
+      "id": "CP330-S30",
+      "path": "engine/bridge/live_pipeline.py",
+      "previous_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "previous_range": [
+        168,
+        183
+      ],
+      "current_range": [
+        172,
+        190
+      ],
+      "disposition": "SOURCE_LOCAL_DELTA_REVIEWED_CROSS_OWNER_ACCEPTANCE_OPEN",
+      "group": "transitions",
+      "review": "Load/append occurs in seed progress context only when flag is 1; sends seed result after calculation; selected payload released. Existing lineage and digest checks retained."
+    },
+    {
+      "id": "CP332-G50",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        58,
+        92
+      ],
+      "current_range": [
+        69,
+        110
+      ],
+      "disposition": "SOURCE_LOCAL_DELTA_REVIEWED_CROSS_OWNER_ACCEPTANCE_OPEN",
+      "group": "consumer_groups",
+      "review": "Restart clears reference frontier and increments history; runs retain old singleton repair eligibility but only immediate predecessor in same history with count >=2 forces T. S starts analysis; smaller ranks popped; normalized Decimal comparison and parity fallback retained."
+    },
+    {
+      "id": "CP333-M01",
+      "path": "engine/bridge/trading_pipeline.py",
+      "previous_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+      "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "previous_range": [
+        25,
+        40
+      ],
+      "current_range": [
+        25,
+        43
+      ],
+      "disposition": "SOURCE_LOCAL_DELTA_REVIEWED_CROSS_OWNER_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "Repository root and pipeline paths inserted if absent; new absolute Buy/Sell/Position imports and existing flat imports coexist. Static resolution is not runtime module identity proof; package initialization and worker fingerprints need dependency review."
+    },
+    {
+      "id": "CP333-M04",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        58,
+        90
+      ],
+      "current_range": [
+        69,
+        110
+      ],
+      "disposition": "SOURCE_LOCAL_DELTA_REVIEWED_CROSS_OWNER_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "Restart clears reference frontier and increments history; runs retain old singleton repair eligibility but only immediate predecessor in same history with count >=2 forces T. S starts analysis; smaller ranks popped; normalized Decimal comparison and parity fallback retained."
+    },
+    {
+      "id": "CP333-M04",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        41,
+        90
+      ],
+      "current_range": [
+        44,
+        110
+      ],
+      "disposition": "SOURCE_LOCAL_DELTA_REVIEWED_CROSS_OWNER_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "BasicRun replaces BasicRepeat; priority rank and strict crossed reference search retained; immediate predecessor is same-family S for E1, previous E otherwise. Restart clears reference frontier and increments history; runs retain old singleton repair eligibility but only immediate predecessor in same history with count >=2 forces T. S starts analysis; smaller ranks popped; normalized Decimal comparison and parity fallback retained."
+    },
+    {
+      "id": "CP333-X01",
+      "path": "engine/bridge/trading_pipeline.py",
+      "previous_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+      "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "previous_range": [
+        3644,
+        3703
+      ],
+      "current_range": [
+        3643,
+        3743
+      ],
+      "disposition": "SOURCE_LOCAL_DELTA_REVIEWED_CROSS_OWNER_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "Per-segment TF precedes position/liquidity calls; directional wrapper is selected by bullish else sell, empty keys removed, aggregate segment results flattened without aggregate reanalysis. Reversal selection and inclusive lower-time closure horizon retained; source-event lookup and close map feed new consumers."
+    },
+    {
+      "id": "CP333-X01",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        162,
+        188
+      ],
+      "current_range": [
+        196,
+        224
+      ],
+      "disposition": "SOURCE_LOCAL_DELTA_REVIEWED_CROSS_OWNER_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "Clear all five TF annotations before analysis, including repeatCount and repeatF. Source ownership, sorting, validity, primary T/F and StopAll flush retained; only final dictionaries mutated."
+    },
+    {
+      "id": "CP333-X02",
+      "path": "engine/bridge/trading_pipeline.py",
+      "previous_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+      "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "previous_range": [
+        3691,
+        3703
+      ],
+      "current_range": [
+        3694,
+        3743
+      ],
+      "disposition": "SOURCE_LOCAL_DELTA_REVIEWED_CROSS_OWNER_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "Per-segment TF precedes position/liquidity calls; directional wrapper is selected by bullish else sell, empty keys removed, aggregate segment results flattened without aggregate reanalysis. Reversal selection and inclusive lower-time closure horizon retained; source-event lookup and close map feed new consumers."
+    },
+    {
+      "id": "CP333-X02",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        41,
+        90
+      ],
+      "current_range": [
+        44,
+        110
+      ],
+      "disposition": "SOURCE_LOCAL_DELTA_REVIEWED_CROSS_OWNER_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "BasicRun replaces BasicRepeat; priority rank and strict crossed reference search retained; immediate predecessor is same-family S for E1, previous E otherwise. Restart clears reference frontier and increments history; runs retain old singleton repair eligibility but only immediate predecessor in same history with count >=2 forces T. S starts analysis; smaller ranks popped; normalized Decimal comparison and parity fallback retained."
+    },
+    {
+      "id": "CP333-X02",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        110,
+        159
+      ],
+      "current_range": [
+        102,
+        193
+      ],
+      "disposition": "SOURCE_LOCAL_DELTA_REVIEWED_CROSS_OWNER_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "Reference frontier pops >= current; runs are replaced on history change; count independent of verdict. Second repeat annotates first count1, subsequent rows count; T clears singleton; repeated F marks both, repairs prior from its source, drops crossing >= current time, then attempts latest repair. StopAll and crossing lookup remain separate."
+    },
+    {
+      "id": "CP333-X03",
+      "path": "engine/bridge/live_pipeline.py",
+      "previous_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "previous_range": [
+        168,
+        226
+      ],
+      "current_range": [
+        172,
+        232
+      ],
+      "disposition": "SOURCE_LOCAL_DELTA_REVIEWED_CROSS_OWNER_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "Load/append occurs in seed progress context only when flag is 1; sends seed result after calculation; selected payload released. Existing lineage and digest checks retained. Server seed progress uses stdout; Vite snapshot conflict paths need full review."
+    },
+    {
+      "id": "CP333-X04",
+      "path": "engine/bridge/live_pipeline.py",
+      "previous_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "previous_range": [
+        159,
+        226
+      ],
+      "current_range": [
+        159,
+        232
+      ],
+      "disposition": "SOURCE_LOCAL_DELTA_REVIEWED_CROSS_OWNER_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "Worker sends flushed JSON lines. Seed progress optionally forwards every event; updates retain started/completedStages filter. Distinct seed and update progress protocols. Load/append occurs in seed progress context only when flag is 1; sends seed result after calculation; selected payload released. Existing lineage and digest checks retained."
+    }
+  ],
+  "limitations": [
+    "No runtime execution or RAW input",
+    "No transfer of historical W2 acceptance",
+    "245 remap occurrences and full 84-file semantic dependency reconciliation remain open",
+    "Current ranges identify inspected replacement context, not one-to-one line equivalence"
+  ]
+}

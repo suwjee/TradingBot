@@ -1,0 +1,145 @@
+{
+  "checkpoint": "CP417-B02",
+  "status": "STRUCTURAL_RECOVERY_COMPLETE_GLOBAL_SEMANTIC_CLOSURE_OPEN",
+  "expected_parent": "dd7f9a4590ffd3dc4c58a30fd1c189a749965269",
+  "parent_tree": "a9f441b237eb5e6ea124705d1f892e99cbb46937",
+  "main": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+  "main_tree": "0d76b3b551c30ee4798839cc84634d4712cbd965",
+  "previous_main": "c99b4c957e932d9ee70c492ca03ce80711447fc1",
+  "previous_manifest": "93b0ca682947d2a93b7452c397ff039f6472cdda",
+  "artifacts": {
+    "scan_bridge_brython.js": {
+      "blob": "f8fa8896beba2b99497af802dc7e78b86a036c80",
+      "sha256": "a2eb7408ec447888ed22f4961a9a44c4f5d3daef6bf63b2fab7f2a296b5b05fa",
+      "bytes": 16714
+    },
+    "Inventory_Bridge.json": {
+      "blob": "a7cd734ca6cb0b2f7d9673b468209c2b08e3493c",
+      "sha256": "6c4fa082ff6af1b563696a85414649b2b02c667c06d6ca948d90d31af57e341d",
+      "bytes": 1304176
+    },
+    "Historical_Bridge_SevenCategory_Recovery.json": {
+      "blob": "9a71fa5d4477c4f39d92a06777c03950a5a26bab",
+      "sha256": "99bf663355beed5cb16a710326c1a14f4cabd1aa297985fc057aab7ae764b1cd",
+      "bytes": 1283178
+    },
+    "Bridge_Structural_Crosswalk.json": {
+      "blob": "c3e28eea1b303b83c9ef32b52c0aa3eac494aae4",
+      "sha256": "5e74a00fedebcf3551d80c3d32b6db6e9b16211c66b40467ad44ca5af72a117a",
+      "bytes": 756218
+    },
+    "Exact_19_Module_Union.json": {
+      "blob": "46eddbc32530b7fd44531e9863aa9b8eb63c9813",
+      "sha256": "7aedb460e84346751262d195ba8d52202a6134ec8b3a577a507179fcd47f66ad",
+      "bytes": 17847
+    },
+    "Changed_18_Anchor_Local_Delta_Review.json": {
+      "blob": "f3cda9e1b8aafda3131319f6873c187231247615",
+      "sha256": "7e782b905a833ba9a7cd9159dc7c82dd81d04ce771d6e6b69933c2fb7b00a4ae",
+      "bytes": 13983
+    },
+    "B11_Source_Local_Owner_Partition.json": {
+      "blob": "b6c5605ade09658a6dab1e4a0706de4f228ede8d",
+      "sha256": "1821999549e4a83544fcb27a36713434e608cca91f6931d5eff4e49c03703583",
+      "bytes": 27026
+    }
+  },
+  "parser": {
+    "implementation": "Brython 3.13.2 static Python AST parser, executed in isolated connector JavaScript environment",
+    "repository": "brython-dev/brython",
+    "commit": "48af1690556b45a5a944d2519b60dc5a8c9477e2",
+    "blob": "daa15f2f5a5da90b43776c3b5d5885af2b9feba0",
+    "reason": "Local CPython checkout inaccessible due to DNS; verified full source bytes delivered to parser without truncation. No production execution.",
+    "normalization": "UTF-8 byte columns and f-string literal span normalization; historical comprehension branch order; pinned AST provider declarations; effects rules; deterministic independent traversal."
+  },
+  "older_control": {
+    "source_blob": "7b28fa7e93c8980c082cb277fb75556959b1abcf",
+    "canonical_blob": "0f0ac9496634808eb76847494cdedcf71dc2dae0",
+    "exact_sections": [
+      "nodes",
+      "scope_records",
+      "imports",
+      "branches",
+      "comparisons",
+      "arithmetic",
+      "calls",
+      "accesses",
+      "effects",
+      "exits"
+    ],
+    "nodes": 13676,
+    "scopes": 248,
+    "imports": 31,
+    "rows": 10127
+  },
+  "previous_reconstructed": {
+    "source_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+    "nodes": 13996,
+    "scopes": 260,
+    "imports": 31,
+    "rows": 10347,
+    "w1": 2317,
+    "additional": 8030,
+    "cp341_w1_exact_category_index_span": 2317,
+    "cp308_partition_exact": 10347,
+    "unavailable_17_category_canonical": "d1c6eba3253651e485cd4c7a26cb3c851bd63abd",
+    "recheck": "NOT_FOUND: Error code: NOT_FOUND; Error: GitHub API error 404: {\"message\":\"Not Found\",\"documentation_url\":\"https://docs.github.com/rest/git/blobs#get-a-blob\",\"status\":\"404\"}"
+  },
+  "current": {
+    "source_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+    "nodes": 14201,
+    "scopes": 266,
+    "imports": 35,
+    "rows": 10499,
+    "w1": 2350,
+    "additional": 8149
+  },
+  "crosswalk": {
+    "matched": 10298,
+    "previous_unmatched": 49,
+    "current_unmatched": 201,
+    "semantic_transfer": false
+  },
+  "global": {
+    "modules": 19,
+    "total": 51900,
+    "w1": 12016,
+    "additional": 39884,
+    "structural_overlap": 0,
+    "structural_missing": 0,
+    "structural_extra": 0
+  },
+  "preserved": {
+    "partial_union": "44d791609dfea1b6471fab648c19488875e12a20",
+    "tf_crosswalk": "f1eb76ac277cb73ad5e885a7325ca00ea98b0b26",
+    "live_crosswalk": "17a9f382090d608dd5899643c7e738f2f4b6d4cb",
+    "w2_triage": "a780ea8785ff771cea98fef70c071e1deb96c205",
+    "historical_acceptances": "Unchanged",
+    "cp417_e16_e17": "Unchanged",
+    "b06_exact_union": "Unchanged",
+    "open_findings": [
+      "CP351-F03",
+      "CP352-F03",
+      "CP353-F03",
+      "CP354-F03",
+      "CP355-F02",
+      "CP372-F02",
+      "CP417-B02"
+    ],
+    "rb02": "WAIVED_NON_BLOCKING historical limitation unchanged"
+  },
+  "remaining": {
+    "w2_remap_occurrences": 245,
+    "changed_anchor_occurrences_local_review": 18,
+    "changed_anchor_cross_owner_acceptance": "OPEN",
+    "changed_file_full_semantic_review_scope": 84,
+    "b11": "Source-local exact partition only; active promotion pending",
+    "active_contracts_and_plan": "Unchanged pending global closure",
+    "cp418": "BLOCKED"
+  },
+  "limitations": [
+    "Brython rather than CPython; exact seven-category and node/scope/import control, not full 17-category equivalence.",
+    "Static import candidates are not runtime dispatch proof.",
+    "No blanket semantic acceptance for any remap or all 84 changed files. No RAW, runtime, ZIP or production changes."
+  ]
+}
