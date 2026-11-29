@@ -1,0 +1,301 @@
+{
+  "checkpoint": "CP417-B02",
+  "status": "INCOMPLETE_GLOBAL_RECONCILIATION_DIAGNOSTIC_ONLY",
+  "entry": {
+    "algorithm": "f9842153a53a98781696ddd4185b4f0479c3ac1d",
+    "tree": "951c37af0d09d48bdcbd1061e73b74de1c2dfb73",
+    "main": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+    "main_tree": "0d76b3b551c30ee4798839cc84634d4712cbd965",
+    "previous_main": "c99b4c957e932d9ee70c492ca03ce80711447fc1",
+    "previous_tree": "9e1ede6672cd5daf2bf099361c17b4a723fd21cc"
+  },
+  "source_authority": {
+    "main_commit_message": "Release v2.9.1: harden calculation report diagnostics",
+    "annotated_tag": "f1016f22d1a486ed8bebb991601e238f5266eb7d",
+    "tag_commit": "2a801da2530948cd8fbb95c89c35211cbfef24eb",
+    "tag_vs_main": "diverged",
+    "main_ahead": 37,
+    "main_behind": 22,
+    "merge_base": "38a4bff50884765cf25a352a839b8213ec71409f",
+    "decision": "Use current committed main as explicit implementation authority; do not switch to tag or edit main."
+  },
+  "tree_read": {
+    "algorithm_entries": 1430,
+    "current_main_entries": 1594,
+    "previous_main_entries": 1567,
+    "truncated": false,
+    "changed_leaf_blobs": 84
+  },
+  "prior_evidence_read": [
+    {
+      "blob": "93b0ca682947d2a93b7452c397ff039f6472cdda",
+      "status": "INCOMPLETE_GLOBAL_BASELINE_RECONCILIATION",
+      "read": "COMPLETE_JSON_PARSE",
+      "bytes": 7229
+    },
+    {
+      "blob": "44d791609dfea1b6471fab648c19488875e12a20",
+      "status": "EXACT_STRUCTURAL_PARTIAL_18_MODULE_UNION_NOT_GLOBAL_ACCEPTANCE",
+      "read": "COMPLETE_JSON_PARSE",
+      "bytes": 42607
+    },
+    {
+      "blob": "f1eb76ac277cb73ad5e885a7325ca00ea98b0b26",
+      "status": "STRUCTURAL_CROSSWALK_LOCAL_CONTEXT_REVIEW_REQUIRED",
+      "read": "COMPLETE_JSON_PARSE",
+      "bytes": 345454
+    },
+    {
+      "blob": "a780ea8785ff771cea98fef70c071e1deb96c205",
+      "status": "REMAP_OWNER_CONTEXT_TRIAGE_NOT_GLOBAL_SEMANTIC_ACCEPTANCE",
+      "read": "COMPLETE_JSON_PARSE",
+      "bytes": 241506
+    }
+  ],
+  "bridge_sources": [
+    {
+      "role": "current",
+      "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "bytes": 154463,
+      "independent_git_blob_hash_match": true
+    },
+    {
+      "role": "previous",
+      "blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+      "bytes": 152299,
+      "independent_git_blob_hash_match": true
+    },
+    {
+      "role": "older",
+      "blob": "7b28fa7e93c8980c082cb277fb75556959b1abcf",
+      "bytes": 150038,
+      "independent_git_blob_hash_match": true
+    }
+  ],
+  "historical": {
+    "missing_previous_canonical": "d1c6eba3253651e485cd4c7a26cb3c851bd63abd",
+    "remote_status": 404,
+    "older_canonical": "0f0ac9496634808eb76847494cdedcf71dc2dae0",
+    "bytes": 1891590,
+    "independent_git_blob_hash_match": true,
+    "baseline": "466eb875070f02cd0dbfb105033422bbe2fd8c70",
+    "nodes": 13676,
+    "scopes": 248,
+    "imports": 31,
+    "counts": {
+      "branches": 552,
+      "comparisons": 333,
+      "arithmetic": 162,
+      "calls": 1229,
+      "accesses": 7262,
+      "effects": 416,
+      "exits": 173
+    },
+    "total": 10127,
+    "missing_known_ast_kinds": [
+      "DictComp",
+      "Starred",
+      "SetComp",
+      "Assert",
+      "Div",
+      "FloorDiv"
+    ],
+    "internal_call_count": 22,
+    "internal_targets": [
+      "engine/pipeline/PL_PH_detector.py:175:0:relabel_primary_order",
+      "engine/pipeline/PL_PH_detector.py:181:0:formed_matching_legs",
+      "engine/pipeline/core_utils.py:51:0:as_decimal",
+      "engine/pipeline/core_utils.py:59:0:order_identity",
+      "engine/pipeline/order_audit_engine.py:2495:0:accepted_audit_entries",
+      "engine/pipeline/order_audit_engine.py:530:0:order_b_leg_identity",
+      "engine/pipeline/true_false.py:128:0:apply_true_false",
+      "engine/pipeline/true_false.py:17:0:repair_crossing_lookup"
+    ],
+    "effect_control": {
+      "method": "Replay terminal-name flags over historical AST call rows using existing recorded historical call-resolution classification; not execution of scanner over source.",
+      "call_rows": 1229,
+      "original_mismatches": [
+        {
+          "node": "60:8:Call",
+          "name": "_progress_sink.reset",
+          "expected": [
+            "POTENTIAL_MUTATION",
+            "DYNAMIC_EFFECT_UNKNOWN"
+          ],
+          "actual": [
+            "DYNAMIC_EFFECT_UNKNOWN"
+          ]
+        },
+        {
+          "node": "77:14:Call",
+          "name": "perf_counter",
+          "expected": [
+            "POTENTIAL_IO_OR_RUNTIME_BOUNDARY"
+          ],
+          "actual": []
+        },
+        {
+          "node": "82:23:Call",
+          "name": "perf_counter",
+          "expected": [
+            "POTENTIAL_IO_OR_RUNTIME_BOUNDARY"
+          ],
+          "actual": []
+        },
+        {
+          "node": "88:11:Call",
+          "name": "importlib.util.spec_from_file_location",
+          "expected": [
+            "POTENTIAL_IO_OR_RUNTIME_BOUNDARY",
+            "DYNAMIC_EFFECT_UNKNOWN"
+          ],
+          "actual": [
+            "DYNAMIC_EFFECT_UNKNOWN"
+          ]
+        },
+        {
+          "node": "93:4:Call",
+          "name": "spec.loader.exec_module",
+          "expected": [
+            "POTENTIAL_IO_OR_RUNTIME_BOUNDARY",
+            "DYNAMIC_EFFECT_UNKNOWN"
+          ],
+          "actual": [
+            "DYNAMIC_EFFECT_UNKNOWN"
+          ]
+        },
+        {
+          "node": "3665:32:Call",
+          "name": "perf_counter",
+          "expected": [
+            "POTENTIAL_IO_OR_RUNTIME_BOUNDARY"
+          ],
+          "actual": []
+        },
+        {
+          "node": "3707:14:Call",
+          "name": "perf_counter",
+          "expected": [
+            "POTENTIAL_IO_OR_RUNTIME_BOUNDARY"
+          ],
+          "actual": []
+        },
+        {
+          "node": "3718:23:Call",
+          "name": "perf_counter",
+          "expected": [
+            "POTENTIAL_IO_OR_RUNTIME_BOUNDARY"
+          ],
+          "actual": []
+        },
+        {
+          "node": "3720:25:Call",
+          "name": "perf_counter",
+          "expected": [
+            "POTENTIAL_IO_OR_RUNTIME_BOUNDARY"
+          ],
+          "actual": []
+        },
+        {
+          "node": "3723:21:Call",
+          "name": "perf_counter",
+          "expected": [
+            "POTENTIAL_IO_OR_RUNTIME_BOUNDARY"
+          ],
+          "actual": []
+        },
+        {
+          "node": "3738:9:Call",
+          "name": "perf_counter",
+          "expected": [
+            "POTENTIAL_IO_OR_RUNTIME_BOUNDARY"
+          ],
+          "actual": []
+        },
+        {
+          "node": "3740:23:Call",
+          "name": "perf_counter",
+          "expected": [
+            "POTENTIAL_IO_OR_RUNTIME_BOUNDARY"
+          ],
+          "actual": []
+        },
+        {
+          "node": "3745:9:Call",
+          "name": "perf_counter",
+          "expected": [
+            "POTENTIAL_IO_OR_RUNTIME_BOUNDARY"
+          ],
+          "actual": []
+        }
+      ],
+      "proposed_additions": {
+        "MUT": [
+          "reset"
+        ],
+        "IO": [
+          "perf_counter",
+          "exec_module",
+          "spec_from_file_location"
+        ]
+      },
+      "replay_mismatches_after": 0
+    }
+  },
+  "candidate": {
+    "path": "scan_bridge_recovery.py",
+    "blob": "bdfc714d946a2f40a936c458315beb03f8fe22b5",
+    "sha256": "0771724aea29fec41da35e478f55ed66a61f615f0dfe565373e18ed29bea7265",
+    "bytes": 4639,
+    "syntax": "AST_PARSE_COMPLETED_CPYTHON_3_13_5",
+    "actual_bridge_scan": "NOT_RUN",
+    "historical_exactness_gate": "NOT_RUN",
+    "limitations": "Extends observed allowlist, terminal effect flags and import candidates from pinned provider declarations only. Relative/wildcard imports, nested dynamic attribute resolution, alias collisions, re-exports, all actual current AST types, and historical row identity must still be reviewed; source parse and comparator are mandatory, not waived. No final inventory."
+  },
+  "transport": {
+    "git": "fatal: unable to access https://github.com/suwjee/TradingBot.git/: Could not resolve host: github.com",
+    "local_checkout_found": false,
+    "raw_url_download": "web cache miss; download not available",
+    "lossless_codec_trial": {
+      "current_bytes": 154463,
+      "compressed_bytes": 39182,
+      "base64_chars": 52244,
+      "connector_memory_exact_roundtrip": true,
+      "local_transfer": "NOT_COMPLETED"
+    }
+  },
+  "preserved": {
+    "partial_total": 41401,
+    "w1": 9666,
+    "additional": 31735,
+    "modules": 18,
+    "full_denominator": null,
+    "w2_remap_review_pending": 245,
+    "changed_anchor_occurrences_pending": 18,
+    "changed_leaf_semantic_review_pending": 84,
+    "cp417_E16_E17": "retain scoped acceptance",
+    "b06_union": "retain",
+    "findings": [
+      "CP351-F03",
+      "CP352-F03",
+      "CP353-F03",
+      "CP354-F03",
+      "CP355-F02",
+      "CP372-F02",
+      "CP417-B02"
+    ],
+    "rb02": "historical waiver only",
+    "w3": "INCOMPLETE",
+    "w4": "NOT_RUN",
+    "phase08": "BLOCKED",
+    "cp418": "HELD"
+  },
+  "scope": {
+    "raw_payload": "NOT_READ",
+    "production_runtime": "NOT_RUN",
+    "zip": "NONE",
+    "production_changes": false,
+    "active_contract_changes": false
+  },
+  "next": "Run candidate only in verified checkout or transfer lossless chunks with per-chunk and full Git blob verification; resolve all differences against older canonical before current scan, complete W1/Additional and semantic review, no CP418."
+}
