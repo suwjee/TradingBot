@@ -1,0 +1,960 @@
+{
+  "checkpoint": "CP417-B02",
+  "status": "INCOMPLETE_BOUNDED_CHANGED_ANCHOR_AND_B11_DEPENDENCY_REVIEW",
+  "entry_head": "957e3a9d7aedab33b09d7f8a844de316ca999f6f",
+  "entry_tree": "63fb357bcd29ffb55ab4e2304c3b4bb9c5380caa",
+  "baseline": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+  "baseline_tree": "0d76b3b551c30ee4798839cc84634d4712cbd965",
+  "previous_baseline": "c99b4c957e932d9ee70c492ca03ce80711447fc1",
+  "authorities": {
+    "previous_semantic_review": "e2db670e0597a9bccb511aaded8da1f28a819050",
+    "local_anchor_review": "f3cda9e1b8aafda3131319f6873c187231247615",
+    "b11_partition": "b6c5605ade09658a6dab1e4a0706de4f228ede8d",
+    "exact_union": "46eddbc32530b7fd44531e9863aa9b8eb63c9813"
+  },
+  "counts": {
+    "changed_anchors_this": 14,
+    "changed_anchors_prior": 4,
+    "changed_anchors_named_dependency_review_total": 18,
+    "b11_records": 1446,
+    "global_semantic_acceptances_granted": 0
+  },
+  "dependency_sources": {
+    "B": {
+      "path": "engine/bridge/trading_pipeline.py",
+      "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "spans": [
+        [
+          25,
+          43
+        ],
+        [
+          58,
+          88
+        ],
+        [
+          90,
+          103
+        ],
+        [
+          1977,
+          2013
+        ],
+        [
+          3505,
+          3635
+        ],
+        [
+          3636,
+          3751
+        ],
+        [
+          3771,
+          3808
+        ]
+      ],
+      "previous_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+      "previous_spans": [
+        [
+          25,
+          40
+        ],
+        [
+          55,
+          85
+        ],
+        [
+          3633,
+          3710
+        ]
+      ]
+    },
+    "T": {
+      "path": "engine/pipeline/true_false.py",
+      "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "spans": [
+        [
+          10,
+          32
+        ],
+        [
+          35,
+          162
+        ],
+        [
+          164,
+          224
+        ]
+      ],
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "previous_spans": [
+        [
+          35,
+          129
+        ],
+        [
+          168,
+          195
+        ]
+      ]
+    },
+    "R": {
+      "path": "engine/pipeline/position_rules.py",
+      "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+      "spans": [
+        [
+          10,
+          85
+        ],
+        [
+          87,
+          241
+        ],
+        [
+          242,
+          307
+        ],
+        [
+          308,
+          402
+        ]
+      ]
+    },
+    "DP": {
+      "path": "engine/pipeline/direction_policy.py",
+      "blob": "f7d047abde0eb884905f86c1d2beeaaec3f6e07a",
+      "spans": [
+        [
+          20,
+          70
+        ]
+      ],
+      "previous_blob": "f7d047abde0eb884905f86c1d2beeaaec3f6e07a"
+    },
+    "L": {
+      "path": "engine/pipeline/lifecycle_engine.py",
+      "blob": "2885dcbd3af108baadde7510ffd7968ad735c57e",
+      "spans": [
+        [
+          17,
+          39
+        ]
+      ],
+      "previous_blob": "2885dcbd3af108baadde7510ffd7968ad735c57e"
+    },
+    "I": {
+      "path": "engine/pipeline/__init__.py",
+      "blob": "656ba15cfbd7edab34a66cd5bc907171940af38c",
+      "spans": [
+        [
+          1,
+          28
+        ]
+      ],
+      "previous_blob": "656ba15cfbd7edab34a66cd5bc907171940af38c"
+    },
+    "ROOT": {
+      "path": "engine/__init__.py",
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "spans": [],
+      "previous_blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    "BUY": {
+      "path": "engine/buy_algorithm.py",
+      "blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de",
+      "spans": [
+        [
+          1,
+          9
+        ]
+      ]
+    },
+    "SELL": {
+      "path": "engine/sell_algorithm.py",
+      "blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91",
+      "spans": [
+        [
+          1,
+          9
+        ]
+      ]
+    },
+    "F": {
+      "path": "apps/chart/src/chart/true-false-label.js",
+      "blob": "9149b6bab7a7723b97a21d3eb5eb6638b10bf444",
+      "spans": [
+        [
+          29,
+          53
+        ]
+      ]
+    },
+    "CP": {
+      "path": "apps/chart/src/chart/indicator-positions.js",
+      "blob": "b86eec5f8cb403ef7fb76e8b18d06db2e7a68729",
+      "spans": [
+        [
+          1,
+          159
+        ]
+      ]
+    },
+    "CL": {
+      "path": "apps/chart/src/chart/indicator-liquidity.js",
+      "blob": "a04035c26dec9a639e181b693b0d24a0228a9fcf",
+      "spans": [
+        [
+          1,
+          85
+        ]
+      ]
+    },
+    "CR": {
+      "path": "apps/chart/src/chart/indicator-renderer.js",
+      "blob": "9fa8fe485443f17c29e779529ce49b864bb64e57",
+      "spans": [
+        [
+          92,
+          161
+        ],
+        [
+          287,
+          289
+        ],
+        [
+          334,
+          336
+        ],
+        [
+          394,
+          396
+        ]
+      ]
+    },
+    "PS": {
+      "path": "apps/chart/src/chart/primary-structure.js",
+      "blob": "28956fec319198b262cf8c87e235055ce9d6b8b3",
+      "spans": [
+        [
+          217,
+          229
+        ]
+      ]
+    },
+    "UI": {
+      "path": "apps/chart/src/main.js",
+      "blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc",
+      "spans": [
+        [
+          2720,
+          2754
+        ],
+        [
+          3370,
+          3430
+        ],
+        [
+          3481,
+          3494
+        ]
+      ]
+    },
+    "V": {
+      "path": "apps/chart/vite.config.js",
+      "blob": "c52578bb34d286b09c3c247e0254a1d0e1037c7e",
+      "spans": [
+        [
+          35,
+          88
+        ],
+        [
+          280,
+          289
+        ],
+        [
+          883,
+          970
+        ],
+        [
+          1032,
+          1145
+        ]
+      ],
+      "previous_blob": "7e379673d165778480da03b64bef34bc4b519cca",
+      "previous_spans": [
+        [
+          35,
+          76
+        ],
+        [
+          269,
+          278
+        ]
+      ]
+    },
+    "TT": {
+      "path": "engine/tests/unit/test_true_false.py",
+      "blob": "d401d624a0db5fc6e659bacc353b0bd6ca9c3c44",
+      "spans": [
+        [
+          454,
+          490
+        ]
+      ],
+      "status": "SOURCE_READ_NOT_RUN"
+    }
+  },
+  "anchors": [
+    {
+      "id": "CP329-S34",
+      "path": "engine/bridge/trading_pipeline.py",
+      "previous_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+      "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "previous_range": [
+        3680,
+        3710
+      ],
+      "current_range": [
+        3683,
+        3750
+      ],
+      "disposition": "SOURCE_AND_NAMED_DEPENDENCY_SEMANTICS_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "group": "transitions",
+      "review": "Per-segment TF precedes position/liquidity calls; directional wrapper is selected by bullish else sell, empty keys removed, aggregate segment results flattened without aggregate reanalysis. Reversal selection and inclusive lower-time closure horizon retained; source-event lookup and close map feed new consumers.",
+      "occurrence_key": "transitions|CP329-S34|engine/bridge/trading_pipeline.py|3683:3750",
+      "dependency_review": "The current segment loop applies T/F before both consumers. The crossing provider's inclusive through bound and closure horizon feed all three, but position/liquidity clamp source-event eligibility to each segment end. Aggregate position/liquidity lists are flattened after segment calls, not recalculated; chart draws per segment while position objects deduplicate aggregate plus segment IDs.",
+      "dependencies": [
+        "B",
+        "T",
+        "R",
+        "BUY",
+        "SELL",
+        "CP",
+        "CL",
+        "CR",
+        "PS",
+        "UI"
+      ]
+    },
+    {
+      "id": "CP329-S36",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        33,
+        55
+      ],
+      "current_range": [
+        35,
+        66
+      ],
+      "disposition": "SOURCE_AND_NAMED_DEPENDENCY_SEMANTICS_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "group": "transitions",
+      "review": "BasicRun replaces BasicRepeat; priority rank and strict crossed reference search retained; immediate predecessor is same-family S for E1, previous E otherwise.",
+      "occurrence_key": "transitions|CP329-S36|engine/pipeline/true_false.py|35:66",
+      "dependency_review": "BasicRun owns first row, history identity, ordinal count and latest/singleton F. Rank still calls sequence_priority from flat lifecycle; priority table is S-blue 1, E-blue 2, S-red 3, E-red 4. Immediate predecessor of E1 is same-family S, otherwise E(n-1). Position reads verdict not repeat ordinal; chart uses ordinal independently.",
+      "dependencies": [
+        "T",
+        "B",
+        "DP",
+        "L",
+        "R",
+        "F",
+        "TT"
+      ]
+    },
+    {
+      "id": "CP329-S37",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        58,
+        100
+      ],
+      "current_range": [
+        69,
+        119
+      ],
+      "disposition": "SOURCE_AND_NAMED_DEPENDENCY_SEMANTICS_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "group": "transitions",
+      "review": "Restart clears reference frontier and increments history; runs retain old singleton repair eligibility but only immediate predecessor in same history with count >=2 forces T. S starts analysis; smaller ranks popped; normalized Decimal comparison and parity fallback retained.",
+      "occurrence_key": "transitions|CP329-S37|engine/pipeline/true_false.py|69:119",
+      "dependency_review": "Reset clears reference history and increments history_id, without clearing the stack immediately; singleton repair from prior history remains eligible when popped, but old run cannot force successor T. Decimal negation follows low extreme; only strict crossed reference or parity applies if no immediate repeated predecessor. Repair lookup uses bounded lower index and direction-specific strict crossing; downstream positions use same provider separately.",
+      "dependencies": [
+        "T",
+        "B",
+        "DP",
+        "L",
+        "R",
+        "F",
+        "TT"
+      ]
+    },
+    {
+      "id": "CP329-S38",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        101,
+        128
+      ],
+      "current_range": [
+        119,
+        162
+      ],
+      "disposition": "SOURCE_AND_NAMED_DEPENDENCY_SEMANTICS_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "group": "transitions",
+      "review": "Reference frontier pops >= current; runs are replaced on history change; count independent of verdict. Second repeat annotates first count1, subsequent rows count; T clears singleton; repeated F marks both, repairs prior from its source, drops crossing >= current time, then attempts latest repair.",
+      "occurrence_key": "transitions|CP329-S38|engine/pipeline/true_false.py|119:162",
+      "dependency_review": "Reference frontier removes prices greater than or equal to new normalized price. Run counts all verdicts; second occurrence retroactively annotates first. A T clears singleton_f but does not clear latest_f. On subsequent F, prior crossing at or after new source is removed, earlier retained; current F independently repaired. Chart reads ordinal and repeatF for stars/X, positions consume final verdict rather than ordinal.",
+      "dependencies": [
+        "T",
+        "B",
+        "DP",
+        "L",
+        "R",
+        "F",
+        "TT"
+      ]
+    },
+    {
+      "id": "CP329-S40",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        162,
+        188
+      ],
+      "current_range": [
+        196,
+        224
+      ],
+      "disposition": "SOURCE_AND_NAMED_DEPENDENCY_SEMANTICS_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "group": "transitions",
+      "review": "Clear all five TF annotations before analysis, including repeatCount and repeatF. Source ownership, sorting, validity, primary T/F and StopAll flush retained; only final dictionaries mutated.",
+      "occurrence_key": "transitions|CP329-S40|engine/pipeline/true_false.py|196:224",
+      "dependency_review": "All five annotation keys cleared even on invalid and nonwinning donors. T/F selects first nonexplicitly-invalid row by primary, StopAll, E, S source precedence. Position event selection adds decision-present and exclusive source horizon guards; may fall through to a lower-priority same-source row whose TF keys were cleared. Do not equate ownership. Hidden-donor test verifies T/F only and was not executed.",
+      "dependencies": [
+        "T",
+        "B",
+        "DP",
+        "L",
+        "R",
+        "F",
+        "TT"
+      ]
+    },
+    {
+      "id": "CP332-G50",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        58,
+        92
+      ],
+      "current_range": [
+        69,
+        110
+      ],
+      "disposition": "SOURCE_AND_NAMED_DEPENDENCY_SEMANTICS_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "group": "consumer_groups",
+      "review": "Restart clears reference frontier and increments history; runs retain old singleton repair eligibility but only immediate predecessor in same history with count >=2 forces T. S starts analysis; smaller ranks popped; normalized Decimal comparison and parity fallback retained.",
+      "occurrence_key": "consumer_groups|CP332-G50|engine/pipeline/true_false.py|69:110",
+      "dependency_review": "Group starts only after S, restarts on non-S/E event, rank stack pops smaller ranks. Repeated predecessor requires current history; displaced singleton can still repair from incoming source. Direction policy is flat here and package in Position; same provider bytes do not prove object identity. Consumer obtains final verdict after all repair mutations.",
+      "dependencies": [
+        "T",
+        "B",
+        "DP",
+        "L",
+        "R",
+        "F",
+        "TT"
+      ]
+    },
+    {
+      "id": "CP333-M01",
+      "path": "engine/bridge/trading_pipeline.py",
+      "previous_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+      "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "previous_range": [
+        25,
+        40
+      ],
+      "current_range": [
+        25,
+        43
+      ],
+      "disposition": "SOURCE_AND_NAMED_DEPENDENCY_SEMANTICS_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "Repository root and pipeline paths inserted if absent; new absolute Buy/Sell/Position imports and existing flat imports coexist. Static resolution is not runtime module identity proof; package initialization and worker fingerprints need dependency review.",
+      "occurrence_key": "contract_anchors|CP333-M01|engine/bridge/trading_pipeline.py|25:43",
+      "dependency_review": "Old bootstrap inserted only pipeline path; current inserts repo root then pipeline if absent, so existing path order may persist. New engine package import executes pipeline compatibility __init__ (unless cached), which imports package Blue Line; position_rules imports relative direction/lifecycle, while TF and lifecycle use flat imports. load_module registers by supplied spec name in sys.modules then execs. Source identities of package initializer, policy and lifecycle unchanged, but binding/cache identities are conditional. Vite explicitly adds all three new source files to calculation fingerprint; package initializer is not listed directly. No runtime binding assertion.",
+      "dependencies": [
+        "B",
+        "I",
+        "ROOT",
+        "DP",
+        "L",
+        "BUY",
+        "SELL",
+        "R",
+        "V"
+      ]
+    },
+    {
+      "id": "CP333-M04",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        58,
+        90
+      ],
+      "current_range": [
+        69,
+        110
+      ],
+      "disposition": "SOURCE_AND_NAMED_DEPENDENCY_SEMANTICS_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "Restart clears reference frontier and increments history; runs retain old singleton repair eligibility but only immediate predecessor in same history with count >=2 forces T. S starts analysis; smaller ranks popped; normalized Decimal comparison and parity fallback retained.",
+      "occurrence_key": "contract_anchors|CP333-M04|engine/pipeline/true_false.py|69:110",
+      "dependency_review": "References clear and history increments at primary/StopAll restart; old rank records may remain until popped. Immediate predecessor eligibility is history-local, repair eligibility is separate. Source event ordering and rank provider feed position/liquidity after TF; they cannot assume identical event population.",
+      "dependencies": [
+        "T",
+        "B",
+        "DP",
+        "L",
+        "R",
+        "F",
+        "TT"
+      ]
+    },
+    {
+      "id": "CP333-M04",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        41,
+        90
+      ],
+      "current_range": [
+        44,
+        110
+      ],
+      "disposition": "SOURCE_AND_NAMED_DEPENDENCY_SEMANTICS_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "BasicRun replaces BasicRepeat; priority rank and strict crossed reference search retained; immediate predecessor is same-family S for E1, previous E otherwise. Restart clears reference frontier and increments history; runs retain old singleton repair eligibility but only immediate predecessor in same history with count >=2 forces T. S starts analysis; smaller ranks popped; normalized Decimal comparison and parity fallback retained.",
+      "occurrence_key": "contract_anchors|CP333-M04|engine/pipeline/true_false.py|44:110",
+      "dependency_review": "Rank helper and strict reference frontier retain priority and bisect-left crossing. New predecessor rank derives same-family S or previous E. Old any-lower repetition changed to immediate predecessor same-history. TF display ordinals and downstream final verdict consumer require updated contracts.",
+      "dependencies": [
+        "T",
+        "B",
+        "DP",
+        "L",
+        "R",
+        "F",
+        "TT"
+      ]
+    },
+    {
+      "id": "CP333-X01",
+      "path": "engine/bridge/trading_pipeline.py",
+      "previous_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+      "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "previous_range": [
+        3644,
+        3703
+      ],
+      "current_range": [
+        3643,
+        3743
+      ],
+      "disposition": "SOURCE_AND_NAMED_DEPENDENCY_SEMANTICS_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "Per-segment TF precedes position/liquidity calls; directional wrapper is selected by bullish else sell, empty keys removed, aggregate segment results flattened without aggregate reanalysis. Reversal selection and inclusive lower-time closure horizon retained; source-event lookup and close map feed new consumers.",
+      "occurrence_key": "contract_anchors|CP333-X01|engine/bridge/trading_pipeline.py|3643:3743",
+      "dependency_review": "Response envelope computes direction outputs then replaces with independent reversed regimes when applicable; active direction uses max start index and direction tuple tie. Native payload remains distinct from subsequent annotations. TF, positions, liquidity now execute per segment and add optional keys and timings. Renderer uses segment list, object registry uses aggregate plus segments for positions.",
+      "dependencies": [
+        "B",
+        "T",
+        "R",
+        "BUY",
+        "SELL",
+        "CP",
+        "CL",
+        "CR",
+        "PS",
+        "UI"
+      ]
+    },
+    {
+      "id": "CP333-X01",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        162,
+        188
+      ],
+      "current_range": [
+        196,
+        224
+      ],
+      "disposition": "SOURCE_AND_NAMED_DEPENDENCY_SEMANTICS_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "Clear all five TF annotations before analysis, including repeatCount and repeatF. Source ownership, sorting, validity, primary T/F and StopAll flush retained; only final dictionaries mutated.",
+      "occurrence_key": "contract_anchors|CP333-X01|engine/pipeline/true_false.py|196:224",
+      "dependency_review": "First eligible T/F owner is selected by source after clearing all five annotations, with primary and StopAll verdict handling and final Basic call. Position adds source closure and decision eligibility; no implicit transfer of donor verdict. Chart reads final serialized annotations independently of native formation.",
+      "dependencies": [
+        "T",
+        "B",
+        "DP",
+        "L",
+        "R",
+        "F",
+        "TT"
+      ]
+    },
+    {
+      "id": "CP333-X02",
+      "path": "engine/bridge/trading_pipeline.py",
+      "previous_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+      "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "previous_range": [
+        3691,
+        3703
+      ],
+      "current_range": [
+        3694,
+        3743
+      ],
+      "disposition": "SOURCE_AND_NAMED_DEPENDENCY_SEMANTICS_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "Per-segment TF precedes position/liquidity calls; directional wrapper is selected by bullish else sell, empty keys removed, aggregate segment results flattened without aggregate reanalysis. Reversal selection and inclusive lower-time closure horizon retained; source-event lookup and close map feed new consumers.",
+      "occurrence_key": "contract_anchors|CP333-X02|engine/bridge/trading_pipeline.py|3694:3743",
+      "dependency_review": "StopAll closure callback uses decisionTime plus timeframe <= closed_through. Source-event lookup uses first exact Decimal extreme in half-open candle window with source fallback. Close map covers displayed main candle slice inclusive; position setup absent if trigger decision close not found. Liquidity uses candle_times and may extrapolate 1500 bars; direct sweep cap is global while confirmation/favorable movement use regime limit.",
+      "dependencies": [
+        "B",
+        "T",
+        "R",
+        "BUY",
+        "SELL",
+        "CP",
+        "CL",
+        "CR",
+        "PS",
+        "UI"
+      ]
+    },
+    {
+      "id": "CP333-X02",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        41,
+        90
+      ],
+      "current_range": [
+        44,
+        110
+      ],
+      "disposition": "SOURCE_AND_NAMED_DEPENDENCY_SEMANTICS_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "BasicRun replaces BasicRepeat; priority rank and strict crossed reference search retained; immediate predecessor is same-family S for E1, previous E otherwise. Restart clears reference frontier and increments history; runs retain old singleton repair eligibility but only immediate predecessor in same history with count >=2 forces T. S starts analysis; smaller ranks popped; normalized Decimal comparison and parity fallback retained.",
+      "occurrence_key": "contract_anchors|CP333-X02|engine/pipeline/true_false.py|44:110",
+      "dependency_review": "Rank provider retained; immediate predecessor and history guard restrict automatic T relative to historical any-lower repeat. Direction policy selects normalized price and strict lookup; stop/primary restart changes which verdicts feed downstream Position/Liquidity. Repeat display does not govern ownership.",
+      "dependencies": [
+        "T",
+        "B",
+        "DP",
+        "L",
+        "R",
+        "F",
+        "TT"
+      ]
+    },
+    {
+      "id": "CP333-X02",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        110,
+        159
+      ],
+      "current_range": [
+        102,
+        193
+      ],
+      "disposition": "SOURCE_AND_NAMED_DEPENDENCY_SEMANTICS_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "Reference frontier pops >= current; runs are replaced on history change; count independent of verdict. Second repeat annotates first count1, subsequent rows count; T clears singleton; repeated F marks both, repairs prior from its source, drops crossing >= current time, then attempts latest repair. StopAll and crossing lookup remain separate.",
+      "occurrence_key": "contract_anchors|CP333-X02|engine/pipeline/true_false.py|102:193",
+      "dependency_review": "Incoming larger rank pops smaller ranks and may repair singleton; normalized strict reference frontier determines F/T, same-rank count spans mixed verdicts in current history, previous F repair is kept only before replacement. StopAll parity/repeated prefix separate and gated by confirmation close. Chart F marker and position/liquidity verdict consumers are distinct.",
+      "dependencies": [
+        "T",
+        "B",
+        "DP",
+        "L",
+        "R",
+        "F",
+        "TT"
+      ]
+    }
+  ],
+  "b11": {
+    "status": "OWNER_BOUNDARIES_DOCUMENTED_PROPOSED_NOT_ACTIVE",
+    "buy": {
+      "records": 9,
+      "rule": "Fixed bullish direction wrapper forwards group, close, crossing, timeframe, closure and optional source event; no independent copy of rule.",
+      "deps": [
+        "BUY",
+        "R",
+        "B"
+      ]
+    },
+    "sell": {
+      "records": 9,
+      "rule": "Fixed bearish direction wrapper forwards same arguments; no independent copy.",
+      "deps": [
+        "SELL",
+        "R",
+        "B"
+      ]
+    },
+    "position_module": {
+      "records": 1428,
+      "partition_reference": "b6c5605ade09658a6dab1e4a0706de4f228ede8d",
+      "owners": [
+        {
+          "name": "ModuleDeclarations",
+          "records": 7,
+          "spans": [
+            [
+              1,
+              15
+            ]
+          ],
+          "semantic": "Separate module declarations: FOUNDATION S/E, Decimal risk multiple four, 1500 liquidity bars; constants are not duplicate position/liquidity records.",
+          "deps": [
+            "R"
+          ]
+        },
+        {
+          "name": "SharedSourceEventLookupAndRecord",
+          "records": 91,
+          "spans": [
+            [
+              18,
+              51
+            ]
+          ],
+          "semantic": "First exact direction extreme in half-open [source, source+timeframe), fallback source. PositionEvent immutable record and confirmation order decision-event then source. Shared by both consumers.",
+          "deps": [
+            "R",
+            "DP",
+            "B"
+          ]
+        },
+        {
+          "name": "PositionSetupRecord",
+          "records": 11,
+          "spans": [
+            [
+              53,
+              57
+            ]
+          ],
+          "semantic": "Immutable anchor, trigger, entry Decimal and optional stopped-at; position-only.",
+          "deps": [
+            "R"
+          ]
+        },
+        {
+          "name": "SharedFinalEventSelection",
+          "records": 113,
+          "spans": [
+            [
+              60,
+              85
+            ]
+          ],
+          "semantic": "Primary then StopAll then E then S, first eligible source. Source must be < limit, decision present, not explicitly invalid. Missing decision and out-of-horizon selection differ from TF; decisionEventTime falsy falls back to decision, closed_at decision+timeframe.",
+          "deps": [
+            "R",
+            "T",
+            "L",
+            "B"
+          ]
+        },
+        {
+          "name": "PositionRules",
+          "records": 594,
+          "spans": [
+            [
+              87,
+              241
+            ]
+          ],
+          "semantic": "Directional policy, per-anchor stop cache and strict crossing; stop accepted only before regime limit. first_s requires closed, readiness/before gates, decision/formation chronology, favorable nonstrict geometry (strict for primary), stop later than formation, available close. Two-stage T then F only if first stopped; foundation, StopAll and primary families distinct. Serialization exact Decimal strings, 4x absolute risk, optional preEntryStop when stop before trigger close.",
+          "deps": [
+            "R",
+            "DP",
+            "L",
+            "B",
+            "CP"
+          ]
+        },
+        {
+          "name": "PositionStopGate",
+          "records": 12,
+          "spans": [
+            [
+              242,
+              243
+            ]
+          ],
+          "semantic": "stopped_by accepts absent setup or strict stop before tested time; equality not accepted.",
+          "deps": [
+            "R"
+          ]
+        },
+        {
+          "name": "SharedPositionWindows",
+          "records": 31,
+          "spans": [
+            [
+              246,
+              258
+            ]
+          ],
+          "semantic": "Window excludes boundaries, readiness set to boundary close; final nonempty window emitted. Shared source segmentation, but position and liquidity consume readiness differently (liquidity ignores ready_at).",
+          "deps": [
+            "R",
+            "B"
+          ]
+        },
+        {
+          "name": "PositionSelectionAndPublication",
+          "records": 155,
+          "spans": [
+            [
+              261,
+              306
+            ]
+          ],
+          "semantic": "T anchors all, F anchors only new record rank; signals sorted by confirmation, earlier-source anchor; nearest preceding StopAll owns subsequent S even if confirmation order differs. calculate_positions caps to regime end, runs three families and sorts entryTime/type/anchorSourceTime. Buy/Sell call this shared rule.",
+          "deps": [
+            "R",
+            "BUY",
+            "SELL",
+            "B",
+            "CP"
+          ]
+        },
+        {
+          "name": "LiquiditySelectionAndPublication",
+          "records": 414,
+          "spans": [
+            [
+              308,
+              402
+            ]
+          ],
+          "semantic": "Run stack ends smaller ranks, groups F by rank (not price equality). Confirmed events only; repeated group confirmation is second smallest close. Direct strict sweep starts formation+1 and capped by global closed_through; favorable movement also formation+1 but capped by regime limit and strictly before direct. Reverse scan shares qualifying sweeps; collected distinct from visible. Emit if movement or visibility; line end only when visible, exact source candle lookup, 1500 bar cap/extrapolation. Renderer needs both visibleFrom and lineEndTime; collected settings and overrides are presentation.",
+          "deps": [
+            "R",
+            "DP",
+            "B",
+            "CL",
+            "CR",
+            "UI"
+          ]
+        }
+      ]
+    },
+    "cross_owner_boundaries": [
+      {
+        "id": "B11-OWN-01",
+        "finding": "TF and Position select owners with distinct eligibility; a higher priority row lacking decision can win TF while a later eligible donor wins Position without TF verdict. Source horizon exclusion also differs. This is a source-derived conditional difference, not a claim such data occurred.",
+        "deps": [
+          "T",
+          "R",
+          "B"
+        ]
+      },
+      {
+        "id": "B11-OWN-02",
+        "finding": "Liquidity direct sweep uses global closed_through, movement and confirmation use regime limit. Position stop cache uses regime-limited closure; do not normalize the two.",
+        "deps": [
+          "R",
+          "B"
+        ]
+      },
+      {
+        "id": "B11-OWN-03",
+        "finding": "Shared direction/lifecycle provider source bytes unchanged, but package-relative imports and flat imports may create distinct module objects. Actual dispatch depends on path/cache and dynamic load; record source candidates only.",
+        "deps": [
+          "B",
+          "I",
+          "ROOT",
+          "DP",
+          "L",
+          "T",
+          "R"
+        ]
+      },
+      {
+        "id": "B11-OWN-04",
+        "finding": "Chart uses numeric conversion of Decimal strings for display, not source calculation. Position object ID encodes engine ID and deduplicates first occurrence across aggregate then segments; liquidity ID uses direction and sourceTime with visibility guards. Render loop uses independent segments and draws positions/liquidity before historical native clip. Main rebuild restores stable position and liquidity overrides; edits remain presentation, not Engine source.",
+        "deps": [
+          "B",
+          "CP",
+          "CL",
+          "CR",
+          "PS",
+          "UI"
+        ]
+      },
+      {
+        "id": "B11-OWN-05",
+        "finding": "Vite includes new source paths in calculation fingerprint, live worker fingerprint includes live bridge bytes; flags and environment are conditional, server publication validates source and snapshot boundaries. Fingerprint list is not proof of all dynamic module identity.",
+        "deps": [
+          "V",
+          "B",
+          "I"
+        ]
+      }
+    ]
+  },
+  "preserved": {
+    "historical_acceptances": "unchanged",
+    "open_findings": [
+      "CP351-F03",
+      "CP352-F03",
+      "CP353-F03",
+      "CP354-F03",
+      "CP355-F02",
+      "CP372-F02",
+      "CP417-B02"
+    ],
+    "rb02": "WAIVED_NON_BLOCKING historical only",
+    "cp418": "BLOCKED"
+  },
+  "remaining": [
+    "W2 200 same-owner and 40 no-single-owner independently review, plus any unresolved global context for changed owner.",
+    "Full 84 changed-file semantic register, Bridge and TF unmatched dispositions, Active Contracts promotion; named dependencies are not exhaustive operational closure.",
+    "Preserve exact structural inventories, historical acceptance and E16-E17/B06. No updates to active contracts, plan or completion."
+  ],
+  "limitations": [
+    "No runtime, RAW, ZIP, production/main modification or test execution. Source-only conditional behavior; no empirical equivalence.",
+    "Named dependency review for 18 anchors completed in bounded sense, not global semantic acceptance; owner partition reused without rerunning AST."
+  ]
+}
