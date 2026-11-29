@@ -1,0 +1,2693 @@
+{
+  "checkpoint": "CP417-B02",
+  "status": "INCOMPLETE_GLOBAL_RECONCILIATION_BOUNDED_SEMANTIC_EVIDENCE",
+  "entry_head": "79b58fc46a22834889b19b208229094dfa839461",
+  "entry_tree": "18ab905272e1597737f9d268ea368708b39ee1f7",
+  "baseline": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+  "baseline_tree": "0d76b3b551c30ee4798839cc84634d4712cbd965",
+  "previous_baseline": "c99b4c957e932d9ee70c492ca03ce80711447fc1",
+  "authorities": {
+    "manifest": "17921674dfeb1db519a557ae58e29153619d27cc",
+    "live_crosswalk": "17a9f382090d608dd5899643c7e738f2f4b6d4cb",
+    "w2": "a780ea8785ff771cea98fef70c071e1deb96c205",
+    "anchors": "f3cda9e1b8aafda3131319f6873c187231247615"
+  },
+  "scope": "Static source semantic disposition of all live unmatched rows; five changed-owner W2 occurrences and four Live changed anchors reviewed against named dependencies, not global acceptance.",
+  "method": "Read previous/current source and Node/Vite/Bridge providers; map each unmatched inventory index to node span and declaration, classify semantic successor or added operation. Counterparts are semantic relations, not one-to-one structural crosswalk changes.",
+  "counts": {
+    "live_previous": 22,
+    "live_current": 41,
+    "live_total": 63,
+    "w2_changed_owner_reviewed": 5,
+    "live_changed_anchors_reviewed": 4,
+    "global_semantic_acceptances_granted": 0
+  },
+  "dependency_evidence": {
+    "P": {
+      "path": "engine/bridge/trading_pipeline.py",
+      "old_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+      "old_spans": [
+        [
+          55,
+          85
+        ],
+        [
+          1974,
+          2010
+        ],
+        [
+          3633,
+          3710
+        ]
+      ],
+      "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "current_spans": [
+        [
+          58,
+          88
+        ],
+        [
+          1977,
+          2013
+        ],
+        [
+          3636,
+          3751
+        ],
+        [
+          3778,
+          3807
+        ]
+      ],
+      "finding": "ContextVar is reset in finally; a None sink emits prefixed stderr, non-None sink receives event. Timed invokes work and publishes completion in finally. Engine loading and calculation response consumers remain distinct dependencies."
+    },
+    "N": {
+      "path": "apps/chart/server/live-engine-sessions.js",
+      "old_blob": "31476d916ff52d862cc8b44af7bd2eb99d8344cb",
+      "old_spans": [
+        [
+          16,
+          110
+        ]
+      ],
+      "current_blob": "7199b80f82d5ce247bd648431f4267fadcb8e0bf",
+      "current_spans": [
+        [
+          16,
+          106
+        ],
+        [
+          133,
+          162
+        ],
+        [
+          163,
+          250
+        ]
+      ],
+      "finding": "Old seed reads prefixed stderr; old stdout progress only while pending update. Current stderr drained, stdout progress accepted for any pending request with string label; callback errors ignored, progress never settles result. Expected message type, directions and seed ready boolean still checked. Chart/tab/fingerprint ownership, validation, delta mismatch full fallback and retry/discard rules apply."
+    },
+    "V": {
+      "path": "apps/chart/vite.config.js",
+      "old_blob": "7e379673d165778480da03b64bef34bc4b519cca",
+      "old_spans": [
+        [
+          35,
+          76
+        ],
+        [
+          269,
+          278
+        ]
+      ],
+      "current_blob": "c52578bb34d286b09c3c247e0254a1d0e1037c7e",
+      "current_spans": [
+        [
+          35,
+          88
+        ],
+        [
+          280,
+          289
+        ],
+        [
+          883,
+          970
+        ],
+        [
+          1032,
+          1145
+        ]
+      ],
+      "finding": "Seed env flag is derived from onProgress; position sources added to calculation fingerprint and watcher. Live fingerprint combines calculation fingerprint and live bridge bytes. Source changes discard session; snapshot supersession, revalidation, cache clear and abort constrain publication. Manual path may fall back to detector if seed fails, except cancellation."
+    },
+    "C": {
+      "path": "apps/chart/src/chart/progress.js",
+      "current_blob": "c93d14a2c6ab0c6c249aa0a52949bd3e6e4ba3e9",
+      "current_spans": [
+        [
+          1,
+          96
+        ]
+      ],
+      "finding": "UI stage planning adds T/F, positions and liquidity; progress aggregate counts completed/finished events and does not establish calculation equivalence."
+    },
+    "T": {
+      "path": "engine/pipeline/true_false.py",
+      "old_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "old_spans": [
+        [
+          35,
+          129
+        ],
+        [
+          168,
+          195
+        ]
+      ],
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "current_spans": [
+        [
+          35,
+          162
+        ],
+        [
+          196,
+          224
+        ]
+      ],
+      "finding": "Old any-lower-rank engulf and same-verdict repeat replaced by immediate-predecessor same-history count, rank stack, repeat ordinal/F annotation and changed repair chronology. Final row ownership skips explicit invalidity; all five annotations cleared before selecting first row."
+    },
+    "R": {
+      "path": "engine/pipeline/position_rules.py",
+      "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+      "current_spans": [
+        [
+          60,
+          85
+        ],
+        [
+          292,
+          402
+        ]
+      ],
+      "finding": "Position/liquidity selects first eligible source with extra closure and decision guards; consumes final TF verdict and can choose a different same-source donor. No assumption of identical ownership or historical output."
+    },
+    "F": {
+      "path": "apps/chart/src/chart/true-false-label.js",
+      "current_blob": "9149b6bab7a7723b97a21d3eb5eb6638b10bf444",
+      "current_spans": [
+        [
+          29,
+          53
+        ]
+      ],
+      "finding": "Positive safe-integer repeat count determines star count, F repeat flag produces X under ordinal and configured star color."
+    }
+  },
+  "live_unmatched": [
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "branches",
+      "index": 30,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 660,
+      "node_kind": "If",
+      "span": [
+        164,
+        4,
+        165,
+        53
+      ],
+      "owner": "_report_worker_progress",
+      "owner_id": "engine/bridge/live_pipeline.py:163:0:_report_worker_progress",
+      "operation": [
+        "If",
+        [
+          "true",
+          "false"
+        ]
+      ],
+      "semantic_counterpart_indices": [
+        30
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Update event filter retains started-or-completedStages predicate; now delegates instead of sending directly. Seed bypasses this filter.",
+      "dependencies": [
+        "P",
+        "N",
+        "V"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "branches",
+      "index": 30,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 668,
+      "node_kind": "If",
+      "span": [
+        168,
+        4,
+        169,
+        36
+      ],
+      "owner": "_report_worker_progress",
+      "owner_id": "engine/bridge/live_pipeline.py:167:0:_report_worker_progress",
+      "operation": [
+        "If",
+        [
+          "true",
+          "false"
+        ]
+      ],
+      "semantic_counterpart_indices": [
+        30
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Update-only event filter keeps exact predicate; helper delegation preserves progress message shape while seed can use helper directly.",
+      "dependencies": [
+        "P",
+        "N",
+        "V"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "branches",
+      "index": 35,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 744,
+      "node_kind": "IfExp",
+      "span": [
+        183,
+        24,
+        183,
+        113
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "IfExp",
+        [
+          "true",
+          "false"
+        ]
+      ],
+      "semantic_counterpart_indices": [],
+      "disposition": "ADDED_OPERATION",
+      "source_semantics": "New conditional selects stdout helper only for exact environment string 1; otherwise None sink leaves bridge stderr fallback.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "branches",
+      "index": 36,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 754,
+      "node_kind": "With",
+      "span": [
+        184,
+        8,
+        186,
+        47
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "With",
+        [
+          "enter",
+          "exit",
+          "exception_suppression_possible"
+        ]
+      ],
+      "semantic_counterpart_indices": [],
+      "disposition": "ADDED_OPERATION",
+      "source_semantics": "New seed-scoped context sets progress sink around engine loading and initial append and resets it before seed result publication; generator finally is not a suppression handler.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "comparisons",
+      "index": 24,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 745,
+      "node_kind": "Compare",
+      "span": [
+        183,
+        49,
+        183,
+        103
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        [
+          "Eq"
+        ]
+      ],
+      "semantic_counterpart_indices": [],
+      "disposition": "ADDED_OPERATION",
+      "source_semantics": "Exact string equality to 1 gates seed stdout transport; missing or other values choose None.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "calls",
+      "index": 56,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 671,
+      "node_kind": "Call",
+      "span": [
+        165,
+        8,
+        165,
+        53
+      ],
+      "owner": "_report_worker_progress",
+      "owner_id": "engine/bridge/live_pipeline.py:163:0:_report_worker_progress",
+      "operation": [
+        "_send_worker_message",
+        "LEXICAL_CANDIDATE",
+        [
+          "engine/bridge/live_pipeline.py:159:0:_send_worker_message"
+        ],
+        1,
+        [
+          "event"
+        ]
+      ],
+      "semantic_counterpart_indices": [
+        56,
+        57
+      ],
+      "disposition": "DIRECT_CALL_REPLACED_BY_DELEGATION",
+      "source_semantics": "Direct update-progress send replaced by call through shared progress helper.",
+      "dependencies": [
+        "P",
+        "N",
+        "V"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "calls",
+      "index": 64,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 738,
+      "node_kind": "Call",
+      "span": [
+        179,
+        19,
+        179,
+        73
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:168:0:main",
+      "operation": [
+        "LivePipelineContinuation",
+        "LEXICAL_CANDIDATE",
+        [
+          "engine/bridge/live_pipeline.py:22:0:LivePipelineContinuation"
+        ],
+        2,
+        []
+      ],
+      "semantic_counterpart_indices": [
+        67
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Continuation construction retained, moved inside seed sink context.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "calls",
+      "index": 65,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 741,
+      "node_kind": "Call",
+      "span": [
+        179,
+        50,
+        179,
+        72
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:168:0:main",
+      "operation": [
+        "load_engines",
+        "IMPORTED_INTERNAL_CANDIDATE",
+        [
+          "engine/bridge/trading_pipeline.py:1974:0:load_engines"
+        ],
+        2,
+        []
+      ],
+      "semantic_counterpart_indices": [
+        68
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Engine loading operation retained but its emitted progress now routed by seed sink.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "calls",
+      "index": 66,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 746,
+      "node_kind": "Call",
+      "span": [
+        180,
+        8,
+        180,
+        83
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:168:0:main",
+      "operation": [
+        "_send_worker_message",
+        "LEXICAL_CANDIDATE",
+        [
+          "engine/bridge/live_pipeline.py:159:0:_send_worker_message"
+        ],
+        1,
+        [
+          "ready",
+          "payload"
+        ]
+      ],
+      "semantic_counterpart_indices": [
+        70
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Seed message used nested append expression; replaced by send after context exit with stored payload.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "calls",
+      "index": 67,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 752,
+      "node_kind": "Call",
+      "span": [
+        180,
+        57,
+        180,
+        82
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:168:0:main",
+      "operation": [
+        "pipeline.append",
+        "UNRESOLVED_DYNAMIC",
+        [],
+        1,
+        []
+      ],
+      "semantic_counterpart_indices": [
+        69
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Initial append evaluated as argument of seed send; now assigned before context exit.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "calls",
+      "index": 56,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 661,
+      "node_kind": "Call",
+      "span": [
+        164,
+        4,
+        164,
+        49
+      ],
+      "owner": "_send_worker_progress",
+      "owner_id": "engine/bridge/live_pipeline.py:163:0:_send_worker_progress",
+      "operation": [
+        "_send_worker_message",
+        "LEXICAL_CANDIDATE",
+        [
+          "engine/bridge/live_pipeline.py:159:0:_send_worker_message"
+        ],
+        1,
+        [
+          "event"
+        ]
+      ],
+      "semantic_counterpart_indices": [
+        56
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Shared helper sends type progress with event keyword; reused by seed and filtered update paths.",
+      "dependencies": [
+        "P",
+        "N",
+        "V"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "calls",
+      "index": 57,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 679,
+      "node_kind": "Call",
+      "span": [
+        169,
+        8,
+        169,
+        36
+      ],
+      "owner": "_report_worker_progress",
+      "owner_id": "engine/bridge/live_pipeline.py:167:0:_report_worker_progress",
+      "operation": [
+        "_send_worker_progress",
+        "LEXICAL_CANDIDATE",
+        [
+          "engine/bridge/live_pipeline.py:163:0:_send_worker_progress"
+        ],
+        1,
+        []
+      ],
+      "semantic_counterpart_indices": [
+        56
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Filtered update delegates to helper; no independent message construction here.",
+      "dependencies": [
+        "P",
+        "N",
+        "V"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "calls",
+      "index": 65,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 746,
+      "node_kind": "Call",
+      "span": [
+        183,
+        49,
+        183,
+        96
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "os.environ.get",
+        "UNRESOLVED_DYNAMIC",
+        [],
+        1,
+        []
+      ],
+      "semantic_counterpart_indices": [],
+      "disposition": "ADDED_OPERATION",
+      "source_semantics": "Read environment flag; missing value defaults to None and does not select stdout helper.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "calls",
+      "index": 66,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 755,
+      "node_kind": "Call",
+      "span": [
+        184,
+        13,
+        184,
+        46
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "progress_events_to",
+        "IMPORTED_INTERNAL_CANDIDATE",
+        [
+          "engine/bridge/trading_pipeline.py:58:0:progress_events_to"
+        ],
+        1,
+        []
+      ],
+      "semantic_counterpart_indices": [],
+      "disposition": "ADDED_OPERATION",
+      "source_semantics": "Enter seed progress context via imported bridge provider; reset token in finally.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "calls",
+      "index": 67,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 760,
+      "node_kind": "Call",
+      "span": [
+        185,
+        23,
+        185,
+        77
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "LivePipelineContinuation",
+        "LEXICAL_CANDIDATE",
+        [
+          "engine/bridge/live_pipeline.py:22:0:LivePipelineContinuation"
+        ],
+        2,
+        []
+      ],
+      "semantic_counterpart_indices": [
+        64
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Construct continuation from args and loaded engine bundle within seed sink context.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "calls",
+      "index": 68,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 763,
+      "node_kind": "Call",
+      "span": [
+        185,
+        54,
+        185,
+        76
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "load_engines",
+        "IMPORTED_INTERNAL_CANDIDATE",
+        [
+          "engine/bridge/trading_pipeline.py:1977:0:load_engines"
+        ],
+        2,
+        []
+      ],
+      "semantic_counterpart_indices": [
+        65
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Same engine-loading call shape; progress context differs, loaded bindings remain source-conditional.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "calls",
+      "index": 69,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 769,
+      "node_kind": "Call",
+      "span": [
+        186,
+        22,
+        186,
+        47
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "pipeline.append",
+        "UNRESOLVED_DYNAMIC",
+        [],
+        1,
+        []
+      ],
+      "semantic_counterpart_indices": [
+        67
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Initial append result stored in payload within context; potential mutation and underlying current pipeline behavior preserved as distinct concerns.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "calls",
+      "index": 70,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 774,
+      "node_kind": "Call",
+      "span": [
+        187,
+        8,
+        187,
+        65
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "_send_worker_message",
+        "LEXICAL_CANDIDATE",
+        [
+          "engine/bridge/live_pipeline.py:159:0:_send_worker_message"
+        ],
+        1,
+        [
+          "ready",
+          "payload"
+        ]
+      ],
+      "semantic_counterpart_indices": [
+        66
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Publish ready seed with previously computed payload only after progress context exits successfully.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 313,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 663,
+      "node_kind": "Subscript",
+      "span": [
+        164,
+        7,
+        164,
+        22
+      ],
+      "owner": "_report_worker_progress",
+      "owner_id": "engine/bridge/live_pipeline.py:163:0:_report_worker_progress",
+      "operation": [
+        "Load",
+        "event[]"
+      ],
+      "semantic_counterpart_indices": [
+        315
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read status subscript in filter",
+      "dependencies": [
+        "P",
+        "N",
+        "V"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 314,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 664,
+      "node_kind": "Name",
+      "span": [
+        164,
+        7,
+        164,
+        12
+      ],
+      "owner": "_report_worker_progress",
+      "owner_id": "engine/bridge/live_pipeline.py:163:0:_report_worker_progress",
+      "operation": [
+        "Load",
+        "event"
+      ],
+      "semantic_counterpart_indices": [
+        316
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read event object for status lookup",
+      "dependencies": [
+        "P",
+        "N",
+        "V"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 315,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 669,
+      "node_kind": "Name",
+      "span": [
+        164,
+        60,
+        164,
+        65
+      ],
+      "owner": "_report_worker_progress",
+      "owner_id": "engine/bridge/live_pipeline.py:163:0:_report_worker_progress",
+      "operation": [
+        "Load",
+        "event"
+      ],
+      "semantic_counterpart_indices": [
+        317
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read event for completedStages membership",
+      "dependencies": [
+        "P",
+        "N",
+        "V"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 316,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 672,
+      "node_kind": "Name",
+      "span": [
+        165,
+        8,
+        165,
+        28
+      ],
+      "owner": "_report_worker_progress",
+      "owner_id": "engine/bridge/live_pipeline.py:163:0:_report_worker_progress",
+      "operation": [
+        "Load",
+        "_send_worker_message"
+      ],
+      "semantic_counterpart_indices": [
+        313,
+        318
+      ],
+      "disposition": "DIRECT_BINDING_REPLACED_BY_HELPER_CHAIN",
+      "source_semantics": "Read direct message sender binding",
+      "dependencies": [
+        "P",
+        "N",
+        "V"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 317,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 675,
+      "node_kind": "Name",
+      "span": [
+        165,
+        47,
+        165,
+        52
+      ],
+      "owner": "_report_worker_progress",
+      "owner_id": "engine/bridge/live_pipeline.py:163:0:_report_worker_progress",
+      "operation": [
+        "Load",
+        "event"
+      ],
+      "semantic_counterpart_indices": [
+        314,
+        319
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read event passed as message field",
+      "dependencies": [
+        "P",
+        "N",
+        "V"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 354,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 737,
+      "node_kind": "Name",
+      "span": [
+        179,
+        8,
+        179,
+        16
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:168:0:main",
+      "operation": [
+        "Store",
+        "pipeline"
+      ],
+      "semantic_counterpart_indices": [
+        363
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Bind constructed pipeline",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 355,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 739,
+      "node_kind": "Name",
+      "span": [
+        179,
+        19,
+        179,
+        43
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:168:0:main",
+      "operation": [
+        "Load",
+        "LivePipelineContinuation"
+      ],
+      "semantic_counterpart_indices": [
+        364
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read continuation constructor",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 356,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 740,
+      "node_kind": "Name",
+      "span": [
+        179,
+        44,
+        179,
+        48
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:168:0:main",
+      "operation": [
+        "Load",
+        "args"
+      ],
+      "semantic_counterpart_indices": [
+        365
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read args for constructor",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 357,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 742,
+      "node_kind": "Name",
+      "span": [
+        179,
+        50,
+        179,
+        62
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:168:0:main",
+      "operation": [
+        "Load",
+        "load_engines"
+      ],
+      "semantic_counterpart_indices": [
+        366
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read engine-loader binding",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 358,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 743,
+      "node_kind": "Name",
+      "span": [
+        179,
+        63,
+        179,
+        67
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:168:0:main",
+      "operation": [
+        "Load",
+        "args"
+      ],
+      "semantic_counterpart_indices": [
+        367
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read args for loader",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 359,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 747,
+      "node_kind": "Name",
+      "span": [
+        180,
+        8,
+        180,
+        28
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:168:0:main",
+      "operation": [
+        "Load",
+        "_send_worker_message"
+      ],
+      "semantic_counterpart_indices": [
+        372
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read seed message sender",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 360,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 753,
+      "node_kind": "Attribute",
+      "span": [
+        180,
+        57,
+        180,
+        72
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:168:0:main",
+      "operation": [
+        "Load",
+        "pipeline.append"
+      ],
+      "semantic_counterpart_indices": [
+        369
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read append method",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 361,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 754,
+      "node_kind": "Name",
+      "span": [
+        180,
+        57,
+        180,
+        65
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:168:0:main",
+      "operation": [
+        "Load",
+        "pipeline"
+      ],
+      "semantic_counterpart_indices": [
+        370
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read pipeline object for append",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 362,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 755,
+      "node_kind": "Name",
+      "span": [
+        180,
+        73,
+        180,
+        81
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:168:0:main",
+      "operation": [
+        "Load",
+        "selected"
+      ],
+      "semantic_counterpart_indices": [
+        371
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read selected rows argument",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 363,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 757,
+      "node_kind": "Name",
+      "span": [
+        181,
+        12,
+        181,
+        20
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:168:0:main",
+      "operation": [
+        "Del",
+        "selected"
+      ],
+      "semantic_counterpart_indices": [
+        374
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Delete selected local binding after successful seed send",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 313,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 662,
+      "node_kind": "Name",
+      "span": [
+        164,
+        4,
+        164,
+        24
+      ],
+      "owner": "_send_worker_progress",
+      "owner_id": "engine/bridge/live_pipeline.py:163:0:_send_worker_progress",
+      "operation": [
+        "Load",
+        "_send_worker_message"
+      ],
+      "semantic_counterpart_indices": [
+        316
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read sender inside shared helper",
+      "dependencies": [
+        "P",
+        "N",
+        "V"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 314,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 665,
+      "node_kind": "Name",
+      "span": [
+        164,
+        43,
+        164,
+        48
+      ],
+      "owner": "_send_worker_progress",
+      "owner_id": "engine/bridge/live_pipeline.py:163:0:_send_worker_progress",
+      "operation": [
+        "Load",
+        "event"
+      ],
+      "semantic_counterpart_indices": [
+        317
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read event passed as field inside helper",
+      "dependencies": [
+        "P",
+        "N",
+        "V"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 315,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 671,
+      "node_kind": "Subscript",
+      "span": [
+        168,
+        7,
+        168,
+        22
+      ],
+      "owner": "_report_worker_progress",
+      "owner_id": "engine/bridge/live_pipeline.py:167:0:_report_worker_progress",
+      "operation": [
+        "Load",
+        "event[]"
+      ],
+      "semantic_counterpart_indices": [
+        313
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read status subscript in update filter",
+      "dependencies": [
+        "P",
+        "N",
+        "V"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 316,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 672,
+      "node_kind": "Name",
+      "span": [
+        168,
+        7,
+        168,
+        12
+      ],
+      "owner": "_report_worker_progress",
+      "owner_id": "engine/bridge/live_pipeline.py:167:0:_report_worker_progress",
+      "operation": [
+        "Load",
+        "event"
+      ],
+      "semantic_counterpart_indices": [
+        314
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read event object for status lookup",
+      "dependencies": [
+        "P",
+        "N",
+        "V"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 317,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 677,
+      "node_kind": "Name",
+      "span": [
+        168,
+        60,
+        168,
+        65
+      ],
+      "owner": "_report_worker_progress",
+      "owner_id": "engine/bridge/live_pipeline.py:167:0:_report_worker_progress",
+      "operation": [
+        "Load",
+        "event"
+      ],
+      "semantic_counterpart_indices": [
+        315
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read event for completedStages membership",
+      "dependencies": [
+        "P",
+        "N",
+        "V"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 318,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 680,
+      "node_kind": "Name",
+      "span": [
+        169,
+        8,
+        169,
+        29
+      ],
+      "owner": "_report_worker_progress",
+      "owner_id": "engine/bridge/live_pipeline.py:167:0:_report_worker_progress",
+      "operation": [
+        "Load",
+        "_send_worker_progress"
+      ],
+      "semantic_counterpart_indices": [
+        316
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read shared helper binding instead of direct sender",
+      "dependencies": [
+        "P",
+        "N",
+        "V"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 319,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 681,
+      "node_kind": "Name",
+      "span": [
+        169,
+        30,
+        169,
+        35
+      ],
+      "owner": "_report_worker_progress",
+      "owner_id": "engine/bridge/live_pipeline.py:167:0:_report_worker_progress",
+      "operation": [
+        "Load",
+        "event"
+      ],
+      "semantic_counterpart_indices": [
+        317
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read event for helper call",
+      "dependencies": [
+        "P",
+        "N",
+        "V"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 356,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 743,
+      "node_kind": "Name",
+      "span": [
+        183,
+        8,
+        183,
+        21
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Store",
+        "seed_progress"
+      ],
+      "semantic_counterpart_indices": [],
+      "disposition": "ADDED_OPERATION",
+      "source_semantics": "Bind new seed sink variable",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 357,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 747,
+      "node_kind": "Attribute",
+      "span": [
+        183,
+        49,
+        183,
+        63
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Load",
+        "os.environ.get"
+      ],
+      "semantic_counterpart_indices": [],
+      "disposition": "ADDED_OPERATION",
+      "source_semantics": "Read environment getter",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 358,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 748,
+      "node_kind": "Attribute",
+      "span": [
+        183,
+        49,
+        183,
+        59
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Load",
+        "os.environ"
+      ],
+      "semantic_counterpart_indices": [],
+      "disposition": "ADDED_OPERATION",
+      "source_semantics": "Read environment mapping",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 359,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 749,
+      "node_kind": "Name",
+      "span": [
+        183,
+        49,
+        183,
+        51
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Load",
+        "os"
+      ],
+      "semantic_counterpart_indices": [],
+      "disposition": "ADDED_OPERATION",
+      "source_semantics": "Read os module binding",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 360,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 752,
+      "node_kind": "Name",
+      "span": [
+        183,
+        24,
+        183,
+        45
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Load",
+        "_send_worker_progress"
+      ],
+      "semantic_counterpart_indices": [],
+      "disposition": "ADDED_OPERATION",
+      "source_semantics": "Read helper binding on flag true",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 361,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 756,
+      "node_kind": "Name",
+      "span": [
+        184,
+        13,
+        184,
+        31
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Load",
+        "progress_events_to"
+      ],
+      "semantic_counterpart_indices": [],
+      "disposition": "ADDED_OPERATION",
+      "source_semantics": "Read imported context-manager binding",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 362,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 757,
+      "node_kind": "Name",
+      "span": [
+        184,
+        32,
+        184,
+        45
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Load",
+        "seed_progress"
+      ],
+      "semantic_counterpart_indices": [],
+      "disposition": "ADDED_OPERATION",
+      "source_semantics": "Read selected sink for context entry",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 363,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 759,
+      "node_kind": "Name",
+      "span": [
+        185,
+        12,
+        185,
+        20
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Store",
+        "pipeline"
+      ],
+      "semantic_counterpart_indices": [
+        354
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Bind pipeline inside seed context",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 364,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 761,
+      "node_kind": "Name",
+      "span": [
+        185,
+        23,
+        185,
+        47
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Load",
+        "LivePipelineContinuation"
+      ],
+      "semantic_counterpart_indices": [
+        355
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read continuation constructor inside seed context",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 365,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 762,
+      "node_kind": "Name",
+      "span": [
+        185,
+        48,
+        185,
+        52
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Load",
+        "args"
+      ],
+      "semantic_counterpart_indices": [
+        356
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read args for constructor inside seed context",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 366,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 764,
+      "node_kind": "Name",
+      "span": [
+        185,
+        54,
+        185,
+        66
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Load",
+        "load_engines"
+      ],
+      "semantic_counterpart_indices": [
+        357
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read engine-loader binding inside seed context",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 367,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 765,
+      "node_kind": "Name",
+      "span": [
+        185,
+        67,
+        185,
+        71
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Load",
+        "args"
+      ],
+      "semantic_counterpart_indices": [
+        358
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read args for loader inside seed context",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 368,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 768,
+      "node_kind": "Name",
+      "span": [
+        186,
+        12,
+        186,
+        19
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Store",
+        "payload"
+      ],
+      "semantic_counterpart_indices": [],
+      "disposition": "ADDED_OPERATION",
+      "source_semantics": "Bind append result as payload before context exit",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 369,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 770,
+      "node_kind": "Attribute",
+      "span": [
+        186,
+        22,
+        186,
+        37
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Load",
+        "pipeline.append"
+      ],
+      "semantic_counterpart_indices": [
+        360
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read append method inside seed context",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 370,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 771,
+      "node_kind": "Name",
+      "span": [
+        186,
+        22,
+        186,
+        30
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Load",
+        "pipeline"
+      ],
+      "semantic_counterpart_indices": [
+        361
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read pipeline object for append inside context",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 371,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 772,
+      "node_kind": "Name",
+      "span": [
+        186,
+        38,
+        186,
+        46
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Load",
+        "selected"
+      ],
+      "semantic_counterpart_indices": [
+        362
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read selected rows for append inside context",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 372,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 775,
+      "node_kind": "Name",
+      "span": [
+        187,
+        8,
+        187,
+        28
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Load",
+        "_send_worker_message"
+      ],
+      "semantic_counterpart_indices": [
+        359
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Read seed sender after context exit",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 373,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 780,
+      "node_kind": "Name",
+      "span": [
+        187,
+        57,
+        187,
+        64
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Load",
+        "payload"
+      ],
+      "semantic_counterpart_indices": [],
+      "disposition": "ADDED_OPERATION",
+      "source_semantics": "Read stored payload for seed message instead of nested call",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 374,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 782,
+      "node_kind": "Name",
+      "span": [
+        188,
+        12,
+        188,
+        20
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Del",
+        "selected"
+      ],
+      "semantic_counterpart_indices": [
+        363
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Delete selected binding after successful seed send",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "accesses",
+      "index": 375,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 783,
+      "node_kind": "Name",
+      "span": [
+        188,
+        22,
+        188,
+        29
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "Del",
+        "payload"
+      ],
+      "semantic_counterpart_indices": [],
+      "disposition": "ADDED_OPERATION",
+      "source_semantics": "Delete additional payload local after successful seed send",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "old",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "effects",
+      "index": 41,
+      "inventory_blob": "f90777f7218aeb7f6a63d1b6abc4a16306b397a8",
+      "source_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "node_index": 752,
+      "node_kind": "Call",
+      "span": [
+        180,
+        57,
+        180,
+        82
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:168:0:main",
+      "operation": [
+        "pipeline.append",
+        [
+          "POTENTIAL_MUTATION",
+          "DYNAMIC_EFFECT_UNKNOWN"
+        ]
+      ],
+      "semantic_counterpart_indices": [
+        42
+      ],
+      "disposition": "RETAINED_OR_RELOCATED_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Potential continuation mutation during initial append retained, now inside scoped sink; not evidence of equivalent calculations.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "effects",
+      "index": 41,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 746,
+      "node_kind": "Call",
+      "span": [
+        183,
+        49,
+        183,
+        96
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "os.environ.get",
+        [
+          "DYNAMIC_EFFECT_UNKNOWN"
+        ]
+      ],
+      "semantic_counterpart_indices": [],
+      "disposition": "ADDED_OPERATION",
+      "source_semantics": "Static effect inventory flags dynamic call; source-visible operation reads environment setting, no asserted mutation.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    },
+    {
+      "side": "new",
+      "path": "engine/bridge/live_pipeline.py",
+      "category": "effects",
+      "index": 42,
+      "inventory_blob": "32cf0572c095b20fdb252d34eb57845f0281d1ab",
+      "source_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "node_index": 769,
+      "node_kind": "Call",
+      "span": [
+        186,
+        22,
+        186,
+        47
+      ],
+      "owner": "main",
+      "owner_id": "engine/bridge/live_pipeline.py:172:0:main",
+      "operation": [
+        "pipeline.append",
+        [
+          "POTENTIAL_MUTATION",
+          "DYNAMIC_EFFECT_UNKNOWN"
+        ]
+      ],
+      "semantic_counterpart_indices": [
+        41
+      ],
+      "disposition": "SEMANTIC_SUCCESSOR_WITH_CHANGED_CONTEXT",
+      "source_semantics": "Potential continuation mutation during initial append remains; no assertion of runtime mutation beyond source-visible method.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ],
+      "acceptance": "SOURCE_LOCAL_SEMANTIC_DISPOSITION_RECORDED; GLOBAL_TRANSFER_NOT_GRANTED"
+    }
+  ],
+  "w2_changed_owner": [
+    {
+      "group": "transitions",
+      "id": "CP329-S33",
+      "path": "engine/bridge/trading_pipeline.py",
+      "previous_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+      "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "previous_range": [
+        3633,
+        3679
+      ],
+      "current_range": [
+        3636,
+        3682
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "build_response_payload",
+        "range": [
+          3633,
+          3710
+        ],
+        "kind": "FunctionDef"
+      },
+      "current_owner_candidate_range": [
+        3636,
+        3713
+      ],
+      "whole_enclosing_owner_text_equal": false,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_DELTA_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "Bridge import bootstrap and new T/F/position/liquidity result consumers alter the transitive context; exact local owner identity does not establish unchanged dynamic resolution or publication.",
+      "source_semantic_review": "Envelope keys, enabled flags, range endpoints and direction serialization precede new stages. Old and new initial body same; current postprocessing adds position/liquidity keys conditionally and extra timing labels, therefore public response contract is not globally unchanged.",
+      "dependencies": [
+        "P",
+        "T",
+        "R",
+        "V"
+      ]
+    },
+    {
+      "group": "transitions",
+      "id": "CP330-S31",
+      "path": "engine/bridge/live_pipeline.py",
+      "previous_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "previous_range": [
+        184,
+        196
+      ],
+      "current_range": [
+        191,
+        203
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "main",
+        "range": [
+          168,
+          221
+        ],
+        "kind": "FunctionDef"
+      },
+      "current_owner_candidate_range": [
+        175,
+        228
+      ],
+      "whole_enclosing_owner_text_equal": false,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_DELTA_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "Live seed progress and Node worker/server transport change operational and error context, even when local update/continuation body is unchanged.",
+      "source_semantic_review": "Header length, newline, positive exact int size, digest string length and byte count checks retained; initial seed transport changed. Node receive serializes byte count, digests and optional progress, and distinguishes pending session type; Vite checks snapshot and source identity. No runtime pipe guarantee.",
+      "dependencies": [
+        "N",
+        "V",
+        "P"
+      ]
+    },
+    {
+      "group": "transitions",
+      "id": "CP330-S32",
+      "path": "engine/bridge/live_pipeline.py",
+      "previous_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "previous_range": [
+        197,
+        212
+      ],
+      "current_range": [
+        204,
+        219
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "main",
+        "range": [
+          168,
+          221
+        ],
+        "kind": "FunctionDef"
+      },
+      "current_owner_candidate_range": [
+        175,
+        228
+      ],
+      "whole_enclosing_owner_text_equal": false,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_DELTA_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "Live seed progress and Node worker/server transport change operational and error context, even when local update/continuation body is unchanged.",
+      "source_semantic_review": "Update sink chosen by literal true, delta mismatch continues after error, full digest mismatch retries, otherwise append and send update. Node treats mismatch and retry as 503; mismatch falls back to full read, RAW_RETRY does not discard, successful worker lineage advances before final validation/publication. No claim of same current payload because Bridge now computes TF/Position/Liquidity.",
+      "dependencies": [
+        "N",
+        "V",
+        "P",
+        "T",
+        "R"
+      ]
+    },
+    {
+      "group": "selected_sites",
+      "id": "CP332-E125",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        62,
+        62
+      ],
+      "current_range": [
+        76,
+        76
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "_basic_verdicts",
+        "range": [
+          58,
+          128
+        ],
+        "kind": "FunctionDef"
+      },
+      "current_owner_candidate_range": [
+        72,
+        142
+      ],
+      "whole_enclosing_owner_text_equal": false,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_DELTA_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "T/F repeat/repair stack, five-key annotation mutation and new Position/Liquidity consumers change context; local unchanged owner not full semantic equivalence.",
+      "source_semantic_review": "Directional extreme policy lookup remains exact line; downstream normalization negates price for low side. Old engulf depended on any lower repeated base rank, current requires immediate predecessor in same history; repeat ordinal and F flags change display, verdict feeds new position/liquidity. Flat vs package policy identity not established.",
+      "dependencies": [
+        "T",
+        "R",
+        "F",
+        "P"
+      ]
+    },
+    {
+      "group": "contract_anchors",
+      "id": "CP333-M33",
+      "path": "engine/bridge/trading_pipeline.py",
+      "previous_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+      "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "previous_range": [
+        3680,
+        3690
+      ],
+      "current_range": [
+        3683,
+        3693
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "build_response_payload",
+        "range": [
+          3633,
+          3710
+        ],
+        "kind": "FunctionDef"
+      },
+      "current_owner_candidate_range": [
+        3636,
+        3713
+      ],
+      "whole_enclosing_owner_text_equal": false,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_DELTA_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "Bridge import bootstrap and new T/F/position/liquidity result consumers alter the transitive context; exact local owner identity does not establish unchanged dynamic resolution or publication.",
+      "source_semantic_review": "Reversal active direction selection and inclusive through bound retained. Current closure derives min(end+1, lower last timestamp+raw timeframe), shared by TF callback and new position/liquidity; these apply additional regime cutoff and ownership guards. Do not equate aggregate and segment analysis.",
+      "dependencies": [
+        "P",
+        "T",
+        "R"
+      ]
+    }
+  ],
+  "live_changed_anchors": [
+    {
+      "id": "CP330-S29",
+      "path": "engine/bridge/live_pipeline.py",
+      "previous_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "previous_range": [
+        159,
+        165
+      ],
+      "current_range": [
+        159,
+        169
+      ],
+      "disposition": "NAMED_TRANSPORT_DEPENDENCIES_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "group": "transitions",
+      "review": "Worker sends flushed JSON lines. Seed progress optionally forwards every event; updates retain started/completedStages filter. Distinct seed and update progress protocols.",
+      "dependency_review": "Helper sends progress on stdout; update filter retained, seed unfiltered helper selected by Vite flag. Node now routes pending seed and update progress on stdout, drains stderr, ignores callback errors, requires string label.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ]
+    },
+    {
+      "id": "CP330-S30",
+      "path": "engine/bridge/live_pipeline.py",
+      "previous_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "previous_range": [
+        168,
+        183
+      ],
+      "current_range": [
+        172,
+        190
+      ],
+      "disposition": "NAMED_TRANSPORT_DEPENDENCIES_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "group": "transitions",
+      "review": "Load/append occurs in seed progress context only when flag is 1; sends seed result after calculation; selected payload released. Existing lineage and digest checks retained.",
+      "dependency_review": "Seed context spans load and append; token reset before ready send; Node holds seed pending and requires directions and boolean ready; Vite manual calculation may fall back to detector, cancellation preserved; changed payload semantics remain separate.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ]
+    },
+    {
+      "id": "CP333-X03",
+      "path": "engine/bridge/live_pipeline.py",
+      "previous_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "previous_range": [
+        168,
+        226
+      ],
+      "current_range": [
+        172,
+        232
+      ],
+      "disposition": "NAMED_TRANSPORT_DEPENDENCIES_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "Load/append occurs in seed progress context only when flag is 1; sends seed result after calculation; selected payload released. Existing lineage and digest checks retained. Server seed progress uses stdout; Vite snapshot conflict paths need full review.",
+      "dependency_review": "Seed and update pipe contracts now converge on stdout for flagged seed; update digest/mismatch recovery remains distinct. Session chart/tab/fingerprint identity and cache/snapshot publication guards checked. Bridge changed result semantics cannot be transferred.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ]
+    },
+    {
+      "id": "CP333-X04",
+      "path": "engine/bridge/live_pipeline.py",
+      "previous_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "previous_range": [
+        159,
+        226
+      ],
+      "current_range": [
+        159,
+        232
+      ],
+      "disposition": "NAMED_TRANSPORT_DEPENDENCIES_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "group": "contract_anchors",
+      "review": "Worker sends flushed JSON lines. Seed progress optionally forwards every event; updates retain started/completedStages filter. Distinct seed and update progress protocols. Load/append occurs in seed progress context only when flag is 1; sends seed result after calculation; selected payload released. Existing lineage and digest checks retained.",
+      "dependency_review": "Progress event delivery moves from two transports to shared stdout when seed flag enabled; no flag retains stderr fallback but server drains it. Error/progress messages do not imply result success. Node pending type and label guards, Vite source fingerprint, snapshot and cancellation bounds retained as source-derived conditions.",
+      "dependencies": [
+        "P",
+        "N",
+        "V",
+        "C"
+      ]
+    }
+  ],
+  "preserved": {
+    "exact_union": "46eddbc32530b7fd44531e9863aa9b8eb63c9813",
+    "historical_acceptances": "unchanged",
+    "open_findings": [
+      "CP351-F03",
+      "CP352-F03",
+      "CP353-F03",
+      "CP354-F03",
+      "CP355-F02",
+      "CP372-F02",
+      "CP417-B02"
+    ],
+    "rb02": "WAIVED_NON_BLOCKING historical limitation only",
+    "cp418": "BLOCKED"
+  },
+  "remaining": {
+    "w2": "200 same-owner and 40 no-single-owner not independently reviewed here; five reviewed occurrences still need global context closure",
+    "anchors": "14 non-Live anchors remain for named dependency review; all global acceptance remains open",
+    "files": "84-file independent semantic register not complete",
+    "unmatched": "Bridge 49+201, TF 186+249 not classified here; Live local dispositions recorded, full transitive acceptance pending",
+    "b11": "active promotion pending"
+  },
+  "limitations": [
+    "No runtime, RAW payload reads, ZIP, production changes, or main changes.",
+    "Source line and scope references are from existing inventories; no AST recovery rerun. No claim that dynamic import bindings or transport schedules were observed.",
+    "No global semantic PASS; source-only evidence does not establish runtime equality. No updates to Completion, Reconciliation, Active Contracts or plan."
+  ]
+}
