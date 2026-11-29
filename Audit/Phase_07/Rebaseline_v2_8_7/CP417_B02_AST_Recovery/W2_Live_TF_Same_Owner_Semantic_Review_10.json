@@ -1,0 +1,4002 @@
+{
+  "checkpoint": "CP417-B02",
+  "status": "INCOMPLETE_W2_LIVE_TF_SAME_OWNER_BOUNDED_REVIEW",
+  "entry_head": "6d9f59cd2a67ac59f0573e27652e15095e847d3d",
+  "entry_tree": "0ca14ce9e89eb8d285edf0f41580fcfa1a4d6b4e",
+  "baseline": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+  "baseline_tree": "0d76b3b551c30ee4798839cc84634d4712cbd965",
+  "previous_baseline": "c99b4c957e932d9ee70c492ca03ce80711447fc1",
+  "authorities": {
+    "w2": "a780ea8785ff771cea98fef70c071e1deb96c205",
+    "review05": "e2db670e0597a9bccb511aaded8da1f28a819050",
+    "review06": "0f482388810ad79de68280d537f508fcb9f67d59",
+    "review07": "ae9968a06fa5d686c08d0f2cc1556f45a75bb474",
+    "review09": "8da09b5026de2913b67b5fc463a5d42bef208a93"
+  },
+  "counts": {
+    "live_same_owner": 6,
+    "tf_same_owner": 8,
+    "total_this": 14,
+    "w2_bounded_total": 59,
+    "bridge_same_owner_remaining": 186,
+    "global_acceptances": 0
+  },
+  "dependency_sources": {
+    "B": {
+      "path": "engine/bridge/trading_pipeline.py",
+      "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "spans": [
+        [
+          58,
+          88
+        ],
+        [
+          3694,
+          3743
+        ],
+        [
+          3778,
+          3807
+        ]
+      ]
+    },
+    "L": {
+      "path": "engine/bridge/live_pipeline.py",
+      "blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "spans": [
+        [
+          159,
+          232
+        ]
+      ]
+    },
+    "N": {
+      "path": "apps/chart/server/live-engine-sessions.js",
+      "blob": "7199b80f82d5ce247bd648431f4267fadcb8e0bf",
+      "spans": [
+        [
+          16,
+          106
+        ],
+        [
+          163,
+          250
+        ]
+      ]
+    },
+    "V": {
+      "path": "apps/chart/vite.config.js",
+      "blob": "c52578bb34d286b09c3c247e0254a1d0e1037c7e",
+      "spans": [
+        [
+          35,
+          88
+        ],
+        [
+          280,
+          289
+        ],
+        [
+          883,
+          970
+        ],
+        [
+          1032,
+          1145
+        ]
+      ]
+    },
+    "D": {
+      "path": "engine/pipeline/direction_policy.py",
+      "blob": "f7d047abde0eb884905f86c1d2beeaaec3f6e07a",
+      "spans": [
+        [
+          20,
+          70
+        ]
+      ]
+    },
+    "P": {
+      "path": "engine/pipeline/position_rules.py",
+      "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+      "spans": [
+        [
+          18,
+          85
+        ],
+        [
+          87,
+          307
+        ],
+        [
+          350,
+          402
+        ]
+      ]
+    },
+    "T": {
+      "path": "engine/pipeline/true_false.py",
+      "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "spans": [
+        [
+          50,
+          162
+        ],
+        [
+          196,
+          224
+        ]
+      ]
+    },
+    "C": {
+      "path": "apps/chart/src/chart/true-false-label.js",
+      "blob": "9149b6bab7a7723b97a21d3eb5eb6638b10bf444",
+      "spans": [
+        [
+          29,
+          53
+        ]
+      ]
+    }
+  },
+  "rows": [
+    {
+      "group": "transitions",
+      "id": "CP323-S42",
+      "path": "engine/bridge/live_pipeline.py",
+      "previous_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "previous_range": [
+        22,
+        70
+      ],
+      "current_range": [
+        22,
+        70
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "LivePipelineContinuation",
+        "range": [
+          22,
+          70
+        ],
+        "kind": "ClassDef"
+      },
+      "current_owner_candidate_range": [
+        22,
+        70
+      ],
+      "whole_enclosing_owner_text_equal": true,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_CONTEXT_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "Live seed progress and Node worker/server transport change operational and error context, even when local update/continuation body is unchanged.",
+      "occurrence_key": "transitions|CP323-S42|engine/bridge/live_pipeline.py|22:70|22:70",
+      "source_text_rechecked": true,
+      "whole_owner_rechecked": true,
+      "previous_calls": [
+        {
+          "index": 0,
+          "span": [
+            27,
+            18,
+            27,
+            87
+          ],
+          "owner": "engine/bridge/live_pipeline.py:25:4:__init__",
+          "call": "ValueError",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 1,
+          "span": [
+            28,
+            11,
+            28,
+            31
+          ],
+          "owner": "engine/bridge/live_pipeline.py:25:4:__init__",
+          "call": "type",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 2,
+          "span": [
+            29,
+            18,
+            29,
+            92
+          ],
+          "owner": "engine/bridge/live_pipeline.py:25:4:__init__",
+          "call": "ValueError",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 3,
+          "span": [
+            30,
+            20,
+            30,
+            30
+          ],
+          "owner": "engine/bridge/live_pipeline.py:25:4:__init__",
+          "call": "copy",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 4,
+          "span": [
+            32,
+            24,
+            32,
+            57
+          ],
+          "owner": "engine/bridge/live_pipeline.py:25:4:__init__",
+          "call": "LiveMarketBuckets",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/trading_pipeline.py:213:0:LiveMarketBuckets"
+          ]
+        },
+        {
+          "index": 5,
+          "span": [
+            33,
+            29,
+            33,
+            46
+          ],
+          "owner": "engine/bridge/live_pipeline.py:25:4:__init__",
+          "call": "LiveMarketViews",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/trading_pipeline.py:336:0:LiveMarketViews"
+          ]
+        },
+        {
+          "index": 6,
+          "span": [
+            38,
+            25,
+            38,
+            41
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "int",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 7,
+          "span": [
+            40,
+            22,
+            40,
+            77
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "ValueError",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 8,
+          "span": [
+            42,
+            22,
+            42,
+            85
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "ValueError",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 9,
+          "span": [
+            45,
+            18,
+            45,
+            81
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "ValueError",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 10,
+          "span": [
+            47,
+            15,
+            47,
+            30
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "copy",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 11,
+          "span": [
+            55,
+            12,
+            56,
+            58
+          ],
+          "owner": "engine/bridge/live_pipeline.py:52:8:report_stage",
+          "call": "emit_progress",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/trading_pipeline.py:63:0:emit_progress"
+          ]
+        },
+        {
+          "index": 12,
+          "span": [
+            58,
+            8,
+            58,
+            83
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "emit_progress",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/trading_pipeline.py:63:0:emit_progress"
+          ]
+        },
+        {
+          "index": 13,
+          "span": [
+            60,
+            17,
+            60,
+            49
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "self._buckets.stage_append",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 14,
+          "span": [
+            61,
+            26,
+            64,
+            17
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "calculate_live_from_buckets",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/trading_pipeline.py:3738:0:calculate_live_from_buckets"
+          ]
+        },
+        {
+          "index": 15,
+          "span": [
+            65,
+            16,
+            65,
+            70
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "report_stage",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:52:8:report_stage"
+          ]
+        },
+        {
+          "index": 16,
+          "span": [
+            68,
+            33,
+            68,
+            50
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "LiveMarketViews",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/trading_pipeline.py:336:0:LiveMarketViews"
+          ]
+        }
+      ],
+      "current_calls": [
+        {
+          "index": 0,
+          "span": [
+            27,
+            18,
+            27,
+            87
+          ],
+          "owner": "engine/bridge/live_pipeline.py:25:4:__init__",
+          "call": "ValueError",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 1,
+          "span": [
+            28,
+            11,
+            28,
+            31
+          ],
+          "owner": "engine/bridge/live_pipeline.py:25:4:__init__",
+          "call": "type",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 2,
+          "span": [
+            29,
+            18,
+            29,
+            92
+          ],
+          "owner": "engine/bridge/live_pipeline.py:25:4:__init__",
+          "call": "ValueError",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 3,
+          "span": [
+            30,
+            20,
+            30,
+            30
+          ],
+          "owner": "engine/bridge/live_pipeline.py:25:4:__init__",
+          "call": "copy",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 4,
+          "span": [
+            32,
+            24,
+            32,
+            57
+          ],
+          "owner": "engine/bridge/live_pipeline.py:25:4:__init__",
+          "call": "LiveMarketBuckets",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/trading_pipeline.py:216:0:LiveMarketBuckets"
+          ]
+        },
+        {
+          "index": 5,
+          "span": [
+            33,
+            29,
+            33,
+            46
+          ],
+          "owner": "engine/bridge/live_pipeline.py:25:4:__init__",
+          "call": "LiveMarketViews",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/trading_pipeline.py:339:0:LiveMarketViews"
+          ]
+        },
+        {
+          "index": 6,
+          "span": [
+            38,
+            25,
+            38,
+            41
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "int",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 7,
+          "span": [
+            40,
+            22,
+            40,
+            77
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "ValueError",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 8,
+          "span": [
+            42,
+            22,
+            42,
+            85
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "ValueError",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 9,
+          "span": [
+            45,
+            18,
+            45,
+            81
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "ValueError",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 10,
+          "span": [
+            47,
+            15,
+            47,
+            30
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "copy",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 11,
+          "span": [
+            55,
+            12,
+            56,
+            58
+          ],
+          "owner": "engine/bridge/live_pipeline.py:52:8:report_stage",
+          "call": "emit_progress",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/trading_pipeline.py:66:0:emit_progress"
+          ]
+        },
+        {
+          "index": 12,
+          "span": [
+            58,
+            8,
+            58,
+            83
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "emit_progress",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/trading_pipeline.py:66:0:emit_progress"
+          ]
+        },
+        {
+          "index": 13,
+          "span": [
+            60,
+            17,
+            60,
+            49
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "self._buckets.stage_append",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 14,
+          "span": [
+            61,
+            26,
+            64,
+            17
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "calculate_live_from_buckets",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/trading_pipeline.py:3778:0:calculate_live_from_buckets"
+          ]
+        },
+        {
+          "index": 15,
+          "span": [
+            65,
+            16,
+            65,
+            70
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "report_stage",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:52:8:report_stage"
+          ]
+        },
+        {
+          "index": 16,
+          "span": [
+            68,
+            33,
+            68,
+            50
+          ],
+          "owner": "engine/bridge/live_pipeline.py:35:4:append",
+          "call": "LiveMarketViews",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/trading_pipeline.py:339:0:LiveMarketViews"
+          ]
+        }
+      ],
+      "semantic_review": "Continuation validates E/S pipeline and exact positive integer timeframe; time must be positive integral and nondecreasing (equality allowed here); copy args and set to_time to last accepted timestamp. Stage append wraps common replay and reports progress; BaseException rebuilds view after rollback. New response stages alter payload/progress; current seed sink routes events differently. Do not equate this local nondecreasing check with strict append lineage.",
+      "dependencies": [
+        "B",
+        "L",
+        "N",
+        "V"
+      ]
+    },
+    {
+      "group": "transitions",
+      "id": "CP329-S35",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        18,
+        30
+      ],
+      "current_range": [
+        20,
+        32
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "repair_crossing_lookup",
+        "range": [
+          18,
+          30
+        ],
+        "kind": "FunctionDef"
+      },
+      "current_owner_candidate_range": [
+        20,
+        32
+      ],
+      "whole_enclosing_owner_text_equal": true,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_CONTEXT_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "T/F repeat/repair stack, five-key annotation mutation and new Position/Liquidity consumers change context; local unchanged owner not full semantic equivalence.",
+      "occurrence_key": "transitions|CP329-S35|engine/pipeline/true_false.py|18:30|20:32",
+      "source_text_rechecked": true,
+      "whole_owner_rechecked": true,
+      "previous_calls": [
+        {
+          "index": 0,
+          "span": [
+            20,
+            12,
+            20,
+            52
+          ],
+          "owner": "engine/pipeline/true_false.py:18:0:repair_crossing_lookup",
+          "call": "bisect_right",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 1,
+          "span": [
+            23,
+            15,
+            23,
+            74
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "bisect_left",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 2,
+          "span": [
+            23,
+            46,
+            23,
+            63
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "from_epoch",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 3,
+          "span": [
+            24,
+            17,
+            24,
+            38
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "policy_for",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/pipeline/direction_policy.py:49:0:policy_for"
+          ]
+        },
+        {
+          "index": 4,
+          "span": [
+            27,
+            19,
+            27,
+            54
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "search",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 5,
+          "span": [
+            27,
+            39,
+            27,
+            53
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "Decimal",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 6,
+          "span": [
+            28,
+            45,
+            28,
+            82
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "to_epoch",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        }
+      ],
+      "current_calls": [
+        {
+          "index": 0,
+          "span": [
+            22,
+            12,
+            22,
+            52
+          ],
+          "owner": "engine/pipeline/true_false.py:20:0:repair_crossing_lookup",
+          "call": "bisect_right",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 1,
+          "span": [
+            25,
+            15,
+            25,
+            74
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "bisect_left",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 2,
+          "span": [
+            25,
+            46,
+            25,
+            63
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "from_epoch",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 3,
+          "span": [
+            26,
+            17,
+            26,
+            38
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "policy_for",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/pipeline/direction_policy.py:49:0:policy_for"
+          ]
+        },
+        {
+          "index": 4,
+          "span": [
+            29,
+            19,
+            29,
+            54
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "search",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 5,
+          "span": [
+            29,
+            39,
+            29,
+            53
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "Decimal",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 6,
+          "span": [
+            30,
+            45,
+            30,
+            82
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "to_epoch",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        }
+      ],
+      "semantic_review": "Factory captures right=bisect_right(through) so through timestamp inclusive; find bounds start via bisect_left with hi=right, selects direction-specific strict crossing and Decimal(level), returns first event epoch or None. Current repair use expanded by BasicRun and new position/liquidity consumers, different horizon filters remain separate.",
+      "dependencies": [
+        "B",
+        "D",
+        "P",
+        "T",
+        "C"
+      ]
+    },
+    {
+      "group": "transitions",
+      "id": "CP329-S39",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        131,
+        159
+      ],
+      "current_range": [
+        165,
+        193
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "_stopall_verdicts",
+        "range": [
+          131,
+          159
+        ],
+        "kind": "FunctionDef"
+      },
+      "current_owner_candidate_range": [
+        165,
+        193
+      ],
+      "whole_enclosing_owner_text_equal": true,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_CONTEXT_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "T/F repeat/repair stack, five-key annotation mutation and new Position/Liquidity consumers change context; local unchanged owner not full semantic equivalence.",
+      "occurrence_key": "transitions|CP329-S39|engine/pipeline/true_false.py|131:159|165:193",
+      "source_text_rechecked": true,
+      "whole_owner_rechecked": true,
+      "previous_calls": [
+        {
+          "index": 33,
+          "span": [
+            141,
+            32,
+            141,
+            75
+          ],
+          "owner": "engine/pipeline/true_false.py:131:0:_stopall_verdicts",
+          "call": "max",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 34,
+          "span": [
+            143,
+            12,
+            143,
+            35
+          ],
+          "owner": "engine/pipeline/true_false.py:131:0:_stopall_verdicts",
+          "call": "repeated_prefix.clear",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 35,
+          "span": [
+            152,
+            12,
+            152,
+            39
+          ],
+          "owner": "engine/pipeline/true_false.py:131:0:_stopall_verdicts",
+          "call": "repeated_prefix.append",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 36,
+          "span": [
+            154,
+            56,
+            154,
+            80
+          ],
+          "owner": "engine/pipeline/true_false.py:131:0:_stopall_verdicts",
+          "call": "confirmation_closed",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        }
+      ],
+      "current_calls": [
+        {
+          "index": 33,
+          "span": [
+            175,
+            32,
+            175,
+            75
+          ],
+          "owner": "engine/pipeline/true_false.py:165:0:_stopall_verdicts",
+          "call": "max",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 34,
+          "span": [
+            177,
+            12,
+            177,
+            35
+          ],
+          "owner": "engine/pipeline/true_false.py:165:0:_stopall_verdicts",
+          "call": "repeated_prefix.clear",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 35,
+          "span": [
+            186,
+            12,
+            186,
+            39
+          ],
+          "owner": "engine/pipeline/true_false.py:165:0:_stopall_verdicts",
+          "call": "repeated_prefix.append",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 36,
+          "span": [
+            188,
+            56,
+            188,
+            80
+          ],
+          "owner": "engine/pipeline/true_false.py:165:0:_stopall_verdicts",
+          "call": "confirmation_closed",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        }
+      ],
+      "semantic_review": "StopAll sequence restart at first row or number<=previous; maximum prior end retained. Parity alternates from verdict_start; repeated prefix is retroactively rebased only if number matches previous or largest end and callback absent or true. Same local body, but current verdict is consumed by Position 2.x and TF chart; owner and confirmation cutoff depend on Bridge callback.",
+      "dependencies": [
+        "B",
+        "D",
+        "P",
+        "T",
+        "C"
+      ]
+    },
+    {
+      "group": "transitions",
+      "id": "CP330-S25",
+      "path": "engine/bridge/live_pipeline.py",
+      "previous_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "previous_range": [
+        88,
+        112
+      ],
+      "current_range": [
+        88,
+        112
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "LiveRawSource",
+        "range": [
+          88,
+          156
+        ],
+        "kind": "ClassDef"
+      },
+      "current_owner_candidate_range": [
+        88,
+        156
+      ],
+      "whole_enclosing_owner_text_equal": true,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_CONTEXT_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "Live seed progress and Node worker/server transport change operational and error context, even when local update/continuation body is unchanged.",
+      "occurrence_key": "transitions|CP330-S25|engine/bridge/live_pipeline.py|88:112|88:112",
+      "source_text_rechecked": true,
+      "whole_owner_rechecked": true,
+      "previous_calls": [
+        {
+          "index": 20,
+          "span": [
+            92,
+            16,
+            92,
+            89
+          ],
+          "owner": "engine/bridge/live_pipeline.py:91:4:__init__",
+          "call": "bisect_left",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 21,
+          "span": [
+            93,
+            22,
+            93,
+            35
+          ],
+          "owner": "engine/bridge/live_pipeline.py:91:4:__init__",
+          "call": "len",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 22,
+          "span": [
+            95,
+            18,
+            95,
+            112
+          ],
+          "owner": "engine/bridge/live_pipeline.py:91:4:__init__",
+          "call": "LiveRawChanged",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:73:0:LiveRawChanged"
+          ]
+        },
+        {
+          "index": 23,
+          "span": [
+            98,
+            8,
+            98,
+            35
+          ],
+          "owner": "engine/bridge/live_pipeline.py:91:4:__init__",
+          "call": "self._remember_prefix",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:100:4:_remember_prefix"
+          ]
+        },
+        {
+          "index": 24,
+          "span": [
+            103,
+            20,
+            103,
+            36
+          ],
+          "owner": "engine/bridge/live_pipeline.py:100:4:_remember_prefix",
+          "call": "data.rfind",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 25,
+          "span": [
+            104,
+            28,
+            104,
+            72
+          ],
+          "owner": "engine/bridge/live_pipeline.py:100:4:_remember_prefix",
+          "call": "hashlib.sha256",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 26,
+          "span": [
+            104,
+            43,
+            104,
+            59
+          ],
+          "owner": "engine/bridge/live_pipeline.py:100:4:_remember_prefix",
+          "call": "memoryview",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 27,
+          "span": [
+            106,
+            27,
+            106,
+            77
+          ],
+          "owner": "engine/bridge/live_pipeline.py:100:4:_remember_prefix",
+          "call": "self._file_digest",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:109:4:_file_digest"
+          ]
+        },
+        {
+          "index": 28,
+          "span": [
+            110,
+            17,
+            110,
+            35
+          ],
+          "owner": "engine/bridge/live_pipeline.py:109:4:_file_digest",
+          "call": "prefix_hash.copy",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 29,
+          "span": [
+            111,
+            8,
+            111,
+            29
+          ],
+          "owner": "engine/bridge/live_pipeline.py:109:4:_file_digest",
+          "call": "digest.update",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 30,
+          "span": [
+            112,
+            15,
+            112,
+            33
+          ],
+          "owner": "engine/bridge/live_pipeline.py:109:4:_file_digest",
+          "call": "digest.hexdigest",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        }
+      ],
+      "current_calls": [
+        {
+          "index": 20,
+          "span": [
+            92,
+            16,
+            92,
+            89
+          ],
+          "owner": "engine/bridge/live_pipeline.py:91:4:__init__",
+          "call": "bisect_left",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 21,
+          "span": [
+            93,
+            22,
+            93,
+            35
+          ],
+          "owner": "engine/bridge/live_pipeline.py:91:4:__init__",
+          "call": "len",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 22,
+          "span": [
+            95,
+            18,
+            95,
+            112
+          ],
+          "owner": "engine/bridge/live_pipeline.py:91:4:__init__",
+          "call": "LiveRawChanged",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:73:0:LiveRawChanged"
+          ]
+        },
+        {
+          "index": 23,
+          "span": [
+            98,
+            8,
+            98,
+            35
+          ],
+          "owner": "engine/bridge/live_pipeline.py:91:4:__init__",
+          "call": "self._remember_prefix",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:100:4:_remember_prefix"
+          ]
+        },
+        {
+          "index": 24,
+          "span": [
+            103,
+            20,
+            103,
+            36
+          ],
+          "owner": "engine/bridge/live_pipeline.py:100:4:_remember_prefix",
+          "call": "data.rfind",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 25,
+          "span": [
+            104,
+            28,
+            104,
+            72
+          ],
+          "owner": "engine/bridge/live_pipeline.py:100:4:_remember_prefix",
+          "call": "hashlib.sha256",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 26,
+          "span": [
+            104,
+            43,
+            104,
+            59
+          ],
+          "owner": "engine/bridge/live_pipeline.py:100:4:_remember_prefix",
+          "call": "memoryview",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 27,
+          "span": [
+            106,
+            27,
+            106,
+            77
+          ],
+          "owner": "engine/bridge/live_pipeline.py:100:4:_remember_prefix",
+          "call": "self._file_digest",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:109:4:_file_digest"
+          ]
+        },
+        {
+          "index": 28,
+          "span": [
+            110,
+            17,
+            110,
+            35
+          ],
+          "owner": "engine/bridge/live_pipeline.py:109:4:_file_digest",
+          "call": "prefix_hash.copy",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 29,
+          "span": [
+            111,
+            8,
+            111,
+            29
+          ],
+          "owner": "engine/bridge/live_pipeline.py:109:4:_file_digest",
+          "call": "digest.update",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 30,
+          "span": [
+            112,
+            15,
+            112,
+            33
+          ],
+          "owner": "engine/bridge/live_pipeline.py:109:4:_file_digest",
+          "call": "digest.hexdigest",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        }
+      ],
+      "semantic_review": "Selected slice identity checked against original by bisect on first selected time; mismatched separate slice rejects. Remember catchup after selection and last original time. Prefix hash covers bytes before final bracket and ending stored separately; digest from copied prefix plus ending. Node snapshot lineage remains separate from TF/position output change.",
+      "dependencies": [
+        "B",
+        "L",
+        "N",
+        "V"
+      ]
+    },
+    {
+      "group": "transitions",
+      "id": "CP330-S26",
+      "path": "engine/bridge/live_pipeline.py",
+      "previous_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "previous_range": [
+        114,
+        127
+      ],
+      "current_range": [
+        114,
+        127
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "append_delta",
+        "range": [
+          114,
+          127
+        ],
+        "kind": "FunctionDef"
+      },
+      "current_owner_candidate_range": [
+        114,
+        127
+      ],
+      "whole_enclosing_owner_text_equal": true,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_CONTEXT_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "Live seed progress and Node worker/server transport change operational and error context, even when local update/continuation body is unchanged.",
+      "occurrence_key": "transitions|CP330-S26|engine/bridge/live_pipeline.py|114:127|114:127",
+      "source_text_rechecked": true,
+      "whole_owner_rechecked": true,
+      "previous_calls": [
+        {
+          "index": 31,
+          "span": [
+            115,
+            50,
+            115,
+            71
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "data.startswith",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 32,
+          "span": [
+            117,
+            17,
+            117,
+            41
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "self._prefix_hash.copy",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 33,
+          "span": [
+            118,
+            8,
+            118,
+            27
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "prefix.update",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 34,
+          "span": [
+            119,
+            11,
+            119,
+            50
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "self._file_digest",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:109:4:_file_digest"
+          ]
+        },
+        {
+          "index": 35,
+          "span": [
+            122,
+            19,
+            122,
+            54
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "_decode_raw",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:81:0:_decode_raw"
+          ]
+        },
+        {
+          "index": 36,
+          "span": [
+            123,
+            17,
+            123,
+            54
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "self._append_rows",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:147:4:_append_rows"
+          ]
+        },
+        {
+          "index": 37,
+          "span": [
+            124,
+            21,
+            124,
+            30
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "len",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        }
+      ],
+      "current_calls": [
+        {
+          "index": 31,
+          "span": [
+            115,
+            50,
+            115,
+            71
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "data.startswith",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 32,
+          "span": [
+            117,
+            17,
+            117,
+            41
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "self._prefix_hash.copy",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 33,
+          "span": [
+            118,
+            8,
+            118,
+            27
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "prefix.update",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 34,
+          "span": [
+            119,
+            11,
+            119,
+            50
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "self._file_digest",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:109:4:_file_digest"
+          ]
+        },
+        {
+          "index": 35,
+          "span": [
+            122,
+            19,
+            122,
+            54
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "_decode_raw",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:81:0:_decode_raw"
+          ]
+        },
+        {
+          "index": 36,
+          "span": [
+            123,
+            17,
+            123,
+            54
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "self._append_rows",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:147:4:_append_rows"
+          ]
+        },
+        {
+          "index": 37,
+          "span": [
+            124,
+            21,
+            124,
+            30
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "len",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        }
+      ],
+      "semantic_review": "Delta requires matching base digest and leading comma, verifies reconstructed digest before decoding/append. Only after successful pipeline append update byte end, prefix hash and raw digest. Node mismatch error triggers full-read fallback; Vite guards snapshot and fingerprint. Underlying current replay includes TF/positions/liquidity.",
+      "dependencies": [
+        "B",
+        "L",
+        "N",
+        "V"
+      ]
+    },
+    {
+      "group": "transitions",
+      "id": "CP330-S27",
+      "path": "engine/bridge/live_pipeline.py",
+      "previous_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "previous_range": [
+        129,
+        145
+      ],
+      "current_range": [
+        129,
+        145
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "append",
+        "range": [
+          129,
+          145
+        ],
+        "kind": "FunctionDef"
+      },
+      "current_owner_candidate_range": [
+        129,
+        145
+      ],
+      "whole_enclosing_owner_text_equal": true,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_CONTEXT_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "Live seed progress and Node worker/server transport change operational and error context, even when local update/continuation body is unchanged.",
+      "occurrence_key": "transitions|CP330-S27|engine/bridge/live_pipeline.py|129:145|129:145",
+      "source_text_rechecked": true,
+      "whole_owner_rechecked": true,
+      "previous_calls": [
+        {
+          "index": 38,
+          "span": [
+            130,
+            11,
+            130,
+            20
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "len",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 39,
+          "span": [
+            130,
+            37,
+            130,
+            90
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "hashlib.sha256().digest",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 40,
+          "span": [
+            130,
+            37,
+            130,
+            81
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "hashlib.sha256",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 41,
+          "span": [
+            130,
+            52,
+            130,
+            68
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "memoryview",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 42,
+          "span": [
+            130,
+            94,
+            130,
+            120
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "self._prefix_hash.digest",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 43,
+          "span": [
+            131,
+            18,
+            131,
+            82
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "LiveRawChanged",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:73:0:LiveRawChanged"
+          ]
+        },
+        {
+          "index": 44,
+          "span": [
+            132,
+            15,
+            132,
+            40
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "data[].lstrip",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 45,
+          "span": [
+            133,
+            11,
+            133,
+            32
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "tail.startswith",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 46,
+          "span": [
+            134,
+            23,
+            134,
+            51
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "_decode_raw",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:81:0:_decode_raw"
+          ]
+        },
+        {
+          "index": 47,
+          "span": [
+            135,
+            13,
+            135,
+            26
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "tail.rstrip",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 48,
+          "span": [
+            138,
+            18,
+            138,
+            112
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "LiveRawChanged",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:73:0:LiveRawChanged"
+          ]
+        },
+        {
+          "index": 49,
+          "span": [
+            139,
+            17,
+            139,
+            54
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "self._append_rows",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:147:4:_append_rows"
+          ]
+        },
+        {
+          "index": 50,
+          "span": [
+            141,
+            12,
+            141,
+            39
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "self._remember_prefix",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:100:4:_remember_prefix"
+          ]
+        },
+        {
+          "index": 51,
+          "span": [
+            144,
+            31,
+            144,
+            81
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "self._file_digest",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:109:4:_file_digest"
+          ]
+        }
+      ],
+      "current_calls": [
+        {
+          "index": 38,
+          "span": [
+            130,
+            11,
+            130,
+            20
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "len",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 39,
+          "span": [
+            130,
+            37,
+            130,
+            90
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "hashlib.sha256().digest",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 40,
+          "span": [
+            130,
+            37,
+            130,
+            81
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "hashlib.sha256",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 41,
+          "span": [
+            130,
+            52,
+            130,
+            68
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "memoryview",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 42,
+          "span": [
+            130,
+            94,
+            130,
+            120
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "self._prefix_hash.digest",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 43,
+          "span": [
+            131,
+            18,
+            131,
+            82
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "LiveRawChanged",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:73:0:LiveRawChanged"
+          ]
+        },
+        {
+          "index": 44,
+          "span": [
+            132,
+            15,
+            132,
+            40
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "data[].lstrip",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 45,
+          "span": [
+            133,
+            11,
+            133,
+            32
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "tail.startswith",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 46,
+          "span": [
+            134,
+            23,
+            134,
+            51
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "_decode_raw",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:81:0:_decode_raw"
+          ]
+        },
+        {
+          "index": 47,
+          "span": [
+            135,
+            13,
+            135,
+            26
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "tail.rstrip",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 48,
+          "span": [
+            138,
+            18,
+            138,
+            112
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "LiveRawChanged",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:73:0:LiveRawChanged"
+          ]
+        },
+        {
+          "index": 49,
+          "span": [
+            139,
+            17,
+            139,
+            54
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "self._append_rows",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:147:4:_append_rows"
+          ]
+        },
+        {
+          "index": 50,
+          "span": [
+            141,
+            12,
+            141,
+            39
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "self._remember_prefix",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:100:4:_remember_prefix"
+          ]
+        },
+        {
+          "index": 51,
+          "span": [
+            144,
+            31,
+            144,
+            81
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "self._file_digest",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:109:4:_file_digest"
+          ]
+        }
+      ],
+      "semantic_review": "Reject nonextending length or changed byte prefix; parse comma tail, permit closing bracket-only as no new rows, otherwise reject. Append rows before updating remembered prefix or ending-only digest. Node may choose full update after delta mismatch, validation/publish separate; no same result assumption.",
+      "dependencies": [
+        "B",
+        "L",
+        "N",
+        "V"
+      ]
+    },
+    {
+      "group": "transitions",
+      "id": "CP330-S28",
+      "path": "engine/bridge/live_pipeline.py",
+      "previous_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "previous_range": [
+        147,
+        156
+      ],
+      "current_range": [
+        147,
+        156
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "_append_rows",
+        "range": [
+          147,
+          156
+        ],
+        "kind": "FunctionDef"
+      },
+      "current_owner_candidate_range": [
+        147,
+        156
+      ],
+      "whole_enclosing_owner_text_equal": true,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_CONTEXT_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "Live seed progress and Node worker/server transport change operational and error context, even when local update/continuation body is unchanged.",
+      "occurrence_key": "transitions|CP330-S28|engine/bridge/live_pipeline.py|147:156|147:156",
+      "source_text_rechecked": true,
+      "whole_owner_rechecked": true,
+      "previous_calls": [
+        {
+          "index": 52,
+          "span": [
+            151,
+            22,
+            151,
+            107
+          ],
+          "owner": "engine/bridge/live_pipeline.py:147:4:_append_rows",
+          "call": "LiveRawChanged",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:73:0:LiveRawChanged"
+          ]
+        },
+        {
+          "index": 53,
+          "span": [
+            153,
+            17,
+            153,
+            58
+          ],
+          "owner": "engine/bridge/live_pipeline.py:147:4:_append_rows",
+          "call": "pipeline.append",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        }
+      ],
+      "current_calls": [
+        {
+          "index": 52,
+          "span": [
+            151,
+            22,
+            151,
+            107
+          ],
+          "owner": "engine/bridge/live_pipeline.py:147:4:_append_rows",
+          "call": "LiveRawChanged",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:73:0:LiveRawChanged"
+          ]
+        },
+        {
+          "index": 53,
+          "span": [
+            153,
+            17,
+            153,
+            58
+          ],
+          "owner": "engine/bridge/live_pipeline.py:147:4:_append_rows",
+          "call": "pipeline.append",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        }
+      ],
+      "semantic_review": "New rows require strictly increasing time beyond last observed original; catchup and new rows concatenated for pipeline append; clear catchup and advance time only after success. Distinct from continuation's nondecreasing check. Current response schema and progress transport differ, not input lineage rules.",
+      "dependencies": [
+        "B",
+        "L",
+        "N",
+        "V"
+      ]
+    },
+    {
+      "group": "consumer_groups",
+      "id": "CP332-G49",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        18,
+        30
+      ],
+      "current_range": [
+        20,
+        32
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "repair_crossing_lookup",
+        "range": [
+          18,
+          30
+        ],
+        "kind": "FunctionDef"
+      },
+      "current_owner_candidate_range": [
+        20,
+        32
+      ],
+      "whole_enclosing_owner_text_equal": true,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_CONTEXT_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "T/F repeat/repair stack, five-key annotation mutation and new Position/Liquidity consumers change context; local unchanged owner not full semantic equivalence.",
+      "occurrence_key": "consumer_groups|CP332-G49|engine/pipeline/true_false.py|18:30|20:32",
+      "source_text_rechecked": true,
+      "whole_owner_rechecked": true,
+      "previous_calls": [
+        {
+          "index": 0,
+          "span": [
+            20,
+            12,
+            20,
+            52
+          ],
+          "owner": "engine/pipeline/true_false.py:18:0:repair_crossing_lookup",
+          "call": "bisect_right",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 1,
+          "span": [
+            23,
+            15,
+            23,
+            74
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "bisect_left",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 2,
+          "span": [
+            23,
+            46,
+            23,
+            63
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "from_epoch",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 3,
+          "span": [
+            24,
+            17,
+            24,
+            38
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "policy_for",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/pipeline/direction_policy.py:49:0:policy_for"
+          ]
+        },
+        {
+          "index": 4,
+          "span": [
+            27,
+            19,
+            27,
+            54
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "search",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 5,
+          "span": [
+            27,
+            39,
+            27,
+            53
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "Decimal",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 6,
+          "span": [
+            28,
+            45,
+            28,
+            82
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "to_epoch",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        }
+      ],
+      "current_calls": [
+        {
+          "index": 0,
+          "span": [
+            22,
+            12,
+            22,
+            52
+          ],
+          "owner": "engine/pipeline/true_false.py:20:0:repair_crossing_lookup",
+          "call": "bisect_right",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 1,
+          "span": [
+            25,
+            15,
+            25,
+            74
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "bisect_left",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 2,
+          "span": [
+            25,
+            46,
+            25,
+            63
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "from_epoch",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 3,
+          "span": [
+            26,
+            17,
+            26,
+            38
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "policy_for",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/pipeline/direction_policy.py:49:0:policy_for"
+          ]
+        },
+        {
+          "index": 4,
+          "span": [
+            29,
+            19,
+            29,
+            54
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "search",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 5,
+          "span": [
+            29,
+            39,
+            29,
+            53
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "Decimal",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 6,
+          "span": [
+            30,
+            45,
+            30,
+            82
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "to_epoch",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        }
+      ],
+      "semantic_review": "Shared strict-cross provider returns first lower-index hit inside inclusive through bound and start-inclusive window. Current consumers include TF repair, Position stop and Liquidity favorable/direct sweep; their start arguments and post-hit closure checks differ. Source event lookup is equality-based separate function.",
+      "dependencies": [
+        "B",
+        "D",
+        "P",
+        "T",
+        "C"
+      ]
+    },
+    {
+      "group": "selected_sites",
+      "id": "CP332-E122",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        24,
+        24
+      ],
+      "current_range": [
+        26,
+        26
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "find",
+        "range": [
+          22,
+          28
+        ],
+        "kind": "FunctionDef"
+      },
+      "current_owner_candidate_range": [
+        24,
+        30
+      ],
+      "whole_enclosing_owner_text_equal": true,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_CONTEXT_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "T/F repeat/repair stack, five-key annotation mutation and new Position/Liquidity consumers change context; local unchanged owner not full semantic equivalence.",
+      "occurrence_key": "selected_sites|CP332-E122|engine/pipeline/true_false.py|24:24|26:26",
+      "source_text_rechecked": true,
+      "whole_owner_rechecked": true,
+      "previous_calls": [
+        {
+          "index": 3,
+          "span": [
+            24,
+            17,
+            24,
+            38
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "policy_for",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/pipeline/direction_policy.py:49:0:policy_for"
+          ]
+        }
+      ],
+      "current_calls": [
+        {
+          "index": 3,
+          "span": [
+            26,
+            17,
+            26,
+            38
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "policy_for",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/pipeline/direction_policy.py:49:0:policy_for"
+          ]
+        }
+      ],
+      "semantic_review": "policy_for(direction) is flat imported provider; it chooses low for bullish and high for bearish, rejects invalid direction by source. Package-relative Position policy source identical but runtime binding identity conditional.",
+      "dependencies": [
+        "B",
+        "D",
+        "P",
+        "T",
+        "C"
+      ]
+    },
+    {
+      "group": "selected_sites",
+      "id": "CP332-E123",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        25,
+        25
+      ],
+      "current_range": [
+        27,
+        27
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "find",
+        "range": [
+          22,
+          28
+        ],
+        "kind": "FunctionDef"
+      },
+      "current_owner_candidate_range": [
+        24,
+        30
+      ],
+      "whole_enclosing_owner_text_equal": true,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_CONTEXT_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "T/F repeat/repair stack, five-key annotation mutation and new Position/Liquidity consumers change context; local unchanged owner not full semantic equivalence.",
+      "occurrence_key": "selected_sites|CP332-E123|engine/pipeline/true_false.py|25:25|27:27",
+      "source_text_rechecked": true,
+      "whole_owner_rechecked": true,
+      "previous_calls": [],
+      "current_calls": [],
+      "semantic_review": "Conditional expression selects first_less for low extreme, otherwise first_greater; strict lower/upper provider methods preserve distinction from exact source-event match. Current position/liquidity uses same closure callable with independently supplied direction.",
+      "dependencies": [
+        "B",
+        "D",
+        "P",
+        "T",
+        "C"
+      ]
+    },
+    {
+      "group": "selected_sites",
+      "id": "CP332-E124",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        26,
+        26
+      ],
+      "current_range": [
+        28,
+        28
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "find",
+        "range": [
+          22,
+          28
+        ],
+        "kind": "FunctionDef"
+      },
+      "current_owner_candidate_range": [
+        24,
+        30
+      ],
+      "whole_enclosing_owner_text_equal": true,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_CONTEXT_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "T/F repeat/repair stack, five-key annotation mutation and new Position/Liquidity consumers change context; local unchanged owner not full semantic equivalence.",
+      "occurrence_key": "selected_sites|CP332-E124|engine/pipeline/true_false.py|26:26|28:28",
+      "source_text_rechecked": true,
+      "whole_owner_rechecked": true,
+      "previous_calls": [],
+      "current_calls": [],
+      "semantic_review": "Else operand binds first_greater only when policy extreme is not low; bearish direct crossing uses high>level. Favorable movement invokes opposite direction separately; no mirror equality assumption beyond provider source.",
+      "dependencies": [
+        "B",
+        "D",
+        "P",
+        "T",
+        "C"
+      ]
+    },
+    {
+      "group": "contract_anchors",
+      "id": "CP333-M04",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        18,
+        28
+      ],
+      "current_range": [
+        20,
+        30
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "repair_crossing_lookup",
+        "range": [
+          18,
+          30
+        ],
+        "kind": "FunctionDef"
+      },
+      "current_owner_candidate_range": [
+        20,
+        32
+      ],
+      "whole_enclosing_owner_text_equal": true,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_CONTEXT_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "T/F repeat/repair stack, five-key annotation mutation and new Position/Liquidity consumers change context; local unchanged owner not full semantic equivalence.",
+      "occurrence_key": "contract_anchors|CP333-M04|engine/pipeline/true_false.py|18:28|20:30",
+      "source_text_rechecked": true,
+      "whole_owner_rechecked": true,
+      "previous_calls": [
+        {
+          "index": 0,
+          "span": [
+            20,
+            12,
+            20,
+            52
+          ],
+          "owner": "engine/pipeline/true_false.py:18:0:repair_crossing_lookup",
+          "call": "bisect_right",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 1,
+          "span": [
+            23,
+            15,
+            23,
+            74
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "bisect_left",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 2,
+          "span": [
+            23,
+            46,
+            23,
+            63
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "from_epoch",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 3,
+          "span": [
+            24,
+            17,
+            24,
+            38
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "policy_for",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/pipeline/direction_policy.py:49:0:policy_for"
+          ]
+        },
+        {
+          "index": 4,
+          "span": [
+            27,
+            19,
+            27,
+            54
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "search",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 5,
+          "span": [
+            27,
+            39,
+            27,
+            53
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "Decimal",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 6,
+          "span": [
+            28,
+            45,
+            28,
+            82
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "to_epoch",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        }
+      ],
+      "current_calls": [
+        {
+          "index": 0,
+          "span": [
+            22,
+            12,
+            22,
+            52
+          ],
+          "owner": "engine/pipeline/true_false.py:20:0:repair_crossing_lookup",
+          "call": "bisect_right",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 1,
+          "span": [
+            25,
+            15,
+            25,
+            74
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "bisect_left",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 2,
+          "span": [
+            25,
+            46,
+            25,
+            63
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "from_epoch",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 3,
+          "span": [
+            26,
+            17,
+            26,
+            38
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "policy_for",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/pipeline/direction_policy.py:49:0:policy_for"
+          ]
+        },
+        {
+          "index": 4,
+          "span": [
+            29,
+            19,
+            29,
+            54
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "search",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 5,
+          "span": [
+            29,
+            39,
+            29,
+            53
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "Decimal",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 6,
+          "span": [
+            30,
+            45,
+            30,
+            82
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "to_epoch",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        }
+      ],
+      "semantic_review": "T/F crossing contract uses inclusive through and Decimal threshold with policy-selected strict search. BasicRun calls repair from incoming time for singleton displacement and previous F own source for repeated F; cutoff mutation differs from historical BasicRepeat.",
+      "dependencies": [
+        "B",
+        "D",
+        "P",
+        "T",
+        "C"
+      ]
+    },
+    {
+      "group": "contract_anchors",
+      "id": "CP333-X02",
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "previous_range": [
+        18,
+        30
+      ],
+      "current_range": [
+        20,
+        32
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "repair_crossing_lookup",
+        "range": [
+          18,
+          30
+        ],
+        "kind": "FunctionDef"
+      },
+      "current_owner_candidate_range": [
+        20,
+        32
+      ],
+      "whole_enclosing_owner_text_equal": true,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_CONTEXT_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "T/F repeat/repair stack, five-key annotation mutation and new Position/Liquidity consumers change context; local unchanged owner not full semantic equivalence.",
+      "occurrence_key": "contract_anchors|CP333-X02|engine/pipeline/true_false.py|18:30|20:32",
+      "source_text_rechecked": true,
+      "whole_owner_rechecked": true,
+      "previous_calls": [
+        {
+          "index": 0,
+          "span": [
+            20,
+            12,
+            20,
+            52
+          ],
+          "owner": "engine/pipeline/true_false.py:18:0:repair_crossing_lookup",
+          "call": "bisect_right",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 1,
+          "span": [
+            23,
+            15,
+            23,
+            74
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "bisect_left",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 2,
+          "span": [
+            23,
+            46,
+            23,
+            63
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "from_epoch",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 3,
+          "span": [
+            24,
+            17,
+            24,
+            38
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "policy_for",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/pipeline/direction_policy.py:49:0:policy_for"
+          ]
+        },
+        {
+          "index": 4,
+          "span": [
+            27,
+            19,
+            27,
+            54
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "search",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 5,
+          "span": [
+            27,
+            39,
+            27,
+            53
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "Decimal",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 6,
+          "span": [
+            28,
+            45,
+            28,
+            82
+          ],
+          "owner": "engine/pipeline/true_false.py:22:4:find",
+          "call": "to_epoch",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        }
+      ],
+      "current_calls": [
+        {
+          "index": 0,
+          "span": [
+            22,
+            12,
+            22,
+            52
+          ],
+          "owner": "engine/pipeline/true_false.py:20:0:repair_crossing_lookup",
+          "call": "bisect_right",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 1,
+          "span": [
+            25,
+            15,
+            25,
+            74
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "bisect_left",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 2,
+          "span": [
+            25,
+            46,
+            25,
+            63
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "from_epoch",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 3,
+          "span": [
+            26,
+            17,
+            26,
+            38
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "policy_for",
+          "binding": "IMPORTED_INTERNAL_CANDIDATE",
+          "candidates": [
+            "engine/pipeline/direction_policy.py:49:0:policy_for"
+          ]
+        },
+        {
+          "index": 4,
+          "span": [
+            29,
+            19,
+            29,
+            54
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "search",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 5,
+          "span": [
+            29,
+            39,
+            29,
+            53
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "Decimal",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 6,
+          "span": [
+            30,
+            45,
+            30,
+            82
+          ],
+          "owner": "engine/pipeline/true_false.py:24:4:find",
+          "call": "to_epoch",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        }
+      ],
+      "semantic_review": "Shared lower crossing provider unchanged locally but now passed to Position and Liquidity alongside distinct exact-formation lookup. Position accepts stops before regime cap, Liquidity direct sweep global cap and movement regime cap; neither inherits TF repair cutoff automatically.",
+      "dependencies": [
+        "B",
+        "D",
+        "P",
+        "T",
+        "C"
+      ]
+    },
+    {
+      "group": "contract_anchors",
+      "id": "CP333-X03",
+      "path": "engine/bridge/live_pipeline.py",
+      "previous_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "previous_range": [
+        92,
+        156
+      ],
+      "current_range": [
+        92,
+        156
+      ],
+      "exact_anchor_text": true,
+      "previous_enclosing_owner": {
+        "name": "LiveRawSource",
+        "range": [
+          88,
+          156
+        ],
+        "kind": "ClassDef"
+      },
+      "current_owner_candidate_range": [
+        88,
+        156
+      ],
+      "whole_enclosing_owner_text_equal": true,
+      "disposition": "LOCAL_AND_NAMED_DEPENDENCY_CONTEXT_REVIEWED; GLOBAL_ACCEPTANCE_OPEN",
+      "context_reason": "Live seed progress and Node worker/server transport change operational and error context, even when local update/continuation body is unchanged.",
+      "occurrence_key": "contract_anchors|CP333-X03|engine/bridge/live_pipeline.py|92:156|92:156",
+      "source_text_rechecked": true,
+      "whole_owner_rechecked": true,
+      "previous_calls": [
+        {
+          "index": 20,
+          "span": [
+            92,
+            16,
+            92,
+            89
+          ],
+          "owner": "engine/bridge/live_pipeline.py:91:4:__init__",
+          "call": "bisect_left",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 21,
+          "span": [
+            93,
+            22,
+            93,
+            35
+          ],
+          "owner": "engine/bridge/live_pipeline.py:91:4:__init__",
+          "call": "len",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 22,
+          "span": [
+            95,
+            18,
+            95,
+            112
+          ],
+          "owner": "engine/bridge/live_pipeline.py:91:4:__init__",
+          "call": "LiveRawChanged",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:73:0:LiveRawChanged"
+          ]
+        },
+        {
+          "index": 23,
+          "span": [
+            98,
+            8,
+            98,
+            35
+          ],
+          "owner": "engine/bridge/live_pipeline.py:91:4:__init__",
+          "call": "self._remember_prefix",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:100:4:_remember_prefix"
+          ]
+        },
+        {
+          "index": 24,
+          "span": [
+            103,
+            20,
+            103,
+            36
+          ],
+          "owner": "engine/bridge/live_pipeline.py:100:4:_remember_prefix",
+          "call": "data.rfind",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 25,
+          "span": [
+            104,
+            28,
+            104,
+            72
+          ],
+          "owner": "engine/bridge/live_pipeline.py:100:4:_remember_prefix",
+          "call": "hashlib.sha256",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 26,
+          "span": [
+            104,
+            43,
+            104,
+            59
+          ],
+          "owner": "engine/bridge/live_pipeline.py:100:4:_remember_prefix",
+          "call": "memoryview",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 27,
+          "span": [
+            106,
+            27,
+            106,
+            77
+          ],
+          "owner": "engine/bridge/live_pipeline.py:100:4:_remember_prefix",
+          "call": "self._file_digest",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:109:4:_file_digest"
+          ]
+        },
+        {
+          "index": 28,
+          "span": [
+            110,
+            17,
+            110,
+            35
+          ],
+          "owner": "engine/bridge/live_pipeline.py:109:4:_file_digest",
+          "call": "prefix_hash.copy",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 29,
+          "span": [
+            111,
+            8,
+            111,
+            29
+          ],
+          "owner": "engine/bridge/live_pipeline.py:109:4:_file_digest",
+          "call": "digest.update",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 30,
+          "span": [
+            112,
+            15,
+            112,
+            33
+          ],
+          "owner": "engine/bridge/live_pipeline.py:109:4:_file_digest",
+          "call": "digest.hexdigest",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 31,
+          "span": [
+            115,
+            50,
+            115,
+            71
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "data.startswith",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 32,
+          "span": [
+            117,
+            17,
+            117,
+            41
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "self._prefix_hash.copy",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 33,
+          "span": [
+            118,
+            8,
+            118,
+            27
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "prefix.update",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 34,
+          "span": [
+            119,
+            11,
+            119,
+            50
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "self._file_digest",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:109:4:_file_digest"
+          ]
+        },
+        {
+          "index": 35,
+          "span": [
+            122,
+            19,
+            122,
+            54
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "_decode_raw",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:81:0:_decode_raw"
+          ]
+        },
+        {
+          "index": 36,
+          "span": [
+            123,
+            17,
+            123,
+            54
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "self._append_rows",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:147:4:_append_rows"
+          ]
+        },
+        {
+          "index": 37,
+          "span": [
+            124,
+            21,
+            124,
+            30
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "len",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 38,
+          "span": [
+            130,
+            11,
+            130,
+            20
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "len",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 39,
+          "span": [
+            130,
+            37,
+            130,
+            90
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "hashlib.sha256().digest",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 40,
+          "span": [
+            130,
+            37,
+            130,
+            81
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "hashlib.sha256",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 41,
+          "span": [
+            130,
+            52,
+            130,
+            68
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "memoryview",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 42,
+          "span": [
+            130,
+            94,
+            130,
+            120
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "self._prefix_hash.digest",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 43,
+          "span": [
+            131,
+            18,
+            131,
+            82
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "LiveRawChanged",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:73:0:LiveRawChanged"
+          ]
+        },
+        {
+          "index": 44,
+          "span": [
+            132,
+            15,
+            132,
+            40
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "data[].lstrip",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 45,
+          "span": [
+            133,
+            11,
+            133,
+            32
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "tail.startswith",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 46,
+          "span": [
+            134,
+            23,
+            134,
+            51
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "_decode_raw",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:81:0:_decode_raw"
+          ]
+        },
+        {
+          "index": 47,
+          "span": [
+            135,
+            13,
+            135,
+            26
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "tail.rstrip",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 48,
+          "span": [
+            138,
+            18,
+            138,
+            112
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "LiveRawChanged",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:73:0:LiveRawChanged"
+          ]
+        },
+        {
+          "index": 49,
+          "span": [
+            139,
+            17,
+            139,
+            54
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "self._append_rows",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:147:4:_append_rows"
+          ]
+        },
+        {
+          "index": 50,
+          "span": [
+            141,
+            12,
+            141,
+            39
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "self._remember_prefix",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:100:4:_remember_prefix"
+          ]
+        },
+        {
+          "index": 51,
+          "span": [
+            144,
+            31,
+            144,
+            81
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "self._file_digest",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:109:4:_file_digest"
+          ]
+        },
+        {
+          "index": 52,
+          "span": [
+            151,
+            22,
+            151,
+            107
+          ],
+          "owner": "engine/bridge/live_pipeline.py:147:4:_append_rows",
+          "call": "LiveRawChanged",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:73:0:LiveRawChanged"
+          ]
+        },
+        {
+          "index": 53,
+          "span": [
+            153,
+            17,
+            153,
+            58
+          ],
+          "owner": "engine/bridge/live_pipeline.py:147:4:_append_rows",
+          "call": "pipeline.append",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        }
+      ],
+      "current_calls": [
+        {
+          "index": 20,
+          "span": [
+            92,
+            16,
+            92,
+            89
+          ],
+          "owner": "engine/bridge/live_pipeline.py:91:4:__init__",
+          "call": "bisect_left",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 21,
+          "span": [
+            93,
+            22,
+            93,
+            35
+          ],
+          "owner": "engine/bridge/live_pipeline.py:91:4:__init__",
+          "call": "len",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 22,
+          "span": [
+            95,
+            18,
+            95,
+            112
+          ],
+          "owner": "engine/bridge/live_pipeline.py:91:4:__init__",
+          "call": "LiveRawChanged",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:73:0:LiveRawChanged"
+          ]
+        },
+        {
+          "index": 23,
+          "span": [
+            98,
+            8,
+            98,
+            35
+          ],
+          "owner": "engine/bridge/live_pipeline.py:91:4:__init__",
+          "call": "self._remember_prefix",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:100:4:_remember_prefix"
+          ]
+        },
+        {
+          "index": 24,
+          "span": [
+            103,
+            20,
+            103,
+            36
+          ],
+          "owner": "engine/bridge/live_pipeline.py:100:4:_remember_prefix",
+          "call": "data.rfind",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 25,
+          "span": [
+            104,
+            28,
+            104,
+            72
+          ],
+          "owner": "engine/bridge/live_pipeline.py:100:4:_remember_prefix",
+          "call": "hashlib.sha256",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 26,
+          "span": [
+            104,
+            43,
+            104,
+            59
+          ],
+          "owner": "engine/bridge/live_pipeline.py:100:4:_remember_prefix",
+          "call": "memoryview",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 27,
+          "span": [
+            106,
+            27,
+            106,
+            77
+          ],
+          "owner": "engine/bridge/live_pipeline.py:100:4:_remember_prefix",
+          "call": "self._file_digest",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:109:4:_file_digest"
+          ]
+        },
+        {
+          "index": 28,
+          "span": [
+            110,
+            17,
+            110,
+            35
+          ],
+          "owner": "engine/bridge/live_pipeline.py:109:4:_file_digest",
+          "call": "prefix_hash.copy",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 29,
+          "span": [
+            111,
+            8,
+            111,
+            29
+          ],
+          "owner": "engine/bridge/live_pipeline.py:109:4:_file_digest",
+          "call": "digest.update",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 30,
+          "span": [
+            112,
+            15,
+            112,
+            33
+          ],
+          "owner": "engine/bridge/live_pipeline.py:109:4:_file_digest",
+          "call": "digest.hexdigest",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 31,
+          "span": [
+            115,
+            50,
+            115,
+            71
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "data.startswith",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 32,
+          "span": [
+            117,
+            17,
+            117,
+            41
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "self._prefix_hash.copy",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 33,
+          "span": [
+            118,
+            8,
+            118,
+            27
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "prefix.update",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 34,
+          "span": [
+            119,
+            11,
+            119,
+            50
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "self._file_digest",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:109:4:_file_digest"
+          ]
+        },
+        {
+          "index": 35,
+          "span": [
+            122,
+            19,
+            122,
+            54
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "_decode_raw",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:81:0:_decode_raw"
+          ]
+        },
+        {
+          "index": 36,
+          "span": [
+            123,
+            17,
+            123,
+            54
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "self._append_rows",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:147:4:_append_rows"
+          ]
+        },
+        {
+          "index": 37,
+          "span": [
+            124,
+            21,
+            124,
+            30
+          ],
+          "owner": "engine/bridge/live_pipeline.py:114:4:append_delta",
+          "call": "len",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 38,
+          "span": [
+            130,
+            11,
+            130,
+            20
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "len",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 39,
+          "span": [
+            130,
+            37,
+            130,
+            90
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "hashlib.sha256().digest",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 40,
+          "span": [
+            130,
+            37,
+            130,
+            81
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "hashlib.sha256",
+          "binding": "IMPORTED_EXTERNAL_OR_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 41,
+          "span": [
+            130,
+            52,
+            130,
+            68
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "memoryview",
+          "binding": "BUILTIN_CANDIDATE",
+          "candidates": []
+        },
+        {
+          "index": 42,
+          "span": [
+            130,
+            94,
+            130,
+            120
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "self._prefix_hash.digest",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 43,
+          "span": [
+            131,
+            18,
+            131,
+            82
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "LiveRawChanged",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:73:0:LiveRawChanged"
+          ]
+        },
+        {
+          "index": 44,
+          "span": [
+            132,
+            15,
+            132,
+            40
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "data[].lstrip",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 45,
+          "span": [
+            133,
+            11,
+            133,
+            32
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "tail.startswith",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 46,
+          "span": [
+            134,
+            23,
+            134,
+            51
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "_decode_raw",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:81:0:_decode_raw"
+          ]
+        },
+        {
+          "index": 47,
+          "span": [
+            135,
+            13,
+            135,
+            26
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "tail.rstrip",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        },
+        {
+          "index": 48,
+          "span": [
+            138,
+            18,
+            138,
+            112
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "LiveRawChanged",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:73:0:LiveRawChanged"
+          ]
+        },
+        {
+          "index": 49,
+          "span": [
+            139,
+            17,
+            139,
+            54
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "self._append_rows",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:147:4:_append_rows"
+          ]
+        },
+        {
+          "index": 50,
+          "span": [
+            141,
+            12,
+            141,
+            39
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "self._remember_prefix",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:100:4:_remember_prefix"
+          ]
+        },
+        {
+          "index": 51,
+          "span": [
+            144,
+            31,
+            144,
+            81
+          ],
+          "owner": "engine/bridge/live_pipeline.py:129:4:append",
+          "call": "self._file_digest",
+          "binding": "SELF_CLASS_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:109:4:_file_digest"
+          ]
+        },
+        {
+          "index": 52,
+          "span": [
+            151,
+            22,
+            151,
+            107
+          ],
+          "owner": "engine/bridge/live_pipeline.py:147:4:_append_rows",
+          "call": "LiveRawChanged",
+          "binding": "LEXICAL_CANDIDATE",
+          "candidates": [
+            "engine/bridge/live_pipeline.py:73:0:LiveRawChanged"
+          ]
+        },
+        {
+          "index": 53,
+          "span": [
+            153,
+            17,
+            153,
+            58
+          ],
+          "owner": "engine/bridge/live_pipeline.py:147:4:_append_rows",
+          "call": "pipeline.append",
+          "binding": "UNRESOLVED_DYNAMIC",
+          "candidates": []
+        }
+      ],
+      "semantic_review": "Live lineage constructor, prefix hash, delta/full append and strict chronological extension retained locally. Node now receives seed progress on stdout and validates pending message type, chart/tab/fingerprint; snapshot guards and optional manual fallback separate. Current payload has new result fields; no end-to-end equivalence asserted.",
+      "dependencies": [
+        "B",
+        "L",
+        "N",
+        "V"
+      ]
+    }
+  ],
+  "limitations": [
+    "Source equality and direct call candidates verified; named dependency semantics reviewed, not exhaustive transitive closure.",
+    "No runtime, RAW, ZIP, production/main changes. Historical acceptances, E16-E17, B06, all seven findings and RB02 preserved. CP418 BLOCKED."
+  ]
+}
