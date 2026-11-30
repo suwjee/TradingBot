@@ -6,6 +6,7 @@ param(
   [switch]$AfterUpdate,
   [switch]$WideWindow,
   [switch]$CurrentWindow,
+  [string]$TerminalHandoff,
   [switch]$Dashboard = $true
 )
 
@@ -146,6 +147,7 @@ function Get-LauncherShortcutRows([string]$Controls, [int]$Width) {
     $keys = @('[U] Update')
     if ($script:runner.UpdateNotice -eq 'UPDATE AVAILABLE') { $keys += '[Esc] Ignore' }
     $keys += @('[R] Restart', '[D] Details', '[E] Issues', '[H] Health')
+    if ($script:OnWindows) { $keys += '[K] Kill All' }
   }
   $line = ''
   foreach ($key in $keys) {
@@ -482,6 +484,10 @@ function Get-LauncherProgressRows([int]$Width) {
 
 function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events, [string]$Controls, [int]$Width = 80) {
   $width = $Width - 1
+  if ($script:screenView.Mode -eq 'Processes' -and $width -ge 28 -and $Rows -ge 8) {
+    Get-LauncherProcessLayout $width $Rows
+    return
+  }
   $state = [string]$script:runner.Server
   $stateTone = switch ($state) { 'Ready' { 'Success' } 'Failed' { 'Danger' } default { 'Warning' } }
   $uptime = Get-LauncherUptime
@@ -1526,6 +1532,11 @@ function Start-DevServer([string]$Node, [string]$Python) {
       if (-not $ready -and [DateTime]::UtcNow -ge $deadline) { throw 'The server did not become ready within 75 seconds.' }
       $key = Read-LauncherKey
       if ($key -eq 'R') { return 'Restart' }
+      if ($key -eq 'K' -and $script:OnWindows) {
+        if (Invoke-LauncherProcessView) { return 'Stopped' }
+        Show-LauncherFrame
+        $key = $null
+      }
       if ($key -eq 'H') {
         Set-LauncherViewKey $key
         if ($script:screenView.Mode -eq 'Health') {
@@ -1712,6 +1723,138 @@ function Stop-LauncherProcess([Diagnostics.Process]$Process) {
     if (-not $Process.HasExited) { $Process.Kill() }
   }
   [void]$Process.WaitForExit(5000)
+  if (-not $Process.HasExited) { throw "Process $($Process.Id) did not exit." }
+}
+
+function Get-LauncherInstances {
+  $self = Get-Process -Id $PID
+  $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+  $scriptFiles = @{}
+  foreach ($candidate in Get-CimInstance Win32_Process -Filter "SessionId=$($self.SessionId) AND (Name='powershell.exe' OR Name='pwsh.exe')" -OperationTimeoutSec 2) {
+    $id = [int]$candidate.ProcessId
+    $current = $id -eq $PID
+    if ($current) {
+      $file = $PSCommandPath
+    } else {
+      if ($candidate.CommandLine -notmatch '^(?:"[^"]+"|\S+)(?:(?!\s-(?:file|f|command|c|encodedcommand|enc)(?:\s|$)).)*\s-(?:file|f)\s+(?:"([^"]+)"|(\S+))') { continue }
+      $file = if ($Matches[1]) { $Matches[1] } else { $Matches[2] }
+      if ($file -notmatch '^[A-Za-z]:[\\/].*[\\/]scripts[\\/]start(?:-preview)?\.ps1$') { continue }
+      if (-not $scriptFiles.ContainsKey($file)) {
+        $source = Get-Content -LiteralPath $file -Raw -ErrorAction SilentlyContinue
+        $scriptFiles[$file] = $source -and $source.Contains('TradingBotLauncher_') -and $source.Contains('TRADINGBOT_VITE_READY')
+      }
+      if (-not $scriptFiles[$file]) { continue }
+      try {
+        $owner = Invoke-CimMethod -InputObject $candidate -MethodName GetOwnerSid -OperationTimeoutSec 2
+        if ($owner.ReturnValue -ne 0 -or $owner.Sid -ne $sid) { continue }
+      } catch { continue }
+    }
+    $process = Get-Process -Id $id -ErrorAction SilentlyContinue
+    if (-not $process) { continue }
+    try {
+      $started = $process.StartTime.ToUniversalTime().Ticks
+      if (-not $started -or (-not $current -and [Math]::Abs($started - $candidate.CreationDate.ToUniversalTime().Ticks) -gt [TimeSpan]::TicksPerMillisecond)) { continue }
+      @{ Id = $id; Started = $started; Key = "$id/${started}"; Current = $current
+        Path = Split-Path -Parent (Split-Path -Parent $file) }
+    } catch { continue }
+    finally { $process.Dispose() }
+  }
+}
+
+function Resolve-LauncherProcessSelection([string]$Line, [hashtable]$Numbers) {
+  if ($Line -notmatch '^\s*[1-9][0-9]*(?:\s*,\s*[1-9][0-9]*)*\s*$') { throw 'Enter process numbers separated by commas.' }
+  $selected = [Collections.Generic.List[object]]::new()
+  foreach ($number in ($Line.Trim() -split '\s*,\s*' | Select-Object -Unique)) {
+    if (-not $Numbers.ContainsKey($number)) { throw "Process number $number is no longer available." }
+    $selected.Add($Numbers[$number])
+  }
+  return $selected.ToArray()
+}
+
+function Get-LauncherProcessLayout([int]$Width, [int]$Rows) {
+  $view = $script:processView
+  $entries = @($view.Entries.Values | Sort-Object Number)
+  $pageSize = [Math]::Max(1, $Rows - 7)
+  $view.Skip = [Math]::Min($view.Skip, [Math]::Max(0, $entries.Count - $pageSize))
+  New-LauncherRow $Width @('Brand', '  TradingBot  ')
+  New-LauncherPanelTop $Width 'KILL ALL' "$($entries.Count) live" 'Success'
+  New-LauncherPanelRow $Width @('Muted', 'NO.    PID      CHECKOUT')
+  foreach ($entry in $entries | Select-Object -Skip $view.Skip -First $pageSize) {
+    $tone = if ($entry.Current) { 'Accent' } else { 'Text' }
+    $label = if ($entry.Current) { '(current) ' } else { '' }
+    New-LauncherPanelRow $Width @($tone, ('{0,-7}{1,-9}{2}{3}' -f $entry.Number, $entry.Id, $label, $entry.Path))
+  }
+  New-LauncherPanelBottom $Width
+  New-LauncherRow $Width @('Heading', '  Number: ', 'Text', $view.Input)
+  New-LauncherRow $Width @('Text', $view.Note)
+  New-LauncherRow $Width @('Muted', '  [Enter] Stop selected  [Esc] Back  [Up/Down] Scroll')
+}
+
+function Invoke-LauncherProcessView {
+  $view = @{ Entries = @{}; Numbers = @{}; Next = 0; Skip = 0; Input = ''; Note = '  Enter numbers such as 1 or 1,2,3.' }
+  $script:processView = $view
+  $script:screenView.Mode = 'Processes'
+  $nextRefresh = [DateTime]::MinValue
+  try {
+    while ($true) {
+      if ([DateTime]::UtcNow -ge $nextRefresh) {
+        $nextRefresh = [DateTime]::UtcNow.AddSeconds(1)
+        $entries = @{}
+        try {
+          foreach ($entry in @(Get-LauncherInstances | Sort-Object Started, Id)) {
+            if (-not $view.Numbers.ContainsKey($entry.Key)) { $view.Numbers[$entry.Key] = ++$view.Next }
+            $entry.Number = $view.Numbers[$entry.Key]
+            $entries[[string]$entry.Number] = $entry
+          }
+        } catch { $view.Note = "  Could not refresh processes: $($_.Exception.Message)" }
+        $view.Entries = $entries
+        if (-not $script:screenActive) {
+          foreach ($entry in $entries.Values | Sort-Object Number) {
+            $label = if ($entry.Current) { ' (current)' } else { '' }
+            Write-LauncherText "  $($entry.Number)  PID $($entry.Id)$label  $($entry.Path)"
+          }
+          Write-LauncherText "  Number: $($view.Input)  [Enter] Stop selected  [Esc] Back"
+        }
+      }
+      if ($script:screenActive) { Show-LauncherFrame }
+      $key = Read-LauncherKey
+      switch -Regex ($key) {
+        '^Escape$' { return $false }
+        '^Ctrl\+C$' { return $true }
+        '^(Up|Down)Arrow$' {
+          if ($key -eq 'UpArrow') { $view.Skip = [Math]::Max(0, $view.Skip - 1) } else { $view.Skip++ }
+        }
+        '^Backspace$' { if ($view.Input.Length) { $view.Input = $view.Input.Substring(0, $view.Input.Length - 1) } }
+        '^[0-9, ]$' { if ($view.Input.Length -lt 100) { $view.Input += $key } }
+        '^Enter$' {
+          try { $selected = @(Resolve-LauncherProcessSelection $view.Input $view.Entries) }
+          catch { $view.Note = "  $($_.Exception.Message)"; break }
+          $currentSelected = $false
+          foreach ($entry in $selected) {
+            if ($entry.Current) { $currentSelected = $true; continue }
+            $process = Get-Process -Id $entry.Id -ErrorAction SilentlyContinue
+            if (-not $process) { continue }
+            try {
+              if ($process.StartTime.ToUniversalTime().Ticks -ne $entry.Started) { continue }
+              Stop-LauncherProcess $process
+              Write-Step "Stopped launcher PID $($entry.Id)." Green
+            } catch { Write-Step "Could not stop PID $($entry.Id): $($_.Exception.Message)" Red }
+            finally { $process.Dispose() }
+          }
+          if ($currentSelected) { return $true }
+          $view.Input = ''
+          $view.Note = '  Selection processed. See Activity for results.'
+          $nextRefresh = [DateTime]::MinValue
+        }
+      }
+      Start-Sleep -Milliseconds 80
+    }
+  } finally {
+    $script:screenView.Mode = 'Activity'
+    $script:screenView.Offset = 0
+    $script:screenView.History = $null
+    $script:processView = $null
+  }
 }
 
 function Read-LauncherFetchProgress([Diagnostics.Process]$Process, [int]$TimeoutSeconds) {
@@ -2032,6 +2175,39 @@ function Test-LauncherWindowStartup([bool]$Interactive, [bool]$ExplicitWide, [in
     ($Columns -lt $script:initialColumns -or $Rows -lt $script:initialRows))
 }
 
+function Open-LauncherWindow([string]$Terminal, [string[]]$Arguments, [int]$TimeoutMilliseconds = 3500) {
+  $name = 'TradingBot-terminal-' + [guid]::NewGuid().ToString('N')
+  $ready = [Threading.EventWaitHandle]::new($false, 'ManualReset', "$name-ready")
+  try {
+    $accepted = [Threading.EventWaitHandle]::new($false, 'ManualReset', "$name-accepted")
+    try {
+      $commandLine = ConvertTo-LauncherProcessArguments ($Arguments + @('-TerminalHandoff', $name))
+      Start-Process -FilePath $Terminal -ArgumentList $commandLine
+      if (-not $ready.WaitOne($TimeoutMilliseconds)) { return $false }
+      return $accepted.Set()
+    } finally { $accepted.Dispose() }
+  } finally { $ready.Dispose() }
+}
+
+function Confirm-LauncherWindow([string]$Name) {
+  if ($Name -cnotmatch '^TradingBot-terminal-[0-9a-f]{32}$') { return $false }
+  $ready = $null
+  $accepted = $null
+  try {
+    $ready = [Threading.EventWaitHandle]::OpenExisting("$Name-ready")
+    $accepted = [Threading.EventWaitHandle]::OpenExisting("$Name-accepted")
+    [void]$ready.Set()
+    return $accepted.WaitOne(5000)
+  } catch [Threading.WaitHandleCannotBeOpenedException] {
+    return $false
+  } finally {
+    if ($accepted) { $accepted.Dispose() }
+    if ($ready) { $ready.Dispose() }
+  }
+}
+
+if ($TerminalHandoff -and (-not $CurrentWindow -or -not (Confirm-LauncherWindow $TerminalHandoff))) { exit 0 }
+
 $interactive = -not [Console]::IsOutputRedirected -and -not [Console]::IsInputRedirected
 if ($interactive -and (Test-LauncherWindowStartup $interactive $WideWindow.IsPresent ([Console]::WindowWidth) ([Console]::WindowHeight) $env:TERM $env:WT_SESSION)) {
   $terminal = Find-Command @('wt.exe')
@@ -2044,8 +2220,8 @@ if ($interactive -and (Test-LauncherWindowStartup $interactive $WideWindow.IsPre
     if ($SkipUpdateCheck) { $argsForWindow += '-SkipUpdateCheck' }
     if ($Loopback) { $argsForWindow += '-Loopback' }
     try {
-      Start-Process -FilePath $terminal -ArgumentList (ConvertTo-LauncherProcessArguments $argsForWindow)
-      exit 0
+      if (Open-LauncherWindow $terminal $argsForWindow) { exit 0 }
+      Write-Step 'Windows Terminal did not start the dashboard. Continuing in this window.' Yellow
     } catch {
       Write-Step "Could not open a larger terminal: $($_.Exception.Message)" Yellow
     }
@@ -2109,6 +2285,10 @@ try {
   }
 } catch {
   Write-Step $_.Exception.Message Red
+  if ($interactive -and -not $script:screenActive) {
+    Write-LauncherText '  Press any key to exit.' Yellow
+    [void][Console]::ReadKey($true)
+  }
 } finally {
   if ($script:internetClient) { $script:internetClient.Dispose() }
   if ($script:screenActive) {
