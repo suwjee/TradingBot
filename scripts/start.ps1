@@ -3,13 +3,16 @@ param(
   [switch]$Console,
   [switch]$SkipUpdateCheck,
   [switch]$Loopback,
-  [switch]$AfterUpdate
+  [switch]$AfterUpdate,
+  [switch]$WideWindow,
+  [switch]$Dashboard = $true
 )
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $script:OnWindows = [Environment]::OSVersion.Platform -eq 'Win32NT'
 $script:screenActive = $false
+$script:styledConsole = $false
 $script:escape = [string][char]27
 $script:checks = @('Project', 'Node', 'Python', 'Python packages', 'Chart packages', 'Local state')
 $script:runner = [ordered]@{
@@ -21,11 +24,25 @@ $script:runner = [ordered]@{
 }
 $script:pendingUpdate = $null
 $script:updateProgress = @{ Stage = ''; Complete = 0; Download = -1 }
+$script:setupProgress = $null
+$script:preparing = $true
+$script:health = @()
+$script:healthUpgrades = @()
+$script:internetClient = $null
 $script:activity = [Collections.Generic.List[object]]::new()
+if ($AfterUpdate) {
+  $previousActivity = Get-Variable -Name TradingBotLauncherRestartActivity -ValueOnly -ErrorAction SilentlyContinue
+  if ($previousActivity) { $script:activity.AddRange([object[]]$previousActivity) }
+}
+$script:activitySnapshot = $null
 $script:addresses = @('Waiting for the Chart server')
 $script:openedBrowserUrl = ''
+$script:launcherResources = $null
 $script:controls = 'Ctrl+C  Stop'
-$script:screenView = @{ Mode = 'Activity'; Offset = 0; Size = ''; Previous = @(); Message = '' }
+$script:screenView = @{
+  Mode = 'Activity'; Offset = 0; Size = ''; Previous = @()
+  LastEvents = @(); History = $null; PageRows = 1; MaxOffset = 0; JumpToStart = $false
+}
 
 $Root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $ChartRoot = Join-Path $Root 'apps\chart'
@@ -60,12 +77,26 @@ $ChartFiles = @(
 # after the chart page responds, including when Vite moves off its usual port.
 $ServerProgram = @'
 import { createServer } from 'vite';
-const server = await createServer({
-  configLoader: 'native',
-  server: { host: process.argv.includes('--loopback') ? '127.0.0.1' : '0.0.0.0' },
-});
+async function listen(host) {
+  const instance = await createServer({ configLoader: 'native', server: { host } });
+  try {
+    await instance.listen();
+    return instance;
+  } catch (error) {
+    await instance.close();
+    throw error;
+  }
+}
+const loopback = process.argv.includes('--loopback');
+let server;
 try {
-  await server.listen();
+  server = await listen(loopback ? '127.0.0.1' : '::');
+} catch (error) {
+  if (loopback || !['EAFNOSUPPORT', 'EADDRNOTAVAIL', 'EPROTONOSUPPORT'].includes(error.code)) throw error;
+  console.log('IPv6 is unavailable. Listening on all IPv4 interfaces.');
+  server = await listen('0.0.0.0');
+}
+try {
   const { port } = server.httpServer.address();
   const page = await fetch(`http://127.0.0.1:${port}/`, {
     signal: AbortSignal.timeout(15_000),
@@ -89,133 +120,477 @@ try {
 function Get-LauncherAddresses([int]$Port) {
   '{0,-5}  {1}' -f 'Local', "http://localhost:$Port/"
   if ($Loopback) { return }
-  $seen = [Collections.Generic.HashSet[string]]::new()
   foreach ($adapter in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Sort-Object Name) {
     if ($adapter.OperationalStatus -ne 'Up' -or $adapter.NetworkInterfaceType -eq 'Loopback') { continue }
-    foreach ($entry in $adapter.GetIPProperties().UnicastAddresses) {
+    try { $unicast = $adapter.GetIPProperties().UnicastAddresses }
+    catch [Net.NetworkInformation.NetworkInformationException] { continue }
+    foreach ($entry in $unicast) {
       $ip = $entry.Address
-      if ($ip.AddressFamily -eq 'InterNetwork' -and -not [Net.IPAddress]::IsLoopback($ip) -and $seen.Add([string]$ip)) {
-        '{0,-5}  {1,-30}  {2}' -f 'LAN', "http://${ip}:$Port/", $adapter.Name
-      }
+      if ($ip.AddressFamily -ne 'InterNetwork' -or [Net.IPAddress]::IsLoopback($ip)) { continue }
+      '{0,-5}  {1,-30}  {2}' -f 'LAN', "http://${ip}:$Port/", $adapter.Name
     }
   }
 }
 
 function Get-LauncherShortcutRows([string]$Controls, [int]$Width) {
-  if ($Controls -ne 'Server') { return '  ' + $Controls }
+  if ($Controls -ne 'Server') { return $Controls }
 
-  $items = @(
-    '[U] Updates', '[R] Restart', '[C] Copy URL', '[H] Health', '[Q/Ctrl+C] Quit',
-    '[D] Details', '[E] Issues', '[PgUp/PgDn] Logs', '[End] Live'
-  )
-  $joined = '  ' + ($items -join '   ')
-  if ($joined.Length -lt $Width) { return $joined }
-
-  $line = ''
-  for ($index = 0; $index -lt $items.Count; $index++) {
-    $item = $items[$index]
-    # Keep command keys together and wrap only between shortcuts.
-    if ($line -and ($index -eq 5 -or $line.Length + $item.Length + 5 -ge $Width)) {
-      '  ' + $line
-      $line = ''
-    }
-    if ($line) { $line += '   ' }
-    $line += $item
+  if ($script:screenView.Mode -eq 'Health') {
+    $keys = @('[U] Update dependencies', '[H] Back')
+  } else {
+    $keys = @('[U] Update')
+    if ($script:runner.UpdateNotice -eq 'UPDATE AVAILABLE') { $keys += '[Esc] Ignore' }
+    $keys += @('[R] Restart', '[D] Details', '[E] Issues', '[H] Health')
   }
-  '  ' + $line
+  $line = ''
+  foreach ($key in $keys) {
+    if ($line -and ($line.Length + $key.Length + 2 -gt $Width)) { $line; $line = '' }
+    if ($line) { $line += '  ' }
+    $line += $key
+  }
+  $line
+}
+
+function Format-LauncherProgress([string]$Label, [int]$Percent, [string]$Description) {
+  $filled = [int][Math]::Floor($Percent / 5)
+  $bar = ('=' * $filled) + ('.' * (20 - $filled))
+  return '  {0,-9}[{1}]  {2}%  {3}' -f $Label, $bar, $Percent, $Description
+}
+
+function New-LauncherRow([int]$Width, [string[]]$Cells) {
+  $text = [Text.StringBuilder]::new()
+  $parts = [Collections.Generic.List[object]]::new()
+  for ($index = 0; $index -lt $Cells.Count - 1; $index += 2) {
+    $remaining = $Width - $text.Length
+    if ($remaining -le 0) { break }
+    $value = $Cells[$index + 1]
+    if (-not $value) { continue }
+    if ($value.Length -gt $remaining) { $value = $value.Substring(0, $remaining) }
+    [void]$text.Append($value)
+    $parts.Add(@{ Tone = $Cells[$index]; Text = $value })
+  }
+  return @{ Text = $text.ToString(); Parts = $parts }
+}
+
+function New-LauncherPanelRow([int]$Width, [string[]]$Cells) {
+  $body = New-LauncherRow ($Width - 4) $Cells
+  $padding = ' ' * ($Width - 4 - $body.Text.Length)
+  return @{
+    Text = "$([char]0x2502) $($body.Text)$padding $([char]0x2502)"
+    Parts = @(@{ Tone = 'Border'; Text = "$([char]0x2502) " }) + @($body.Parts.ToArray()) +
+      @(@{ Tone = 'Border'; Text = "$padding $([char]0x2502)" })
+  }
+}
+
+function New-LauncherPanelTop([int]$Width, [string]$Title, [string]$Status, [string]$StatusTone = 'Muted') {
+  $rule = [string][char]0x2500
+  $left = " $Title "
+  $right = if ($Status) { " $Status " } else { '' }
+  $available = $Width - $left.Length - 6
+  if ($right.Length -gt $available) { $right = '' }
+  $fill = $rule * ($Width - 5 - $left.Length - $right.Length)
+  return New-LauncherRow $Width @('Border', "$([char]0x250C)$rule$rule", 'Heading', $left,
+    'Border', $fill, $StatusTone, $right, 'Border', "$rule$([char]0x2510)")
+}
+
+function New-LauncherPanelBottom([int]$Width) {
+  $rule = ([string][char]0x2500) * ($Width - 2)
+  return New-LauncherRow $Width @('Border', "$([char]0x2514)$rule$([char]0x2518)")
+}
+
+function Get-LauncherActivityLines([object[]]$Events, [int]$Width, [string]$Mode, [string[]]$Addresses) {
+  if ($Mode -eq 'Health') {
+    foreach ($entry in $script:health) {
+      $tone, $mark = switch ($entry.Status) {
+        'Ready' { 'Success'; [string][char]0x2713 }
+        'Update' { 'Warning'; [string][char]0x2191 }
+        'Failed' { 'Danger'; [string][char]0x2717 }
+        default { 'Muted'; '-' }
+      }
+      $name = $entry.Name.PadRight(17)
+      if ($name.Length + $entry.Detail.Length + 7 -le $Width) {
+        @{ Cells = @($tone, "$mark  $name", $tone, $entry.Detail) }
+      } else {
+        @{ Cells = @($tone, "$mark  $($entry.Name)") }
+        foreach ($line in Get-LauncherActivityLines @($entry.Detail) $Width 'Plain' @()) {
+          @{ Cells = @($tone, $line.Cells[-1]) }
+        }
+      }
+    }
+    return
+  }
+  if ($Mode -eq 'Details') {
+    $Events = @(
+      "Project     $Root"
+      "State       $script:LocalStateRoot"
+      "Branch      $($script:runner.Branch)"
+      "Chart       $($script:runner.ChartVersion)"
+      "Node        $($script:runner.NodePath)"
+      "Python      $($script:runner.PythonPath)"
+    ) + @($script:checks | ForEach-Object { '{0,-16}{1}' -f $_, $script:runner[$_] }) + $Addresses
+  } elseif ($Mode -eq 'Issues') {
+    $Events = @($Events | Where-Object { $_ -is [hashtable] -and $_.IsIssue })
+  }
+  $prefix = if ($Mode -in @('Details', 'Plain')) { 0 } elseif ($Width -ge 47) { 16 } else { 6 }
+  $messageWidth = $Width - 4 - $prefix
+  foreach ($event in $Events) {
+    $message = if ($event -is [string]) { $event } else { [string]$event.Text }
+    if (-not $message) { continue }
+    $level = if ($event -is [hashtable] -and $event.Level) { $event.Level } else { 'INFO' }
+    $tone = switch ($level) { 'OK' { 'Success' } 'WARN' { 'Warning' } 'ERROR' { 'Danger' } default { 'Muted' } }
+    $time = if ($event -is [hashtable]) { [string]$event.Time } else { '' }
+    $first = $true
+    while ($message.Length) {
+      $length = [Math]::Min($messageWidth, $message.Length)
+      if ($length -lt $message.Length) {
+        $space = $message.LastIndexOf(' ', $length)
+        if ($space -ge ($messageWidth / 2)) { $length = $space }
+      }
+      $cells = @()
+      if ($prefix -eq 16 -and $first) { $cells += @('Muted', ('{0,-10}' -f $time)) }
+      if ($prefix -and $first) { $cells += @($tone, ('{0,-6}' -f $level)) }
+      if ($prefix -and -not $first) { $cells += @('Muted', (' ' * $prefix)) }
+      $messageTone = if ($level -in @('WARN','ERROR')) { $tone } else { 'Text' }
+      $cells += @($messageTone, $message.Substring(0, $length))
+      @{ Cells = $cells }
+      $message = $message.Substring($length).TrimStart()
+      $first = $false
+    }
+  }
+}
+
+function Get-LauncherUptime {
+  if (-not $script:runner.ServerSince) { return }
+  $elapsed = [DateTime]::UtcNow - $script:runner.ServerSince
+  return '{0:00}:{1:00}:{2:00}' -f [Math]::Floor($elapsed.TotalHours), $elapsed.Minutes, $elapsed.Seconds
+}
+
+function Get-LauncherResourceSnapshot {
+  param([int]$LauncherId, [int]$ServerId, [bool]$OnWindows, [bool]$IncludeTotal)
+
+  $ErrorActionPreference = 'Stop'
+  $children = @{}
+  $total = 0L
+  if ($OnWindows) {
+    foreach ($process in Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId -OperationTimeoutSec 3) {
+      $parentId = [int]$process.ParentProcessId
+      if (-not $children.ContainsKey($parentId)) { $children[$parentId] = [Collections.Generic.List[int]]::new() }
+      $children[$parentId].Add([int]$process.ProcessId)
+    }
+    if ($IncludeTotal) {
+      $total = [long](Get-CimInstance Win32_OperatingSystem -Property TotalVisibleMemorySize -OperationTimeoutSec 3).TotalVisibleMemorySize * 1KB
+    }
+  } else {
+    $processList = (Get-Command ps -CommandType Application).Source
+    foreach ($line in & $processList -eo 'pid=,ppid=') {
+      if ($line -notmatch '^\s*(\d+)\s+(\d+)\s*$') { continue }
+      $parentId = [int]$Matches[2]
+      if (-not $children.ContainsKey($parentId)) { $children[$parentId] = [Collections.Generic.List[int]]::new() }
+      $children[$parentId].Add([int]$Matches[1])
+    }
+    if ($IncludeTotal -and (Test-Path -LiteralPath '/proc/meminfo')) {
+      $memoryLine = (Select-String -LiteralPath '/proc/meminfo' -Pattern '^MemTotal:\s+(\d+)\s+kB' | Select-Object -First 1)
+      if ($memoryLine) { $total = [long]$memoryLine.Matches[0].Groups[1].Value * 1KB }
+    }
+  }
+  $pending = [Collections.Generic.Queue[int]]::new()
+  $ids = [Collections.Generic.HashSet[int]]::new()
+  [void]$ids.Add($LauncherId)
+  $pending.Enqueue($ServerId)
+  while ($pending.Count) {
+    $currentId = $pending.Dequeue()
+    if (-not $ids.Add($currentId)) { continue }
+    foreach ($childId in $children[$currentId]) { $pending.Enqueue($childId) }
+  }
+  $at = [Diagnostics.Stopwatch]::GetTimestamp()
+  $utc = [DateTime]::UtcNow
+  $cpuTimes = @{}
+  $workingSet = 0L
+  foreach ($processId in $ids) {
+    $process = $null
+    try {
+      $process = [Diagnostics.Process]::GetProcessById($processId)
+      $started = $process.StartTime.ToUniversalTime().Ticks
+      $workingSet += $process.WorkingSet64
+      $cpuTimes["${processId}:$started"] = $process.TotalProcessorTime.TotalSeconds
+    } catch [ArgumentException], [InvalidOperationException], [ComponentModel.Win32Exception] {
+      # Short-lived workers may exit between enumeration and measurement.
+    } finally {
+      if ($process) { $process.Dispose() }
+    }
+  }
+  [pscustomobject]@{ At = $at; Utc = $utc; Cpu = $cpuTimes; Bytes = $workingSet; Total = $total }
+}
+
+function Get-LauncherResourceUsage($Previous, $Current, [long]$Total, [int]$ProcessorCount = [Environment]::ProcessorCount) {
+  $cpu = $null
+  if ($Previous -and $Current.At -gt $Previous.At) {
+    $elapsed = ($Current.At - $Previous.At) / [double][Diagnostics.Stopwatch]::Frequency
+    $seconds = 0.0
+    foreach ($key in $Current.Cpu.Keys) {
+      if ($Previous.Cpu.ContainsKey($key)) {
+        $seconds += [Math]::Max(0.0, $Current.Cpu[$key] - $Previous.Cpu[$key])
+      } elseif ([long]$key.Split(':')[1] -ge $Previous.Utc.Ticks) {
+        $seconds += $Current.Cpu[$key]
+      }
+    }
+    $cpu = [Math]::Min(100.0, 100 * $seconds / ($elapsed * $ProcessorCount))
+  }
+  $ramPercent = if ($Total -gt 0) { 100 * $Current.Bytes / $Total }
+  $sampleTime = if ($Current.Utc) { $Current.Utc.ToLocalTime().ToString('HH:mm:ss') }
+  return @{ Cpu = $cpu; Ram = $Current.Bytes / 1GB; Total = $Total / 1GB; RamPercent = $ramPercent; SampleTime = $sampleTime }
+}
+
+function Get-LauncherResourceRows([int]$Width, [switch]$Compact) {
+  $usage = $script:launcherResources
+  $cpuText = if ($null -ne $usage.Cpu) { '{0:0.0}%' -f $usage.Cpu } else { '...' }
+  $ramText = if ($usage) { '{0:0.00} GiB' -f $usage.Ram } else { '...' }
+  $fraction = if ($null -ne $usage.RamPercent) { ' ({0:0.0}%)' -f $usage.RamPercent } else { '' }
+  if ($Compact) {
+    if ($Width -lt 38 -and $usage) {
+      if ($null -ne $usage.Cpu) { $cpuText = '{0:0}%' -f $usage.Cpu }
+      $ramText = '{0:0.0}G' -f $usage.Ram
+      if ($null -ne $usage.RamPercent) { $fraction = ' ({0:0}%)' -f $usage.RamPercent }
+    }
+    New-LauncherRow $Width @('Muted','  CPU ', 'Network',$cpuText, 'Muted','  RAM ', 'Network',"$ramText$fraction")
+    return
+  }
+  $stamp = if ($Width -ge 35) { $usage.SampleTime } else { '' }
+  New-LauncherPanelTop $Width 'RESOURCES' $stamp
+  New-LauncherPanelRow $Width @('Muted','CPU   ', 'Network',$cpuText)
+  if ($usage.Total -gt 0 -and $Width -ge 38) { $ramText = '{0:0.00} / {1:0.0} GiB' -f $usage.Ram, $usage.Total }
+  New-LauncherPanelRow $Width @('Muted','RAM   ', 'Network',$ramText, 'Network',$fraction)
+  New-LauncherPanelBottom $Width
+}
+
+function Get-LauncherNetworkRows([int]$Width, [string[]]$Endpoints, [int]$Shown) {
+  $remaining = $Endpoints.Count - $Shown
+  $note = if ($remaining -gt 0) { "+$remaining in Details" } else { 'IPv4' }
+  New-LauncherPanelTop $Width 'NETWORK' $note
+  foreach ($address in $Endpoints | Select-Object -First $Shown) {
+    if ($address -notmatch '^(Local|LAN)\s+(\S+)(?:\s+(.+))?$') { continue }
+    $endpoint, $adapter = $Matches[2], $Matches[3]
+    $label = if ($Matches[1] -eq 'Local') { 'Local' } else { 'IPv4' }
+    $endpointColumn = if ($adapter -and $Width -ge 60) { $endpoint.PadRight(27) } else { $endpoint }
+    $adapterColumn = if ($adapter) { "  $adapter" } else { '' }
+    New-LauncherPanelRow $Width @('AddressLabel',('{0,-6}' -f $label), 'Address',$endpointColumn, 'AddressLabel',$adapterColumn)
+  }
+  New-LauncherPanelBottom $Width
+}
+
+function Join-LauncherPanels([int]$LeftWidth, [int]$RightWidth, [object[]]$Left, [object[]]$Right) {
+  $height = [Math]::Max($Left.Count, $Right.Count)
+  for ($i = 0; $i -lt $height; $i++) {
+    $leftRow = if ($i -eq $height - 1) { $Left[-1] } elseif ($i -lt $Left.Count - 1) { $Left[$i] }
+      else { New-LauncherPanelRow $LeftWidth @() }
+    $rightRow = if ($i -eq $height - 1) { $Right[-1] } elseif ($i -lt $Right.Count - 1) { $Right[$i] }
+      else { New-LauncherPanelRow $RightWidth @() }
+    @{
+      Text = "$($leftRow.Text) $($rightRow.Text)"
+      Parts = [object[]]$leftRow.Parts + @(@{ Tone = 'Muted'; Text = ' ' }) + [object[]]$rightRow.Parts
+    }
+  }
+}
+
+function Get-LauncherProgressRows([int]$Width) {
+  $bars = @()
+  if ($script:updateProgress.Stage) {
+    $bars += @{ Label = 'Update'; Percent = $script:updateProgress.Complete; Stage = $script:updateProgress.Stage
+      Failed = $script:updateProgress.Stage -match 'failed|deferred|with \d+ errors' }
+    if ($script:updateProgress.Download -ge 0 -and $script:updateProgress.Complete -lt 50) {
+      $bars += @{ Label = 'Download'; Percent = $script:updateProgress.Download; Stage = 'Git objects' }
+    }
+  }
+  if ($script:setupProgress) { $bars += $script:setupProgress }
+  foreach ($bar in $bars) {
+    $length = if ($Width -ge 68) { 20 } elseif ($Width -ge 44) { 10 } else { 5 }
+    $filled = [int][Math]::Floor($bar.Percent * $length / 100)
+    $tone = if ($bar.Failed) { 'Danger' } elseif ($bar.Percent -eq 100) { 'Success' } else { 'Accent' }
+    New-LauncherPanelRow $Width @('Muted', ('{0,-10}[' -f $bar.Label), $tone, ('=' * $filled),
+      'Border', ('-' * ($length - $filled)), 'Muted', ']', $tone, ('{0,4}%  ' -f $bar.Percent), 'Text', $bar.Stage)
+  }
 }
 
 function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events, [string]$Controls, [int]$Width = 80) {
+  $width = $Width - 1
+  $state = [string]$script:runner.Server
+  $stateTone = switch ($state) { 'Ready' { 'Success' } 'Failed' { 'Danger' } default { 'Warning' } }
+  $uptime = Get-LauncherUptime
+  $runtime = if ($script:runner.ServerPid -and $uptime) { "PID $($script:runner.ServerPid)  |  Uptime $uptime" }
+  if ($width -lt 28 -or $Rows -lt 12) {
+    New-LauncherRow $width @('Heading', 'TradingBot')
+    New-LauncherRow $width @($stateTone, "Chart  $state")
+    if ($runtime) {
+      New-LauncherRow $width @('Muted', "PID $($script:runner.ServerPid)")
+      New-LauncherRow $width @('Muted', "Uptime $uptime")
+    }
+    New-LauncherRow $width @('Muted', 'Resize for dashboard')
+    New-LauncherRow $width @('Text', '[U] Update')
+    return
+  }
+
   $header = [Collections.Generic.List[object]]::new()
-  $header.Add(@{ Text = '  TRADINGBOT   /   WORKSTATION'; Style = '1;96' })
-  $serverStyle = if ($script:runner.Server -eq 'Ready') { '1;92' } elseif ($script:runner.Server -eq 'Failed') { '1;91' } else { '1;93' }
-  $serverLine = "  $($script:runner.Server.ToUpperInvariant())"
-  if ($script:runner.ServerSince) {
-    $uptime = [DateTime]::UtcNow - $script:runner.ServerSince
-    $serverLine += '    PID {0}    Uptime {1:00}:{2:00}:{3:00}' -f $script:runner.ServerPid, [Math]::Floor($uptime.TotalHours), $uptime.Minutes, $uptime.Seconds
+  $liveLabel = "CHART [$($state.ToUpperInvariant())]"
+  $inlineRuntime = $runtime -and $width -ge (21 + $liveLabel.Length + $runtime.Length)
+  $statusWidth = $liveLabel.Length + $(if ($inlineRuntime) { 4 + $runtime.Length } else { 0 })
+  $brand = if ($width -ge 36) { '  TradingBot    ' } else { ' TradingBot ' }
+  $bannerSpace = ' ' * [Math]::Max(1, $width - $brand.Length - $statusWidth - 2)
+  $banner = @('Brand', $brand, 'Bar', $bannerSpace, "Bar$stateTone", $liveLabel)
+  if ($inlineRuntime) { $banner += @('BarMuted', "    $runtime") }
+  $banner += @('Bar', '  ')
+  $header.Add((New-LauncherRow $width $banner))
+  if ($runtime -and -not $inlineRuntime) {
+    $header.Add((New-LauncherRow $width @('Muted', "  $runtime")))
   }
-  $header.Add(@{ Text = $serverLine; Style = $serverStyle })
-  $header.Add(@{ Text = "  Installed  $($script:runner.Version)     |     GitHub production  $($script:runner.Latest)"; Style = '37' })
-  $headline = if ($script:runner.UpdateNotice) { "$($script:runner.UpdateNotice)  |  $($script:runner.Update)" } else { $script:runner.Update }
-  $updateStyle = if ($script:runner.UpdateNotice) { '1;93' } else { '37' }
-  $header.Add(@{ Text = "  Internet   $($script:runner.Internet)     |     $headline"; Style = $updateStyle })
-  if ($script:updateProgress.Stage) {
-    $updateFill = [int][Math]::Floor($script:updateProgress.Complete / 5)
-    $updateBar = ('=' * $updateFill) + ('.' * (20 - $updateFill))
-    $header.Add(@{ Text = "  Update    [$updateBar]  $($script:updateProgress.Complete)%  $($script:updateProgress.Stage)"; Style = '1;96' })
-    if ($script:updateProgress.Download -ge 0) {
-      $filled = [int][Math]::Floor($script:updateProgress.Download / 5)
-      $bar = ('=' * $filled) + ('.' * (20 - $filled))
-      $header.Add(@{ Text = "  Download  [$bar]  $($script:updateProgress.Download)% of Git objects"; Style = '96' })
+  if ($Rows -ge 18) { $header.Add((New-LauncherRow $width @())) }
+  if (-not $script:preparing) {
+  $connectionTone = switch ($script:runner.Internet) {
+    'Online' { 'Success' }
+    { $_ -in @('Offline', 'Disconnected') } { 'Danger' }
+    default { 'Muted' }
+  }
+  $connection = if ($width -ge 60) { "Connection: $($script:runner.Internet)" } else { $script:runner.Internet }
+  $header.Add((New-LauncherPanelTop $width 'RELEASE' $connection $connectionTone))
+  $productionLabelTone = if ($script:runner.UpdateNotice) { 'Danger' } else { 'Muted' }
+  $productionTone = if ($script:runner.UpdateNotice) { 'Danger' } else { 'Text' }
+  $production = [string]$script:runner.Latest
+  if ($script:runner.UpdateNotice) { $production = "[!] $production" }
+  $readyChecks = @($script:checks | Where-Object { $script:runner[$_] -match '^(Ready|Node |Python )' }).Count
+  $checks = "$readyChecks/$($script:checks.Count) ready"
+  $checksTone = if ($readyChecks -eq $script:checks.Count) { 'Success' } else { 'Muted' }
+  $checkoutLabel = if ($script:runner.Branch) { $script:runner.Branch } else { 'Checking' }
+
+  if ($width -ge 68) {
+    $leftWidth = [int][Math]::Floor(($width - 5) / 2)
+    $installed = [string]$script:runner.Version
+    if ($installed.Length -gt ($leftWidth - 12)) { $installed = $installed.Substring(0, ($leftWidth - 12)) }
+    $runtimeChecks = $checks
+    if ($script:runner.Node -match '^Node v([\d.]+)') {
+      $runtimes = '  |  Node ' + $Matches[1]
+      if ($script:runner.Python -match '^Python ([\d.]+)') { $runtimes += ' / Python ' + $Matches[1] }
+      if ($runtimeChecks.Length + $runtimes.Length -le $width - $leftWidth - 23) { $runtimeChecks += $runtimes }
+    }
+    $header.Add((New-LauncherPanelRow $width @('Muted','Installed   ', 'Text',$installed.PadRight($leftWidth - 12),
+      $productionLabelTone,'GitHub production  ', $productionTone,$production)))
+    $status = $checkoutLabel
+    if ($status.Length -gt ($leftWidth - 12)) { $status = $status.Substring(0, ($leftWidth - 12)) }
+    $header.Add((New-LauncherPanelRow $width @('Muted','Checkout    ', 'Muted',$status.PadRight($leftWidth - 12),
+      'Muted','Preflight          ', $checksTone,$runtimeChecks)))
+  } else {
+    $header.Add((New-LauncherPanelRow $width @('Muted','Installed   ', 'Text',$script:runner.Version)))
+    $header.Add((New-LauncherPanelRow $width @($productionLabelTone,'Production  ', $productionTone,$production)))
+    if ($Rows -ge 16) {
+      $header.Add((New-LauncherPanelRow $width @('Muted','Preflight   ', $checksTone,$checks)))
     }
   }
-  $divider = '-' * ([Math]::Max(1, [Math]::Min($Width - 1, 100)))
-  $header.Add(@{ Text = $divider; Style = '2;36' })
+  $header.Add((New-LauncherPanelBottom $width))
+  if ($Rows -ge 25 -or ($Rows -ge 22 -and $width -ge 107)) {
+    $header.Add((New-LauncherRow $width @()))
+  }
+  }
+
   $mode = $script:screenView.Mode
-  if ($mode -ne 'Details' -and $Rows -ge (19 + $Addresses.Count)) {
-    $header.Add(@{ Text = '  PREFLIGHT'; Style = '1;96' })
-    foreach ($check in $script:checks) {
-      $result = $script:runner[$check]
-      $complete = $result -match '^(Ready|Node |Python )'
-      $marker = if ($complete) { '[OK]' } elseif ($result -eq 'Failed') { '[!!]' } else { '[..]' }
-      $style = if ($complete) { '92' } elseif ($result -eq 'Failed') { '91' } else { '37' }
-      $header.Add(@{ Text = ('  {0}  {1,-16} {2}' -f $marker, $check, $result); Style = $style })
-    }
-    $header.Add(@{ Text = ''; Style = '0' })
-  }
-  $historyHint = if ($script:screenView.Offset) { ' / HISTORY' } else { '' }
-  $heading = switch ($mode) {
-    'Details' { 'DETAILS' }
-    'Issues' { "ISSUES$historyHint" }
-    default { "ACTIVITY$historyHint" }
-  }
-  $header.Add(@{ Text = '  ' + $heading; Style = '1;96' })
-
-  $shortcuts = @(Get-LauncherShortcutRows $Controls $Width)
-  if ($shortcuts.Count + 4 -gt $Rows) { $shortcuts = @('  Resize for shortcuts') }
-  $addressSlots = [Math]::Max(0, $Rows - $shortcuts.Count - 4)
+  $progress = @(if ($mode -eq 'Activity') { Get-LauncherProgressRows $width })
   $footer = [Collections.Generic.List[object]]::new()
-  $footer.Add(@{ Text = $divider; Style = '2;36' })
-  $footerHeading = '  ADDRESSES'
-  if ($script:screenView.Message) { $footerHeading += '   |   ' + $script:screenView.Message }
-  $hiddenAddresses = $Addresses.Count - $addressSlots
-  if ($hiddenAddresses -gt 0) { $footerHeading += "   +$hiddenAddresses more (resize terminal)" }
-  $footer.Add(@{ Text = $footerHeading; Style = '1;96' })
-  foreach ($address in $Addresses | Select-Object -First $addressSlots) {
-    $style = if ($address -like 'Local *') { '1;37' } elseif ($address -like 'LAN *') { '37' } else { '90' }
-    $footer.Add(@{ Text = '  ' + $address; Style = $style })
+  $shortcutBudget = [Math]::Max(1, $Rows - $header.Count - 4 - $progress.Count)
+  $shortcuts = @(Get-LauncherShortcutRows $Controls ($width - 2) | Select-Object -First $shortcutBudget)
+  $footerBudget = $Rows - $header.Count - $shortcuts.Count - 3 - $progress.Count
+  $sideBySide = $width -ge 107
+  if (-not $script:preparing -and $mode -ne 'Health') {
+  if (($Rows -ge 25 -or $sideBySide -and $Rows -ge 22) -and $footerBudget -ge 10) {
+    $footer.Add((New-LauncherRow $width @()))
+    $footerBudget--
   }
-  foreach ($shortcutRow in $shortcuts) {
-    $footer.Add(@{ Text = $shortcutRow; Style = '33' })
+  $endpoints = @($Addresses | Where-Object { $_ -match '^(Local|LAN)\s+' })
+  $showResources = $state -eq 'Ready'
+  $minimumFooter = if ($sideBySide) { 6 } elseif ($Rows -ge 24 -and $endpoints.Count -ge 4) { 10 } else { 9 }
+  if ($mode -eq 'Activity' -and $footerBudget -gt $minimumFooter) {
+    $activityReserve = [Math]::Max(0, [int][Math]::Floor($Rows / 3) - 3)
+    $footerBudget -= [Math]::Min($activityReserve, $footerBudget - $minimumFooter)
+  }
+  if ($showResources -and $endpoints.Count -and $sideBySide -and $footerBudget -ge $minimumFooter -and $mode -ne 'Details') {
+    $resourceWidth = [Math]::Max(38, [int][Math]::Floor($width / 3))
+    $networkWidth = $width - $resourceWidth - 1
+    $shown = [Math]::Min($endpoints.Count, $footerBudget - 2)
+    $network = @(Get-LauncherNetworkRows $networkWidth $endpoints $shown)
+    $resourcePanel = @(Get-LauncherResourceRows $resourceWidth)
+    $footer.AddRange([object[]]@(Join-LauncherPanels $networkWidth $resourceWidth $network $resourcePanel))
+  } elseif ($showResources -and $endpoints.Count -and $footerBudget -ge 9 -and $mode -ne 'Details') {
+    $shown = [Math]::Min($endpoints.Count, $footerBudget - 6)
+    $footer.AddRange([object[]]@(Get-LauncherNetworkRows $width $endpoints $shown))
+    if ($footerBudget -gt $shown + 6) { $footer.Add((New-LauncherRow $width @())) }
+    $footer.AddRange([object[]]@(Get-LauncherResourceRows $width))
+  } elseif ($footerBudget -ge 1) {
+    $endpoint = if ($endpoints.Count) { $endpoints[0] -replace '^Local\s+', '' } else { 'Waiting for Chart' }
+    $note = if ($endpoints.Count -gt 1 -and $mode -ne 'Details') { "  +$($endpoints.Count - 1) in Details" } else { '' }
+    $footer.Add((New-LauncherRow $width @('AddressLabel','  Local  ', 'Address',$endpoint, 'Muted',$note)))
+    if ($showResources -and $footerBudget -ge 2) { $footer.Add((Get-LauncherResourceRows $width -Compact)) }
+  }
+  if ($Rows -ge 25 -and $footer.Count -and $footer.Count -lt ($Rows - $header.Count - $shortcuts.Count - $progress.Count - 4)) {
+    $footer.Add((New-LauncherRow $width @()))
+  }
+  }
+  foreach ($shortcut in $shortcuts) {
+    $cells = @('Muted', '  ')
+    foreach ($part in [regex]::Split($shortcut, '(\[[^\]]+\])')) {
+      $tone = if ($part.StartsWith('[')) { 'Controls' } else { 'Muted' }
+      $cells += @($tone, $part)
+    }
+    $footer.Add((New-LauncherRow $width $cells))
   }
 
-  $headerSlots = [Math]::Max(0, $Rows - $footer.Count)
-  $visibleHeader = @($header | Select-Object -First $headerSlots)
-  $logSlots = $headerSlots - $visibleHeader.Count
-  $visibleHeader
-  if ($logSlots -gt 0) {
-    $body = switch ($mode) {
-      'Details' {
-        "Project          $Root"
-        "State            $script:LocalStateRoot"
-        "Node             $($script:runner.NodePath)"
-        "Python           $($script:runner.PythonPath)"
-        "Checkout          $($script:runner.Branch)  |  Chart package $($script:runner.ChartVersion)"
-        if ($Loopback) { 'Binding          Loopback only' } else { 'Binding          Local network' }
-      }
-      'Issues' { $Events | Where-Object { $_ -is [hashtable] -and $_.IsIssue } }
-      default { $Events }
-    }
-    $body = @($body | Where-Object { $null -ne $_ })
-    $end = if ($body.Count) { [Math]::Max(1, $body.Count - $script:screenView.Offset) } else { 0 }
-    $visibleEvents = @($body | Select-Object -First $end | Select-Object -Last $logSlots)
-    if (-not $visibleEvents.Count -and $mode -eq 'Issues') { $visibleEvents = @('No warnings or errors.') }
-    foreach ($event in $visibleEvents) {
-      if ($event -is [string]) { @{ Text = '  ' + $event; Style = '37' } }
-      else { @{ Text = '  ' + $event.Text; Style = $event.Style } }
-    }
-    for ($line = $visibleEvents.Count; $line -lt $logSlots; $line++) { @{ Text = ''; Style = '0' } }
+  $activityTitle = switch ($mode) { 'Details' { 'DETAILS' } 'Health' { 'HEALTH' } 'Issues' { 'ISSUES' } default { 'ACTIVITY' } }
+  $script:screenView.LastEvents = $Events
+  $items = $Events
+  if ($null -ne $script:screenView.History) { $items = $script:screenView.History }
+  $contentHeight = [Math]::Max(1, $Rows - $header.Count - $footer.Count - 2 - $progress.Count)
+  $tableHeader = $contentHeight -ge 5 -and $mode -in @('Activity', 'Issues') -and $width -ge 47
+  $visibleCount = if ($tableHeader) { $contentHeight - 1 } else { $contentHeight }
+  $cache = $script:screenView.ActivityRows
+  if ($mode -notin @('Details', 'Health') -and $cache.Width -eq $width -and $cache.Mode -eq $mode -and
+    [object]::ReferenceEquals($items, $cache.Items)) {
+    $lines = $cache.Lines
+  } else {
+    $lines = @(Get-LauncherActivityLines $items $width $mode $Addresses)
+    $script:screenView.ActivityRows = @{ Width = $width; Mode = $mode; Items = $items; Lines = $lines }
   }
+  $script:screenView.PageRows = $visibleCount
+  $script:screenView.MaxOffset = [Math]::Max(0, $lines.Count - $visibleCount)
+  if ($null -ne $script:screenView.History -and -not $script:screenView.MaxOffset) {
+    $script:screenView.History = $null
+    $script:screenView.Offset = 0
+    $lines = @(Get-LauncherActivityLines $Events $width $mode $Addresses)
+    $script:screenView.ActivityRows = @{ Width = $width; Mode = $mode; Items = $Events; Lines = $lines }
+    $script:screenView.MaxOffset = [Math]::Max(0, $lines.Count - $visibleCount)
+  }
+  if ($script:screenView.JumpToStart) {
+    $script:screenView.Offset = $script:screenView.MaxOffset
+    $script:screenView.JumpToStart = $false
+  } else {
+    $script:screenView.Offset = [Math]::Min($script:screenView.Offset, $script:screenView.MaxOffset)
+  }
+  $end = $lines.Count - $script:screenView.Offset
+  $start = [Math]::Max(0, $end - $visibleCount)
+  $rowRange = if ($lines.Count) { "$($start + 1)-$end / $($lines.Count)" } else { '0 entries' }
+  $indicator = if ($script:screenView.Offset) { 'HISTORY' } else { 'LIVE' }
+  $indicatorTone = if ($script:screenView.Offset) { 'Warning' } else { 'Success' }
+  $header
+  if ($mode -in @('Details', 'Health')) { New-LauncherPanelTop $width $activityTitle $rowRange }
+  else { New-LauncherPanelTop $width $activityTitle "$indicator  $rowRange" $indicatorTone }
+  $progress
+  if ($tableHeader) { New-LauncherPanelRow $width @('Muted','TIME      LEVEL MESSAGE') }
+  for ($index = $start; $index -lt $end; $index++) { New-LauncherPanelRow $width $lines[$index].Cells }
+  if ($end -eq $start) {
+    $message = if ($mode -eq 'Issues') { 'No warnings or errors.' } else { 'Waiting for activity.' }
+    New-LauncherPanelRow $width @('Muted',$message)
+  }
+  if ($mode -eq 'Activity') {
+    $minimumLogRows = [Math]::Min($visibleCount, [int][Math]::Floor($Rows / 2))
+    for ($blank = [Math]::Max(1, $end - $start); $blank -lt $minimumLogRows; $blank++) {
+      New-LauncherPanelRow $width @()
+    }
+  }
+  New-LauncherPanelBottom $width
   $footer
 }
 
@@ -224,46 +599,74 @@ function Show-LauncherFrame {
   $width = [Console]::WindowWidth
   $height = [Console]::WindowHeight
   if ($width -lt 12 -or $height -lt 5) { return }
-  $rows = @(Get-LauncherLayout $height $script:addresses ($script:activity.ToArray()) $script:controls $width)
+  if ($null -eq $script:activitySnapshot) { $script:activitySnapshot = $script:activity.ToArray() }
+  $rows = @(Get-LauncherLayout $height $script:addresses $script:activitySnapshot $script:controls $width)
+  $tones = @{
+    Text='38;2;221;231;243'; Muted='38;2;159;177;201'; Border='38;2;80;103;134'
+    Heading='1;38;2;84;230;255'; Accent='38;2;79;229;255'
+    Network='38;2;197;164;255'; Controls='1;38;2;148;202;255'
+    Address='22;38;2;151;196;214'; AddressLabel='22;38;2;246;249;255'
+    Success='1;38;2;63;255;140'; Warning='1;38;2;255;205;79'; Danger='1;38;2;255;67;91'
+    Brand='1;38;2;249;252;255;48;2;20;31;47'; Bar='48;2;20;31;47'
+    BarMuted='38;2;181;198;222;48;2;20;31;47'
+    BarSuccess='1;38;2;63;255;140;48;2;20;31;47'; BarWarning='1;38;2;255;205;79;48;2;20;31;47'
+    BarDanger='1;38;2;255;67;91;48;2;20;31;47'
+  }
   $frame = [Text.StringBuilder]::new()
-  $size = "${width}x$height"
+  $size = "$($width)x$height"
   if ($size -ne $script:screenView.Size) {
     $script:screenView.Size = $size
     $script:screenView.Previous = @()
     [void]$frame.Append("$script:escape[2J")
   }
   $rendered = [Collections.Generic.List[string]]::new()
-  for ($index = 0; $index -lt $rows.Count; $index++) {
-    $text = $rows[$index].Text -replace '[\x00-\x1f\x7f-\x9f]', ' '
-    if ($text.Length -ge $width) { $text = $text.Substring(0, $width - 1) }
-    $line = "$script:escape[$($rows[$index].Style)m$text$script:escape[0m"
+  $lineCount = [Math]::Min($height, $rows.Count)
+  for ($index = 0; $index -lt $lineCount; $index++) {
+    $styled = [Text.StringBuilder]::new()
+    foreach ($part in $rows[$index].Parts) {
+      $text = $part.Text -replace '[\x00-\x1f\x7f-\x9f]', ' '
+      [void]$styled.Append("$script:escape[0;$($tones[$part.Tone])m$text")
+    }
+    $line = "$styled$script:escape[0m"
     $rendered.Add($line)
     if ($line -cne $script:screenView.Previous[$index]) {
       [void]$frame.Append("$script:escape[$($index + 1);1H$script:escape[2K$line")
     }
+  }
+  for ($index = $lineCount; $index -lt [Math]::Min($height, $script:screenView.Previous.Count); $index++) {
+    [void]$frame.Append("$script:escape[$($index + 1);1H$script:escape[2K")
   }
   $script:screenView.Previous = $rendered.ToArray()
   if ($frame.Length) { [Console]::Write($frame.ToString()) }
 }
 
 function Set-LauncherViewKey([string]$Key) {
-  switch ($Key) {
-    'D' {
-      $script:screenView.Mode = if ($script:screenView.Mode -eq 'Details') { 'Activity' } else { 'Details' }
-      $script:screenView.Offset = 0
-    }
-    'E' {
-      $script:screenView.Mode = if ($script:screenView.Mode -eq 'Issues') { 'Activity' } else { 'Issues' }
-      $script:screenView.Offset = 0
-    }
-    'PageUp' {
-      $script:screenView.Offset = [Math]::Min($script:activity.Count, $script:screenView.Offset + 4)
-    }
-    'PageDown' {
-      $script:screenView.Offset = [Math]::Max(0, $script:screenView.Offset - 4)
-    }
-    'End' { $script:screenView.Offset = 0 }
+  if ($Key -in @('D', 'E', 'H')) {
+    $view = switch ($Key) { 'D' { 'Details' } 'H' { 'Health' } default { 'Issues' } }
+    $script:screenView.Mode = if ($script:screenView.Mode -eq $view) { 'Activity' } else { $view }
+    $script:screenView.Offset = 0
+    $script:screenView.History = $null
+    $script:screenView.JumpToStart = $script:screenView.Mode -in @('Details', 'Health')
+    return
   }
+  $page = [Math]::Max(1, $script:screenView.PageRows - 1)
+  $offset = $script:screenView.Offset
+  switch ($Key) {
+    'UpArrow' { $offset++ }
+    'DownArrow' { $offset-- }
+    'PageUp' { $offset += $page }
+    'PageDown' { $offset -= $page }
+    'Home' { $offset = $script:screenView.MaxOffset }
+    'End' { $offset = 0 }
+    default { return }
+  }
+  $offset = [Math]::Max(0, [Math]::Min($offset, $script:screenView.MaxOffset))
+  if ($offset -and -not $script:screenView.Offset -and $script:screenView.Mode -notin @('Details', 'Health')) {
+    $script:screenView.History = $script:screenView.LastEvents
+  } elseif (-not $offset) {
+    $script:screenView.History = $null
+  }
+  $script:screenView.Offset = $offset
 }
 
 function Get-LauncherKeyName([ConsoleKeyInfo]$Key) {
@@ -274,42 +677,126 @@ function Get-LauncherKeyName([ConsoleKeyInfo]$Key) {
   return [string][char]::ToUpperInvariant($Key.KeyChar)
 }
 
-function Read-LauncherKey([switch]$Wait) {
-  if ($script:screenActive -and ($Wait -or [Console]::KeyAvailable)) {
+function Read-LauncherKey {
+  if (-not [Console]::IsInputRedirected -and [Console]::KeyAvailable) {
     Get-LauncherKeyName ([Console]::ReadKey($true))
   }
 }
 
+function Ignore-LauncherUpdate {
+  if ($script:runner.UpdateNotice -ne 'UPDATE AVAILABLE') { return }
+  Write-LauncherEvent 'UpdateNotice' ''
+  Write-LauncherEvent 'Update' 'Update ignored'
+}
+
 function Copy-LauncherLocalUrl {
   if (-not $script:runner.LocalUrl) {
-    $script:screenView.Message = 'Local URL pending'
+    Write-Step 'Local URL pending.' Yellow
     return
   }
   try {
     Set-Clipboard -Value $script:runner.LocalUrl -ErrorAction Stop
-    $script:screenView.Message = 'Local URL copied'
+    Write-Step 'Local URL copied.' Green
   } catch {
-    $script:screenView.Message = 'Clipboard unavailable'
-    Write-Step 'Copy the local address from the footer.' Yellow
+    Write-Step "Clipboard unavailable. Local URL: $($script:runner.LocalUrl)" Yellow
   }
 }
 
-function Test-LauncherHttp {
-  if (-not $script:runner.LocalUrl) {
-    $script:screenView.Message = 'Local URL pending'
-    return
-  }
-  $port = ([uri]$script:runner.LocalUrl).Port
-  $script:screenView.Message = 'Checking Chart HTTP'
-  Show-LauncherFrame
+function Get-LauncherHttpHealth {
+  if (-not $script:runner.LocalUrl) { return @{ Status = 'Failed'; Detail = 'Local URL pending' } }
+  $url = $script:runner.LocalUrl -replace '^http://localhost:', 'http://127.0.0.1:'
   $timer = [Diagnostics.Stopwatch]::StartNew()
   try {
-    $response = Invoke-WebRequest -Uri "http://127.0.0.1:$port/" -UseBasicParsing -TimeoutSec 4 -MaximumRedirection 0 -ErrorAction Stop
-    $script:screenView.Message = "HTTP $($response.StatusCode) in $($timer.ElapsedMilliseconds) ms"
-    Write-Step "Chart health check: $($script:screenView.Message)" Green
+    $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 2 -MaximumRedirection 0 -ErrorAction Stop
+    return @{ Status = $(if ($response.StatusCode -eq 200) { 'Ready' } else { 'Failed' })
+      Detail = "HTTP $($response.StatusCode) in $($timer.ElapsedMilliseconds) ms" }
   } catch {
-    $script:screenView.Message = 'Chart HTTP check failed'
-    Write-Step "Chart health check failed: $($_.Exception.Message)" Yellow
+    return @{ Status = 'Failed'; Detail = $_.Exception.Message }
+  }
+}
+
+function Write-LauncherText([string]$Text, [ConsoleColor]$Color = 'Gray', [switch]$NoNewline, [switch]$Bold) {
+  if (Test-Path Env:NO_COLOR) {
+    Write-Host $Text -NoNewline:$NoNewline
+  } elseif ($Bold -and $script:styledConsole) {
+    $style = @{ Gray = '37'; Cyan = '96'; Green = '92'; Yellow = '93'; Red = '91' }[[string]$Color]
+    Write-Host "$script:escape[1;${style}m$Text$script:escape[0m" -NoNewline:$NoNewline
+  } else {
+    Write-Host $Text -NoNewline:$NoNewline -ForegroundColor $Color
+  }
+}
+
+function Set-LauncherTitle {
+  if ($script:OnWindows -and -not [Console]::IsOutputRedirected) {
+    try { [Console]::Title = 'TradingBot' } catch { }
+  }
+}
+
+function Write-LauncherConsoleEvent([string]$Kind, [string]$Value, [ConsoleColor]$Color) {
+  switch ($Kind) {
+    'Log' {
+      if ($Value -match '^(\[\d{2}:\d{2}:\d{2}\]) (.*)$') {
+        Write-LauncherText "  $($Matches[1])  " DarkGray -NoNewline
+        Write-LauncherText $Matches[2] $Color
+      } else {
+        Write-LauncherText "  $Value" $Color
+      }
+    }
+    'Version' { Write-LauncherText "  Installed          $Value" }
+    'UpdateNotice' {
+      if ($Value) {
+        $warning = if ($script:styledConsole) { [string][char]0x26A0 } else { '[!]' }
+        Write-LauncherText "  $warning GitHub production  $($script:runner.Latest)" Red -Bold
+        if ($Value -eq 'UPDATE AVAILABLE') {
+          Write-LauncherText '    [U] Update   [Esc] Ignore' Yellow
+        } else {
+          Write-LauncherText "    $Value" Yellow
+        }
+      }
+    }
+    'Update' {
+      switch ($Value) {
+        'Up to date' { Write-LauncherText "  GitHub production  $($script:runner.Latest)  (up to date)" }
+        'Check deferred' { Write-LauncherText "  $($script:runner.Internet). Update deferred." Yellow }
+        'Development checkout' {
+          if (-not $script:runner.UpdateNotice) { Write-LauncherText "  GitHub production  $($script:runner.Latest)" }
+          Write-LauncherText '  Development checkout' DarkGray
+        }
+        'Update ignored' { Write-LauncherText '  Update dismissed. Press U to check again.' Yellow }
+        { $_ -in @('Check skipped', 'GitHub checkout required', 'Local production is ahead', 'Installation deferred', 'Installation failed') } {
+          Write-LauncherText "  $Value" $Color
+        }
+      }
+    }
+    'Prompt' { Write-LauncherText "  $Value [Y/N] " Yellow -NoNewline }
+    'Ready' {
+      $arrow = if ($script:styledConsole) { [string][char]0x279C } else { '>' }
+      Write-Host ''
+      Write-LauncherText '  Chart ready' Green -Bold
+      Write-LauncherText "  PID $($script:runner.ServerPid)  |  Uptime $(Get-LauncherUptime)" Gray
+      foreach ($address in $script:addresses) {
+        if ($address -match '^(Local|LAN)\s+(\S+)(.*)$') {
+          $label = if ($Matches[1] -eq 'Local') { 'Local:' } else { 'Network:' }
+          Write-LauncherText "  $arrow  " Green -NoNewline
+          Write-LauncherText ('{0,-10}' -f $label) Gray -Bold -NoNewline
+          Write-LauncherText $Matches[2] Cyan -NoNewline
+          Write-LauncherText $Matches[3] DarkGray
+        } else {
+          Write-LauncherText "  $address"
+        }
+      }
+      if (-not [Console]::IsInputRedirected) {
+        Write-LauncherText '  [U] Update   [R] Restart' Gray
+      }
+      Write-Host ''
+    }
+    default {
+      if ($Kind -in $script:checks -and $Value -ne 'Checking') {
+        $mark = if ($Value -eq 'Failed') { '[!]' } elseif ($script:styledConsole) { [string][char]0x2713 } else { '[OK]' }
+        Write-LauncherText ('  {0,-4}' -f $mark) $Color -NoNewline
+        Write-LauncherText ('{0,-18}{1}' -f $Kind, $Value)
+      }
+    }
   }
 }
 
@@ -317,13 +804,16 @@ function Write-LauncherEvent([string]$Kind, [string]$Value, [string]$Color = 'Gr
   # External command output may contain terminal control characters.
   $Value = $Value -replace '\x1b\[[0-?]*[ -/]*[@-~]', '' -replace '[\x00-\x1f\x7f-\x9f]', ' '
   if ($Kind -eq 'Log') {
-    $style = @{ Gray = '37'; Cyan = '96'; Green = '92'; Yellow = '93'; Red = '91' }[$Color]
-    if ($script:activity.Count -ge 350) { $script:activity.RemoveAt(0) }
-    $issue = $Color -in @('Yellow', 'Red')
-    $script:activity.Add(@{ Text = $Value; Style = $style; IsIssue = $issue })
-    if ($script:screenView.Offset -and ($script:screenView.Mode -eq 'Activity' -or ($script:screenView.Mode -eq 'Issues' -and $issue))) {
-      $script:screenView.Offset = [Math]::Min($script:activity.Count, $script:screenView.Offset + 1)
+    $level = switch ($Color) { 'Green' { 'OK' } 'Yellow' { 'WARN' } 'Red' { 'ERROR' } default { 'INFO' } }
+    $time = ''
+    $message = $Value
+    if ($Value -match '^\[(\d{2}:\d{2}:\d{2})\]\s+(.*)$') {
+      $time = $Matches[1]
+      $message = $Matches[2] -replace '^(?:(?:ERROR|WARN)\s{2,}|\[OK\]\s+)', ''
     }
+    if ($script:activity.Count -ge 350) { $script:activity.RemoveAt(0) }
+    $script:activity.Add(@{ Time = $time; Text = $message; Level = $level; IsIssue = ($level -in @('WARN', 'ERROR')) })
+    $script:activitySnapshot = $null
   } elseif ($Kind -eq 'Ready') {
     $script:runner.Server = 'Ready'
     $script:runner.LocalUrl = "http://localhost:$Value/"
@@ -335,15 +825,7 @@ function Write-LauncherEvent([string]$Kind, [string]$Value, [string]$Color = 'Gr
   }
 
   if ($script:screenActive) { Show-LauncherFrame; return }
-  if ($Kind -eq 'Log') {
-    Write-Host $Value -ForegroundColor $Color
-  } elseif ($Kind -eq 'Prompt') {
-    Write-Host "$Value [Y/N] " -NoNewline -ForegroundColor Yellow
-  } elseif ($Kind -eq 'Ready') {
-    foreach ($address in $script:addresses) { Write-Host $address -ForegroundColor Cyan }
-  } else {
-    Write-Host ("{0,-8} {1}" -f $Kind, $Value) -ForegroundColor $Color
-  }
+  Write-LauncherConsoleEvent $Kind $Value $Color
 }
 
 function Write-Step([string]$Text, [ConsoleColor]$Color = 'Gray') {
@@ -358,10 +840,56 @@ function Write-Step([string]$Text, [ConsoleColor]$Color = 'Gray') {
 function Write-UpdateProgress([string]$Stage, [int]$Completed, [int]$Download = -1) {
   if ($Completed -lt 0) { $Completed = $script:updateProgress.Complete }
   if ($Stage -eq $script:updateProgress.Stage -and $Completed -eq $script:updateProgress.Complete -and $Download -eq $script:updateProgress.Download) { return }
+  $previous = $script:updateProgress
   $script:updateProgress = @{ Stage = $Stage; Complete = $Completed; Download = $Download }
   if ($script:screenActive) { Show-LauncherFrame }
-  elseif ($Download -ge 0) { Write-Host "  $Stage - Download $Download%" -ForegroundColor Cyan }
-  else { Write-Host "  $Stage - Update $Completed%" -ForegroundColor Cyan }
+  else {
+    if ($Stage -ne $previous.Stage -or $Completed -ne $previous.Complete) {
+      Write-LauncherText (Format-LauncherProgress 'Update' $Completed $Stage) Cyan
+    }
+    if ($Download -ge 0 -and $Download -ne $previous.Download) {
+      Write-LauncherText (Format-LauncherProgress 'Download' $Download 'of Git objects') Cyan
+    }
+  }
+}
+
+function Write-SetupProgress([int]$Step, [string]$Description) {
+  $percent = [int][Math]::Floor(100 * ($Step - 1) / 7)
+  $stage = if ($Step -le 7) { "$Step/7 $Description" } else { $Description }
+  $script:setupProgress = @{ Label = 'Setup'; Stage = $stage; Percent = $percent }
+  if ($script:screenActive) { Show-LauncherFrame }
+  else { Write-LauncherText (Format-LauncherProgress 'Setup' $percent $stage) Cyan }
+}
+
+function Start-LauncherInternetProbe {
+  if (-not [Net.NetworkInformation.NetworkInterface]::GetIsNetworkAvailable()) { return }
+  if (-not $script:internetClient) {
+    Add-Type -AssemblyName System.Net.Http
+    $script:internetClient = [Net.Http.HttpClient]::new()
+    $script:internetClient.Timeout = [TimeSpan]::FromSeconds(3)
+  }
+  foreach ($endpoint in @('https://github.com/', 'https://registry.npmjs.org/')) {
+    $script:internetClient.GetAsync($endpoint, [Net.Http.HttpCompletionOption]::ResponseHeadersRead)
+  }
+}
+
+function Complete-LauncherInternetProbe([object[]]$Tasks) {
+  $online = $false
+  foreach ($task in $Tasks) {
+    if ($task.Status -ne 'RanToCompletion') { continue }
+    $response = $task.Result
+    try { if ([int]$response.StatusCode -lt 400) { $online = $true } }
+    finally { $response.Dispose() }
+  }
+  return $online
+}
+
+function Test-LauncherConnection {
+  $tasks = @(Start-LauncherInternetProbe)
+  if (-not $tasks.Count) { return $false }
+  try { [void][Threading.Tasks.Task]::WaitAll([Threading.Tasks.Task[]]$tasks, 3500) }
+  catch [AggregateException] {}
+  Complete-LauncherInternetProbe $tasks
 }
 
 function Write-NativeLog {
@@ -369,6 +897,13 @@ function Write-NativeLog {
     $line = [string]$_
     if ($line.Trim()) {
       $color = if ($_ -is [Management.Automation.ErrorRecord]) { 'Yellow' } else { 'Gray' }
+      if ($script:preparing -and $script:setupProgress -and $line -match '(?:^|\s)(\d{1,3})\s*%(?:\s|$)' -and
+          $script:setupProgress.Stage -match '^(\d)/7 ') {
+        $stepIndex = [int]$Matches[1] - 1
+        $reported = [regex]::Match($line, '(?:^|\s)(\d{1,3})\s*%(?:\s|$)')
+        $fraction = [Math]::Min(100, [int]$reported.Groups[1].Value) / 100
+        $script:setupProgress.Percent = [Math]::Max($script:setupProgress.Percent, [int][Math]::Floor(100 * ($stepIndex + $fraction) / 7))
+      }
       Write-Step $line $color
     }
   }
@@ -376,7 +911,7 @@ function Write-NativeLog {
 
 function Find-Command([string[]]$Names) {
   foreach ($name in $Names) {
-    $cmd = Get-Command $name -ErrorAction SilentlyContinue
+    $cmd = Get-Command $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($cmd) { return $cmd.Source }
   }
   return $null
@@ -396,21 +931,56 @@ function Find-SupportedPython {
 }
 
 function Refresh-Path {
-  $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
-    [Environment]::GetEnvironmentVariable('Path', 'User')
+  $pathEntries = @(
+    [Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';'
+    [Environment]::GetEnvironmentVariable('Path', 'User') -split ';'
+    $env:Path -split ';'
+  )
+  $env:Path = ($pathEntries | Where-Object { $_ } | Select-Object -Unique) -join ';'
 }
 
-function Install-Winget([string]$Id, [string]$Label) {
+function Find-WinGet {
+  $winget = Find-Command @('winget.exe')
+  if ($winget) { return $winget }
+  try {
+    # App Installer can already be provisioned without a command alias on first sign-in.
+    Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe -ErrorAction Stop | Out-Null
+  } catch {
+    Write-Step "Could not register Windows App Installer: $($_.Exception.Message)" Yellow
+  }
+  Refresh-Path
+  Find-Command @('winget.exe')
+}
+
+function Install-Winget([string]$Id, [string]$Label, [switch]$Upgrade) {
   if (-not $script:OnWindows) { throw "Install a supported $Label on this host and run the launcher again." }
-  $winget = Find-Command @('winget.exe', 'winget')
+  if (-not [Net.NetworkInformation.NetworkInterface]::GetIsNetworkAvailable()) {
+    throw "$Label is required. Connect to the network to install it and launch TradingBot again."
+  }
+  $winget = Find-WinGet
   if (-not $winget) {
     throw "winget is required to install $Label automatically. Install App Installer and retry."
   }
 
   Write-Step "Installing/updating $Label..." Cyan
-  & { $ErrorActionPreference = 'Continue'; & $winget install --id $Id --exact --silent --accept-package-agreements --accept-source-agreements 2>&1 | Write-NativeLog }
+  $verb = if ($Upgrade) { 'upgrade' } else { 'install' }
+  & {
+    $ErrorActionPreference = 'Continue'
+    & $winget $verb --id $Id --exact --source winget --silent --disable-interactivity --accept-package-agreements --accept-source-agreements 2>&1 | Write-NativeLog
+  }
   if ($LASTEXITCODE -ne 0) { throw "Unable to install/update $Label (winget exit code $LASTEXITCODE)." }
   Refresh-Path
+}
+
+function Ensure-LauncherGit {
+  if (-not $script:OnWindows -or -not (Test-Path -LiteralPath (Join-Path $Root '.git')) -or (Find-Command @('git.exe'))) { return }
+  try {
+    Install-Winget 'Git.Git' 'Git for Windows'
+    if (-not (Find-Command @('git.exe'))) { throw 'Git was not found on PATH after installation.' }
+    Write-Step 'Git for Windows is ready.' Green
+  } catch {
+    Write-Step "GitHub updates are unavailable: $($_.Exception.Message)" Yellow
+  }
 }
 
 function Ensure-Path([string]$Path, [string]$Label) {
@@ -470,32 +1040,39 @@ function Test-NodeVersion([version]$Version) {
   return ($Version.Major -eq 20 -and $Version -ge [version]'20.19.0') -or $Version -ge [version]'22.12.0'
 }
 
-function Ensure-Runtimes {
-  Write-LauncherEvent 'Node' 'Checking'
-  $node = Find-Command @('node.exe', 'node')
-  if (-not $node) {
-    Install-Winget 'OpenJS.NodeJS.LTS' 'Node.js LTS'
-    $node = Find-Command @('node.exe', 'node')
-  }
-  if (-not $node) { throw 'Node.js is unavailable after installation.' }
-
-  $nodeVersion = [version]((& $node --version).Trim().TrimStart('v'))
-  if (-not (Test-NodeVersion $nodeVersion)) {
-    Install-Winget 'OpenJS.NodeJS.LTS' 'Node.js LTS'
-    $node = Find-Command @('node.exe', 'node')
-    if (-not $node) { throw 'Node.js is unavailable after update.' }
-    $nodeVersion = [version]((& $node --version).Trim().TrimStart('v'))
-    if (-not (Test-NodeVersion $nodeVersion)) {
-      throw "Node.js 20.19+ in the 20.x line or 22.12+ is required; found $nodeVersion."
+function Find-SupportedNode {
+  $candidates = Get-Command -Name @('node.exe', 'node') -CommandType Application -All -ErrorAction SilentlyContinue |
+    Select-Object -ExpandProperty Source -Unique
+  $npmName = if ($script:OnWindows) { 'npm.cmd' } else { 'npm' }
+  foreach ($node in $candidates) {
+    try { $nodeVersion = (& $node --version 2>$null | Out-String).Trim() }
+    catch { continue }
+    if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^v(\d+\.\d+\.\d+)$' -or
+      -not (Test-NodeVersion ([version]$Matches[1]))) { continue }
+    $npm = Join-Path (Split-Path -Parent $node) $npmName
+    if (-not (Test-Path -LiteralPath $npm -PathType Leaf)) { $npm = Find-Command @($npmName) }
+    if (-not $npm) { continue }
+    try { $npmVersion = (& $npm --version 2>$null | Out-String).Trim() }
+    catch { continue }
+    if ($LASTEXITCODE -eq 0 -and $npmVersion -match '^\d+\.\d+\.\d+') {
+      return [pscustomobject]@{ Node = $node; Npm = $npm; NodeVersion = $nodeVersion; NpmVersion = $npmVersion }
     }
   }
-  $npm = Find-Command @('npm.cmd', 'npm')
-  if (-not $npm) { throw 'npm was not found alongside Node.js.' }
-  $npmVersion = (& $npm --version 2>$null | Out-String).Trim()
-  if ($LASTEXITCODE -ne 0 -or $npmVersion -notmatch '^\d+\.\d+\.\d+') { throw 'npm did not report a usable version.' }
-  $script:runner.NodePath = $node
-  Write-LauncherEvent 'Node' "Node v$nodeVersion / npm $npmVersion" Green
+}
 
+function Ensure-Runtimes {
+  Write-SetupProgress 3 'Node.js and npm'
+  Write-LauncherEvent 'Node' 'Checking'
+  $nodeRuntime = Find-SupportedNode
+  if (-not $nodeRuntime) {
+    Install-Winget 'OpenJS.NodeJS.LTS' 'Node.js LTS'
+    $nodeRuntime = Find-SupportedNode
+  }
+  if (-not $nodeRuntime) { throw 'Node.js 20.19+ in the 20.x line or 22.12+ with a working npm is required.' }
+  $script:runner.NodePath = $nodeRuntime.Node
+  Write-LauncherEvent 'Node' "Node $($nodeRuntime.NodeVersion) / npm $($nodeRuntime.NpmVersion)" Green
+
+  Write-SetupProgress 4 'Python runtime'
   Write-LauncherEvent 'Python' 'Checking'
   $pythonRuntime = Find-SupportedPython
   if (-not $pythonRuntime) {
@@ -503,65 +1080,98 @@ function Ensure-Runtimes {
     $pythonRuntime = Find-SupportedPython
   }
   if (-not $pythonRuntime) { throw 'A working Python 3.12 or newer was not found after installation.' }
-  $python = $pythonRuntime.Path
-  $script:runner.PythonPath = $python
   Write-LauncherEvent 'Python' $pythonRuntime.VersionText Green
+  Write-SetupProgress 5 'Python packages'
+  $python = Ensure-PythonPackages $pythonRuntime.Path
+  $script:runner.PythonPath = $python
+  $script:runner.NpmPath = $nodeRuntime.Npm
 
+  return [pscustomobject]@{ Node = $nodeRuntime.Node; Npm = $nodeRuntime.Npm; Python = $python }
+}
+
+function Get-UnusablePythonPackages([string]$Python) {
+  $checkImports = @'
+import importlib
+import sys
+for name in sys.argv[1:]:
+    try:
+        importlib.import_module(name)
+    except Exception:
+        print(name)
+'@
+  $result = & $Python -B -c $checkImports @PythonPackages
+  if ($LASTEXITCODE -ne 0) { throw 'Unable to verify Python package imports.' }
+  $result | Where-Object { $_ -cin $PythonPackages }
+}
+
+function Ensure-PythonPackages([string]$Python, [switch]$UseEnvironment) {
   Write-LauncherEvent 'Python packages' 'Checking'
-  $findMissing = 'import importlib.util, sys; print(chr(10).join(p for p in sys.argv[1:] if importlib.util.find_spec(p) is None))'
-  $missingPackages = @(& $python -B -c $findMissing @PythonPackages)
-  if ($LASTEXITCODE -ne 0) { throw 'Unable to check the Python packages.' }
-  if (@($missingPackages | Where-Object { $_ }).Count -gt 0 -and -not $script:OnWindows) {
-    $venv = Join-Path $Root '.venv/tradingbot-launcher'
-    $venvPython = Join-Path $venv 'bin/python'
-    if (-not (Test-Path -LiteralPath $venvPython -PathType Leaf)) {
-      Write-Step 'Creating the project Python environment...' Cyan
-      & { $ErrorActionPreference = 'Continue'; & $python -m venv $venv 2>&1 | Write-NativeLog }
-      if ($LASTEXITCODE -ne 0) { throw 'Could not create the Python environment. Check that Python venv support is installed.' }
+  $venv = Join-Path $Root '.venv/tradingbot-launcher'
+  $venvPython = Join-Path $venv $(if ($script:OnWindows) { 'Scripts/python.exe' } else { 'bin/python' })
+  if (Test-Path -LiteralPath $venvPython -PathType Leaf) {
+    try { $unusable = @(Get-UnusablePythonPackages $venvPython) }
+    catch {
+      Write-Step 'Repairing the project Python environment...' Cyan
+      & { $ErrorActionPreference = 'Continue'; & $Python -m venv --upgrade $venv 2>&1 | Write-NativeLog }
+      if ($LASTEXITCODE -ne 0) { throw 'Unable to repair the project Python environment.' }
+      $unusable = @(Get-UnusablePythonPackages $venvPython)
     }
     $python = $venvPython
-    $script:runner.PythonPath = $python
-    $missingPackages = @(& $python -B -c $findMissing @PythonPackages)
-    if ($LASTEXITCODE -ne 0) { throw 'Unable to check the project Python environment.' }
+  } else {
+    $unusable = @(Get-UnusablePythonPackages $Python)
+    if ($unusable.Count -or $UseEnvironment) {
+      Write-Step 'Creating the project Python environment...' Cyan
+      & { $ErrorActionPreference = 'Continue'; & $Python -m venv $venv 2>&1 | Write-NativeLog }
+      if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $venvPython -PathType Leaf)) {
+        throw 'Could not create the Python environment. Check that Python venv and ensurepip are available.'
+      }
+      $python = $venvPython
+      $unusable = @(Get-UnusablePythonPackages $python)
+    }
   }
-  foreach ($package in $missingPackages) {
-    if (-not $package) { continue }
-    Write-Step "Installing Python package $package..." Cyan
-    & { $ErrorActionPreference = 'Continue'; & $python -m pip install --disable-pip-version-check --quiet $package 2>&1 | Write-NativeLog }
-    if ($LASTEXITCODE -ne 0) { throw "Failed to install Python package $package." }
+  if ($unusable.Count) {
+    & { $ErrorActionPreference = 'Continue'; & $python -m pip --version 2>&1 | Out-Null }
+    if ($LASTEXITCODE -ne 0) {
+      Write-Step 'Restoring pip in the project Python environment...' Cyan
+      & { $ErrorActionPreference = 'Continue'; & $python -m ensurepip --upgrade 2>&1 | Write-NativeLog }
+      if ($LASTEXITCODE -ne 0) { throw 'Unable to restore pip in the project Python environment.' }
+    }
+    Write-Step ('Installing Python packages: ' + ($unusable -join ', ')) Cyan
+    & {
+      $ErrorActionPreference = 'Continue'
+      & $python -m pip install --no-input --disable-pip-version-check --force-reinstall @unusable 2>&1 | Write-NativeLog
+    }
+    if ($LASTEXITCODE -ne 0) { throw 'Python dependency installation failed.' }
+    $unusable = @(Get-UnusablePythonPackages $python)
+    if ($unusable.Count) { throw ('Python Engine packages could not be imported: ' + ($unusable -join ', ')) }
   }
-  $checkImports = 'import importlib,sys; [importlib.import_module(name) for name in sys.argv[1:]]'
-  & { $ErrorActionPreference = 'Continue'; & $python -B -c $checkImports @PythonPackages 2>&1 | Write-NativeLog }
-  if ($LASTEXITCODE -ne 0) { throw 'Python Engine packages could not be imported.' }
 
   $checkSyntax = "import ast,pathlib,sys; engine=pathlib.Path(sys.argv[1])/'engine'; paths=[*engine.glob('*.py'), *(engine/'bridge').rglob('*.py'), *(engine/'pipeline').rglob('*.py')]; [ast.parse(path.read_bytes(), filename=str(path)) for path in paths if '__pycache__' not in path.parts]"
   & { $ErrorActionPreference = 'Continue'; & $python -B -c $checkSyntax $Root 2>&1 | Write-NativeLog }
   if ($LASTEXITCODE -ne 0) { throw 'Python Engine syntax validation failed.' }
 
   Write-LauncherEvent 'Python packages' ('Ready - ' + ($PythonPackages -join ', ')) Green
-
-  return [pscustomobject]@{
-    Node = $node
-    Npm = $npm
-    Python = $python
-  }
+  return $python
 }
 
-function Ensure-NpmDependencies([string]$Npm) {
+function Ensure-NpmDependencies([string]$Npm, [switch]$Repair) {
   Write-LauncherEvent 'Chart packages' 'Checking'
   Push-Location $ChartRoot
   try {
-    $requiredFiles = @(
-      $ViteCommand
-      (Join-Path $ChartRoot 'node_modules\vite\package.json')
-      (Join-Path $ChartRoot 'node_modules\lightweight-charts\package.json')
-      (Join-Path $ChartRoot 'node_modules\playwright-core\package.json')
-    )
     $lockPath = Join-Path $ChartRoot 'package-lock.json'
     $lockStampPath = Join-Path $ChartRoot 'node_modules\.tradingbot-lock-sha256'
     if (-not (Test-Path -LiteralPath $lockPath -PathType Leaf)) {
       throw 'apps/chart/package-lock.json is required for a reproducible npm installation.'
     }
+    $manifest = Get-Content -LiteralPath (Join-Path $ChartRoot 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $requiredFiles = @(
+      $ViteCommand
+      foreach ($dependencyGroup in @($manifest.dependencies, $manifest.devDependencies)) {
+        foreach ($name in $dependencyGroup.PSObject.Properties.Name) {
+          Join-Path $ChartRoot "node_modules/$name/package.json"
+        }
+      }
+    )
     $sha256 = [Security.Cryptography.SHA256]::Create()
     try {
       $stream = [IO.File]::OpenRead($lockPath)
@@ -574,9 +1184,9 @@ function Ensure-NpmDependencies([string]$Npm) {
     }
 
     $missing = @($requiredFiles | Where-Object { -not (Test-Path -LiteralPath $_ -PathType Leaf) })
-    if ($missing.Count -gt 0 -or $lockHash -ne $installedLockHash) {
+    if ($Repair -or $missing.Count -gt 0 -or $lockHash -ne $installedLockHash) {
       Write-Step 'Installing npm dependencies for this checkout...' Cyan
-      & { $ErrorActionPreference = 'Continue'; & $Npm ci --include=dev 2>&1 | Write-NativeLog }
+      & { $ErrorActionPreference = 'Continue'; & $Npm ci --include=dev --prefer-offline --no-audit --no-fund 2>&1 | Write-NativeLog }
       if ($LASTEXITCODE -ne 0) {
         throw "npm dependency installation failed (exit code $LASTEXITCODE)."
       }
@@ -594,6 +1204,173 @@ function Ensure-NpmDependencies([string]$Npm) {
   Write-LauncherEvent 'Chart packages' 'Ready - lockfile verified' Green
 }
 
+function Invoke-LauncherToolProbe([string]$Executable, [string[]]$Arguments, [int]$TimeoutSeconds = 12) {
+  if (-not $Executable) { return @{ Ok = $false; Text = ''; Error = 'Executable not found' } }
+  try { $process = [Diagnostics.Process]::Start((New-LauncherProcessInfo $Executable $Root $Arguments)) }
+  catch { return @{ Ok = $false; Text = ''; Error = $_.Exception.Message } }
+  try {
+    $stdout = $process.StandardOutput.ReadToEndAsync()
+    $stderr = $process.StandardError.ReadToEndAsync()
+    if (-not $process.WaitForExit($TimeoutSeconds * 1000)) { return @{ Ok = $false; Text = ''; Error = 'Check timed out' } }
+    return @{ Ok = ($process.ExitCode -eq 0); Text = $stdout.Result.Trim(); Error = $stderr.Result.Trim() }
+  } finally {
+    try { Stop-LauncherProcess $process }
+    finally { $process.Dispose() }
+  }
+}
+
+function Get-LauncherWingetCandidates([string]$Output) {
+  $ids = 'Git\.Git|OpenJS\.NodeJS(?:\.LTS)?|Python\.Python\.\d+\.\d+|Google\.Chrome|Microsoft\.Edge|Brave\.Brave|Vivaldi\.Vivaldi'
+  foreach ($line in ($Output -split '[\r\n]+')) {
+    $clean = $line -replace '\x1b\[[0-?]*[ -/]*[@-~]', ''
+    if ($clean -match "\s($ids)\s+(\S+)\s+(\d\S*)\s+winget\s*$") {
+      @{ Id = $Matches[1]; Current = $Matches[2]; Version = $Matches[3] }
+    }
+  }
+}
+
+function Set-LauncherHealth([switch]$Online) {
+  $entries = [ordered]@{}
+  $upgrades = [Collections.Generic.List[object]]::new()
+  $git = Find-Command @('git.exe', 'git')
+  $winget = if ($script:OnWindows) { Find-Command @('winget.exe') }
+  $node = Find-SupportedNode
+  $python = $script:runner.PythonPath
+  $pythonVersion = Invoke-LauncherToolProbe $python @('--version')
+  $gitVersion = Invoke-LauncherToolProbe $git @('--version')
+  $wingetVersion = Invoke-LauncherToolProbe $winget @('--version')
+  $pipVersion = Invoke-LauncherToolProbe $python @('-m', 'pip', '--version')
+  $entries['Git'] = @{ Status = $(if ($gitVersion.Ok) { 'Ready' } else { 'Failed' }); Detail = $(if ($gitVersion.Text) { $gitVersion.Text } else { 'Git unavailable' }) }
+  if ($script:OnWindows) {
+    $entries['WinGet'] = @{ Status = $(if ($wingetVersion.Ok) { 'Ready' } else { 'Failed' }); Detail = $(if ($wingetVersion.Text) { $wingetVersion.Text } else { 'App Installer unavailable' }) }
+  }
+  $entries['Node.js'] = @{ Status = $(if ($node) { 'Ready' } else { 'Failed' }); Detail = $(if ($node) { $node.NodeVersion } else { 'Compatible Node.js and npm required' }) }
+  $entries['npm'] = @{ Status = $(if ($node) { 'Ready' } else { 'Failed' }); Detail = $(if ($node) { $node.NpmVersion } else { 'npm unavailable' }) }
+  $entries['Python'] = @{ Status = $(if ($pythonVersion.Ok) { 'Ready' } else { 'Failed' }); Detail = $(if ($pythonVersion.Text) { $pythonVersion.Text } else { 'Python unavailable' }) }
+  $entries['pip'] = @{ Status = $(if ($pipVersion.Ok) { 'Ready' } else { 'Failed' }); Detail = $(if ($pipVersion.Text -match '^pip (\S+)') { $Matches[1] } else { 'pip unavailable' }) }
+  foreach ($package in $PythonPackages) {
+    $check = Invoke-LauncherToolProbe $python @('-B', '-c', 'import importlib, importlib.metadata, sys; importlib.import_module(sys.argv[1]); print(importlib.metadata.version(sys.argv[1]))', $package)
+    $entries[$package] = @{ Status = $(if ($check.Ok) { 'Ready' } else { 'Failed' }); Detail = $(if ($check.Ok) { $check.Text } else { 'Missing or could not be imported' }) }
+  }
+  if ($node) {
+    $packageProbe = @'
+import fs from 'node:fs';
+import path from 'node:path';
+const chart = process.argv[1];
+const read = file => JSON.parse(fs.readFileSync(path.join(chart, file), 'utf8'));
+const manifest = read('package.json'), lock = read('package-lock.json');
+const result = Object.keys({...manifest.dependencies, ...manifest.devDependencies}).map(name => {
+  let version = '';
+  try { version = read(`node_modules/${name}/package.json`).version; } catch {}
+  return { name, version, expected: lock.packages?.[`node_modules/${name}`]?.version ?? '' };
+});
+console.log(JSON.stringify(result));
+'@
+    $npmCheck = Invoke-LauncherToolProbe $node.Node @('--input-type=module', '-e', $packageProbe, $ChartRoot)
+    if ($npmCheck.Ok) {
+      $chartPackages = $npmCheck.Text | ConvertFrom-Json
+      foreach ($package in $chartPackages) {
+        $status = if ($package.version -and $package.version -eq $package.expected) { 'Ready' }
+          elseif ($Online -and $package.version -and $package.expected) { 'Update' } else { 'Failed' }
+        $detail = if ($status -eq 'Ready') { $package.version } elseif ($package.expected) { "Required by lockfile: $($package.expected)" } else { 'Missing from lockfile' }
+        $entries[$package.name] = @{ Status = $status; Detail = $detail }
+        if ($Online -and $status -ne 'Ready' -and $package.expected -and -not ($upgrades | Where-Object Kind -eq 'npm')) {
+          $upgrades.Add(@{ Kind = 'npm'; Name = 'Chart packages' })
+        }
+      }
+    } else { $entries['Chart packages'] = @{ Status = 'Failed'; Detail = 'Unable to verify the npm lockfile' } }
+  }
+  foreach ($name in @('Project', 'Local state')) {
+    $entries[$name] = @{ Status = $(if ($script:runner[$name] -like 'Ready*') { 'Ready' } else { 'Failed' }); Detail = $script:runner[$name] }
+  }
+  $entries['Chart HTTP'] = Get-LauncherHttpHealth
+  if ($node) {
+    $browserCode = "import { pathToFileURL } from 'node:url'; const { browserExecutable } = await import(pathToFileURL(process.argv[1])); process.stdout.write(browserExecutable());"
+    $browser = Invoke-LauncherToolProbe $node.Node @('--input-type=module', '-e', $browserCode, (Join-Path $ChartRoot 'server/faraz-candle-api.js'))
+    $browserPath = if ($browser.Ok -and (Test-Path -LiteralPath $browser.Text -PathType Leaf)) { $browser.Text }
+    $entries['FARAZ browser'] = if ($browserPath) { @{ Status = 'Ready'; Detail = Split-Path -Leaf $browserPath } }
+      elseif ($browser.Error -match 'browserExecutable is not a function') { @{ Status = 'Pending'; Detail = 'Browser check requires the current Chart release' } }
+      else { @{ Status = 'Failed'; Detail = 'Compatible Chromium browser required for FARAZ' } }
+  }
+  if ($Online) {
+    if ($wingetVersion.Ok) {
+      $available = Invoke-LauncherToolProbe $winget @('list', '--upgrade-available', '--source', 'winget', '--accept-source-agreements', '--disable-interactivity') 20
+      $browserIds = @{
+        'chrome.exe' = 'Google.Chrome'; 'msedge.exe' = 'Microsoft.Edge'; 'brave.exe' = 'Brave.Brave'; 'vivaldi.exe' = 'Vivaldi.Vivaldi'
+      }
+      foreach ($candidate in Get-LauncherWingetCandidates $available.Text) {
+        $name = switch -Regex ($candidate.Id) {
+          '^Git\.Git$' { if ($gitVersion.Text -match ('^git version ' + [regex]::Escape($candidate.Current))) { 'Git' }; break }
+          '^OpenJS\.' { if ($node.NodeVersion -eq "v$($candidate.Current)") { 'Node.js' }; break }
+          '^Python\.' { if ($pythonVersion.Text -eq "Python $($candidate.Current)") { 'Python' }; break }
+          default { if ($browserPath -and $browserIds[(Split-Path -Leaf $browserPath)] -eq $candidate.Id) { 'FARAZ browser' } }
+        }
+        if ($name) {
+          $entries[$name].Status = 'Update'
+          $entries[$name].Detail = "$($entries[$name].Detail) -> $($candidate.Version)"
+          $upgrades.Add(@{ Kind = 'WinGet'; Name = $name; Id = $candidate.Id })
+        }
+      }
+      if (-not $available.Ok -and $available.Text -notmatch '(?i)no (available upgrade|installed package)') {
+        Write-Step "WinGet update check unavailable. $($available.Error)" Yellow
+      }
+    }
+    if ($pipVersion.Ok) {
+      $available = Invoke-LauncherToolProbe $python (@('-m', 'pip', 'install', '--dry-run', '--upgrade', '--report', '-', '--quiet',
+          '--disable-pip-version-check', '--no-input', '--timeout', '4', '--retries', '0', 'pip') + $PythonPackages) 20
+      if ($available.Ok) {
+        foreach ($candidate in ($available.Text | ConvertFrom-Json).install) {
+          $name = $candidate.metadata.name
+          if ($name -notin (@('pip') + $PythonPackages) -or $entries[$name].Status -ne 'Ready') { continue }
+          $entries[$name].Status = 'Update'
+          $entries[$name].Detail = "$($entries[$name].Detail) -> $($candidate.metadata.version)"
+          $upgrades.Add(@{ Kind = 'pip'; Name = $name })
+        }
+      } else { Write-Step "Python package update check unavailable. $($available.Error)" Yellow }
+    }
+  }
+  $script:health = @(foreach ($name in $entries.Keys) {
+    @{ Name = $name; Status = $entries[$name].Status; Detail = [string]$entries[$name].Detail }
+  })
+  $script:healthUpgrades = $upgrades.ToArray()
+}
+
+function Install-LauncherHealthUpdates {
+  $updates = @($script:healthUpgrades | Sort-Object { switch ($_.Kind) { 'WinGet' { 0 } 'pip' { 1 } default { 2 } } })
+  $script:healthUpgrades = @()
+  $failures = 0
+  $python = $null
+  for ($i = 0; $i -lt $updates.Count; $i++) {
+    $update = $updates[$i]
+    Write-UpdateProgress "$($i + 1)/$($updates.Count) $($update.Name)" ([int][Math]::Floor(95 * $i / $updates.Count))
+    Write-Step "Updating $($update.Name)..." Cyan
+    try {
+      switch ($update.Kind) {
+        'WinGet' { Install-Winget $update.Id $update.Name -Upgrade }
+        'pip' {
+          if (-not $python) {
+            $pythonRuntime = Find-SupportedPython
+            if (-not $pythonRuntime) { throw 'A compatible Python runtime is required.' }
+            $python = Ensure-PythonPackages $pythonRuntime.Path -UseEnvironment
+          }
+          & { $ErrorActionPreference = 'Continue'; & $python -m pip install --upgrade --no-input --disable-pip-version-check $update.Name 2>&1 | Write-NativeLog }
+          if ($LASTEXITCODE -ne 0) { throw "pip returned $LASTEXITCODE." }
+        }
+        'npm' {
+          $node = Find-SupportedNode
+          if (-not $node) { throw 'A compatible Node.js and npm are required.' }
+          Ensure-NpmDependencies $node.Npm -Repair
+        }
+      }
+      Write-Step "$($update.Name) updated." Green
+    } catch {
+      $failures++
+      Write-Step "$($update.Name): $($_.Exception.Message)" Red
+    }
+  }
+  Write-UpdateProgress $(if ($failures) { "Dependency updates finished with $failures errors" } else { 'Dependency updates complete' }) 100
+}
+
 function Start-DevServer([string]$Node, [string]$Python) {
   $env:TRADINGBOT_PYTHON = $Python
   $env:TRADINGBOT_PROJECT_ROOT = $Root
@@ -603,16 +1380,25 @@ function Start-DevServer([string]$Node, [string]$Python) {
   $processInfo = New-LauncherProcessInfo $Node $ChartRoot $serverArgs
   $processInfo.RedirectStandardInput = $true
   $process = [Diagnostics.Process]::Start($processInfo)
+  $interactiveInput = -not [Console]::IsInputRedirected
   $oldControlMode = $false
+  $resourceMonitor = $null
+  $resourceTask = $null
+  $lastResourceSample = $null
+  $totalMemory = 0L
+  $nextResourceSample = 0L
+  $resourcePeriod = 3 * [Diagnostics.Stopwatch]::Frequency
+  $connectionTasks = @()
+  $nextConnectionProbe = [DateTime]::UtcNow
+  $script:launcherResources = $null
   try {
     $script:addresses = @('Waiting for the Chart server')
     $script:runner.LocalUrl = ''
-    $script:screenView.Message = ''
     $script:controls = 'Server'
     $script:runner.ServerPid = $process.Id
     $script:runner.ServerSince = [DateTime]::UtcNow
     Write-LauncherEvent 'Server' 'Starting' Cyan
-    if ($script:screenActive) {
+    if ($interactiveInput) {
       $oldControlMode = [Console]::TreatControlCAsInput
       [Console]::TreatControlCAsInput = $true
     }
@@ -620,6 +1406,8 @@ function Start-DevServer([string]$Node, [string]$Python) {
     $reads = @{ Log = $readers.Log.ReadLineAsync(); Error = $readers.Error.ReadLineAsync() }
     $deadline = [DateTime]::UtcNow.AddSeconds(75)
     $ready = $false
+    $port = 0
+    $nextAddressRefresh = [DateTime]::UtcNow
     $previousTick = ''
     while (-not $process.HasExited -or $reads.Log -or $reads.Error) {
       foreach ($stream in @('Log', 'Error')) {
@@ -629,7 +1417,9 @@ function Start-DevServer([string]$Node, [string]$Python) {
           $reads[$stream] = $readers[$stream].ReadLineAsync()
           if ($stream -eq 'Log' -and $line -match '^TRADINGBOT_VITE_READY ([0-9]{1,5})$') {
             $ready = $true
-            Write-LauncherEvent 'Ready' $Matches[1] Green
+            $port = [int]$Matches[1]
+            $nextAddressRefresh = [DateTime]::UtcNow.AddSeconds(5)
+            Write-LauncherEvent 'Ready' ([string]$port) Green
             Write-Step 'TradingBot responded over HTTP.' Green
             if ($script:OnWindows -and $script:openedBrowserUrl -ne $script:runner.LocalUrl) {
               try {
@@ -639,7 +1429,12 @@ function Start-DevServer([string]$Node, [string]$Python) {
                 Write-Step "Could not open the default browser: $($_.Exception.Message)" Yellow
               }
             }
-            if ($AfterUpdate -and $script:updateProgress.Complete -lt 100) { Write-UpdateProgress 'Update complete' 100 }
+            if ($AfterUpdate -and $script:updateProgress.Complete -lt 100) {
+              Write-UpdateProgress 'Update complete' 100
+              Write-Step "[OK] Production $($script:runner.Version) installed." Green
+              Write-Step '[OK] Project and dependency checks passed.' Green
+              Write-Step '[OK] Chart restarted and responded over HTTP.' Green
+            }
           } elseif ($line.Trim()) {
             $level = if ($stream -eq 'Error') { 'Red' } else { 'Gray' }
             Write-Step $line $level
@@ -649,24 +1444,129 @@ function Start-DevServer([string]$Node, [string]$Python) {
       if (-not $ready -and [DateTime]::UtcNow -ge $deadline) { throw 'The server did not become ready within 75 seconds.' }
       $key = Read-LauncherKey
       if ($key -eq 'R') { return 'Restart' }
-      if ($key -eq 'U' -and $script:pendingUpdate) {
-        Write-LauncherEvent 'Server' 'Stopping for update' Yellow
-        return 'Update'
+      if ($key -eq 'H') {
+        Set-LauncherViewKey $key
+        if ($script:screenView.Mode -eq 'Health') {
+          $script:health = @(@{ Name = 'Checking'; Status = 'Pending'; Detail = 'Verifying dependencies' })
+          $script:healthUpgrades = @()
+          if ($script:screenActive) { Show-LauncherFrame }
+          try { Set-LauncherHealth -Online:(Test-LauncherConnection) }
+          catch { Write-Step "Health check failed: $($_.Exception.Message)" Red }
+          if (-not $script:screenActive) {
+            foreach ($entry in $script:health) {
+              $marker, $color = switch ($entry.Status) {
+                'Ready' { '[OK]'; 'Green' }
+                'Failed' { '[X]'; 'Red' }
+                'Update' { '[^]'; 'Yellow' }
+                default { '[ ]'; 'Gray' }
+              }
+              Write-LauncherText "$marker $($entry.Name)  $($entry.Detail)" $color
+            }
+          }
+        }
+        if ($script:screenActive) { Show-LauncherFrame }
+        $key = $null
       }
       if ($key -eq 'U') {
-        $script:screenView.Message = 'Checking GitHub production'
-        Invoke-LauncherUpdate -Manual
-        $script:screenView.Message = if ($script:runner.Internet -eq 'Online') { 'GitHub check complete' } else { 'GitHub check unavailable' }
+        $healthUpdate = $script:screenView.Mode -eq 'Health'
+        if ($healthUpdate) {
+          try {
+            $connected = Test-LauncherConnection
+            Write-LauncherEvent 'Internet' $(if ($connected) { 'Online' } else { 'Disconnected' })
+            if ($connected) { Set-LauncherHealth -Online }
+            else { $script:healthUpgrades = @() }
+          } catch {
+            $script:healthUpgrades = @()
+            Write-Step "Dependency checks failed: $($_.Exception.Message)" Red
+          }
+        }
+        $script:screenView.Mode = 'Activity'
+        $script:screenView.Offset = 0
+        $script:screenView.History = $null
+        $script:screenView.JumpToStart = $false
+        $script:updateProgress = @{ Stage = ''; Complete = 0; Download = -1 }
+        if ($healthUpdate) {
+          if ($script:runner.Internet -eq 'Disconnected') { Write-Step 'Internet is disconnected. Dependency updates were not started.' Red }
+          elseif ($script:healthUpgrades.Count) { return 'HealthUpdate' }
+          else { Write-Step 'No dependency updates are available from the checked sources.' Cyan }
+        } else {
+          Write-Step 'Checking GitHub production...' Cyan
+          Invoke-LauncherUpdate -Manual
+        }
+        if (-not $healthUpdate -and $script:pendingUpdate) {
+          if (Prepare-LauncherPendingUpdate) {
+            Write-Step 'Stopping Chart to apply the source update.' Cyan
+            return 'Update'
+          }
+        }
       }
+      if ($key -eq 'Escape') { Ignore-LauncherUpdate }
       if ($key -eq 'C') { Copy-LauncherLocalUrl }
-      if ($key -eq 'H') { Test-LauncherHttp }
       if ($key -in @('Q', 'Ctrl+C')) { return 'Stopped' }
       if ($script:screenActive) {
-        $tick = [DateTime]::UtcNow.ToString('HH:mm:ss')
+        $now = [DateTime]::UtcNow
+        $connectionChanged = $false
+        if ($connectionTasks.Count -and -not ($connectionTasks | Where-Object { -not $_.IsCompleted })) {
+          $online = Complete-LauncherInternetProbe $connectionTasks
+          $connectionTasks = @()
+          $status = if ($online) { 'Online' } else { 'Disconnected' }
+          if ($script:runner.Internet -ne $status) {
+            $script:runner.Internet = $status
+            $connectionChanged = $true
+          }
+        }
+        if (-not $connectionTasks.Count -and $now -ge $nextConnectionProbe) {
+          $connectionTasks = @(Start-LauncherInternetProbe)
+          $nextConnectionProbe = $now.AddSeconds(3)
+          if (-not $connectionTasks.Count -and $script:runner.Internet -ne 'Disconnected') {
+            $script:runner.Internet = 'Disconnected'
+            $connectionChanged = $true
+          }
+        }
+        if ($connectionChanged -and $script:screenView.Mode -eq 'Health') {
+          try { Set-LauncherHealth -Online:($script:runner.Internet -eq 'Online') }
+          catch { Write-Step "Health check failed: $($_.Exception.Message)" Red }
+        }
+        $resourceUpdated = $false
+        if ($ready) {
+          if ($resourceTask -and $resourceTask.IsCompleted) {
+            try {
+              $sample = $resourceMonitor.EndInvoke($resourceTask) | Select-Object -First 1
+              if ($sample) {
+                if ($sample.Total) { $totalMemory = $sample.Total }
+                if (-not $lastResourceSample) { $nextResourceSample = $sample.At + $resourcePeriod }
+                $script:launcherResources = Get-LauncherResourceUsage $lastResourceSample $sample $totalMemory
+                $lastResourceSample = $sample
+              }
+            } catch {
+              $script:launcherResources = $null
+              $lastResourceSample = $null
+            }
+            $resourceTask = $null
+            $resourceUpdated = $true
+          }
+          $resourceClock = [Diagnostics.Stopwatch]::GetTimestamp()
+          if (-not $resourceTask -and $resourceClock -ge $nextResourceSample) {
+            if (-not $resourceMonitor) {
+              $resourceMonitor = [PowerShell]::Create()
+              $sampler = (Get-Command Get-LauncherResourceSnapshot -CommandType Function).ScriptBlock.ToString()
+            }
+            $resourceMonitor.Commands.Clear()
+            [void]$resourceMonitor.AddScript($sampler).AddArgument($PID).AddArgument($process.Id).AddArgument($script:OnWindows).AddArgument($totalMemory -eq 0)
+            $resourceTask = $resourceMonitor.BeginInvoke()
+            if ($resourceClock - $nextResourceSample -ge $resourcePeriod) { $nextResourceSample = $resourceClock }
+            $nextResourceSample += $resourcePeriod
+          }
+        }
+        $tick = $now.ToString('HH:mm:ss')
         $size = "$([Console]::WindowWidth)x$([Console]::WindowHeight)"
         if ($key) { Set-LauncherViewKey $key }
-        if ($key -or $size -ne $script:screenView.Size -or $tick -ne $previousTick) {
+        if ($key -or $connectionChanged -or $resourceUpdated -or $size -ne $script:screenView.Size -or $tick -ne $previousTick) {
           $previousTick = $tick
+          if ($ready -and -not $Loopback -and $now -ge $nextAddressRefresh) {
+            $script:addresses = @(Get-LauncherAddresses $port)
+            $nextAddressRefresh = $now.AddSeconds(5)
+          }
           Show-LauncherFrame
         }
       }
@@ -676,10 +1576,11 @@ function Start-DevServer([string]$Node, [string]$Python) {
     if (-not $ready) { throw 'The server stopped before reporting readiness.' }
     return 'Exited'
   } finally {
+    if ($resourceMonitor) { $resourceMonitor.Dispose() }
     $script:runner.ServerPid = $null
     $script:runner.ServerSince = $null
     try {
-      if ($script:screenActive) { [Console]::TreatControlCAsInput = $oldControlMode }
+      if ($interactiveInput) { [Console]::TreatControlCAsInput = $oldControlMode }
       if ($ready -and -not $process.HasExited) {
         # Closing stdin lets Vite run its shutdown handlers before an owned
         # process-tree stop is needed.
@@ -739,8 +1640,10 @@ function Read-LauncherFetchProgress([Diagnostics.Process]$Process, [int]$Timeout
       $line = $read.GetAwaiter().GetResult()
       if ($null -eq $line) { break }
       [void]$diagnostics.AppendLine($line)
-      if ($line -match '^\s*(Receiving|Unpacking) objects:\s*(\d{1,3})%') {
-        Write-UpdateProgress 'Downloading production' 0 ([Math]::Min(100, [int]$Matches[2]))
+      if ($line -match '^\s*(Receiving|Unpacking|Resolving) (?:objects|deltas):\s*(\d{1,3})%') {
+        $percent = [Math]::Min(100, [int]$Matches[2])
+        $phaseProgress = if ($Matches[1] -eq 'Resolving') { 28 + [Math]::Floor(4 * $percent / 100) } else { [Math]::Floor(28 * $percent / 100) }
+        Write-UpdateProgress 'Downloading production' ([Math]::Max([int]$phaseProgress, $script:updateProgress.Complete)) ([Math]::Max($percent, $script:updateProgress.Download))
       }
       $read = $Process.StandardError.ReadLineAsync()
     } else { Start-Sleep -Milliseconds 35 }
@@ -778,7 +1681,7 @@ function Invoke-LauncherGit([string]$Directory, [string[]]$Arguments, [int]$Time
 
 function Get-ProductionCandidate([string]$Directory) {
   $remote = Invoke-LauncherGit $Directory @('ls-remote', '--exit-code', '--sort=-version:refname', 'origin', 'refs/heads/production', 'refs/tags/*')
-  if ($remote.ExitCode -ne 0) { throw "GitHub production is unavailable (Git exit $($remote.ExitCode))." }
+  if ($remote.ExitCode -ne 0) { throw "GitHub production is unavailable (Git exit $($remote.ExitCode)). $($remote.Error.Trim())" }
   $tip = [regex]::Match($remote.Output, '(?m)^([0-9a-f]{40,64})\trefs/heads/production\r?$')
   if (-not $tip.Success) { throw 'GitHub did not advertise a production branch.' }
   $commit = $tip.Groups[1].Value
@@ -799,7 +1702,7 @@ function Get-LauncherCheckout([string]$Directory) {
     $isGitHub = $remote -match '^(?:https://(?:[^/@]+@)?github\.com/|ssh://git@github\.com(?::22)?/|git@github\.com:)[\w.-]+/[\w.-]+/?$'
     $version = 'Revision ' + $head.Substring(0, 8)
     $tag = (Invoke-LauncherGit $Directory @('describe', '--tags', '--exact-match', '--match', 'v[0-9]*', '--match', '[0-9]*', 'HEAD')).Output.Trim()
-    $subject = (Invoke-LauncherGit $Directory @('log', '-1', '--first-parent', '--extended-regexp', '--grep=^Release v?[0-9]', '--format=%s', 'HEAD')).Output.Trim()
+    $subject = (Invoke-LauncherGit $Directory @('log', '-1', '--format=%s', 'HEAD')).Output.Trim()
     if ($tag -match '^v?[0-9][A-Za-z0-9.+-]*$') { $version = $tag }
     elseif ($subject -match '^Release (v?[0-9][A-Za-z0-9.+-]*)(?:\s|:|$)') { $version = $Matches[1] }
     return [pscustomobject]@{ Head = $head; Branch = $branch; GitHub = $isGitHub; Version = $version }
@@ -828,7 +1731,7 @@ function Get-ProductionUpdatePlan([string]$Directory, [string]$Installed, [strin
   Assert-ProductionCheckout $Directory $Installed
   # Fetch only the commit the user reviewed. Leave remote-tracking refs and tags alone.
   $fetch = Invoke-LauncherGit $Directory @('fetch', '--progress', '--no-tags', '--no-write-fetch-head', '--no-auto-gc', 'origin', $Candidate) 90 -ReportProgress:$ReportProgress
-  if ($fetch.ExitCode -ne 0) { throw "Could not download the selected production revision (Git exit $($fetch.ExitCode))." }
+  if ($fetch.ExitCode -ne 0) { throw "Could not download the selected production revision (Git exit $($fetch.ExitCode)). $($fetch.Error.Trim())" }
   if ($ReportProgress) { Write-UpdateProgress 'Checking the downloaded files' 33 100 }
   $ancestor = Invoke-LauncherGit $Directory @('merge-base', '--is-ancestor', $Installed, $Candidate)
   if ($ancestor.ExitCode -ne 0) { throw 'Production has diverged from the published branch. An automatic update is unavailable.' }
@@ -879,6 +1782,11 @@ function Install-ProductionUpdate([string]$Directory, [string]$Installed, [strin
 }
 
 function Invoke-LauncherUpdate([switch]$Manual) {
+  $script:pendingUpdate = $null
+  if ($script:runner.UpdateNotice) { Write-LauncherEvent 'UpdateNotice' '' }
+  $connected = Test-LauncherConnection
+  Write-LauncherEvent 'Internet' $(if ($connected) { 'Online' } else { 'Disconnected' })
+  if ($Manual -and $connected) { Ensure-LauncherGit }
   $checkout = Get-LauncherCheckout $Root
   try { $chartVersion = (Get-Content -LiteralPath (Join-Path $ChartRoot 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version }
   catch { $chartVersion = 'Unknown' }
@@ -887,33 +1795,29 @@ function Invoke-LauncherUpdate([switch]$Manual) {
   $installedVersion = if ($checkout) { $checkout.Version } else { "Chart $chartVersion" }
   Write-LauncherEvent 'Version' $installedVersion
 
-  $connected = [Net.NetworkInformation.NetworkInterface]::GetIsNetworkAvailable()
-  $internet = if ($connected) { 'Checking GitHub' } else { 'Offline' }
-  Write-LauncherEvent 'Internet' $internet
   if ($SkipUpdateCheck -and -not $Manual) {
-    if ($connected) { Write-LauncherEvent 'Internet' 'Unchecked' }
     Write-LauncherEvent 'Latest' 'Not checked'
     Write-LauncherEvent 'Update' 'Check skipped'
     return
   }
   if (-not $connected) {
     Write-LauncherEvent 'Latest' 'Unavailable'
-    Write-LauncherEvent 'Update' 'Check deferred'
+    Write-LauncherEvent 'Update' 'Check deferred' Yellow
+    if ($Manual) { Write-Step 'Internet is disconnected. The update was not started.' Red }
     return
   }
   if (-not $checkout -or -not $checkout.GitHub) {
-    Write-LauncherEvent 'Internet' 'Unverified'
     Write-LauncherEvent 'Latest' 'Unavailable'
     Write-LauncherEvent 'Update' 'GitHub checkout required'
+    if ($Manual) { Write-Step 'A GitHub production checkout is required to update TradingBot.' Red }
     return
   }
 
   try { $candidate = Get-ProductionCandidate $Root }
   catch {
-    Write-LauncherEvent 'Internet' 'GitHub unreachable'
     Write-LauncherEvent 'Latest' 'Unavailable'
-    Write-LauncherEvent 'Update' 'Check deferred'
-    Write-Step $_.Exception.Message Yellow
+    Write-LauncherEvent 'Update' 'Check deferred' Yellow
+    Write-Step $_.Exception.Message $(if ($Manual) { 'Red' } else { 'Yellow' })
     return
   }
   Write-LauncherEvent 'Internet' 'Online'
@@ -923,77 +1827,127 @@ function Invoke-LauncherUpdate([switch]$Manual) {
       Write-LauncherEvent 'UpdateNotice' 'PRODUCTION VERSION DIFFERS' Yellow
     }
     Write-LauncherEvent 'Update' 'Development checkout'
+    if ($Manual) { Write-Step 'Source updates run from the production branch.' Yellow }
     return
   }
-  if ($checkout.Head -eq $candidate.Commit) { Write-LauncherEvent 'Update' 'Up to date'; return }
+  if ($checkout.Head -eq $candidate.Commit) {
+    Write-LauncherEvent 'Update' 'Up to date'
+    if ($Manual) { Write-Step "Production $($candidate.Version) is already installed." Green }
+    return
+  }
 
   if ((Invoke-LauncherGit $Root @('merge-base', '--is-ancestor', $candidate.Commit, $checkout.Head)).ExitCode -eq 0) {
     Write-LauncherEvent 'Update' 'Local production is ahead'
+    if ($Manual) { Write-Step 'Local production is ahead of the published revision.' Yellow }
     return
   }
   $script:pendingUpdate = @{ Installed = $checkout.Head; Candidate = $candidate.Commit; Version = $candidate.Version }
   Write-LauncherEvent 'UpdateNotice' 'UPDATE AVAILABLE' Yellow
-  Write-LauncherEvent 'Update' 'Press U to install'
+  Write-LauncherEvent 'Update' 'Ready to install'
 }
 
-function Install-LauncherPendingUpdate {
+function Prepare-LauncherPendingUpdate {
   $pending = $script:pendingUpdate
-  $script:controls = 'Installing update'
-  $script:addresses = @('The Chart server will restart after installation')
   Write-LauncherEvent 'UpdateNotice' ''
-  Write-LauncherEvent 'Update' 'Installing'
+  Write-LauncherEvent 'Update' 'Preparing update' Cyan
   Write-UpdateProgress 'Downloading production' 0
   Write-Step "Downloading production $($pending.Version)..." Cyan
-  try { $paths = @(Get-ProductionUpdatePlan $Root $pending.Installed $pending.Candidate -ReportProgress) }
+  try { $pending.Paths = @(Get-ProductionUpdatePlan $Root $pending.Installed $pending.Candidate -ReportProgress) }
   catch {
     Write-LauncherEvent 'Update' 'Installation deferred'
     Write-UpdateProgress 'Update deferred' 0
     Write-LauncherEvent 'UpdateNotice' 'UPDATE AVAILABLE' Yellow
-    Write-Step $_.Exception.Message Yellow
+    Write-Step $_.Exception.Message Red
     return $false
   }
-  Write-UpdateProgress "Installing $($paths.Count) source changes" 33 100
-  Write-Step "Applying $($paths.Count) tracked source changes..." Cyan
+  return $true
+}
+
+function Install-LauncherPendingUpdate {
+  $pending = $script:pendingUpdate
+  $script:controls = ''
+  $script:runner.Server = 'Starting'
+  $script:addresses = @()
+  Write-LauncherEvent 'Update' 'Installing' Cyan
+  Write-UpdateProgress "Installing $($pending.Paths.Count) source changes" 50 100
+  Write-Step "Applying $($pending.Paths.Count) tracked source changes..." Cyan
   try { Install-ProductionUpdate $Root $pending.Installed $pending.Candidate }
   catch { Write-LauncherEvent 'Update' 'Installation failed'; throw }
   Write-LauncherEvent 'Update' 'Restarting'
   Write-UpdateProgress 'Restarting TradingBot' 66 100
   Write-Step "Production $($pending.Version) installed. Restarting TradingBot..." Green
-  return $true
 }
 
-function Invoke-LauncherStartup {
-  try {
-    if ($AfterUpdate) { Write-UpdateProgress 'Checking the updated server' 66 100 }
-    Invoke-LauncherUpdate
-    if ($script:pendingUpdate -and -not $script:screenActive -and -not [Console]::IsInputRedirected) {
-      Write-Host 'Press U then Enter to install, or Enter to continue. ' -NoNewline -ForegroundColor Yellow
-      if ([Console]::ReadLine() -match '^\s*u\s*$' -and (Install-LauncherPendingUpdate)) { return 75 }
-    }
+function Initialize-LauncherDependencies {
+    $script:preparing = $true
     Write-Step "Checking project at $Root" Cyan
+    Write-SetupProgress 1 'Project files'
     Ensure-ProjectFiles
+    Write-SetupProgress 2 'Git for production updates'
+    Ensure-LauncherGit
     $tools = Ensure-Runtimes
+    Write-SetupProgress 6 'Chart packages'
+    try { Ensure-NpmDependencies $tools.Npm }
+    finally { Set-LauncherTitle }
+    Write-SetupProgress 7 'Local state'
     Write-LauncherEvent 'Local state' 'Checking'
     Resolve-LocalState $tools.Node
     Ensure-Directories
     Write-LauncherEvent 'Local state' 'Ready - directory verified' Green
-    Ensure-NpmDependencies $tools.Npm
+    Write-SetupProgress 8 'Dependency checks complete'
+    $script:setupProgress = $null
+    $script:preparing = $false
+    return $tools
+}
+
+function Invoke-LauncherStartup {
+  try {
+    if ($AfterUpdate) { Write-UpdateProgress 'Checking project and dependencies' 66 100 }
+    $tools = Initialize-LauncherDependencies
+    Invoke-LauncherUpdate
+    if ($AfterUpdate) { Write-UpdateProgress 'Starting the updated Chart' 85 100 }
     do {
       $action = Start-DevServer $tools.Node $tools.Python
       if ($action -eq 'Update') {
-        if (Install-LauncherPendingUpdate) { return 75 }
+        try {
+          Install-LauncherPendingUpdate
+          return 75
+        } catch {
+          Write-UpdateProgress 'Update failed' $script:updateProgress.Complete
+          Write-Step $_.Exception.Message Red
+          $action = 'Restart'
+        }
+      }
+      if ($action -eq 'HealthUpdate') {
+        Install-LauncherHealthUpdates
+        $tools = Initialize-LauncherDependencies
         $action = 'Restart'
       }
       if ($action -eq 'Restart') { Write-Step 'Restarting the Chart server...' Cyan }
     } while ($action -eq 'Restart')
     return 0
   } catch {
-    Write-Step $_.Exception.Message Red
+    if ($script:setupProgress) { $script:setupProgress.Failed = $true }
+    foreach ($line in (($_ | Out-String).Trim() -split '\r?\n')) {
+      if ($line.Trim()) { Write-Step $line Red }
+    }
     foreach ($check in $script:checks) {
       if ($script:runner[$check] -eq 'Checking') { Write-LauncherEvent $check 'Failed' Red }
     }
     Write-LauncherEvent 'Server' 'Failed' Red
     return 1
+  }
+}
+
+if ($WideWindow -and $script:OnWindows) {
+  $terminal = Find-Command @('wt.exe')
+  if ($terminal) {
+    $argsForWindow = @('-w', 'new', '--size', '132,36', (Get-Process -Id $PID).Path, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath)
+    if ($Console -or -not $Dashboard) { $argsForWindow += '-Console' }
+    if ($SkipUpdateCheck) { $argsForWindow += '-SkipUpdateCheck' }
+    if ($Loopback) { $argsForWindow += '-Loopback' }
+    Start-Process -FilePath $terminal -ArgumentList (ConvertTo-LauncherProcessArguments $argsForWindow)
+    exit 0
   }
 }
 
@@ -1003,30 +1957,64 @@ try { $checkoutId = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::U
 finally { $sha.Dispose() }
 $mutex = [Threading.Mutex]::new($false, "TradingBotLauncher_$checkoutId")
 $ownsMutex = $false
+$originalOutputEncoding = $null
 $exitCode = 1
 try {
   try { $ownsMutex = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $ownsMutex = $true }
   if (-not $ownsMutex) { throw 'TradingBot is already running from this checkout.' }
-  $script:screenActive = -not $Console -and $Host.UI.SupportsVirtualTerminal -and
-    -not [Console]::IsOutputRedirected -and -not [Console]::IsInputRedirected -and
+  $script:styledConsole = -not $Console -and $Host.UI.SupportsVirtualTerminal -and -not [Console]::IsOutputRedirected -and
     -not (Test-Path Env:NO_COLOR) -and $env:TERM -notin @('dumb', 'xterm-mono')
+  if ($script:styledConsole) {
+    try {
+      $originalOutputEncoding = [Console]::OutputEncoding
+      [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    } catch {
+      $originalOutputEncoding = $null
+      $script:styledConsole = $false
+    }
+  }
+  $script:screenActive = $Dashboard -and $script:styledConsole -and -not [Console]::IsInputRedirected
+  Set-LauncherTitle
   if ($script:screenActive) {
+    if ($script:OnWindows -and -not $env:WT_SESSION -and -not $env:TERM) {
+      try {
+        $width = [Math]::Max([Console]::WindowWidth, [Math]::Min(132, [Console]::LargestWindowWidth))
+        $height = [Math]::Max([Console]::WindowHeight, [Math]::Min(36, [Console]::LargestWindowHeight))
+        [Console]::SetWindowSize($width, $height)
+      } catch {
+        # Some terminal hosts let only the user resize the window.
+      }
+    }
     [Console]::Write("$script:escape[?1049h$script:escape[?25l$script:escape[2J")
     Show-LauncherFrame
+  } else {
+    Write-Host ''
+    Write-LauncherText '  TradingBot' Cyan -Bold
+    Write-Host ''
   }
   $exitCode = Invoke-LauncherStartup
-  if ($exitCode -eq 1 -and $script:screenActive) {
-    $script:controls = 'Any key  Exit'
-    Show-LauncherFrame
-    [void][Console]::ReadKey($true)
+  if ($exitCode -eq 1 -and -not [Console]::IsInputRedirected) {
+    if ($script:screenActive) {
+      $script:controls = '[Q] Exit  [Up/Down] Review errors'
+      do {
+        Show-LauncherFrame
+        $key = Get-LauncherKeyName ([Console]::ReadKey($true))
+        if ($key -notin @('D', 'E', 'H')) { Set-LauncherViewKey $key }
+      } until ($key -in @('Q', 'Escape', 'Ctrl+C', 'Enter'))
+    } else {
+      Write-LauncherText '  Press any key to exit.' Yellow
+      [void][Console]::ReadKey($true)
+    }
   }
 } catch {
   Write-Step $_.Exception.Message Red
 } finally {
+  if ($script:internetClient) { $script:internetClient.Dispose() }
   if ($script:screenActive) {
     [Console]::Write("$script:escape[0m$script:escape[?25h$script:escape[?1049l")
     $script:screenActive = $false
   }
+  if ($originalOutputEncoding) { [Console]::OutputEncoding = $originalOutputEncoding }
   if ($ownsMutex) { $mutex.ReleaseMutex() }
   $mutex.Dispose()
 }
@@ -1034,9 +2022,10 @@ if ($exitCode -eq 75) {
   # Re-read the installed launcher script before starting the updated server.
   $restart = @{}
   $restart['AfterUpdate'] = $true
-  if ($Console) { $restart['Console'] = $true }
+  if ($Console -or -not $Dashboard) { $restart['Console'] = $true }
   if ($Loopback) { $restart['Loopback'] = $true }
-  & $PSCommandPath @restart
+  $TradingBotLauncherRestartActivity = $script:activity.ToArray()
+  & (Join-Path $Root 'scripts/start.ps1') @restart
   exit $LASTEXITCODE
 }
 exit $exitCode
