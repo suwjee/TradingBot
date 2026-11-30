@@ -5,12 +5,15 @@ param(
   [switch]$Loopback,
   [switch]$AfterUpdate,
   [switch]$WideWindow,
+  [switch]$CurrentWindow,
   [switch]$Dashboard = $true
 )
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $script:OnWindows = [Environment]::OSVersion.Platform -eq 'Win32NT'
+$script:initialColumns = 132
+$script:initialRows = 36
 $script:screenActive = $false
 $script:styledConsole = $false
 $script:escape = [string][char]27
@@ -40,7 +43,7 @@ $script:openedBrowserUrl = ''
 $script:launcherResources = $null
 $script:controls = 'Ctrl+C  Stop'
 $script:screenView = @{
-  Mode = 'Activity'; Offset = 0; Size = ''; Previous = @()
+  Mode = 'Activity'; Offset = 0; Size = ''; Previous = @(); RepaintAt = $null
   LastEvents = @(); History = $null; PageRows = 1; MaxOffset = 0; JumpToStart = $false
 }
 
@@ -137,6 +140,8 @@ function Get-LauncherShortcutRows([string]$Controls, [int]$Width) {
 
   if ($script:screenView.Mode -eq 'Health') {
     $keys = @('[U] Update dependencies', '[H] Back')
+  } elseif ($script:screenView.Mode -eq 'Details') {
+    $keys = @('[D] Back', '[Up/Down] Scroll', '[PgUp/PgDn] Page', '[Home/End] Jump')
   } else {
     $keys = @('[U] Update')
     if ($script:runner.UpdateNotice -eq 'UPDATE AVAILABLE') { $keys += '[Esc] Ignore' }
@@ -198,6 +203,75 @@ function New-LauncherPanelBottom([int]$Width) {
   return New-LauncherRow $Width @('Border', "$([char]0x2514)$rule$([char]0x2518)")
 }
 
+function Get-LauncherDetailsLines([int]$Width, [string[]]$Addresses) {
+  $usage = $script:launcherResources
+  $cpu = if ($null -ne $usage.Cpu) { '{0:0.0}% of all logical processors' -f $usage.Cpu } else { 'Waiting for sample' }
+  $ram = if ($usage.Total -gt 0) { '{0:0.00} / {1:0.0} GiB ({2:0.0}%)' -f $usage.Ram, $usage.Total, $usage.RamPercent }
+    elseif ($usage) { '{0:0.00} GiB resident' -f $usage.Ram } else { 'Waiting for sample' }
+  $sections = [ordered]@{
+    'Chart service' = [ordered]@{
+      'Chart status' = $script:runner.Server
+      'Chart PID' = $script:runner.ServerPid
+      'Uptime' = Get-LauncherUptime
+      'Bound port' = $(if ($script:runner.LocalUrl) { ([uri]$script:runner.LocalUrl).Port })
+      'Local URL' = $script:runner.LocalUrl
+      'Listen scope' = $(if ($Loopback) { 'Loopback only' } else { 'All active interfaces' })
+      'Chart version' = $script:runner.ChartVersion
+    }
+    'Project and release' = [ordered]@{
+      'Project' = $Root
+      'Chart path' = $ChartRoot
+      'Local state' = $script:LocalStateRoot
+      'Checkout' = $script:runner.Branch
+      'Installed release' = $script:runner.Version
+      'Installed commit' = $script:runner.SourceCommit
+      'GitHub production' = $script:runner.Latest
+      'Production commit' = $script:runner.ProductionCommit
+    }
+    'Network' = [ordered]@{ 'Internet' = $script:runner.Internet }
+    'Resource usage' = [ordered]@{ 'CPU' = $cpu; 'Resident RAM' = $ram; 'Last sample' = $usage.SampleTime }
+    'Runtimes and checks' = [ordered]@{
+      'Operating system' = [Environment]::OSVersion.VersionString
+      'PowerShell' = "$($PSVersionTable.PSVersion) ($([IntPtr]::Size * 8)-bit)"
+      'Terminal viewport' = $script:screenView.Size
+      'Node executable' = $script:runner.NodePath
+      'npm executable' = $script:runner.NpmPath
+      'Python executable' = $script:runner.PythonPath
+    }
+  }
+  foreach ($address in $Addresses) {
+    if ($address -match '^(Local|LAN)\s+(\S+)(?:\s+(.+))?$') {
+      $name = if ($Matches[1] -eq 'Local') { 'Local endpoint' } else { $Matches[3] }
+      if (-not $name) { $name = 'IPv4 endpoint' }
+      if ($sections.Network.Contains($name)) { $name = "$name ($($Matches[2]))" }
+      $sections.Network[$name] = $Matches[2]
+    }
+  }
+  foreach ($check in $script:checks) { $sections['Runtimes and checks'][$check] = $script:runner[$check] }
+
+  $firstSection = $true
+  foreach ($section in $sections.GetEnumerator()) {
+    if (-not $firstSection) { @{ Cells = @() } }
+    $firstSection = $false
+    @{ Cells = @('Heading', $section.Key) }
+    foreach ($field in $section.Value.GetEnumerator()) {
+      $value = if ($null -ne $field.Value -and [string]$field.Value) { [string]$field.Value } else { '-' }
+      $label = [string]$field.Key
+      $labelWidth = [Math]::Min(20, $Width - 16)
+      if ($label.Length -gt $labelWidth - 2) {
+        @{ Cells = @('Muted', $label) }
+        foreach ($line in Get-LauncherActivityLines @($value) $Width 'Plain' @()) { $line }
+        continue
+      }
+      $prefix = "$($label.PadRight($labelWidth))  "
+      foreach ($line in Get-LauncherActivityLines @($value) ($Width - $prefix.Length) 'Plain' @()) {
+        @{ Cells = @('Muted', $prefix) + $line.Cells }
+        $prefix = ' ' * $prefix.Length
+      }
+    }
+  }
+}
+
 function Get-LauncherActivityLines([object[]]$Events, [int]$Width, [string]$Mode, [string[]]$Addresses) {
   if ($Mode -eq 'Health') {
     foreach ($entry in $script:health) {
@@ -220,18 +294,13 @@ function Get-LauncherActivityLines([object[]]$Events, [int]$Width, [string]$Mode
     return
   }
   if ($Mode -eq 'Details') {
-    $Events = @(
-      "Project     $Root"
-      "State       $script:LocalStateRoot"
-      "Branch      $($script:runner.Branch)"
-      "Chart       $($script:runner.ChartVersion)"
-      "Node        $($script:runner.NodePath)"
-      "Python      $($script:runner.PythonPath)"
-    ) + @($script:checks | ForEach-Object { '{0,-16}{1}' -f $_, $script:runner[$_] }) + $Addresses
-  } elseif ($Mode -eq 'Issues') {
+    Get-LauncherDetailsLines $Width $Addresses
+    return
+  }
+  if ($Mode -eq 'Issues') {
     $Events = @($Events | Where-Object { $_ -is [hashtable] -and $_.IsIssue })
   }
-  $prefix = if ($Mode -in @('Details', 'Plain')) { 0 } elseif ($Width -ge 47) { 16 } else { 6 }
+  $prefix = if ($Mode -eq 'Plain') { 0 } elseif ($Width -ge 47) { 16 } else { 6 }
   $messageWidth = $Width - 4 - $prefix
   foreach ($event in $Events) {
     $message = if ($event -is [string]) { $event } else { [string]$event.Text }
@@ -496,7 +565,7 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
   $shortcuts = @(Get-LauncherShortcutRows $Controls ($width - 2) | Select-Object -First $shortcutBudget)
   $footerBudget = $Rows - $header.Count - $shortcuts.Count - 3 - $progress.Count
   $sideBySide = $width -ge 107
-  if (-not $script:preparing -and $mode -ne 'Health') {
+  if (-not $script:preparing -and $mode -notin @('Details', 'Health')) {
   if (($Rows -ge 25 -or $sideBySide -and $Rows -ge 22) -and $footerBudget -ge 10) {
     $footer.Add((New-LauncherRow $width @()))
     $footerBudget--
@@ -508,21 +577,21 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
     $activityReserve = [Math]::Max(0, [int][Math]::Floor($Rows / 3) - 3)
     $footerBudget -= [Math]::Min($activityReserve, $footerBudget - $minimumFooter)
   }
-  if ($showResources -and $endpoints.Count -and $sideBySide -and $footerBudget -ge $minimumFooter -and $mode -ne 'Details') {
+  if ($showResources -and $endpoints.Count -and $sideBySide -and $footerBudget -ge $minimumFooter) {
     $resourceWidth = [Math]::Max(38, [int][Math]::Floor($width / 3))
     $networkWidth = $width - $resourceWidth - 1
     $shown = [Math]::Min($endpoints.Count, $footerBudget - 2)
     $network = @(Get-LauncherNetworkRows $networkWidth $endpoints $shown)
     $resourcePanel = @(Get-LauncherResourceRows $resourceWidth)
     $footer.AddRange([object[]]@(Join-LauncherPanels $networkWidth $resourceWidth $network $resourcePanel))
-  } elseif ($showResources -and $endpoints.Count -and $footerBudget -ge 9 -and $mode -ne 'Details') {
+  } elseif ($showResources -and $endpoints.Count -and $footerBudget -ge 9) {
     $shown = [Math]::Min($endpoints.Count, $footerBudget - 6)
     $footer.AddRange([object[]]@(Get-LauncherNetworkRows $width $endpoints $shown))
     if ($footerBudget -gt $shown + 6) { $footer.Add((New-LauncherRow $width @())) }
     $footer.AddRange([object[]]@(Get-LauncherResourceRows $width))
   } elseif ($footerBudget -ge 1) {
     $endpoint = if ($endpoints.Count) { $endpoints[0] -replace '^Local\s+', '' } else { 'Waiting for Chart' }
-    $note = if ($endpoints.Count -gt 1 -and $mode -ne 'Details') { "  +$($endpoints.Count - 1) in Details" } else { '' }
+    $note = if ($endpoints.Count -gt 1) { "  +$($endpoints.Count - 1) in Details" } else { '' }
     $footer.Add((New-LauncherRow $width @('AddressLabel','  Local  ', 'Address',$endpoint, 'Muted',$note)))
     if ($showResources -and $footerBudget -ge 2) { $footer.Add((Get-LauncherResourceRows $width -Compact)) }
   }
@@ -598,7 +667,14 @@ function Show-LauncherFrame {
   if (-not $script:screenActive) { return }
   $width = [Console]::WindowWidth
   $height = [Console]::WindowHeight
-  if ($width -lt 12 -or $height -lt 5) { return }
+  $size = "$($width)x$height"
+  if ($width -lt 12 -or $height -lt 5) {
+    if ($script:screenView.Size -ne $size) { [Console]::Write("$script:escape[H$script:escape[2J") }
+    $script:screenView.Size = $size
+    $script:screenView.Previous = @()
+    $script:screenView.RepaintAt = $null
+    return
+  }
   if ($null -eq $script:activitySnapshot) { $script:activitySnapshot = $script:activity.ToArray() }
   $rows = @(Get-LauncherLayout $height $script:addresses $script:activitySnapshot $script:controls $width)
   $tones = @{
@@ -613,11 +689,13 @@ function Show-LauncherFrame {
     BarDanger='1;38;2;255;67;91;48;2;20;31;47'
   }
   $frame = [Text.StringBuilder]::new()
-  $size = "$($width)x$height"
-  if ($size -ne $script:screenView.Size) {
+  $resized = $size -ne $script:screenView.Size
+  $now = [DateTime]::UtcNow
+  if ($resized -or ($script:screenView.RepaintAt -and $now -ge $script:screenView.RepaintAt)) {
     $script:screenView.Size = $size
     $script:screenView.Previous = @()
-    [void]$frame.Append("$script:escape[2J")
+    $script:screenView.RepaintAt = if ($resized) { $now.AddMilliseconds(200) }
+    [void]$frame.Append("$script:escape[H$script:escape[2J")
   }
   $rendered = [Collections.Generic.List[string]]::new()
   $lineCount = [Math]::Min($height, $rows.Count)
@@ -636,8 +714,12 @@ function Show-LauncherFrame {
   for ($index = $lineCount; $index -lt [Math]::Min($height, $script:screenView.Previous.Count); $index++) {
     [void]$frame.Append("$script:escape[$($index + 1);1H$script:escape[2K")
   }
-  $script:screenView.Previous = $rendered.ToArray()
+  if ($width -ne [Console]::WindowWidth -or $height -ne [Console]::WindowHeight) {
+    $script:screenView.Size = ''
+    return
+  }
   if ($frame.Length) { [Console]::Write($frame.ToString()) }
+  $script:screenView.Previous = $rendered.ToArray()
 }
 
 function Set-LauncherViewKey([string]$Key) {
@@ -1561,7 +1643,8 @@ function Start-DevServer([string]$Node, [string]$Python) {
         $tick = $now.ToString('HH:mm:ss')
         $size = "$([Console]::WindowWidth)x$([Console]::WindowHeight)"
         if ($key) { Set-LauncherViewKey $key }
-        if ($key -or $connectionChanged -or $resourceUpdated -or $size -ne $script:screenView.Size -or $tick -ne $previousTick) {
+        $repaintDue = $script:screenView.RepaintAt -and $now -ge $script:screenView.RepaintAt
+        if ($key -or $connectionChanged -or $resourceUpdated -or $repaintDue -or $size -ne $script:screenView.Size -or $tick -ne $previousTick) {
           $previousTick = $tick
           if ($ready -and -not $Loopback -and $now -ge $nextAddressRefresh) {
             $script:addresses = @(Get-LauncherAddresses $port)
@@ -1788,6 +1871,8 @@ function Invoke-LauncherUpdate([switch]$Manual) {
   Write-LauncherEvent 'Internet' $(if ($connected) { 'Online' } else { 'Disconnected' })
   if ($Manual -and $connected) { Ensure-LauncherGit }
   $checkout = Get-LauncherCheckout $Root
+  $script:runner.SourceCommit = $checkout.Head
+  $script:runner.ProductionCommit = ''
   try { $chartVersion = (Get-Content -LiteralPath (Join-Path $ChartRoot 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version }
   catch { $chartVersion = 'Unknown' }
   $script:runner.ChartVersion = $chartVersion
@@ -1821,6 +1906,7 @@ function Invoke-LauncherUpdate([switch]$Manual) {
     return
   }
   Write-LauncherEvent 'Internet' 'Online'
+  $script:runner.ProductionCommit = $candidate.Commit
   Write-LauncherEvent 'Latest' $candidate.Version
   if ($checkout.Branch -ne 'production') {
     if ($checkout.Version -notlike 'Revision *' -and $checkout.Version.TrimStart('v') -ne $candidate.Version.TrimStart('v')) {
@@ -1939,15 +2025,30 @@ function Invoke-LauncherStartup {
   }
 }
 
-if ($WideWindow -and $script:OnWindows) {
+function Test-LauncherWindowStartup([bool]$Interactive, [bool]$ExplicitWide, [int]$Columns, [int]$Rows, [string]$Terminal, [string]$TerminalSession) {
+  if ($CurrentWindow -or $AfterUpdate -or -not $script:OnWindows -or -not $Interactive) { return $false }
+  if ($ExplicitWide) { return $true }
+  return ($Dashboard -and -not $Console -and ($TerminalSession -or -not $Terminal) -and
+    ($Columns -lt $script:initialColumns -or $Rows -lt $script:initialRows))
+}
+
+$interactive = -not [Console]::IsOutputRedirected -and -not [Console]::IsInputRedirected
+if ($interactive -and (Test-LauncherWindowStartup $interactive $WideWindow.IsPresent ([Console]::WindowWidth) ([Console]::WindowHeight) $env:TERM $env:WT_SESSION)) {
   $terminal = Find-Command @('wt.exe')
   if ($terminal) {
-    $argsForWindow = @('-w', 'new', '--size', '132,36', (Get-Process -Id $PID).Path, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath)
+    $columns = [Math]::Max($script:initialColumns, [Console]::WindowWidth)
+    $rows = [Math]::Max($script:initialRows, [Console]::WindowHeight)
+    $size = "$columns,$rows"
+    $argsForWindow = @('-w', 'new', '--size', $size, (Get-Process -Id $PID).Path, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-CurrentWindow')
     if ($Console -or -not $Dashboard) { $argsForWindow += '-Console' }
     if ($SkipUpdateCheck) { $argsForWindow += '-SkipUpdateCheck' }
     if ($Loopback) { $argsForWindow += '-Loopback' }
-    Start-Process -FilePath $terminal -ArgumentList (ConvertTo-LauncherProcessArguments $argsForWindow)
-    exit 0
+    try {
+      Start-Process -FilePath $terminal -ArgumentList (ConvertTo-LauncherProcessArguments $argsForWindow)
+      exit 0
+    } catch {
+      Write-Step "Could not open a larger terminal: $($_.Exception.Message)" Yellow
+    }
   }
 }
 
@@ -1976,16 +2077,16 @@ try {
   $script:screenActive = $Dashboard -and $script:styledConsole -and -not [Console]::IsInputRedirected
   Set-LauncherTitle
   if ($script:screenActive) {
-    if ($script:OnWindows -and -not $env:WT_SESSION -and -not $env:TERM) {
+    if ($script:OnWindows -and -not $CurrentWindow -and -not $AfterUpdate -and -not $env:WT_SESSION -and -not $env:TERM) {
       try {
-        $width = [Math]::Max([Console]::WindowWidth, [Math]::Min(132, [Console]::LargestWindowWidth))
-        $height = [Math]::Max([Console]::WindowHeight, [Math]::Min(36, [Console]::LargestWindowHeight))
+        $width = [Math]::Max([Console]::WindowWidth, [Math]::Min($script:initialColumns, [Console]::LargestWindowWidth))
+        $height = [Math]::Max([Console]::WindowHeight, [Math]::Min($script:initialRows, [Console]::LargestWindowHeight))
         [Console]::SetWindowSize($width, $height)
       } catch {
         # Some terminal hosts let only the user resize the window.
       }
     }
-    [Console]::Write("$script:escape[?1049h$script:escape[?25l$script:escape[2J")
+    [Console]::Write("$script:escape[?1049h$script:escape[?7l$script:escape[?25l")
     Show-LauncherFrame
   } else {
     Write-Host ''
@@ -2011,7 +2112,7 @@ try {
 } finally {
   if ($script:internetClient) { $script:internetClient.Dispose() }
   if ($script:screenActive) {
-    [Console]::Write("$script:escape[0m$script:escape[?25h$script:escape[?1049l")
+    [Console]::Write("$script:escape[0m$script:escape[?7h$script:escape[?25h$script:escape[?1049l")
     $script:screenActive = $false
   }
   if ($originalOutputEncoding) { [Console]::OutputEncoding = $originalOutputEncoding }
@@ -2022,6 +2123,7 @@ if ($exitCode -eq 75) {
   # Re-read the installed launcher script before starting the updated server.
   $restart = @{}
   $restart['AfterUpdate'] = $true
+  $restart['CurrentWindow'] = $true
   if ($Console -or -not $Dashboard) { $restart['Console'] = $true }
   if ($Loopback) { $restart['Loopback'] = $true }
   $TradingBotLauncherRestartActivity = $script:activity.ToArray()

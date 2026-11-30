@@ -317,8 +317,10 @@ function Invoke-ProductionClosureTests {
     }
     $newEngineering = @('apps/chart/tests/unit/new-runtime.test.mjs',
       'engine/tests/unit/test_new_entry.py', 'engine/algorithms/New_Algorithm_Reference.md')
+    $localPreview = @('launcher.bat', 'scripts/start-preview.ps1')
     foreach ($path in $newRuntime.Keys) { Write-FixtureFile $fixture.Root $path $newRuntime[$path] }
     foreach ($path in $newEngineering) { Write-FixtureFile $fixture.Root $path '# Engineering fixture' }
+    foreach ($path in $localPreview) { Write-FixtureFile $fixture.Root $path '# Local launcher fixture' }
     $fixturePolicy = Join-Path $fixture.Root 'scripts/git/production-policy.psd1'
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'production-policy.psd1') -Destination $fixturePolicy
     $draft = New-MainReleaseSource -Root $fixture.Root -CommitMessage 'new runtime files' -DryRun
@@ -330,7 +332,17 @@ function Invoke-ProductionClosureTests {
     foreach ($path in $newEngineering) {
       Assert-True ($draftPaths -contains $path -and $draftRuntime.Paths -notcontains $path) "new test or reference enters main: $path"
     }
+    foreach ($path in $localPreview) {
+      Assert-True ($draftPaths -notcontains $path) "local launcher preview stays outside main: $path"
+    }
     Assert-True ($draftRuntime.Errors.Count -eq 0) 'new runtime paths keep the production closure valid'
+
+    $legacyFixture = Commit-Fixture $fixture.Root
+    $legacyPaths = Get-GitTreePaths -Root $fixture.Root -Commitish $legacyFixture
+    $legacyRuntime = Get-ProductionFileSet -Root $fixture.Root -MainSha $legacyFixture -Policy $currentPolicy
+    foreach ($path in $localPreview) {
+      Assert-True ($legacyPaths -contains $path -and $legacyRuntime.Paths -notcontains $path) "production excludes a tracked local launcher preview: $path"
+    }
 
     & git -C $fixture.Root rm --quiet -- engine/bridge/live_pipeline.py
     $withoutWorker = Commit-Fixture $fixture.Root
@@ -350,9 +362,15 @@ function Invoke-RepositoryCoverageTests {
   Assert-True (($runtime.Errors.Count + $runtime.Drift.Count) -eq 0) (($runtime.Errors + $runtime.Drift) -join "`n")
   $validation = Test-ProductionFileSet -FileSet $runtime -Policy $policy
   Assert-True ($validation.Errors.Count -eq 0) ($validation.Errors -join "`n")
-  Assert-True ((Get-GitTreePaths -Root $root -Commitish $draft.MainSha) -contains 'scripts/verification/test-launcher.ps1') 'launcher verification is eligible for main'
-  Assert-True ($runtime.Paths -notcontains 'scripts/verification/test-launcher.ps1') 'launcher verification is excluded from production'
-  foreach ($path in @('apps/chart/state/secret/session.json', 'apps/chart/state/qa/secret/session.json', 'apps/chart/state/qa/data/raw/example.csv', 'apps/chart/state/data/raw/BaseLine/probe.HAR', 'apps/chart/state/data/raw/BaseLine/temp/partial.json', 'apps/chart/server/run.faraz-responses.ndjson', 'engine/engine.zip')) {
+  $mainPaths = Get-GitTreePaths -Root $root -Commitish $draft.MainSha
+  foreach ($path in @('scripts/start.ps1','scripts/launch.bat')) {
+    Assert-True ($mainPaths -contains $path -and $runtime.Paths -contains $path) "supported launcher entry point enters main and production: $path"
+  }
+  foreach ($path in @('README.md', 'scripts/git/production-policy.psd1', 'scripts/git/Test-ReleaseWorkflow.ps1',
+      'scripts/git/README.md', '.gitignore', 'scripts/verification/test-launcher.ps1')) {
+    Assert-True ($mainPaths -contains $path -and $runtime.Paths -notcontains $path) "launcher documentation, policy or verification enters main only: $path"
+  }
+  foreach ($path in @('launcher.bat', 'scripts/start-preview.ps1', 'apps/chart/state/secret/session.json', 'apps/chart/state/qa/secret/session.json', 'apps/chart/state/qa/data/raw/example.csv', 'apps/chart/state/data/raw/BaseLine/probe.HAR', 'apps/chart/state/data/raw/BaseLine/temp/partial.json', 'apps/chart/server/run.faraz-responses.ndjson', 'engine/engine.zip')) {
     $ignore = Invoke-ReleaseGit -Root $root -Arguments @('check-ignore', '-q', '--no-index', '--', $path)
     Assert-True ($ignore.ExitCode -eq 0) "the working tree ignores local material: $path"
   }

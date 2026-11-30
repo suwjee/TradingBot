@@ -3,7 +3,7 @@ title: TradingBot
 document_role: reference
 lifecycle: maintained
 owner: project-navigation
-last_modified_at: 2026-12-01T01:38:20+03:30
+last_modified_at: 2026-12-01T01:56:15+03:30
 ---
 
 # TradingBot
@@ -21,7 +21,7 @@ TradingBot is a Windows candlestick workstation for inspecting market history, d
 
 ## Install and start
 
-Double-click [`scripts/launch.bat`](scripts/launch.bat) on Windows, or run the PowerShell launcher directly. On Windows, the launcher opens Chart in the default browser after the HTTP readiness check passes. The dashboard header shows the Chart PID and uptime. Below activity, Network shows the local URL and active IPv4 adapters. Resources samples CPU and resident RAM for the launcher, Chart server, and its workers every three seconds. The panels sit side by side in wide terminals and use a stacked or compact layout in smaller windows. Press **D** to see the full address list and runtime details. Use the arrow keys or **Page Up / Page Down** to browse activity, **End** to follow live entries, or **E** to filter warnings and errors.
+Double-click [`scripts/launch.bat`](scripts/launch.bat) on Windows, or run the PowerShell launcher directly. On Windows, the launcher opens Chart in the default browser after the HTTP readiness check passes. The dashboard header shows the Chart PID and uptime. Below activity, Network shows the local URL and active IPv4 adapters. Resources samples CPU and resident RAM for the launcher, Chart server, and its workers every three seconds. The panels sit side by side in wide terminals and use a stacked or compact layout in smaller windows. Press **D** for service status, releases and commit IDs, project paths, network endpoints, resource readings, and environment checks. Details supports **Up / Down**, **Page Up / Page Down**, and **Home / End**. Outside Details, **End** follows live activity and **E** filters warnings and errors.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
@@ -31,7 +31,7 @@ Use `pwsh -NoProfile -File ./scripts/start.ps1` with PowerShell 7 on Linux. Pres
 
 The launcher shows the installed version and the published `production` revision from the configured GitHub `origin`. An available update highlights the GitHub version in bold red with a warning icon. Press **Esc** to dismiss the warning. On a `production` checkout, **U** downloads and validates the current branch tip before installing it and restarting Chart in the same terminal. Activity shows download and installation progress, messages, warnings, and errors. The progress reaches 100% after HTTP readiness. The launcher probes internet reachability every three seconds during normal operation and reports an offline **U** in Activity. Development checkouts report the production version and preserve their working files. The updater checks for local conflicts and advances only to a descendant revision while preserving workstation state.
 
-Chart listens on all network interfaces by default, using IPv4 and IPv6 when the host supports dual-stack binding. Use `-Console` for plain, scrollable output, `-Loopback` to restrict Chart to this computer, or `-SkipUpdateCheck` to start without checking the published production version. Use `scripts\launch.bat -WideWindow` to open a 132-by-36 Windows Terminal window when Windows Terminal is available.
+Chart listens on all network interfaces by default, using IPv4 and IPv6 when the host supports dual-stack binding. Use `-Console` for plain, scrollable output, `-Loopback` to restrict Chart to this computer, or `-SkipUpdateCheck` to start without checking the published production version. On Windows, the launcher opens the dashboard at 132 columns by 36 rows when the current window is smaller and Windows Terminal is available. Use `-CurrentWindow` to keep the current window size. The dashboard redraws when the window is resized.
 
 Startup shows numbered dependency checks and installer output in Activity before entering the main dashboard. On Windows, WinGet can install missing Git for a Git checkout and provision a supported Node.js with npm and Python. App Installer must be available, and Windows may ask for administrator approval. Python package repair uses a project-local virtual environment. Chart packages are restored from the npm lockfile when needed. On Linux, install the host runtimes before starting the launcher.
 

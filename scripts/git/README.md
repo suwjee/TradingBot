@@ -3,7 +3,7 @@ title: TradingBot Release Operations
 document_role: procedure
 lifecycle: maintained
 owner: release-tooling
-last_modified_at: 2026-11-27T06:56:09+03:30
+last_modified_at: 2026-12-01T01:56:15+03:30
 ---
 
 # TradingBot release operations
@@ -51,6 +51,8 @@ The main release stops if an excluded artifact is already tracked, including one
 `production` uses a dependency-derived runtime inventory from the exact committed main SHA. Every eligible file under the runtime-owned `apps/chart`, `engine`, and `scripts` roots is included, even if it is not imported yet. Import traversal validates dependencies and adds referenced paths; it does not decide whether a new runtime file is eligible. Dedicated and colocated tests, engineering evidence, development documentation, Algorithm References, ZIP snapshots, local chart state, credentials, dependencies, and disposable artifacts stay outside production. The snapshot also carries `.gitattributes` so Windows and Linux honor the source checkout rules. The workflow validates policy, sensitive markers, PowerShell and JavaScript syntax, Python AST, both Engine entry points, `npm ci --include=dev`, and the chart build in an isolated worktree.
 
 Run the workstation with [the PowerShell launcher](../start.ps1) or double-click [the Windows entry point](../launch.bat). The launcher resolves the checkout relative to itself and reports startup status in the terminal. It requires the Chart lockfile and both Engine entry points. Its Python syntax check discovers the current bridge and pipeline modules.
+
+The supported launcher entry points are part of both `main` and `production`. Launcher tests, documentation, and release policy stay in `main`. The desktop QA sample uses a local root `launcher.bat` and a `scripts/start-preview.ps1` overlay. Both checkout-only paths stay outside the release branches.
 
 Startup validates available Python executables before installing packages. It runs `npm ci --include=dev` when the Chart lockfile differs from the last successful launcher installation or a required package file is missing. It stores the lockfile digest under `node_modules` and reuses a complete installation with a matching digest. The Chart server starts through the native Vite config loader and reports its actual port after an HTTP readiness check.
 

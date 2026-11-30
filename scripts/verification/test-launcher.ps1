@@ -213,6 +213,26 @@ function Test-LauncherHealthPackages {
   Assert-Launcher ($detected.Count -eq 2 -and !$script:healthUpgrades) 'Health must list each locked npm dependency as a separate healthy item.'
 }
 
+function Test-LauncherWindowPolicy {
+  $previous = $script:OnWindows
+  $script:OnWindows = $true
+  $script:initialColumns = 132
+  $script:initialRows = 36
+  $Dashboard = $true
+  try {
+    Assert-Launcher (Test-LauncherWindowStartup $true $false 80 25 '' '') 'A small desktop console must open the larger dashboard by default.'
+    Assert-Launcher (Test-LauncherWindowStartup $true $false 140 24 'xterm-256color' 'windows-terminal') 'A short Windows Terminal window must open the larger dashboard.'
+    Assert-Launcher (!(Test-LauncherWindowStartup $true $false 132 36 '' 'windows-terminal')) 'A window that already fits the dashboard must be reused.'
+    Assert-Launcher (!(Test-LauncherWindowStartup $true $false 80 25 'xterm-256color' '')) 'An attached custom VT host must keep its own window.'
+    Assert-Launcher (!(Test-LauncherWindowStartup $false $true 80 25 '' '')) 'Redirected launches must never open a terminal window.'
+    $AfterUpdate = $true
+    Assert-Launcher (!(Test-LauncherWindowStartup $true $true 80 25 '' 'windows-terminal')) 'An update must restart in the same terminal.'
+    $AfterUpdate = $false
+    $CurrentWindow = $true
+    Assert-Launcher (!(Test-LauncherWindowStartup $true $true 80 25 '' 'windows-terminal')) 'A terminal child must not start another window.'
+  } finally { $script:OnWindows = $previous }
+}
+
 function Test-ProductionUpdate {
   $upstream = Join-Path $fixture 'upstream'
   $installed = Join-Path $fixture 'installed'
@@ -293,9 +313,9 @@ $errors = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $repoRoot 'scripts\start.ps1'), [ref]$tokens, [ref]$errors)
 Assert-Launcher ($errors.Count -eq 0) 'The launcher must parse in Windows PowerShell.'
 foreach ($name in @('Get-LauncherLayout', 'Get-LauncherShortcutRows', 'Format-LauncherProgress', 'New-LauncherRow',
-    'New-LauncherPanelRow', 'New-LauncherPanelTop', 'New-LauncherPanelBottom', 'Get-LauncherActivityLines', 'Get-LauncherUptime',
+    'New-LauncherPanelRow', 'New-LauncherPanelTop', 'New-LauncherPanelBottom', 'Get-LauncherActivityLines', 'Get-LauncherDetailsLines', 'Get-LauncherUptime',
     'Get-LauncherResourceUsage', 'Get-LauncherResourceRows', 'Get-LauncherNetworkRows', 'Join-LauncherPanels',
-    'Get-LauncherProgressRows', 'Get-LauncherWingetCandidates', 'Set-LauncherHealth',
+    'Get-LauncherProgressRows', 'Get-LauncherWingetCandidates', 'Set-LauncherHealth', 'Test-LauncherWindowStartup',
     'Get-LauncherAddresses', 'Copy-LauncherLocalUrl', 'Get-LauncherHttpHealth', 'Get-LauncherKeyName', 'Read-LauncherKey', 'Set-LauncherViewKey', 'Ignore-LauncherUpdate', 'Write-NativeLog',
     'New-LauncherProcessInfo', 'Stop-LauncherProcess', 'Ensure-NpmDependencies', 'Ensure-LauncherGit', 'Ensure-Runtimes', 'Start-DevServer',
     'Find-SupportedPython', 'ConvertTo-LauncherProcessArguments', 'Invoke-LauncherGit', 'Get-ProductionCandidate', 'Get-LauncherCheckout',
@@ -437,8 +457,22 @@ try {
   $issueRows = @(Get-LauncherLayout 23 @('Local http://localhost:5188/') $events 'R  Restart')
   Assert-Launcher (($issueRows.Text -match 'fixture warning') -and -not ($issueRows.Text -match 'regular message')) 'Issue view must include warnings and omit regular activity.'
   Set-LauncherViewKey 'D'
-  $detailRows = @(Get-LauncherLayout 18 @('Local http://localhost:5188/') $events 'R  Restart')
-  Assert-Launcher (($detailRows.Text -match 'DETAILS') -and ($detailRows.Text -match 'Project')) 'Details must open at the beginning of the checkout information.'
+  $detailRows = @(Get-LauncherLayout 18 $addresses $events 'Server')
+  Assert-Launcher (($detailRows.Text -match 'DETAILS') -and ($detailRows.Text -match 'Chart service') -and
+    ($detailRows.Text -match '\[D\] Back')) 'Details must open at the service section and show its return shortcut.'
+  $allDetails = @(Get-LauncherDetailsLines 80 $addresses | ForEach-Object { $_.Cells -join ' ' })
+  foreach ($value in @('Project and release', 'Production commit', 'VMware Network Adapter VMnet8', 'Resource usage', 'Operating system', 'Python executable')) {
+    Assert-Launcher ([bool]($allDetails -match [regex]::Escape($value))) "Details must include $value."
+  }
+  $firstPageOffset = $script:screenView.Offset
+  Set-LauncherViewKey 'PageDown'
+  Assert-Launcher ($script:screenView.Offset -lt $firstPageOffset) 'PageDown must advance through Details.'
+  Set-LauncherViewKey 'End'
+  $lastDetails = @(Get-LauncherLayout 18 $addresses $events 'Server')
+  Assert-Launcher (($lastDetails.Text -match 'Local state') -and !($lastDetails.Text -match 'Chart service')) 'End must reveal the last environment checks.'
+  Set-LauncherViewKey 'Home'
+  $firstDetails = @(Get-LauncherLayout 18 $addresses $events 'Server')
+  Assert-Launcher ([bool]($firstDetails.Text -match 'Chart service')) 'Home must return to the top of Details.'
   Set-LauncherViewKey 'D'
   $history = @(1..30 | ForEach-Object { @{ Text = "event $_"; Time = '10:10:00'; Level = 'INFO'; IsIssue = $false } })
   $null = @(Get-LauncherLayout 18 $addresses $history 'Server' 80)
@@ -516,6 +550,7 @@ console.log('TRADINGBOT_VITE_READY 5188');
     Test-LauncherOfflineUpdate
     Test-LauncherHealthUpdateShortcut $nodePath
     Test-LauncherHealthPackages
+    Test-LauncherWindowPolicy
   } finally {
     $env:TRADINGBOT_PYTHON = $originalPython
     $env:TRADINGBOT_PROJECT_ROOT = $originalProjectRoot

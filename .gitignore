@@ -15,6 +15,10 @@
 /venv/
 /env/
 
+# Launchers copied into local release-test checkouts.
+/launcher.bat
+/scripts/start-preview.ps1
+
 # Language and test caches.
 **/__pycache__/
 *.py[cod]
