@@ -156,6 +156,7 @@ function Test-UnavailableProduction {
   function Test-LauncherConnection { $true }
   function Get-LauncherCheckout { [pscustomobject]@{ Branch = 'production'; GitHub = $true; Version = 'v1.0.0' } }
   function Get-ProductionCandidate { throw 'Fixture GitHub unavailable.' }
+  function Get-PublicProductionCandidate { throw 'Fixture public GitHub unavailable.' }
   $script:pendingUpdate = @{ Candidate = 'stale' }
   $script:runner.UpdateNotice = 'UPDATE AVAILABLE'
   Invoke-LauncherUpdate -Manual
@@ -166,12 +167,58 @@ function Test-UnavailableProduction {
 function Test-LauncherOfflineUpdate {
   function Test-LauncherConnection { $false }
   function Get-LauncherCheckout { [pscustomobject]@{ Branch = 'production'; GitHub = $true; Version = 'v1.0.0' } }
-  function Get-ProductionCandidate { throw 'An offline launcher must not query production.' }
+  function Get-ProductionCandidate { throw 'Fixture production unreachable.' }
+  function Get-PublicProductionCandidate { throw 'Fixture public production unreachable.' }
   function Write-Step([string]$Text, [ConsoleColor]$Color = 'Gray') { [void]$messages.Add(@{ Text = $Text; Color = $Color }) }
   $messages = [Collections.Generic.List[object]]::new()
   Invoke-LauncherUpdate -Manual
   Assert-Launcher ($script:runner.Internet -eq 'Disconnected' -and !$script:pendingUpdate -and
-    @($messages | Where-Object { $_.Text -match 'disconnected' -and $_.Color -eq 'Red' }).Count -eq 1) 'Offline U must report one red error without contacting production.'
+    @($messages | Where-Object { $_.Text -match 'disconnected' -and $_.Color -eq 'Red' }).Count -eq 1) 'Offline U must report one red error after the authoritative endpoint fails.'
+}
+
+function Test-LauncherIndependentVersionLookup {
+  function Test-LauncherConnection { $false }
+  function Get-LauncherCheckout { return }
+  function Get-ProductionCandidate { throw 'No checkout origin should be queried.' }
+  function Get-PublicProductionCandidate { [pscustomobject]@{ Commit = ('a' * 40); Version = 'v9.8.7' } }
+  $Root = Join-Path $fixture 'TradingBot-9.8.6'
+  $script:pendingUpdate = @{ Candidate = 'stale' }
+  Invoke-LauncherUpdate
+  Assert-Launcher ($script:runner.Version -eq 'v9.8.6 (folder)' -and $script:runner.Latest -eq 'v9.8.7' -and
+    $script:runner.Internet -eq 'Online' -and $script:runner.Update -eq 'GitHub checkout required' -and !$script:pendingUpdate) 'Source archive lookup must be independent of Git and must never authorize an update.'
+  $Root = Join-Path $fixture 'renamed-source'
+  Invoke-LauncherUpdate
+  Assert-Launcher ($script:runner.Version -eq 'Unknown' -and $script:runner.Latest -eq 'v9.8.7' -and !$script:pendingUpdate) 'A renamed archive must never pretend the Chart version is the TradingBot release.'
+}
+
+function Test-LauncherPublicFallbackReadOnly {
+  function Test-LauncherConnection { $true }
+  function Get-LauncherCheckout { [pscustomobject]@{ Head = ('b' * 40); Branch = 'production'; GitHub = $true; Version = 'v9.8.6' } }
+  function Get-ProductionCandidate { throw 'Origin unreachable.' }
+  function Get-PublicProductionCandidate { [pscustomobject]@{ Commit = ('a' * 40); Version = 'v9.8.7' } }
+  Invoke-LauncherUpdate
+  Assert-Launcher ($script:runner.Latest -eq 'v9.8.7' -and $script:runner.Update -eq 'Check deferred' -and !$script:pendingUpdate) 'A public fallback must display the verified version without authorizing an origin update.'
+}
+
+function Test-LauncherProductionApiTag {
+  $commit = 'a' * 40
+  $tagObject = 'b' * 40
+  $tagTarget = $commit
+  function Invoke-RestMethod {
+    param($Uri, $Headers, [switch]$UseBasicParsing, $TimeoutSec)
+    switch -Wildcard ($Uri) {
+      '*/git/ref/heads/production' { return @{ ref = 'refs/heads/production'; object = @{ sha = $commit; type = 'commit' } } }
+      '*/releases/latest' { return @{ tag_name = 'v9.8.7'; target_commitish = 'production' } }
+      '*/git/ref/tags/v9.8.7' { return @{ ref = 'refs/tags/v9.8.7'; object = @{ sha = $tagObject; type = 'tag' } } }
+      "*/git/tags/$tagObject" { return @{ object = @{ sha = $tagTarget; type = 'commit' } } }
+      default { throw 'Unexpected API request.' }
+    }
+  }
+  $candidate = Get-GitHubProductionApi
+  Assert-Launcher ($candidate.Commit -eq $commit -and $candidate.Version -eq 'v9.8.7') 'The API must dereference an annotated tag to the exact production commit.'
+  $tagTarget = 'c' * 40
+  $candidate = Get-GitHubProductionApi
+  Assert-Launcher ($candidate.Version -eq 'Revision aaaaaaaa') 'A release tag on another commit must never label the production tip.'
 }
 
 function Test-LauncherHealthUpdateShortcut([string]$Node) {
@@ -318,7 +365,7 @@ foreach ($name in @('Get-LauncherLayout', 'Get-LauncherShortcutRows', 'Format-La
     'Get-LauncherProgressRows', 'Get-LauncherWingetCandidates', 'Set-LauncherHealth', 'Test-LauncherWindowStartup',
     'Get-LauncherAddresses', 'Copy-LauncherLocalUrl', 'Get-LauncherHttpHealth', 'Get-LauncherKeyName', 'Read-LauncherKey', 'Set-LauncherViewKey', 'Ignore-LauncherUpdate', 'Write-NativeLog',
     'New-LauncherProcessInfo', 'Stop-LauncherProcess', 'Ensure-NpmDependencies', 'Ensure-LauncherGit', 'Ensure-Runtimes', 'Start-DevServer',
-    'Find-SupportedPython', 'ConvertTo-LauncherProcessArguments', 'Invoke-LauncherGit', 'Get-ProductionCandidate', 'Get-LauncherCheckout',
+    'Find-SupportedPython', 'ConvertTo-LauncherProcessArguments', 'Invoke-LauncherGit', 'Get-ProductionCandidate', 'Get-LauncherCheckout', 'Get-LauncherBundleVersion', 'Get-GitHubProductionApi', 'Get-PublicProductionCandidate',
     'Assert-ProductionCheckout', 'Get-ProductionUpdatePlan', 'Install-ProductionUpdate', 'Invoke-LauncherUpdate')) {
   $functionDefinition = $ast.Find({
     param($node)
@@ -339,8 +386,8 @@ try {
   $script:runner.ServerSince = [DateTime]::UtcNow.AddSeconds(-74)
   $rows = @(Get-LauncherLayout 23 $addresses @('test activity') 'Server')
   Assert-Launcher ($rows.Count -le 23 -and ($rows.Text -match 'RELEASE') -and ($rows.Text -match 'ACTIVITY') -and
-    ($rows.Text -match 'NETWORK') -and $rows[-1].Text -match 'Restart' -and
-    $rows[-1].Text -match 'Details') 'The dashboard must fit release, activity and network above the shortcuts.'
+    ($rows.Text -match 'NETWORK') -and ($rows.Text -match '\[R\] Restart') -and
+    ($rows.Text -match '\[D\] Details') -and (-not $script:OnWindows -or ($rows.Text -match '\[K\] Kill'))) 'The dashboard must fit release, activity and network above the shortcuts.'
   Assert-Launcher (($rows.Text -match 'Local\s+http://localhost:5188/') -and
     ($rows.Text -match 'IPv4\s+http://10\.0\.0\.1:5188/\s+Ethernet') -and
     ($rows.Text -match 'IPv4\s+http://192\.168\.1\.3:5188/\s+Wi-Fi')) 'The overview must list the IPv4 addresses of the active adapters.'
@@ -403,7 +450,9 @@ try {
   $script:launcherResources = $null
   $shortcuts = @(Get-LauncherShortcutRows 'Server' 48)
   Assert-Launcher ($narrowRows.Count -le 18 -and ($shortcuts | Measure-Object Length -Maximum).Maximum -lt 48) 'The narrow footer must fit without scrolling.'
-  foreach ($key in @('U', 'Esc', 'R', 'D', 'E', 'H')) {
+  $expectedKeys = @('U', 'Esc', 'R', 'D', 'E', 'H')
+  if ($script:OnWindows) { $expectedKeys += 'K' }
+  foreach ($key in $expectedKeys) {
     Assert-Launcher (($shortcuts -join ' ') -match ('\[' + [regex]::Escape($key) + '\]')) "The key legend must show $key even when it wraps."
   }
   Assert-Launcher (($shortcuts -join ' ') -notmatch '\[C\]|\[Q\]|Up/Down|PgUp/PgDn|\[End\]') 'Optional keys must not crowd the visible controls.'
@@ -487,7 +536,7 @@ try {
   $longMessage = ('path' * 40)
   $wrapped = @(Get-LauncherActivityLines @($longMessage) 48 'Activity' $addresses)
   Assert-Launcher ($wrapped.Count -gt 1 -and (($wrapped | ForEach-Object { $_.Cells[-1] }) -join '') -eq $longMessage) 'Long messages must wrap without losing text.'
-  foreach ($letter in @('u', 'r', 'c', 'h', 'q', 'd', 'e')) {
+  foreach ($letter in @('u', 'r', 'c', 'h', 'q', 'd', 'e', 'k')) {
     $inputKey = [ConsoleKeyInfo]::new([char]$letter, [Enum]::ToObject([ConsoleKey], 0), $false, $false, $false)
     Assert-Launcher ((Get-LauncherKeyName $inputKey) -ceq $letter.ToUpperInvariant()) 'Printable terminal input must work without a virtual-key code.'
   }
@@ -548,6 +597,9 @@ console.log('TRADINGBOT_VITE_READY 5188');
     Test-LauncherUpdateShortcut $nodePath
     Test-UnavailableProduction
     Test-LauncherOfflineUpdate
+    Test-LauncherIndependentVersionLookup
+    Test-LauncherPublicFallbackReadOnly
+    Test-LauncherProductionApiTag
     Test-LauncherHealthUpdateShortcut $nodePath
     Test-LauncherHealthPackages
     Test-LauncherWindowPolicy
@@ -575,6 +627,7 @@ exit 13
     $launchScript = Join-Path $fixtureScripts 'launch.bat'
     $processInfo = New-LauncherProcessInfo $env:ComSpec ([IO.Path]::GetTempPath()) @()
     $processInfo.Arguments = '/d /s /c ""' + $launchScript + '" -Console -Loopback"'
+    $processInfo.EnvironmentVariables['TRADINGBOT_LAUNCH_NO_PAUSE'] = '1'
     $process = [Diagnostics.Process]::Start($processInfo)
     try {
       $stdout = $process.StandardOutput.ReadToEndAsync()
@@ -587,6 +640,7 @@ exit 13
       $process.Dispose()
     }
   }
+  if ($script:OnWindows) { & (Join-Path $PSScriptRoot 'test-launcher-processes.ps1') }
   Write-Host 'PASS: terminal layout, production update and state protection, dependencies, actual Vite port, default browser handoff, and Windows batch entry.'
 } finally {
   $tempPrefix = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
