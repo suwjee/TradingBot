@@ -1,0 +1,2406 @@
+{
+  "checkpoint": "CP417-B02",
+  "status": "INCOMPLETE_CHANGED_FILE_PATCH_REVIEW",
+  "previous_main": "c99b4c957e932d9ee70c492ca03ce80711447fc1",
+  "current_main": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+  "previous_tree": "9e1ede6672cd5daf2bf099361c17b4a723fd21cc",
+  "current_tree": "0d76b3b551c30ee4798839cc84634d4712cbd965",
+  "scope": "Changed-patch source review, not complete independent whole-file or transitive semantic acceptance. Compare hunks and counts validated against pinned tree blob identities. No source bodies copied. No RAW payload or runtime execution.",
+  "reviewed_count": 51,
+  "total_changed_files": 84,
+  "rows": [
+    {
+      "index": 0,
+      "path": ".github/workflows/anti-drift.yml",
+      "previous_blob": "a57297005cba07aa7c1b948848210f640d83fb92",
+      "current_blob": "25867923f8ecbe9ef5bd15298c5a4206b589ad01",
+      "hunks": [
+        [
+          1,
+          5,
+          1,
+          5
+        ],
+        [
+          45,
+          3,
+          45,
+          44
+        ]
+      ],
+      "additions": 42,
+      "deletions": 1,
+      "domain": "OPERATIONAL_TEST",
+      "source_patch_semantic_review": "Adds main/PR-only Windows runtime job, Python 3.12 and Node 22, dependency installs, Engine/reference, Chart unit/integration/build and launcher commands; no execution evidence.",
+      "direct_dependency_paths": [
+        {
+          "path": "scripts/start.ps1",
+          "current_blob": "e10f3305ec895649239db8dc713cc3656b8edc39"
+        },
+        {
+          "path": "engine/tests",
+          "current_blob": null
+        },
+        {
+          "path": "apps/chart/package.json",
+          "current_blob": "392c41ba9f08a317f41de3de3149b7cc482fe27e"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 1,
+      "path": "README.md",
+      "previous_blob": "54104780fdb1b25fe72a0c7ad2f49cadea7f9cbb",
+      "current_blob": "c83148f6a334aaa9791401bdfcab8f9f0ce9a6e7",
+      "hunks": [
+        [
+          3,
+          7,
+          3,
+          7
+        ],
+        [
+          21,
+          7,
+          21,
+          7
+        ]
+      ],
+      "additions": 2,
+      "deletions": 2,
+      "domain": "DOCUMENTATION",
+      "source_patch_semantic_review": "Documents actual ready URL opening default browser on Windows; not independent runtime proof.",
+      "direct_dependency_paths": [
+        {
+          "path": "scripts/start.ps1",
+          "current_blob": "e10f3305ec895649239db8dc713cc3656b8edc39"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 2,
+      "path": "apps/chart/package-lock.json",
+      "previous_blob": "07881e8af5d4a394b462d69ae237e3e6f9984cf0",
+      "current_blob": "76f6c74db8bbaa8fdb6757a917a96622f1f1f59e",
+      "hunks": [
+        [
+          8,
+          6,
+          8,
+          7
+        ],
+        [
+          425,
+          6,
+          426,
+          12
+        ]
+      ],
+      "additions": 7,
+      "deletions": 0,
+      "domain": "DEPENDENCY",
+      "source_patch_semantic_review": "Adds locked fflate 0.8.3 with integrity metadata; archive compression dependency, not Engine arithmetic.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/package.json",
+          "current_blob": "392c41ba9f08a317f41de3de3149b7cc482fe27e"
+        },
+        {
+          "path": "apps/chart/src/features/manual-review/archive.js",
+          "current_blob": "7f7f68352234adef495993b1fb16bd4816f060b3"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 3,
+      "path": "apps/chart/package.json",
+      "previous_blob": "db643cdf1c1442e9f477b8fc6f969fadc6002ee8",
+      "current_blob": "392c41ba9f08a317f41de3de3149b7cc482fe27e",
+      "hunks": [
+        [
+          12,
+          6,
+          12,
+          7
+        ]
+      ],
+      "additions": 1,
+      "deletions": 0,
+      "domain": "DEPENDENCY",
+      "source_patch_semantic_review": "Adds direct fflate 0.8.3 dependency; no calculation path asserted.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/package-lock.json",
+          "current_blob": "76f6c74db8bbaa8fdb6757a917a96622f1f1f59e"
+        },
+        {
+          "path": "apps/chart/src/features/manual-review/archive.js",
+          "current_blob": "7f7f68352234adef495993b1fb16bd4816f060b3"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 4,
+      "path": "apps/chart/server/api-routing.js",
+      "previous_blob": null,
+      "current_blob": "ee451b5f8b01ca7554ca4d0d4f77ff1d771f47c5",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          25
+        ]
+      ],
+      "additions": 25,
+      "deletions": 0,
+      "domain": "ROUTING",
+      "source_patch_semantic_review": "Checks original path or stripped middleware URL for exact route, permits trailing slash; fallthrough otherwise; final API not-found JSON no-store response.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/vite.config.js",
+          "current_blob": "c52578bb34d286b09c3c247e0254a1d0e1037c7e"
+        },
+        {
+          "path": "apps/chart/server/faraz-candle-api.js",
+          "current_blob": "36fc06f23c40cd85a49ab2546ac4145a2fb816af"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 5,
+      "path": "apps/chart/server/error-journal.js",
+      "previous_blob": null,
+      "current_blob": "decb1f67b310b16acad363310ed3c003e81290aa",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          103
+        ]
+      ],
+      "additions": 103,
+      "deletions": 0,
+      "domain": "DIAGNOSTIC",
+      "source_patch_semantic_review": "JSONL journal reads damaged records as stable recovery entries; ENOENT empty, dedup IDs, cutoff and clear, bounded POST validation, 5xx observation and explicit capture; scrub and failures handled separately.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/features/diagnostic-details.js",
+          "current_blob": "115835331c4951d4ae30f69dce19c74f7cad67c4"
+        },
+        {
+          "path": "apps/chart/vite.config.js",
+          "current_blob": "c52578bb34d286b09c3c247e0254a1d0e1037c7e"
+        },
+        {
+          "path": "apps/chart/src/features/error-journal.js",
+          "current_blob": "d5305e7b930338c8d4478f2350c4780e3c585603"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 6,
+      "path": "apps/chart/server/faraz-candle-api.js",
+      "previous_blob": "e1fe840120e619714b92fdd7b0b07def0b294900",
+      "current_blob": "36fc06f23c40cd85a49ab2546ac4145a2fb816af",
+      "hunks": [
+        [
+          6,
+          6,
+          6,
+          7
+        ],
+        [
+          1645,
+          17,
+          1646,
+          17
+        ],
+        [
+          1666,
+          25,
+          1667,
+          25
+        ],
+        [
+          1696,
+          7,
+          1697,
+          7
+        ],
+        [
+          1705,
+          7,
+          1706,
+          7
+        ],
+        [
+          1715,
+          7,
+          1716,
+          7
+        ],
+        [
+          1731,
+          7,
+          1732,
+          7
+        ],
+        [
+          1831,
+          7,
+          1832,
+          7
+        ],
+        [
+          1853,
+          7,
+          1854,
+          7
+        ],
+        [
+          1960,
+          7,
+          1961,
+          7
+        ]
+      ],
+      "additions": 15,
+      "deletions": 14,
+      "domain": "ROUTING",
+      "source_patch_semantic_review": "Replaces FARAZ route registrations with exact API middleware; changed registrations narrow prefix matching, handler behavior not inferred from routing alone.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/server/api-routing.js",
+          "current_blob": "ee451b5f8b01ca7554ca4d0d4f77ff1d771f47c5"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 7,
+      "path": "apps/chart/server/live-engine-sessions.js",
+      "previous_blob": "31476d916ff52d862cc8b44af7bd2eb99d8344cb",
+      "current_blob": "7199b80f82d5ce247bd648431f4267fadcb8e0bf",
+      "hunks": [
+        [
+          18,
+          10,
+          18,
+          9
+        ],
+        [
+          36,
+          10,
+          35,
+          8
+        ],
+        [
+          70,
+          20,
+          67,
+          14
+        ],
+        [
+          101,
+          14,
+          92,
+          13
+        ]
+      ],
+      "additions": 3,
+      "deletions": 13,
+      "domain": "TRANSPORT",
+      "source_patch_semantic_review": "Drains stderr; stdout progress dispatch to pending request with string label including seed; callback exception suppressed; seed receives progress callback; protocol validation separate.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/bridge/live_pipeline.py",
+          "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0"
+        },
+        {
+          "path": "apps/chart/vite.config.js",
+          "current_blob": "c52578bb34d286b09c3c247e0254a1d0e1037c7e"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 8,
+      "path": "apps/chart/server/raw-input-identity.js",
+      "previous_blob": "b9aa9437cfedc48f2f17b5ed88f36de667fa3a0a",
+      "current_blob": "b9432bc13b15831be416212b4c45996277176b77",
+      "hunks": [
+        [
+          4,
+          6,
+          4,
+          12
+        ],
+        [
+          13,
+          7,
+          19,
+          7
+        ],
+        [
+          23,
+          20,
+          29,
+          22
+        ]
+      ],
+      "additions": 13,
+      "deletions": 5,
+      "domain": "IDENTITY",
+      "source_patch_semantic_review": "Typed RawInputChangedError distinguishes stat/digest mismatch, missing path and non-file from other IO errors; preserves cause, abort priority, validates stat plus digest.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/vite.config.js",
+          "current_blob": "c52578bb34d286b09c3c247e0254a1d0e1037c7e"
+        },
+        {
+          "path": "apps/chart/server/live-engine-sessions.js",
+          "current_blob": "7199b80f82d5ce247bd648431f4267fadcb8e0bf"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 9,
+      "path": "apps/chart/server/workspace-preferences.js",
+      "previous_blob": null,
+      "current_blob": "92058937c180d6d7c10fae21541602ba8fc56d62",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          107
+        ]
+      ],
+      "additions": 107,
+      "deletions": 0,
+      "domain": "PREFERENCES",
+      "source_patch_semantic_review": "Versioned preference store with allowed keys and value validation, bounded JSON body, GET/PATCH, atomic replacement and explicit HTTP failures; not calculation cache.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/features/workspace-preferences.js",
+          "current_blob": "83c69b21949e7e7bac92348c81085e67afd92845"
+        },
+        {
+          "path": "apps/chart/vite.config.js",
+          "current_blob": "c52578bb34d286b09c3c247e0254a1d0e1037c7e"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 10,
+      "path": "apps/chart/src/algorithm/page.js",
+      "previous_blob": "80da8990f0374895712bbe91f9c0c3ea6c79b431",
+      "current_blob": "4f0376aaf799b030b18f0540be73d6ee8ac0d5eb",
+      "hunks": [
+        [
+          672,
+          7,
+          672,
+          6
+        ],
+        [
+          1036,
+          7,
+          1035,
+          6
+        ],
+        [
+          1051,
+          7,
+          1049,
+          6
+        ]
+      ],
+      "additions": 0,
+      "deletions": 3,
+      "domain": "NAVIGATION",
+      "source_patch_semantic_review": "Removes algorithm-page external hash capture and restoration; workspace URL navigation now separate.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/features/workspace-session.js",
+          "current_blob": "a10888826a0e2fca362dca86397232e050a80662"
+        },
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 11,
+      "path": "apps/chart/src/chart/indicator-liquidity.js",
+      "previous_blob": null,
+      "current_blob": "a04035c26dec9a639e181b693b0d24a0228a9fcf",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          84
+        ]
+      ],
+      "additions": 84,
+      "deletions": 0,
+      "domain": "PRESENTATION",
+      "source_patch_semantic_review": "Liquidity IDs encode direction/source time, eligible visual rows require visibleFrom and lineEndTime; collected/active and repeat visibility, manual endpoints, Number conversion, clipping and hits. No wall-clock visibility comparison inferred.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c"
+        },
+        {
+          "path": "apps/chart/src/chart/indicator-renderer.js",
+          "current_blob": "9fa8fe485443f17c29e779529ce49b864bb64e57"
+        },
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 12,
+      "path": "apps/chart/src/chart/indicator-positions.js",
+      "previous_blob": null,
+      "current_blob": "b86eec5f8cb403ef7fb76e8b18d06db2e7a68729",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          158
+        ]
+      ],
+      "additions": 158,
+      "deletions": 0,
+      "domain": "PRESENTATION",
+      "source_patch_semantic_review": "Fourteen type/side validation, stable IDs, finite numeric conversion for display, aggregate then segment first-ID dedup, 50-bar default, positionEdit and geometry. No rewriting Engine Decimal payload.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c"
+        },
+        {
+          "path": "apps/chart/src/drawings/drawing-math.js",
+          "current_blob": "0cd1a164c345cc83781c3d16605ae9fafcd5640b"
+        },
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 13,
+      "path": "apps/chart/src/chart/indicator-renderer.js",
+      "previous_blob": "8388e5a9d77115dc43446ea47398e0371522fbbd",
+      "current_blob": "9fa8fe485443f17c29e779529ce49b864bb64e57",
+      "hunks": [
+        [
+          1,
+          5,
+          1,
+          7
+        ],
+        [
+          9,
+          24,
+          11,
+          86
+        ],
+        [
+          43,
+          52,
+          107,
+          60
+        ],
+        [
+          99,
+          45,
+          171,
+          32
+        ],
+        [
+          164,
+          9,
+          223,
+          8
+        ],
+        [
+          176,
+          23,
+          234,
+          16
+        ],
+        [
+          224,
+          29,
+          275,
+          23
+        ],
+        [
+          278,
+          24,
+          323,
+          17
+        ],
+        [
+          330,
+          31,
+          368,
+          33
+        ],
+        [
+          496,
+          5,
+          536,
+          6
+        ]
+      ],
+      "additions": 172,
+      "deletions": 131,
+      "domain": "PRESENTATION",
+      "source_patch_semantic_review": "Reaction numbers from ordered reset/A boundaries; separate decoration objects; E/StopAll suppress S at same index; segment offsets, independent label visibility, position/liquidity before historical native clip, source-marker cache and customized stroke.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/chart/indicator-positions.js",
+          "current_blob": "b86eec5f8cb403ef7fb76e8b18d06db2e7a68729"
+        },
+        {
+          "path": "apps/chart/src/chart/indicator-liquidity.js",
+          "current_blob": "a04035c26dec9a639e181b693b0d24a0228a9fcf"
+        },
+        {
+          "path": "apps/chart/src/chart/true-false-label.js",
+          "current_blob": "9149b6bab7a7723b97a21d3eb5eb6638b10bf444"
+        },
+        {
+          "path": "apps/chart/src/chart/primary-structure.js",
+          "current_blob": "28956fec319198b262cf8c87e235055ce9d6b8b3"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 14,
+      "path": "apps/chart/src/chart/primary-structure.js",
+      "previous_blob": "dbdf9a3ed44d6d3f64b54ac2ab86c8fab7c41dc4",
+      "current_blob": "28956fec319198b262cf8c87e235055ce9d6b8b3",
+      "hunks": [
+        [
+          1,
+          7,
+          1,
+          7
+        ],
+        [
+          32,
+          8,
+          32,
+          6
+        ],
+        [
+          59,
+          80,
+          57,
+          101
+        ],
+        [
+          151,
+          15,
+          170,
+          15
+        ],
+        [
+          224,
+          19,
+          243,
+          25
+        ],
+        [
+          303,
+          7,
+          328,
+          6
+        ],
+        [
+          315,
+          7,
+          339,
+          7
+        ],
+        [
+          333,
+          12,
+          357,
+          15
+        ]
+      ],
+      "additions": 95,
+      "deletions": 68,
+      "domain": "PRESENTATION",
+      "source_patch_semantic_review": "Removes trend icon drawing at 50th candle while engine still emits metadata; independent trend line/time objects and overrides; validates epoch; separates primary T/F markers.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986"
+        },
+        {
+          "path": "apps/chart/src/chart/indicator-renderer.js",
+          "current_blob": "9fa8fe485443f17c29e779529ce49b864bb64e57"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 15,
+      "path": "apps/chart/src/chart/progress.js",
+      "previous_blob": "90a367487d3521db13f95db35f3c5976a22bea59",
+      "current_blob": "c93d14a2c6ab0c6c249aa0a52949bd3e6e4ba3e9",
+      "hunks": [
+        [
+          1,
+          10,
+          1,
+          76
+        ],
+        [
+          16,
+          8,
+          82,
+          11
+        ]
+      ],
+      "additions": 71,
+      "deletions": 2,
+      "domain": "PROGRESS",
+      "source_patch_semantic_review": "Canonical stage aliases, optional/required planned stages, 99% cap before completion, counts completion/finished, accepts finite nonnegative actual numeric durations; telemetry not correctness proof.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        },
+        {
+          "path": "engine/bridge/live_pipeline.py",
+          "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 16,
+      "path": "apps/chart/src/chart/state.js",
+      "previous_blob": "82ff95a9a305ab64c74a79ae9c4414ea32f00443",
+      "current_blob": "eb820becdbc65aa69a9268a4198b79ee6395c55f",
+      "hunks": [
+        [
+          1,
+          3,
+          1,
+          5
+        ],
+        [
+          14,
+          7,
+          16,
+          7
+        ]
+      ],
+      "additions": 3,
+      "deletions": 1,
+      "domain": "PRESENTATION_STATE",
+      "source_patch_semantic_review": "History snapshot keeps valid indicator-position types, excludes setupStatusKind and clones objects; no Engine state edit.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/chart/indicator-positions.js",
+          "current_blob": "b86eec5f8cb403ef7fb76e8b18d06db2e7a68729"
+        },
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 17,
+      "path": "apps/chart/src/chart/true-false-label.js",
+      "previous_blob": "8b1af688e5330b28d84fffe0dd6e4df4c76088d9",
+      "current_blob": "9149b6bab7a7723b97a21d3eb5eb6638b10bf444",
+      "hunks": [
+        [
+          1,
+          5,
+          1,
+          5
+        ],
+        [
+          16,
+          44,
+          16,
+          87
+        ]
+      ],
+      "additions": 66,
+      "deletions": 23,
+      "domain": "PRESENTATION",
+      "source_patch_semantic_review": "N/A gray, separate repeat-star/X/NA visibility, positive safe integer ordinal, F plus repeatF and ordinal for X; repeated fallback; independent editable marker objects.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019"
+        },
+        {
+          "path": "apps/chart/src/chart/indicator-renderer.js",
+          "current_blob": "9fa8fe485443f17c29e779529ce49b864bb64e57"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 18,
+      "path": "apps/chart/src/drawings/drawing-math.js",
+      "previous_blob": "d448deafd528d080f249ec7823db84550f93974e",
+      "current_blob": "0cd1a164c345cc83781c3d16605ae9fafcd5640b",
+      "hunks": [
+        [
+          33,
+          6,
+          33,
+          15
+        ],
+        [
+          42,
+          7,
+          51,
+          7
+        ]
+      ],
+      "additions": 10,
+      "deletions": 1,
+      "domain": "PRESENTATION",
+      "source_patch_semantic_review": "Finalized position levels retain finite inverted geometry, absolute risk/reward and null ratio for zero risk; manual edit direction guard remains.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/chart/indicator-positions.js",
+          "current_blob": "b86eec5f8cb403ef7fb76e8b18d06db2e7a68729"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 19,
+      "path": "apps/chart/src/features/diagnostic-details.js",
+      "previous_blob": null,
+      "current_blob": "115835331c4951d4ae30f69dce19c74f7cad67c4",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          25
+        ]
+      ],
+      "additions": 25,
+      "deletions": 0,
+      "domain": "DIAGNOSTIC",
+      "source_patch_semantic_review": "Redacts selected secret-like keys, URL query and bearer patterns; depth limits for values/errors and cause traversal; not universal secret protection.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/server/error-journal.js",
+          "current_blob": "decb1f67b310b16acad363310ed3c003e81290aa"
+        },
+        {
+          "path": "apps/chart/src/features/error-journal.js",
+          "current_blob": "d5305e7b930338c8d4478f2350c4780e3c585603"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 20,
+      "path": "apps/chart/src/features/error-journal.js",
+      "previous_blob": null,
+      "current_blob": "d5305e7b930338c8d4478f2350c4780e3c585603",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          79
+        ]
+      ],
+      "additions": 79,
+      "deletions": 0,
+      "domain": "DIAGNOSTIC",
+      "source_patch_semantic_review": "Pending/saved maps, local-storage outbox, serialized flush, fetch timeout, load and clear; diagnostics not calculation mutation.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/server/error-journal.js",
+          "current_blob": "decb1f67b310b16acad363310ed3c003e81290aa"
+        },
+        {
+          "path": "apps/chart/src/features/diagnostic-details.js",
+          "current_blob": "115835331c4951d4ae30f69dce19c74f7cad67c4"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 21,
+      "path": "apps/chart/src/features/indicator-lifecycle.js",
+      "previous_blob": "1b29277b9fc6ab622826056131c7e05008a6313d",
+      "current_blob": "2bd5ce19cbe2547540d381240a9969631001de51",
+      "hunks": [
+        [
+          33,
+          6,
+          33,
+          10
+        ]
+      ],
+      "additions": 4,
+      "deletions": 0,
+      "domain": "PREFERENCES",
+      "source_patch_semantic_review": "Migrates exact legacy N/A color to new gray across three T/F families; retains legacy visibility defaults.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/chart/true-false-label.js",
+          "current_blob": "9149b6bab7a7723b97a21d3eb5eb6638b10bf444"
+        },
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 22,
+      "path": "apps/chart/src/features/manual-review/archive.js",
+      "previous_blob": null,
+      "current_blob": "7f7f68352234adef495993b1fb16bd4816f060b3",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          197
+        ]
+      ],
+      "additions": 197,
+      "deletions": 0,
+      "domain": "EXPORT_SOURCE_ONLY",
+      "source_patch_semantic_review": "HTML/CSV/JSON/NDJSON serialization, metadata and regime counts, JSON pointer records, optional recursive Bridge removal, formula-safe CSV display and large JSON chunking, HTML projection retained, fflate compression source. Not executed.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/features/manual-review/render.js",
+          "current_blob": "312eaad6c4ec5ff41c53be5394060f63c0917f17"
+        },
+        {
+          "path": "apps/chart/package.json",
+          "current_blob": "392c41ba9f08a317f41de3de3149b7cc482fe27e"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 23,
+      "path": "apps/chart/src/features/manual-review/entry.js",
+      "previous_blob": "cb7d5a702c8a5dfc1102f9efdfcfc628d8c36f5e",
+      "current_blob": "d26842e62842bfbf3cd96edc06bfd45a052d213d",
+      "hunks": [
+        [
+          1,
+          46,
+          1,
+          119
+        ],
+        [
+          50,
+          19,
+          123,
+          15
+        ],
+        [
+          75,
+          7,
+          144,
+          10
+        ],
+        [
+          93,
+          7,
+          165,
+          7
+        ]
+      ],
+      "additions": 102,
+      "deletions": 30,
+      "domain": "REPORT_UI",
+      "source_patch_semantic_review": "Captures report errors; modal format selection and lazy archive import on explicit action; pending flag, view/listener restoration, conditional poll/ETag and status handling. No archive generated.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/features/manual-review/archive.js",
+          "current_blob": "7f7f68352234adef495993b1fb16bd4816f060b3"
+        },
+        {
+          "path": "apps/chart/src/features/manual-review/view.js",
+          "current_blob": "2658d427177c44785c08e85cd114d6e1b7df1451"
+        },
+        {
+          "path": "apps/chart/src/features/error-journal.js",
+          "current_blob": "d5305e7b930338c8d4478f2350c4780e3c585603"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 24,
+      "path": "apps/chart/src/features/manual-review/render.js",
+      "previous_blob": "4d813f94eb1ba278876d0a7152f9ba85d3b7e6ac",
+      "current_blob": "312eaad6c4ec5ff41c53be5394060f63c0917f17",
+      "hunks": [
+        [
+          1,
+          8,
+          1,
+          8
+        ],
+        [
+          11,
+          11,
+          11,
+          12
+        ],
+        [
+          34,
+          6,
+          35,
+          9
+        ],
+        [
+          92,
+          6,
+          96,
+          7
+        ],
+        [
+          153,
+          7,
+          158,
+          7
+        ],
+        [
+          265,
+          9,
+          270,
+          26
+        ],
+        [
+          458,
+          7,
+          480,
+          7
+        ],
+        [
+          505,
+          14,
+          527,
+          23
+        ],
+        [
+          532,
+          10,
+          563,
+          9
+        ],
+        [
+          567,
+          14,
+          597,
+          13
+        ],
+        [
+          583,
+          7,
+          612,
+          6
+        ],
+        [
+          626,
+          17,
+          654,
+          50
+        ],
+        [
+          647,
+          8,
+          708,
+          20
+        ],
+        [
+          677,
+          15,
+          750,
+          83
+        ],
+        [
+          714,
+          19,
+          855,
+          24
+        ]
+      ],
+      "additions": 173,
+      "deletions": 27,
+      "domain": "REPORT_CONSUMER",
+      "source_patch_semantic_review": "Adds position/liquidity/trend collections, defaults, duration and copy labels; lookup normalizes digits, can reveal filtered record; projection preserved. Position detail behaviorAt uses aggregate group sourceTime and validity-only precedence, not Position's decision/cutoff eligibility. Conditional attribution discrepancy remains open.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c"
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019"
+        },
+        {
+          "path": "apps/chart/src/features/manual-review/archive.js",
+          "current_blob": "7f7f68352234adef495993b1fb16bd4816f060b3"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 25,
+      "path": "apps/chart/src/features/manual-review/review.css",
+      "previous_blob": "d100b13b8593bbf2cb640f66181463deeca38467",
+      "current_blob": "935074d8b13fba9d68ac630ba5bf0ee3bb4d7591",
+      "hunks": [
+        [
+          364,
+          3,
+          364,
+          57
+        ]
+      ],
+      "additions": 54,
+      "deletions": 0,
+      "domain": "CSS",
+      "source_patch_semantic_review": "Export dialog, responsive styling, verdict and copy/search states, reduced-motion handling; visual only.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/features/manual-review/render.js",
+          "current_blob": "312eaad6c4ec5ff41c53be5394060f63c0917f17"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 26,
+      "path": "apps/chart/src/features/manual-review/view.js",
+      "previous_blob": null,
+      "current_blob": "2658d427177c44785c08e85cd114d6e1b7df1451",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          47
+        ]
+      ],
+      "additions": 47,
+      "deletions": 0,
+      "domain": "REPORT_UI",
+      "source_patch_semantic_review": "Captures/restores search/filter/date, expanded details, export configuration and family fallback; presentation state only.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/features/manual-review/entry.js",
+          "current_blob": "d26842e62842bfbf3cd96edc06bfd45a052d213d"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 27,
+      "path": "apps/chart/src/features/market-clock.js",
+      "previous_blob": null,
+      "current_blob": "67d26ac0104e172aeb15d911a2c7b5fe0df47ff8",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          160
+        ]
+      ],
+      "additions": 160,
+      "deletions": 0,
+      "domain": "CLOCK_UI",
+      "source_patch_semantic_review": "Market profile refresh on instrument/time/backwards, bounded refresh and Tehran display; pointer/pin interaction; no trading gate established.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/features/market-sessions.js",
+          "current_blob": "fe71b1d2a68de971ec35c9412253627a4b67d403"
+        },
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 28,
+      "path": "apps/chart/src/features/market-sessions.js",
+      "previous_blob": null,
+      "current_blob": "fe71b1d2a68de971ec35c9412253627a4b67d403",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          247
+        ]
+      ],
+      "additions": 247,
+      "deletions": 0,
+      "domain": "CLOCK_UI",
+      "source_patch_semantic_review": "New York wall-time conversion, normalized broker/symbol profiles, dated holiday tables, unknown holidays stop prediction, half-open sessions, continuous spot and ceil countdown. Actual market schedule not independently verified.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/features/market-clock.js",
+          "current_blob": "67d26ac0104e172aeb15d911a2c7b5fe0df47ff8"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 29,
+      "path": "apps/chart/src/features/realtime-chart.js",
+      "previous_blob": "2d543ea0497e33b628da0e0f9bc0d4f4b0a16240",
+      "current_blob": "4d062a7df80e232247da4b358a507b9af55ccdee",
+      "hunks": [
+        [
+          203,
+          7,
+          203,
+          8
+        ],
+        [
+          297,
+          16,
+          298,
+          24
+        ],
+        [
+          401,
+          7,
+          410,
+          7
+        ],
+        [
+          514,
+          6,
+          523,
+          8
+        ],
+        [
+          551,
+          6,
+          562,
+          7
+        ],
+        [
+          633,
+          17,
+          645,
+          27
+        ],
+        [
+          681,
+          15,
+          703,
+          21
+        ]
+      ],
+      "additions": 41,
+      "deletions": 13,
+      "domain": "SCHEDULER",
+      "source_patch_semantic_review": "Manual verification flag and preference restoration; valid interval selection, stop before optional enable, retained indicator flag when disabled, migration and per-chart persistence. Main ownership and retry linkage open.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        },
+        {
+          "path": "apps/chart/src/features/workspace-preferences.js",
+          "current_blob": "83c69b21949e7e7bac92348c81085e67afd92845"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 30,
+      "path": "apps/chart/src/features/symbol-inventory.js",
+      "previous_blob": null,
+      "current_blob": "c13c4c07ec9bcc537f8d0ac9790054f372bb0d8b",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          17
+        ]
+      ],
+      "additions": 17,
+      "deletions": 0,
+      "domain": "PRESENTATION",
+      "source_patch_semantic_review": "Symbol ordering uses Tehran creation timestamp with savedAt/zero fallback, bookmarked first then descending creation time and locale ID.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        },
+        {
+          "path": "apps/chart/src/features/workspace-preferences.js",
+          "current_blob": "83c69b21949e7e7bac92348c81085e67afd92845"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 31,
+      "path": "apps/chart/src/features/workspace-preferences.js",
+      "previous_blob": null,
+      "current_blob": "83c69b21949e7e7bac92348c81085e67afd92845",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          101
+        ]
+      ],
+      "additions": 101,
+      "deletions": 0,
+      "domain": "PREFERENCES",
+      "source_patch_semantic_review": "Pending per-key saves serialized, JSON-cloned values, local fallback, PATCH keepalive, load skips pending local values and replays writes, storage event sync; no cross-tab serializability asserted.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/server/workspace-preferences.js",
+          "current_blob": "92058937c180d6d7c10fae21541602ba8fc56d62"
+        },
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 32,
+      "path": "apps/chart/src/features/workspace-session.js",
+      "previous_blob": "df0b3fb540c8c55446bef0aacf6693fd74e29d47",
+      "current_blob": "a10888826a0e2fca362dca86397232e050a80662",
+      "hunks": [
+        [
+          1,
+          4,
+          1,
+          21
+        ]
+      ],
+      "additions": 17,
+      "deletions": 0,
+      "domain": "NAVIGATION",
+      "source_patch_semantic_review": "Algorithm hash precedence, valid workspace path, clears algorithm hash on other workspace while retaining query.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/algorithm/page.js",
+          "current_blob": "4f0376aaf799b030b18f0540be73d6ee8ac0d5eb"
+        },
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 34,
+      "path": "apps/chart/src/styles/app.css",
+      "previous_blob": "b88bae2b52b4f1d461718f6869b47f64c01a16d0",
+      "current_blob": "5fb845ad9037787e5ed5772325ebf27582339c6d",
+      "hunks": [
+        [
+          126,
+          17,
+          126,
+          19
+        ],
+        [
+          323,
+          7,
+          325,
+          8
+        ],
+        [
+          688,
+          11,
+          691,
+          13
+        ],
+        [
+          740,
+          7,
+          745,
+          7
+        ],
+        [
+          927,
+          3,
+          932,
+          61
+        ]
+      ],
+      "additions": 71,
+      "deletions": 8,
+      "domain": "CSS",
+      "source_patch_semantic_review": "Bookmark column and mobile spacing, cache amber vs active green, crosshair, calculation progress/cancel controls, responsive stage result; visual not calculation.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 35,
+      "path": "apps/chart/src/styles/market-clock.css",
+      "previous_blob": null,
+      "current_blob": "7ae0d9d696d3db98c6812606c82c4d957bd7a226",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          107
+        ]
+      ],
+      "additions": 107,
+      "deletions": 0,
+      "domain": "CSS",
+      "source_patch_semantic_review": "Status clock borders and open/closed popup styles, layout and countdown typography; no schedule logic.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/features/market-clock.js",
+          "current_blob": "67d26ac0104e172aeb15d911a2c7b5fe0df47ff8"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 36,
+      "path": "apps/chart/src/styles/qg-modern.css",
+      "previous_blob": "a8e407ee83bbb46e7b5140acb5fff69fec8ed520",
+      "current_blob": "0c078af39afed7892d7b4c314f35634f8a09f512",
+      "hunks": [
+        [
+          67,
+          3,
+          67,
+          25
+        ]
+      ],
+      "additions": 22,
+      "deletions": 0,
+      "domain": "CSS",
+      "source_patch_semantic_review": "Two-column position toggle fieldsets/legend presentation.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 37,
+      "path": "apps/chart/src/ui/icons.js",
+      "previous_blob": "052c880c9c23b36d6d30404c45e83203e20d7ee5",
+      "current_blob": "d9694d550b748a385be4b33f0f4c106c26155ac4",
+      "hunks": [
+        [
+          12,
+          6,
+          12,
+          7
+        ]
+      ],
+      "additions": 1,
+      "deletions": 0,
+      "domain": "ICON",
+      "source_patch_semantic_review": "Adds bookmark SVG path only.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 58,
+      "path": "apps/chart/vite.config.js",
+      "previous_blob": "7e379673d165778480da03b64bef34bc4b519cca",
+      "current_blob": "c52578bb34d286b09c3c247e0254a1d0e1037c7e",
+      "hunks": [
+        [
+          1,
+          3,
+          1,
+          4
+        ],
+        [
+          14,
+          8,
+          15,
+          10
+        ],
+        [
+          43,
+          8,
+          46,
+          13
+        ],
+        [
+          169,
+          6,
+          177,
+          8
+        ],
+        [
+          272,
+          7,
+          282,
+          8
+        ],
+        [
+          288,
+          15,
+          299,
+          16
+        ],
+        [
+          494,
+          6,
+          506,
+          10
+        ],
+        [
+          509,
+          7,
+          525,
+          7
+        ],
+        [
+          522,
+          7,
+          538,
+          7
+        ],
+        [
+          575,
+          7,
+          591,
+          7
+        ],
+        [
+          592,
+          7,
+          608,
+          7
+        ],
+        [
+          609,
+          7,
+          625,
+          7
+        ],
+        [
+          622,
+          7,
+          638,
+          7
+        ],
+        [
+          635,
+          7,
+          651,
+          7
+        ],
+        [
+          706,
+          7,
+          722,
+          7
+        ],
+        [
+          739,
+          7,
+          755,
+          7
+        ],
+        [
+          759,
+          7,
+          775,
+          7
+        ],
+        [
+          779,
+          7,
+          795,
+          7
+        ],
+        [
+          797,
+          7,
+          813,
+          7
+        ],
+        [
+          812,
+          7,
+          828,
+          7
+        ],
+        [
+          837,
+          7,
+          853,
+          7
+        ],
+        [
+          852,
+          13,
+          868,
+          14
+        ],
+        [
+          867,
+          9,
+          884,
+          8
+        ],
+        [
+          883,
+          27,
+          899,
+          21
+        ],
+        [
+          966,
+          17,
+          976,
+          20
+        ],
+        [
+          993,
+          7,
+          1006,
+          13
+        ],
+        [
+          1021,
+          9,
+          1040,
+          12
+        ],
+        [
+          1067,
+          14,
+          1089,
+          26
+        ],
+        [
+          1088,
+          6,
+          1122,
+          12
+        ],
+        [
+          1103,
+          6,
+          1143,
+          7
+        ],
+        [
+          1115,
+          9,
+          1156,
+          11
+        ],
+        [
+          1146,
+          7,
+          1189,
+          7
+        ],
+        [
+          1156,
+          5,
+          1199,
+          8
+        ]
+      ],
+      "additions": 101,
+      "deletions": 55,
+      "domain": "OPERATIONAL",
+      "source_patch_semantic_review": "Adds three position source paths to calculation fingerprint; seed progress flag, metadata raw timeframe/time, typed snapshot superseded 409, pinned digest checks, committed append lineage exception and publication recheck, error journal exclusion for superseded, additional progress phases, exact API and report build entry. Full main.js retry/ownership closure open; package initializer not explicitly fingerprinted.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/bridge/live_pipeline.py",
+          "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0"
+        },
+        {
+          "path": "apps/chart/server/raw-input-identity.js",
+          "current_blob": "b9432bc13b15831be416212b4c45996277176b77"
+        },
+        {
+          "path": "apps/chart/server/live-engine-sessions.js",
+          "current_blob": "7199b80f82d5ce247bd648431f4267fadcb8e0bf"
+        },
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 65,
+      "path": "engine/bridge/live_pipeline.py",
+      "previous_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "hunks": [
+        [
+          160,
+          9,
+          160,
+          13
+        ],
+        [
+          176,
+          9,
+          180,
+          12
+        ]
+      ],
+      "additions": 11,
+      "deletions": 4,
+      "domain": "ENGINE_TRANSPORT",
+      "source_patch_semantic_review": "Seed progress context spans load and append; stdout helper shared, update filtering preserved, result sent after context exit; exact env opt-in. No runtime binding assertion.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/server/live-engine-sessions.js",
+          "current_blob": "7199b80f82d5ce247bd648431f4267fadcb8e0bf"
+        },
+        {
+          "path": "apps/chart/vite.config.js",
+          "current_blob": "c52578bb34d286b09c3c247e0254a1d0e1037c7e"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 66,
+      "path": "engine/bridge/trading_pipeline.py",
+      "previous_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+      "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "hunks": [
+        [
+          31,
+          10,
+          31,
+          13
+        ],
+        [
+          43,
+          8,
+          46,
+          8
+        ],
+        [
+          3697,
+          10,
+          3700,
+          47
+        ]
+      ],
+      "additions": 48,
+      "deletions": 8,
+      "domain": "ENGINE_BRIDGE",
+      "source_patch_semantic_review": "Adds root/package import path, Buy/Sell/liquidity and source-event callback, close map, per-segment T/F→positions→liquidity with optional keys and aggregate flatten, new timing; preserve native formation and public version.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019"
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c"
+        },
+        {
+          "path": "engine/buy_algorithm.py",
+          "current_blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de"
+        },
+        {
+          "path": "engine/sell_algorithm.py",
+          "current_blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 67,
+      "path": "engine/buy_algorithm.py",
+      "previous_blob": null,
+      "current_blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          9
+        ]
+      ],
+      "additions": 9,
+      "deletions": 0,
+      "domain": "ENGINE_WRAPPER",
+      "source_patch_semantic_review": "Fixed bullish direction forwarding group, callbacks, timeframe and closure, optional source event; no independent formation rules.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 68,
+      "path": "engine/pipeline/position_rules.py",
+      "previous_blob": null,
+      "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          402
+        ]
+      ],
+      "additions": 402,
+      "deletions": 0,
+      "domain": "ENGINE_RULES",
+      "source_patch_semantic_review": "New position/liquidity owner selection requires nonmissing decision and source before cutoff; foundation rank, StopAll windows, primary sequence, Decimal entry/stop/4R; pre-entry stop; liquidity repeat runs, strict sweeps, favorable movement and 1500-bar line cap. Global sweep vs local limit differs; B11 promotion open.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019"
+        },
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986"
+        },
+        {
+          "path": "apps/chart/src/features/manual-review/render.js",
+          "current_blob": "312eaad6c4ec5ff41c53be5394060f63c0917f17"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 69,
+      "path": "engine/pipeline/true_false.py",
+      "previous_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "hunks": [
+        [
+          13,
+          6,
+          13,
+          8
+        ],
+        [
+          31,
+          11,
+          33,
+          12
+        ],
+        [
+          44,
+          6,
+          47,
+          14
+        ],
+        [
+          56,
+          8,
+          67,
+          11
+        ],
+        [
+          69,
+          12,
+          83,
+          11
+        ],
+        [
+          84,
+          20,
+          97,
+          25
+        ],
+        [
+          106,
+          26,
+          124,
+          42
+        ],
+        [
+          170,
+          6,
+          204,
+          8
+        ]
+      ],
+      "additions": 73,
+      "deletions": 37,
+      "domain": "ENGINE_TF",
+      "source_patch_semantic_review": "Replaces BasicRepeat with BasicRun, rank predecessor and history guard, mixed-verdict ordinal, singleton repair, previous-F transfer cutoff and annotation cleanup; owner selection differs from Position eligibility.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c"
+        },
+        {
+          "path": "apps/chart/src/chart/true-false-label.js",
+          "current_blob": "9149b6bab7a7723b97a21d3eb5eb6638b10bf444"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 70,
+      "path": "engine/sell_algorithm.py",
+      "previous_blob": null,
+      "current_blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          9
+        ]
+      ],
+      "additions": 9,
+      "deletions": 0,
+      "domain": "ENGINE_WRAPPER",
+      "source_patch_semantic_review": "Fixed bearish direction forwarding identical callback and closure contract; no independent formation rules.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 75,
+      "path": "engineering/docs/README.md",
+      "previous_blob": "aa36324b798c2652dc6c65026d001974ed070d22",
+      "current_blob": "b13990f33a4b1d9a4087e3d2a4e39b1b810af011",
+      "hunks": [
+        [
+          3,
+          7,
+          3,
+          7
+        ],
+        [
+          25,
+          4,
+          25,
+          4
+        ]
+      ],
+      "additions": 2,
+      "deletions": 2,
+      "domain": "DOCUMENTATION",
+      "source_patch_semantic_review": "Adds position reference navigation; docs not independent correctness proof.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/algorithms/TradingBot_Position_Algorithm_Reference.md",
+          "current_blob": "dbd2b86e5c31ae433b0a48d80f3f4b27148c9310"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 78,
+      "path": "engineering/docs/operations/local-state.md",
+      "previous_blob": "0be24360c71441ff6e6f9ede721b49197f80aa2e",
+      "current_blob": "bbe7429f35d4b3fa6cb83d219a297b422661077f",
+      "hunks": [
+        [
+          9,
+          7,
+          9,
+          7
+        ],
+        [
+          32,
+          6,
+          32,
+          7
+        ],
+        [
+          71,
+          7,
+          72,
+          12
+        ]
+      ],
+      "additions": 8,
+      "deletions": 2,
+      "domain": "DOCUMENTATION",
+      "source_patch_semantic_review": "Documents shared/default preferences, chart ID ranges/bookmarks, migration, atomic filesystem and browser fallback, diagnostic journal and distinct calculation cache scopes.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/server/workspace-preferences.js",
+          "current_blob": "92058937c180d6d7c10fae21541602ba8fc56d62"
+        },
+        {
+          "path": "apps/chart/src/features/workspace-preferences.js",
+          "current_blob": "83c69b21949e7e7bac92348c81085e67afd92845"
+        },
+        {
+          "path": "apps/chart/server/error-journal.js",
+          "current_blob": "decb1f67b310b16acad363310ed3c003e81290aa"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 79,
+      "path": "engineering/docs/verification/repository-integrity.md",
+      "previous_blob": "ef90db626d843487782b6e512ec3a6e9e67b47bc",
+      "current_blob": "aa0f92ec5779f0acdb80c09ac523004095470bfd",
+      "hunks": [
+        [
+          9,
+          7,
+          9,
+          7
+        ],
+        [
+          440,
+          7,
+          440,
+          7
+        ]
+      ],
+      "additions": 2,
+      "deletions": 2,
+      "domain": "DOCUMENTATION",
+      "source_patch_semantic_review": "Distinguishes structural verification and new Windows runtime job; no test result transferred.",
+      "direct_dependency_paths": [
+        {
+          "path": ".github/workflows/anti-drift.yml",
+          "current_blob": "25867923f8ecbe9ef5bd15298c5a4206b589ad01"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 80,
+      "path": "scripts/git/README.md",
+      "previous_blob": "20b43fd813367272a46b11d0135f8df761a9bd3e",
+      "current_blob": "4908af62d03fd793261b8f3c9b4e716700f62ee5",
+      "hunks": [
+        [
+          3,
+          7,
+          3,
+          7
+        ],
+        [
+          56,
+          7,
+          56,
+          7
+        ]
+      ],
+      "additions": 2,
+      "deletions": 2,
+      "domain": "DOCUMENTATION",
+      "source_patch_semantic_review": "Documents expanded production coverage fixture and main-only engineering files.",
+      "direct_dependency_paths": [
+        {
+          "path": "scripts/git/Test-ReleaseWorkflow.ps1",
+          "current_blob": "a461108620e72bcd2f243587e3187abde64c97ab"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 81,
+      "path": "scripts/git/Test-ReleaseWorkflow.ps1",
+      "previous_blob": "edc209768e4772b436594abe0b029487b908c63a",
+      "current_blob": "a461108620e72bcd2f243587e3187abde64c97ab",
+      "hunks": [
+        [
+          308,
+          17,
+          308,
+          28
+        ]
+      ],
+      "additions": 17,
+      "deletions": 6,
+      "domain": "TEST_SOURCE_ONLY",
+      "source_patch_semantic_review": "Fixture adds Chart runtime/style/API and Engine root/pipeline paths, asserts production inclusion and main-only tests/references exclusion.",
+      "direct_dependency_paths": [
+        {
+          "path": "scripts/git/production-policy.psd1",
+          "current_blob": "4fe61e7c37d1b27a73d7f46d526ec806aa297727"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 82,
+      "path": "scripts/start.ps1",
+      "previous_blob": "c3cf847034452aa774c9462ce227fc7b69c851ff",
+      "current_blob": "e10f3305ec895649239db8dc713cc3656b8edc39",
+      "hunks": [
+        [
+          23,
+          6,
+          23,
+          7
+        ],
+        [
+          533,
+          7,
+          534,
+          7
+        ],
+        [
+          630,
+          6,
+          631,
+          14
+        ]
+      ],
+      "additions": 10,
+      "deletions": 1,
+      "domain": "LAUNCHER",
+      "source_patch_semantic_review": "Syntax path glob now includes all top-level Engine Python files; Windows default-browser opens actual ready URL once per successful address, errors warn without failing server.",
+      "direct_dependency_paths": [
+        {
+          "path": "scripts/verification/test-launcher.ps1",
+          "current_blob": "153f466765f3cf5310781e4e27a7c9c232164580"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 83,
+      "path": "scripts/verification/test-launcher.ps1",
+      "previous_blob": "066a3114387d5a9dd18bc7230a04e147018c3b23",
+      "current_blob": "153f466765f3cf5310781e4e27a7c9c232164580",
+      "hunks": [
+        [
+          24,
+          7,
+          24,
+          16
+        ],
+        [
+          218,
+          6,
+          227,
+          8
+        ],
+        [
+          226,
+          6,
+          237,
+          13
+        ],
+        [
+          263,
+          7,
+          281,
+          7
+        ]
+      ],
+      "additions": 20,
+      "deletions": 2,
+      "domain": "TEST_SOURCE_ONLY",
+      "source_patch_semantic_review": "Stubs browser opener and ready URL, asserts actual port, no duplicate same address, new address with unavailable browser tolerated. Not run.",
+      "direct_dependency_paths": [
+        {
+          "path": "scripts/start.ps1",
+          "current_blob": "e10f3305ec895649239db8dc713cc3656b8edc39"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    }
+  ],
+  "remaining": [
+    {
+      "index": 33,
+      "path": "apps/chart/src/main.js",
+      "previous_blob": "867e4afc1e7f0a223fdfb434459503136d43794e",
+      "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+    },
+    {
+      "index": 38,
+      "path": "apps/chart/tests/integration/drawing-interaction.test.mjs",
+      "previous_blob": "991c61f03cf893bf95ed210a6196a482324a813c",
+      "current_blob": "0d439f797aa178c98e52bd697b73d19c936fc8dc"
+    },
+    {
+      "index": 39,
+      "path": "apps/chart/tests/integration/live-indicator-recovery.test.mjs",
+      "previous_blob": "4900e50446187284228b340d99d61e1c05e26194",
+      "current_blob": "a0c32a372522ef0e7bf4e982e55b16aa11bd5ada"
+    },
+    {
+      "index": 40,
+      "path": "apps/chart/tests/integration/workspace-preferences.test.mjs",
+      "previous_blob": null,
+      "current_blob": "577c3be548cca031deb7b151f7b4357e442d952e"
+    },
+    {
+      "index": 41,
+      "path": "apps/chart/tests/unit/calculation-report-export.test.mjs",
+      "previous_blob": null,
+      "current_blob": "c688ad1e5742a8460ba732dec451e36b0514b807"
+    },
+    {
+      "index": 42,
+      "path": "apps/chart/tests/unit/chart-update-contract.test.mjs",
+      "previous_blob": "d2c877fa33dac1e3b59d30ef3471c31d625ce080",
+      "current_blob": "59a45c3a4665220497f29e8393759a7090e94b52"
+    },
+    {
+      "index": 43,
+      "path": "apps/chart/tests/unit/faraz-candle-api.test.mjs",
+      "previous_blob": "26faeca219bcd6734ea42edbb7d3c4210f853406",
+      "current_blob": "1e5a3d24c4bd259e05267d8b91918c2a08a0731d"
+    },
+    {
+      "index": 44,
+      "path": "apps/chart/tests/unit/indicator-lifecycle.test.mjs",
+      "previous_blob": "31d3744a9f0749d3ae94d032cee8c79c5c72cf38",
+      "current_blob": "45c77fe11798d635112483a69470a084056171f6"
+    },
+    {
+      "index": 45,
+      "path": "apps/chart/tests/unit/indicator-liquidity.test.mjs",
+      "previous_blob": null,
+      "current_blob": "35b1e97f4cb1f7cf2e68f58d8745ecce57f8b0ff"
+    },
+    {
+      "index": 46,
+      "path": "apps/chart/tests/unit/indicator-probe-ownership.test.mjs",
+      "previous_blob": "5d6be1192ccc2be6a5a83d9a5486d2a4d15caf02",
+      "current_blob": "c4cad0d732d95c7258a40b582d65d5809404cd29"
+    },
+    {
+      "index": 47,
+      "path": "apps/chart/tests/unit/indicator-renderer.test.mjs",
+      "previous_blob": "a68a48b7606c6981e89ce7ad4a003041984eb7a1",
+      "current_blob": "7c97849507a0112147981664e696d9985c8c78fb"
+    },
+    {
+      "index": 48,
+      "path": "apps/chart/tests/unit/live-engine-sessions.test.mjs",
+      "previous_blob": "55f0333defadf176bed4fc8d939453e54c5975ae",
+      "current_blob": "e920232a8c72b29c09715fc1143b3f7a23c0bcad"
+    },
+    {
+      "index": 49,
+      "path": "apps/chart/tests/unit/manual-position-state.test.mjs",
+      "previous_blob": "5b6b71b839d7e1c5b44dcfa8c51c93fd42ba1d39",
+      "current_blob": "f8f444ffacebdecae7c0be4950f1d61354875c93"
+    },
+    {
+      "index": 50,
+      "path": "apps/chart/tests/unit/manual-review.test.mjs",
+      "previous_blob": "5d0232caeab1f65abd582eedc3c0b392cc956909",
+      "current_blob": "ed6753cc5c33776b5ac80f66f8ca4864b2d6c4ff"
+    },
+    {
+      "index": 51,
+      "path": "apps/chart/tests/unit/market-sessions.test.mjs",
+      "previous_blob": null,
+      "current_blob": "8e7b2b51a2a8ddc00a1e384fc59eb10809f159f2"
+    },
+    {
+      "index": 52,
+      "path": "apps/chart/tests/unit/primary-structure.test.mjs",
+      "previous_blob": "3613e2006ca428dc3821e94d61d3740a171f73d8",
+      "current_blob": "ec260d072e35159952d2fa1f48b4a34367aebaac"
+    },
+    {
+      "index": 53,
+      "path": "apps/chart/tests/unit/realtime-chart.test.mjs",
+      "previous_blob": "a381f7bf8112e6db588aa735d6ccae591faa7201",
+      "current_blob": "cdfa4f635e9efb34a3136f4852ca2bde8059fb8a"
+    },
+    {
+      "index": 54,
+      "path": "apps/chart/tests/unit/realtime-indicator-ownership.test.mjs",
+      "previous_blob": "741e5d7cbadba8caf96fa46252889349a2fb6d73",
+      "current_blob": "11cab5cc3a3821d59438f430d9e5c9d050f90d6a"
+    },
+    {
+      "index": 55,
+      "path": "apps/chart/tests/unit/true-false-label.test.mjs",
+      "previous_blob": "1d64c91f9db319fb9c5ef8fb4c2b13a30731e185",
+      "current_blob": "b1b0fce3d4b68fd3b9232bd21221f9255798c594"
+    },
+    {
+      "index": 56,
+      "path": "apps/chart/tests/unit/workspace-preferences.test.mjs",
+      "previous_blob": null,
+      "current_blob": "cb7a1cd3e8cb0289809ce0abf61c1b3010d36c96"
+    },
+    {
+      "index": 57,
+      "path": "apps/chart/tests/unit/workspace-session.test.mjs",
+      "previous_blob": "13c6a8056987f71b0539426014756d0877c2bc18",
+      "current_blob": "0bfa102006dc9d73303f81d679024a27399a493a"
+    },
+    {
+      "index": 59,
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8"
+    },
+    {
+      "index": 60,
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c"
+    },
+    {
+      "index": 61,
+      "path": "engine/algorithms/TradingBot_Buy_Position_Algorithm_Reference.md",
+      "previous_blob": null,
+      "current_blob": "8ca5b729da5a7369ed258d5d4df22b805514a840"
+    },
+    {
+      "index": 62,
+      "path": "engine/algorithms/TradingBot_Position_Algorithm_Reference.md",
+      "previous_blob": null,
+      "current_blob": "dbd2b86e5c31ae433b0a48d80f3f4b27148c9310"
+    },
+    {
+      "index": 63,
+      "path": "engine/algorithms/TradingBot_Primary_Structures_and_True_False_Algorithm_Reference.md",
+      "previous_blob": "d6a6e19001a9c09af908a04d22994eceb07a5328",
+      "current_blob": "b6ccb336a655dbad33eed4a81417b04120882054"
+    },
+    {
+      "index": 64,
+      "path": "engine/algorithms/TradingBot_Sell_Position_Algorithm_Reference.md",
+      "previous_blob": null,
+      "current_blob": "7a39bc99f7292ca05467f06f119f204a60b22e6b"
+    },
+    {
+      "index": 71,
+      "path": "engine/tests/unit/test_position_algorithms.py",
+      "previous_blob": null,
+      "current_blob": "61b6c8785d3505f0df9aa9cb9c1c6297bfd68d93"
+    },
+    {
+      "index": 72,
+      "path": "engine/tests/unit/test_position_liquidity.py",
+      "previous_blob": null,
+      "current_blob": "d4c9ed6cb51b60acc1d25bba4b153972b62aacf1"
+    },
+    {
+      "index": 73,
+      "path": "engine/tests/unit/test_true_false.py",
+      "previous_blob": "e3e3a44bac08c025ea1dac4128109d35d4cdc681",
+      "current_blob": "d401d624a0db5fc6e659bacc353b0bd6ca9c3c44"
+    },
+    {
+      "index": 74,
+      "path": "engine/tests/verification/verify_order_references.py",
+      "previous_blob": "b012719ec85883c8a9f88b025ed3f57cb9da499f",
+      "current_blob": "16dc692f78efc93579d39eab92dfa8f4110dd7b2"
+    },
+    {
+      "index": 76,
+      "path": "engineering/docs/architecture/technical-architecture.md",
+      "previous_blob": "075a5f9caf44c1f28a209a7ab99c01eb465e43e3",
+      "current_blob": "9c52638b09c55386e57e97d9b4811e3074251ace"
+    },
+    {
+      "index": 77,
+      "path": "engineering/docs/architecture/ui-ux-reference.md",
+      "previous_blob": "c1caaf5f39ac227bafad0149577df3f6a209ec0c",
+      "current_blob": "2e321462727e1835dad66db716e53e9a85142722"
+    }
+  ],
+  "open_cross_owner_observation": {
+    "id": "CP417-B02-REPORT-ATTRIBUTION",
+    "status": "OPEN_CONDITIONAL_SOURCE_DISCREPANCY",
+    "producer": {
+      "path": "engine/pipeline/position_rules.py",
+      "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+      "lines": [
+        60,
+        84
+      ]
+    },
+    "consumer": {
+      "path": "apps/chart/src/features/manual-review/render.js",
+      "blob": "312eaad6c4ec5ff41c53be5394060f63c0917f17",
+      "lines": [
+        270,
+        295
+      ]
+    },
+    "explanation": "Position event selection excludes missing decisionTime and sources at or after the regime limit. Report position detail resolves anchor and trigger using sourceTime and validity alone in aggregate groups, priority primary/StopAll/E/S. If a higher-priority same-source row fails Position eligibility, report attribution may name a different row. This is a conditional source observation, not an observed runtime defect. Preserve open pending reachability and segment attribution review."
+  },
+  "global_acceptance_count": 0
+}
