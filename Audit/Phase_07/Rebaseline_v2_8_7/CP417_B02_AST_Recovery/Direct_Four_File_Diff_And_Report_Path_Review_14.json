@@ -1,0 +1,5664 @@
+{
+  "checkpoint": "CP417-B02",
+  "status": "INCOMPLETE_DIRECT_FOUR_FILE_DIFF_RECOVERY_AND_REPORT_PATH_EVIDENCE",
+  "entry_head": "1a2c4d52b79874c001df456644ec9c99910cef27",
+  "entry_tree": "99d8c7be97445a91242b782051f7e2f1f3b3320d",
+  "main": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+  "main_tree": "0d76b3b551c30ee4798839cc84634d4712cbd965",
+  "previous_main": "c99b4c957e932d9ee70c492ca03ce80711447fc1",
+  "previous_main_tree": "9e1ede6672cd5daf2bf099361c17b4a723fd21cc",
+  "previous_review": "459ed88cc18caacfb58e89e4b753b2e76e9f874b",
+  "method": "Read all eight complete UTF-8 blobs by immutable SHA; independently recompute Git blob SHA-1 and SHA-256, validate byte sizes against both untruncated trees, reconstruct shortest line edit script by Myers frontier/backtrace and replay exactly. Edit blocks use one-based offsets; zero-length sides designate insertion/deletion boundaries; unchanged intervals are implied. Source text remains at the pinned main blobs, not duplicated in algorithm. Exact-source markers separate embedded blocks (including marker/fence lines) from outside text; outside text includes normative rules, metadata, symbol listings, reconstruction instructions and historical assertions, not all normative. GitHub Compare and shortest edit scripts can differ in alignment; count discrepancy is recorded, not silently equated.",
+  "main_recursive_file_delta": {
+    "added": 27,
+    "modified": 57,
+    "removed": 0
+  },
+  "rows": [
+    {
+      "path": "apps/chart/src/main.js",
+      "previous_blob": "867e4afc1e7f0a223fdfb434459503136d43794e",
+      "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc",
+      "bytes": [
+        382739,
+        409976
+      ],
+      "sha256": [
+        "fd71e7ea1f097bf7af75a003e83ca0aed6a720695b9338aa0e646141e6f20782",
+        "d871a25a426d53ea3770d0e3246b9155fda1de08f273645e202af59df9dadb81"
+      ],
+      "git_blob_hash_verified": true,
+      "old_lines": 7528,
+      "new_lines": 7978,
+      "compare_counts": {
+        "added": 904,
+        "deleted": 454
+      },
+      "direct_minimal_counts": {
+        "added": 904,
+        "deleted": 454
+      },
+      "complete_edit_blocks": 223,
+      "replay_exact": true,
+      "region_counts": {
+        "chart_source": {
+          "deleted": 454,
+          "added": 904
+        }
+      },
+      "edit_blocks": [
+        {
+          "old_start": 1,
+          "new_start": 1,
+          "deleted": 0,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 9,
+          "new_start": 12,
+          "deleted": 2,
+          "added": 7,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 7
+            }
+          }
+        },
+        {
+          "old_start": 16,
+          "new_start": 24,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 18,
+          "new_start": 27,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 45,
+          "new_start": 54,
+          "deleted": 1,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 48,
+          "new_start": 59,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 80,
+          "new_start": 91,
+          "deleted": 1,
+          "added": 20,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 20
+            }
+          }
+        },
+        {
+          "old_start": 90,
+          "new_start": 120,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 94,
+          "new_start": 124,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 98,
+          "new_start": 128,
+          "deleted": 3,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 3,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 104,
+          "new_start": 132,
+          "deleted": 6,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 6,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 118,
+          "new_start": 141,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 126,
+          "new_start": 149,
+          "deleted": 2,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 163,
+          "new_start": 185,
+          "deleted": 2,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 168,
+          "new_start": 190,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 194,
+          "new_start": 216,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 211,
+          "new_start": 235,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 213,
+          "new_start": 237,
+          "deleted": 4,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 4,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 218,
+          "new_start": 240,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 472,
+          "new_start": 495,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 549,
+          "new_start": 572,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 553,
+          "new_start": 576,
+          "deleted": 1,
+          "added": 6,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 6
+            }
+          }
+        },
+        {
+          "old_start": 607,
+          "new_start": 635,
+          "deleted": 2,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 613,
+          "new_start": 641,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 616,
+          "new_start": 644,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 619,
+          "new_start": 647,
+          "deleted": 6,
+          "added": 11,
+          "regions": {
+            "chart_source": {
+              "deleted": 6,
+              "added": 11
+            }
+          }
+        },
+        {
+          "old_start": 626,
+          "new_start": 659,
+          "deleted": 0,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 706,
+          "new_start": 742,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 709,
+          "new_start": 746,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 713,
+          "new_start": 751,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 715,
+          "new_start": 753,
+          "deleted": 0,
+          "added": 8,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 8
+            }
+          }
+        },
+        {
+          "old_start": 717,
+          "new_start": 763,
+          "deleted": 1,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 724,
+          "new_start": 771,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 728,
+          "new_start": 775,
+          "deleted": 0,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 750,
+          "new_start": 800,
+          "deleted": 2,
+          "added": 0,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 753,
+          "new_start": 801,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 910,
+          "new_start": 958,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 1008,
+          "new_start": 1056,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 1012,
+          "new_start": 1060,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 1040,
+          "new_start": 1088,
+          "deleted": 3,
+          "added": 0,
+          "regions": {
+            "chart_source": {
+              "deleted": 3,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 1046,
+          "new_start": 1091,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 1072,
+          "new_start": 1117,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 1077,
+          "new_start": 1122,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 1080,
+          "new_start": 1125,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 1082,
+          "new_start": 1127,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 1087,
+          "new_start": 1132,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 1092,
+          "new_start": 1137,
+          "deleted": 3,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 3,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 1100,
+          "new_start": 1145,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 1105,
+          "new_start": 1150,
+          "deleted": 1,
+          "added": 4,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 1108,
+          "new_start": 1156,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 1111,
+          "new_start": 1159,
+          "deleted": 4,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 4,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 1116,
+          "new_start": 1161,
+          "deleted": 0,
+          "added": 19,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 19
+            }
+          }
+        },
+        {
+          "old_start": 1261,
+          "new_start": 1325,
+          "deleted": 2,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 1843,
+          "new_start": 1908,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 1855,
+          "new_start": 1922,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 1861,
+          "new_start": 1928,
+          "deleted": 2,
+          "added": 9,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 9
+            }
+          }
+        },
+        {
+          "old_start": 1864,
+          "new_start": 1938,
+          "deleted": 0,
+          "added": 5,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 5
+            }
+          }
+        },
+        {
+          "old_start": 2003,
+          "new_start": 2082,
+          "deleted": 1,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 2007,
+          "new_start": 2087,
+          "deleted": 1,
+          "added": 5,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 5
+            }
+          }
+        },
+        {
+          "old_start": 2046,
+          "new_start": 2130,
+          "deleted": 0,
+          "added": 4,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 2063,
+          "new_start": 2151,
+          "deleted": 0,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 2065,
+          "new_start": 2156,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 2068,
+          "new_start": 2159,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 2228,
+          "new_start": 2319,
+          "deleted": 0,
+          "added": 9,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 9
+            }
+          }
+        },
+        {
+          "old_start": 2360,
+          "new_start": 2460,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 2370,
+          "new_start": 2470,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 2475,
+          "new_start": 2575,
+          "deleted": 0,
+          "added": 7,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 7
+            }
+          }
+        },
+        {
+          "old_start": 2480,
+          "new_start": 2587,
+          "deleted": 7,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 7,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 2507,
+          "new_start": 2608,
+          "deleted": 0,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 2516,
+          "new_start": 2620,
+          "deleted": 0,
+          "added": 5,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 5
+            }
+          }
+        },
+        {
+          "old_start": 2517,
+          "new_start": 2626,
+          "deleted": 3,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 3,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 2549,
+          "new_start": 2656,
+          "deleted": 3,
+          "added": 6,
+          "regions": {
+            "chart_source": {
+              "deleted": 3,
+              "added": 6
+            }
+          }
+        },
+        {
+          "old_start": 2553,
+          "new_start": 2663,
+          "deleted": 5,
+          "added": 5,
+          "regions": {
+            "chart_source": {
+              "deleted": 5,
+              "added": 5
+            }
+          }
+        },
+        {
+          "old_start": 2576,
+          "new_start": 2686,
+          "deleted": 2,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 2621,
+          "new_start": 2731,
+          "deleted": 1,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 2623,
+          "new_start": 2734,
+          "deleted": 1,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 2627,
+          "new_start": 2739,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 2763,
+          "new_start": 2877,
+          "deleted": 1,
+          "added": 5,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 5
+            }
+          }
+        },
+        {
+          "old_start": 2985,
+          "new_start": 3103,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 3006,
+          "new_start": 3124,
+          "deleted": 3,
+          "added": 9,
+          "regions": {
+            "chart_source": {
+              "deleted": 3,
+              "added": 9
+            }
+          }
+        },
+        {
+          "old_start": 3013,
+          "new_start": 3137,
+          "deleted": 16,
+          "added": 4,
+          "regions": {
+            "chart_source": {
+              "deleted": 16,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 3032,
+          "new_start": 3144,
+          "deleted": 2,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 3039,
+          "new_start": 3150,
+          "deleted": 15,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 15,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 3268,
+          "new_start": 3365,
+          "deleted": 0,
+          "added": 12,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 12
+            }
+          }
+        },
+        {
+          "old_start": 3276,
+          "new_start": 3385,
+          "deleted": 2,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 3279,
+          "new_start": 3389,
+          "deleted": 2,
+          "added": 9,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 9
+            }
+          }
+        },
+        {
+          "old_start": 3287,
+          "new_start": 3404,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 3307,
+          "new_start": 3425,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 3319,
+          "new_start": 3439,
+          "deleted": 3,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 3,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 3329,
+          "new_start": 3449,
+          "deleted": 2,
+          "added": 4,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 3339,
+          "new_start": 3461,
+          "deleted": 2,
+          "added": 4,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 3357,
+          "new_start": 3481,
+          "deleted": 0,
+          "added": 4,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 3359,
+          "new_start": 3487,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 3361,
+          "new_start": 3489,
+          "deleted": 2,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 3364,
+          "new_start": 3493,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 3636,
+          "new_start": 3766,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 3658,
+          "new_start": 3789,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 3660,
+          "new_start": 3791,
+          "deleted": 1,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 3665,
+          "new_start": 3797,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 3823,
+          "new_start": 3956,
+          "deleted": 0,
+          "added": 11,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 11
+            }
+          }
+        },
+        {
+          "old_start": 3829,
+          "new_start": 3973,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 3838,
+          "new_start": 3982,
+          "deleted": 2,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 3841,
+          "new_start": 3986,
+          "deleted": 2,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 3854,
+          "new_start": 3999,
+          "deleted": 0,
+          "added": 7,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 7
+            }
+          }
+        },
+        {
+          "old_start": 3870,
+          "new_start": 4022,
+          "deleted": 0,
+          "added": 4,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 3871,
+          "new_start": 4027,
+          "deleted": 3,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 3,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 3878,
+          "new_start": 4034,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 3914,
+          "new_start": 4070,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 3928,
+          "new_start": 4085,
+          "deleted": 2,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 3942,
+          "new_start": 4099,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 3945,
+          "new_start": 4102,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 3949,
+          "new_start": 4108,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 3951,
+          "new_start": 4110,
+          "deleted": 2,
+          "added": 12,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 12
+            }
+          }
+        },
+        {
+          "old_start": 3956,
+          "new_start": 4125,
+          "deleted": 2,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 4079,
+          "new_start": 4248,
+          "deleted": 17,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 17,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 4170,
+          "new_start": 4324,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 4223,
+          "new_start": 4378,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 4281,
+          "new_start": 4436,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 4341,
+          "new_start": 4496,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 4359,
+          "new_start": 4516,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 4370,
+          "new_start": 4527,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 4386,
+          "new_start": 4543,
+          "deleted": 0,
+          "added": 37,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 37
+            }
+          }
+        },
+        {
+          "old_start": 4447,
+          "new_start": 4641,
+          "deleted": 1,
+          "added": 8,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 8
+            }
+          }
+        },
+        {
+          "old_start": 4454,
+          "new_start": 4655,
+          "deleted": 1,
+          "added": 7,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 7
+            }
+          }
+        },
+        {
+          "old_start": 4494,
+          "new_start": 4701,
+          "deleted": 3,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 3,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 4517,
+          "new_start": 4722,
+          "deleted": 2,
+          "added": 0,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 4520,
+          "new_start": 4723,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 4539,
+          "new_start": 4744,
+          "deleted": 0,
+          "added": 40,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 40
+            }
+          }
+        },
+        {
+          "old_start": 4562,
+          "new_start": 4807,
+          "deleted": 2,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 4578,
+          "new_start": 4822,
+          "deleted": 1,
+          "added": 5,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 5
+            }
+          }
+        },
+        {
+          "old_start": 4634,
+          "new_start": 4882,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 4636,
+          "new_start": 4884,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 4641,
+          "new_start": 4889,
+          "deleted": 0,
+          "added": 5,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 5
+            }
+          }
+        },
+        {
+          "old_start": 4643,
+          "new_start": 4896,
+          "deleted": 3,
+          "added": 4,
+          "regions": {
+            "chart_source": {
+              "deleted": 3,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 4650,
+          "new_start": 4904,
+          "deleted": 2,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 4655,
+          "new_start": 4908,
+          "deleted": 2,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 4661,
+          "new_start": 4915,
+          "deleted": 5,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 5,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 4673,
+          "new_start": 4925,
+          "deleted": 1,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 4676,
+          "new_start": 4930,
+          "deleted": 1,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 4690,
+          "new_start": 4945,
+          "deleted": 2,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 4701,
+          "new_start": 4957,
+          "deleted": 0,
+          "added": 7,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 7
+            }
+          }
+        },
+        {
+          "old_start": 4702,
+          "new_start": 4965,
+          "deleted": 7,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 7,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 4714,
+          "new_start": 4971,
+          "deleted": 1,
+          "added": 8,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 8
+            }
+          }
+        },
+        {
+          "old_start": 4731,
+          "new_start": 4995,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 5014,
+          "new_start": 5279,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 5276,
+          "new_start": 5541,
+          "deleted": 4,
+          "added": 4,
+          "regions": {
+            "chart_source": {
+              "deleted": 4,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 5292,
+          "new_start": 5557,
+          "deleted": 1,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 5307,
+          "new_start": 5574,
+          "deleted": 0,
+          "added": 7,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 7
+            }
+          }
+        },
+        {
+          "old_start": 5328,
+          "new_start": 5602,
+          "deleted": 34,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 34,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 5363,
+          "new_start": 5604,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 5364,
+          "new_start": 5606,
+          "deleted": 14,
+          "added": 9,
+          "regions": {
+            "chart_source": {
+              "deleted": 14,
+              "added": 9
+            }
+          }
+        },
+        {
+          "old_start": 5379,
+          "new_start": 5616,
+          "deleted": 4,
+          "added": 47,
+          "regions": {
+            "chart_source": {
+              "deleted": 4,
+              "added": 47
+            }
+          }
+        },
+        {
+          "old_start": 5384,
+          "new_start": 5664,
+          "deleted": 16,
+          "added": 0,
+          "regions": {
+            "chart_source": {
+              "deleted": 16,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 5401,
+          "new_start": 5665,
+          "deleted": 9,
+          "added": 7,
+          "regions": {
+            "chart_source": {
+              "deleted": 9,
+              "added": 7
+            }
+          }
+        },
+        {
+          "old_start": 5411,
+          "new_start": 5673,
+          "deleted": 2,
+          "added": 4,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 5414,
+          "new_start": 5678,
+          "deleted": 13,
+          "added": 5,
+          "regions": {
+            "chart_source": {
+              "deleted": 13,
+              "added": 5
+            }
+          }
+        },
+        {
+          "old_start": 5428,
+          "new_start": 5684,
+          "deleted": 0,
+          "added": 7,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 7
+            }
+          }
+        },
+        {
+          "old_start": 5430,
+          "new_start": 5693,
+          "deleted": 2,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 5434,
+          "new_start": 5697,
+          "deleted": 1,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 5436,
+          "new_start": 5701,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 5437,
+          "new_start": 5703,
+          "deleted": 2,
+          "added": 5,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 5
+            }
+          }
+        },
+        {
+          "old_start": 5441,
+          "new_start": 5710,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 5443,
+          "new_start": 5712,
+          "deleted": 2,
+          "added": 16,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 16
+            }
+          }
+        },
+        {
+          "old_start": 5447,
+          "new_start": 5730,
+          "deleted": 3,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 3,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 5451,
+          "new_start": 5732,
+          "deleted": 14,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 14,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 5466,
+          "new_start": 5736,
+          "deleted": 0,
+          "added": 15,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 15
+            }
+          }
+        },
+        {
+          "old_start": 5467,
+          "new_start": 5752,
+          "deleted": 15,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 15,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 5483,
+          "new_start": 5755,
+          "deleted": 0,
+          "added": 18,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 18
+            }
+          }
+        },
+        {
+          "old_start": 5555,
+          "new_start": 5845,
+          "deleted": 2,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 5559,
+          "new_start": 5848,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 5569,
+          "new_start": 5858,
+          "deleted": 0,
+          "added": 18,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 18
+            }
+          }
+        },
+        {
+          "old_start": 5589,
+          "new_start": 5896,
+          "deleted": 2,
+          "added": 0,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 5613,
+          "new_start": 5918,
+          "deleted": 1,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 5617,
+          "new_start": 5924,
+          "deleted": 1,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 5627,
+          "new_start": 5935,
+          "deleted": 1,
+          "added": 8,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 8
+            }
+          }
+        },
+        {
+          "old_start": 5642,
+          "new_start": 5957,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 5647,
+          "new_start": 5962,
+          "deleted": 2,
+          "added": 4,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 5650,
+          "new_start": 5967,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 5653,
+          "new_start": 5970,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 5655,
+          "new_start": 5972,
+          "deleted": 1,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 5658,
+          "new_start": 5977,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 5802,
+          "new_start": 6121,
+          "deleted": 8,
+          "added": 7,
+          "regions": {
+            "chart_source": {
+              "deleted": 8,
+              "added": 7
+            }
+          }
+        },
+        {
+          "old_start": 5999,
+          "new_start": 6317,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 6005,
+          "new_start": 6324,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 6014,
+          "new_start": 6334,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 6026,
+          "new_start": 6348,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 6052,
+          "new_start": 6375,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 6075,
+          "new_start": 6399,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 6077,
+          "new_start": 6402,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 6082,
+          "new_start": 6407,
+          "deleted": 1,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 6100,
+          "new_start": 6426,
+          "deleted": 1,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 6122,
+          "new_start": 6450,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 6136,
+          "new_start": 6465,
+          "deleted": 5,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 5,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 6142,
+          "new_start": 6467,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 6154,
+          "new_start": 6480,
+          "deleted": 0,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 6187,
+          "new_start": 6516,
+          "deleted": 0,
+          "added": 32,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 32
+            }
+          }
+        },
+        {
+          "old_start": 6198,
+          "new_start": 6559,
+          "deleted": 12,
+          "added": 27,
+          "regions": {
+            "chart_source": {
+              "deleted": 12,
+              "added": 27
+            }
+          }
+        },
+        {
+          "old_start": 6211,
+          "new_start": 6587,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 6225,
+          "new_start": 6602,
+          "deleted": 1,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 6228,
+          "new_start": 6606,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 6230,
+          "new_start": 6608,
+          "deleted": 1,
+          "added": 12,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 12
+            }
+          }
+        },
+        {
+          "old_start": 6232,
+          "new_start": 6621,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 6237,
+          "new_start": 6627,
+          "deleted": 1,
+          "added": 0,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 6270,
+          "new_start": 6659,
+          "deleted": 0,
+          "added": 5,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 5
+            }
+          }
+        },
+        {
+          "old_start": 6354,
+          "new_start": 6748,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 6397,
+          "new_start": 6791,
+          "deleted": 0,
+          "added": 12,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 12
+            }
+          }
+        },
+        {
+          "old_start": 6448,
+          "new_start": 6854,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 6514,
+          "new_start": 6922,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 7034,
+          "new_start": 7442,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 7044,
+          "new_start": 7453,
+          "deleted": 1,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 7048,
+          "new_start": 7459,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 7056,
+          "new_start": 7468,
+          "deleted": 2,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 2,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 7157,
+          "new_start": 7568,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 7163,
+          "new_start": 7574,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 7203,
+          "new_start": 7615,
+          "deleted": 0,
+          "added": 3,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 7280,
+          "new_start": 7695,
+          "deleted": 1,
+          "added": 4,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 7323,
+          "new_start": 7741,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 7325,
+          "new_start": 7745,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 7357,
+          "new_start": 7779,
+          "deleted": 26,
+          "added": 25,
+          "regions": {
+            "chart_source": {
+              "deleted": 26,
+              "added": 25
+            }
+          }
+        },
+        {
+          "old_start": 7412,
+          "new_start": 7833,
+          "deleted": 5,
+          "added": 4,
+          "regions": {
+            "chart_source": {
+              "deleted": 5,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 7426,
+          "new_start": 7846,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 7436,
+          "new_start": 7858,
+          "deleted": 0,
+          "added": 15,
+          "regions": {
+            "chart_source": {
+              "deleted": 0,
+              "added": 15
+            }
+          }
+        },
+        {
+          "old_start": 7520,
+          "new_start": 7957,
+          "deleted": 1,
+          "added": 14,
+          "regions": {
+            "chart_source": {
+              "deleted": 1,
+              "added": 14
+            }
+          }
+        }
+      ],
+      "semantic_status": "DIRECT_TEXT_DIFF_RECOVERED_NOT_WHOLE_FILE_OR_TRANSITIVE_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "bytes": [
+        995285,
+        1021599
+      ],
+      "sha256": [
+        "f1fd2c6f09e93b397b8d75b35a5bdd50df31d0052e3d27de8ff3dc7b919a7324",
+        "3bb217ca9bd3ebb53fbd3239a6c9ff491971db5068c51f7352a3484f05bccecc"
+      ],
+      "git_blob_hash_verified": true,
+      "old_lines": 19727,
+      "new_lines": 20321,
+      "compare_counts": {
+        "added": 879,
+        "deleted": 285
+      },
+      "direct_minimal_counts": {
+        "added": 878,
+        "deleted": 284
+      },
+      "complete_edit_blocks": 42,
+      "replay_exact": true,
+      "region_counts": {
+        "outside_exact_source_blocks": {
+          "deleted": 236,
+          "added": 315
+        },
+        "embedded:bridge/live_pipeline.py": {
+          "deleted": 4,
+          "added": 11
+        },
+        "embedded:bridge/trading_pipeline.py": {
+          "deleted": 8,
+          "added": 48
+        },
+        "embedded:pipeline/true_false.py": {
+          "deleted": 36,
+          "added": 72
+        },
+        "embedded:buy_algorithm.py": {
+          "deleted": 0,
+          "added": 13
+        },
+        "embedded:pipeline/position_rules.py": {
+          "deleted": 0,
+          "added": 406
+        },
+        "embedded:sell_algorithm.py": {
+          "deleted": 0,
+          "added": 13
+        }
+      },
+      "edit_blocks": [
+        {
+          "old_start": 4,
+          "new_start": 4,
+          "deleted": 2,
+          "added": 2,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 2,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 10,
+          "new_start": 10,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 13,
+          "new_start": 13,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 128,
+          "new_start": 128,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 134,
+          "new_start": 136,
+          "deleted": 2,
+          "added": 2,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 2,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 147,
+          "new_start": 149,
+          "deleted": 1,
+          "added": 4,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 1,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 810,
+          "new_start": 815,
+          "deleted": 2,
+          "added": 3,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 2,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 816,
+          "new_start": 822,
+          "deleted": 200,
+          "added": 196,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 200,
+              "added": 196
+            }
+          }
+        },
+        {
+          "old_start": 1981,
+          "new_start": 1983,
+          "deleted": 13,
+          "added": 17,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 13,
+              "added": 17
+            }
+          }
+        },
+        {
+          "old_start": 1995,
+          "new_start": 2001,
+          "deleted": 0,
+          "added": 51,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 0,
+              "added": 51
+            }
+          }
+        },
+        {
+          "old_start": 2107,
+          "new_start": 2164,
+          "deleted": 2,
+          "added": 3,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 2,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 2112,
+          "new_start": 2170,
+          "deleted": 2,
+          "added": 2,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 2,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 2347,
+          "new_start": 2405,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 2374,
+          "new_start": 2432,
+          "deleted": 3,
+          "added": 3,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 3,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 2542,
+          "new_start": 2600,
+          "deleted": 0,
+          "added": 4,
+          "regions": {
+            "embedded:bridge/live_pipeline.py": {
+              "deleted": 0,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 2544,
+          "new_start": 2606,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "embedded:bridge/live_pipeline.py": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 2558,
+          "new_start": 2620,
+          "deleted": 3,
+          "added": 6,
+          "regions": {
+            "embedded:bridge/live_pipeline.py": {
+              "deleted": 3,
+              "added": 6
+            }
+          }
+        },
+        {
+          "old_start": 2610,
+          "new_start": 2675,
+          "deleted": 3,
+          "added": 3,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 3,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 2649,
+          "new_start": 2714,
+          "deleted": 3,
+          "added": 3,
+          "regions": {
+            "embedded:bridge/trading_pipeline.py": {
+              "deleted": 3,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 2653,
+          "new_start": 2718,
+          "deleted": 0,
+          "added": 3,
+          "regions": {
+            "embedded:bridge/trading_pipeline.py": {
+              "deleted": 0,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 2661,
+          "new_start": 2729,
+          "deleted": 2,
+          "added": 2,
+          "regions": {
+            "embedded:bridge/trading_pipeline.py": {
+              "deleted": 2,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 6315,
+          "new_start": 6383,
+          "deleted": 0,
+          "added": 4,
+          "regions": {
+            "embedded:bridge/trading_pipeline.py": {
+              "deleted": 0,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 6316,
+          "new_start": 6388,
+          "deleted": 3,
+          "added": 36,
+          "regions": {
+            "embedded:bridge/trading_pipeline.py": {
+              "deleted": 3,
+              "added": 36
+            }
+          }
+        },
+        {
+          "old_start": 19532,
+          "new_start": 19637,
+          "deleted": 3,
+          "added": 3,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 3,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 19553,
+          "new_start": 19658,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 19571,
+          "new_start": 19678,
+          "deleted": 5,
+          "added": 6,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 5,
+              "added": 6
+            }
+          }
+        },
+        {
+          "old_start": 19584,
+          "new_start": 19692,
+          "deleted": 0,
+          "added": 8,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 8
+            }
+          }
+        },
+        {
+          "old_start": 19596,
+          "new_start": 19712,
+          "deleted": 1,
+          "added": 3,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 1,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 19598,
+          "new_start": 19716,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 19609,
+          "new_start": 19728,
+          "deleted": 1,
+          "added": 2,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 1,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 19611,
+          "new_start": 19731,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 19612,
+          "new_start": 19733,
+          "deleted": 3,
+          "added": 0,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 3,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 19624,
+          "new_start": 19742,
+          "deleted": 1,
+          "added": 8,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 1,
+              "added": 8
+            }
+          }
+        },
+        {
+          "old_start": 19628,
+          "new_start": 19753,
+          "deleted": 3,
+          "added": 1,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 3,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 19634,
+          "new_start": 19757,
+          "deleted": 3,
+          "added": 1,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 3,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 19638,
+          "new_start": 19759,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 19646,
+          "new_start": 19769,
+          "deleted": 4,
+          "added": 8,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 4,
+              "added": 8
+            }
+          }
+        },
+        {
+          "old_start": 19651,
+          "new_start": 19778,
+          "deleted": 15,
+          "added": 7,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 15,
+              "added": 7
+            }
+          }
+        },
+        {
+          "old_start": 19667,
+          "new_start": 19786,
+          "deleted": 0,
+          "added": 3,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 19668,
+          "new_start": 19790,
+          "deleted": 0,
+          "added": 17,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 17
+            }
+          }
+        },
+        {
+          "old_start": 19710,
+          "new_start": 19849,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 19729,
+          "new_start": 19870,
+          "deleted": 0,
+          "added": 453,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 0,
+              "added": 21
+            },
+            "embedded:buy_algorithm.py": {
+              "deleted": 0,
+              "added": 13
+            },
+            "embedded:pipeline/position_rules.py": {
+              "deleted": 0,
+              "added": 406
+            },
+            "embedded:sell_algorithm.py": {
+              "deleted": 0,
+              "added": 13
+            }
+          }
+        }
+      ],
+      "semantic_status": "DIRECT_TEXT_DIFF_RECOVERED_NOT_WHOLE_FILE_OR_TRANSITIVE_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "bytes": [
+        995257,
+        1021571
+      ],
+      "sha256": [
+        "4eb32253aa76d4f199e4915d7dcc6dfb8cb764d48b7bff11ca431d77bce7e24e",
+        "524751e3254afef899e65f4363d48178939f9a492bda67859460c431644cddec"
+      ],
+      "git_blob_hash_verified": true,
+      "old_lines": 19727,
+      "new_lines": 20321,
+      "compare_counts": {
+        "added": 879,
+        "deleted": 285
+      },
+      "direct_minimal_counts": {
+        "added": 878,
+        "deleted": 284
+      },
+      "complete_edit_blocks": 42,
+      "replay_exact": true,
+      "region_counts": {
+        "outside_exact_source_blocks": {
+          "deleted": 236,
+          "added": 315
+        },
+        "embedded:bridge/live_pipeline.py": {
+          "deleted": 4,
+          "added": 11
+        },
+        "embedded:bridge/trading_pipeline.py": {
+          "deleted": 8,
+          "added": 48
+        },
+        "embedded:pipeline/true_false.py": {
+          "deleted": 36,
+          "added": 72
+        },
+        "embedded:buy_algorithm.py": {
+          "deleted": 0,
+          "added": 13
+        },
+        "embedded:pipeline/position_rules.py": {
+          "deleted": 0,
+          "added": 406
+        },
+        "embedded:sell_algorithm.py": {
+          "deleted": 0,
+          "added": 13
+        }
+      },
+      "edit_blocks": [
+        {
+          "old_start": 4,
+          "new_start": 4,
+          "deleted": 2,
+          "added": 2,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 2,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 10,
+          "new_start": 10,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 13,
+          "new_start": 13,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 128,
+          "new_start": 128,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 134,
+          "new_start": 136,
+          "deleted": 2,
+          "added": 2,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 2,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 147,
+          "new_start": 149,
+          "deleted": 1,
+          "added": 4,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 1,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 810,
+          "new_start": 815,
+          "deleted": 2,
+          "added": 3,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 2,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 816,
+          "new_start": 822,
+          "deleted": 200,
+          "added": 196,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 200,
+              "added": 196
+            }
+          }
+        },
+        {
+          "old_start": 1981,
+          "new_start": 1983,
+          "deleted": 13,
+          "added": 17,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 13,
+              "added": 17
+            }
+          }
+        },
+        {
+          "old_start": 1995,
+          "new_start": 2001,
+          "deleted": 0,
+          "added": 51,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 0,
+              "added": 51
+            }
+          }
+        },
+        {
+          "old_start": 2107,
+          "new_start": 2164,
+          "deleted": 2,
+          "added": 3,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 2,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 2112,
+          "new_start": 2170,
+          "deleted": 2,
+          "added": 2,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 2,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 2347,
+          "new_start": 2405,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 2374,
+          "new_start": 2432,
+          "deleted": 3,
+          "added": 3,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 3,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 2542,
+          "new_start": 2600,
+          "deleted": 0,
+          "added": 4,
+          "regions": {
+            "embedded:bridge/live_pipeline.py": {
+              "deleted": 0,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 2544,
+          "new_start": 2606,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "embedded:bridge/live_pipeline.py": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 2558,
+          "new_start": 2620,
+          "deleted": 3,
+          "added": 6,
+          "regions": {
+            "embedded:bridge/live_pipeline.py": {
+              "deleted": 3,
+              "added": 6
+            }
+          }
+        },
+        {
+          "old_start": 2610,
+          "new_start": 2675,
+          "deleted": 3,
+          "added": 3,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 3,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 2649,
+          "new_start": 2714,
+          "deleted": 3,
+          "added": 3,
+          "regions": {
+            "embedded:bridge/trading_pipeline.py": {
+              "deleted": 3,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 2653,
+          "new_start": 2718,
+          "deleted": 0,
+          "added": 3,
+          "regions": {
+            "embedded:bridge/trading_pipeline.py": {
+              "deleted": 0,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 2661,
+          "new_start": 2729,
+          "deleted": 2,
+          "added": 2,
+          "regions": {
+            "embedded:bridge/trading_pipeline.py": {
+              "deleted": 2,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 6315,
+          "new_start": 6383,
+          "deleted": 0,
+          "added": 4,
+          "regions": {
+            "embedded:bridge/trading_pipeline.py": {
+              "deleted": 0,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 6316,
+          "new_start": 6388,
+          "deleted": 3,
+          "added": 36,
+          "regions": {
+            "embedded:bridge/trading_pipeline.py": {
+              "deleted": 3,
+              "added": 36
+            }
+          }
+        },
+        {
+          "old_start": 19532,
+          "new_start": 19637,
+          "deleted": 3,
+          "added": 3,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 3,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 19553,
+          "new_start": 19658,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 19571,
+          "new_start": 19678,
+          "deleted": 5,
+          "added": 6,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 5,
+              "added": 6
+            }
+          }
+        },
+        {
+          "old_start": 19584,
+          "new_start": 19692,
+          "deleted": 0,
+          "added": 8,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 8
+            }
+          }
+        },
+        {
+          "old_start": 19596,
+          "new_start": 19712,
+          "deleted": 1,
+          "added": 3,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 1,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 19598,
+          "new_start": 19716,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 19609,
+          "new_start": 19728,
+          "deleted": 1,
+          "added": 2,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 1,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 19611,
+          "new_start": 19731,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 19612,
+          "new_start": 19733,
+          "deleted": 3,
+          "added": 0,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 3,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 19624,
+          "new_start": 19742,
+          "deleted": 1,
+          "added": 8,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 1,
+              "added": 8
+            }
+          }
+        },
+        {
+          "old_start": 19628,
+          "new_start": 19753,
+          "deleted": 3,
+          "added": 1,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 3,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 19634,
+          "new_start": 19757,
+          "deleted": 3,
+          "added": 1,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 3,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 19638,
+          "new_start": 19759,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 19646,
+          "new_start": 19769,
+          "deleted": 4,
+          "added": 8,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 4,
+              "added": 8
+            }
+          }
+        },
+        {
+          "old_start": 19651,
+          "new_start": 19778,
+          "deleted": 15,
+          "added": 7,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 15,
+              "added": 7
+            }
+          }
+        },
+        {
+          "old_start": 19667,
+          "new_start": 19786,
+          "deleted": 0,
+          "added": 3,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 19668,
+          "new_start": 19790,
+          "deleted": 0,
+          "added": 17,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 17
+            }
+          }
+        },
+        {
+          "old_start": 19710,
+          "new_start": 19849,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "embedded:pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 19729,
+          "new_start": 19870,
+          "deleted": 0,
+          "added": 453,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 0,
+              "added": 21
+            },
+            "embedded:buy_algorithm.py": {
+              "deleted": 0,
+              "added": 13
+            },
+            "embedded:pipeline/position_rules.py": {
+              "deleted": 0,
+              "added": 406
+            },
+            "embedded:sell_algorithm.py": {
+              "deleted": 0,
+              "added": 13
+            }
+          }
+        }
+      ],
+      "semantic_status": "DIRECT_TEXT_DIFF_RECOVERED_NOT_WHOLE_FILE_OR_TRANSITIVE_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Primary_Structures_and_True_False_Algorithm_Reference.md",
+      "previous_blob": "d6a6e19001a9c09af908a04d22994eceb07a5328",
+      "current_blob": "b6ccb336a655dbad33eed4a81417b04120882054",
+      "bytes": [
+        1091543,
+        1143594
+      ],
+      "sha256": [
+        "5eb6d5aa1ba6e6c3133ae11042e92bc151a021583f476ef94d22e0814c430d43",
+        "7c25c88515176423df1609779b01e69eb4436a7ab4cedcf8c92aa9a1de119b31"
+      ],
+      "git_blob_hash_verified": true,
+      "old_lines": 21838,
+      "new_lines": 22955,
+      "compare_counts": {
+        "added": 1639,
+        "deleted": 522
+      },
+      "direct_minimal_counts": {
+        "added": 1637,
+        "deleted": 520
+      },
+      "complete_edit_blocks": 122,
+      "replay_exact": true,
+      "region_counts": {
+        "outside_exact_source_blocks": {
+          "deleted": 250,
+          "added": 360
+        },
+        "embedded:engine/bridge/live_pipeline.py": {
+          "deleted": 4,
+          "added": 11
+        },
+        "embedded:engine/bridge/trading_pipeline.py": {
+          "deleted": 8,
+          "added": 48
+        },
+        "embedded:engine/pipeline/true_false.py": {
+          "deleted": 36,
+          "added": 72
+        },
+        "embedded:apps/chart/src/chart/indicator-renderer.js": {
+          "deleted": 131,
+          "added": 172
+        },
+        "embedded:apps/chart/src/chart/primary-structure.js": {
+          "deleted": 68,
+          "added": 95
+        },
+        "embedded:apps/chart/src/chart/true-false-label.js": {
+          "deleted": 23,
+          "added": 66
+        },
+        "embedded:apps/chart/src/chart/indicator-positions.js": {
+          "deleted": 0,
+          "added": 162
+        },
+        "embedded:apps/chart/src/drawings/drawing-math.js": {
+          "deleted": 0,
+          "added": 131
+        },
+        "embedded:engine/buy_algorithm.py": {
+          "deleted": 0,
+          "added": 13
+        },
+        "embedded:engine/pipeline/position_rules.py": {
+          "deleted": 0,
+          "added": 406
+        },
+        "embedded:engine/sell_algorithm.py": {
+          "deleted": 0,
+          "added": 13
+        },
+        "embedded:apps/chart/src/chart/indicator-liquidity.js": {
+          "deleted": 0,
+          "added": 88
+        }
+      },
+      "edit_blocks": [
+        {
+          "old_start": 12,
+          "new_start": 12,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 17,
+          "new_start": 17,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 20,
+          "new_start": 20,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 34,
+          "new_start": 34,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 42,
+          "new_start": 44,
+          "deleted": 2,
+          "added": 2,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 2,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 55,
+          "new_start": 57,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 57,
+          "new_start": 59,
+          "deleted": 3,
+          "added": 4,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 3,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 61,
+          "new_start": 64,
+          "deleted": 0,
+          "added": 5,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 0,
+              "added": 5
+            }
+          }
+        },
+        {
+          "old_start": 192,
+          "new_start": 200,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 217,
+          "new_start": 225,
+          "deleted": 2,
+          "added": 3,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 2,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 220,
+          "new_start": 229,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 222,
+          "new_start": 231,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 228,
+          "new_start": 239,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 270,
+          "new_start": 281,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 314,
+          "new_start": 327,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 360,
+          "new_start": 373,
+          "deleted": 0,
+          "added": 4,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 0,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 457,
+          "new_start": 474,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 542,
+          "new_start": 559,
+          "deleted": 2,
+          "added": 3,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 2,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 548,
+          "new_start": 566,
+          "deleted": 200,
+          "added": 196,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 200,
+              "added": 196
+            }
+          }
+        },
+        {
+          "old_start": 1713,
+          "new_start": 1727,
+          "deleted": 13,
+          "added": 17,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 13,
+              "added": 17
+            }
+          }
+        },
+        {
+          "old_start": 1727,
+          "new_start": 1745,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 1728,
+          "new_start": 1748,
+          "deleted": 0,
+          "added": 48,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 0,
+              "added": 48
+            }
+          }
+        },
+        {
+          "old_start": 2429,
+          "new_start": 2497,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 2456,
+          "new_start": 2524,
+          "deleted": 3,
+          "added": 3,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 3,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 2624,
+          "new_start": 2692,
+          "deleted": 0,
+          "added": 4,
+          "regions": {
+            "embedded:engine/bridge/live_pipeline.py": {
+              "deleted": 0,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 2626,
+          "new_start": 2698,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "embedded:engine/bridge/live_pipeline.py": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 2640,
+          "new_start": 2712,
+          "deleted": 3,
+          "added": 6,
+          "regions": {
+            "embedded:engine/bridge/live_pipeline.py": {
+              "deleted": 3,
+              "added": 6
+            }
+          }
+        },
+        {
+          "old_start": 2692,
+          "new_start": 2767,
+          "deleted": 3,
+          "added": 3,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 3,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 2731,
+          "new_start": 2806,
+          "deleted": 3,
+          "added": 3,
+          "regions": {
+            "embedded:engine/bridge/trading_pipeline.py": {
+              "deleted": 3,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 2735,
+          "new_start": 2810,
+          "deleted": 0,
+          "added": 3,
+          "regions": {
+            "embedded:engine/bridge/trading_pipeline.py": {
+              "deleted": 0,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 2743,
+          "new_start": 2821,
+          "deleted": 2,
+          "added": 2,
+          "regions": {
+            "embedded:engine/bridge/trading_pipeline.py": {
+              "deleted": 2,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 6397,
+          "new_start": 6475,
+          "deleted": 0,
+          "added": 4,
+          "regions": {
+            "embedded:engine/bridge/trading_pipeline.py": {
+              "deleted": 0,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 6398,
+          "new_start": 6480,
+          "deleted": 3,
+          "added": 36,
+          "regions": {
+            "embedded:engine/bridge/trading_pipeline.py": {
+              "deleted": 3,
+              "added": 36
+            }
+          }
+        },
+        {
+          "old_start": 19614,
+          "new_start": 19729,
+          "deleted": 3,
+          "added": 3,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 3,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 19635,
+          "new_start": 19750,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "embedded:engine/pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 19653,
+          "new_start": 19770,
+          "deleted": 5,
+          "added": 6,
+          "regions": {
+            "embedded:engine/pipeline/true_false.py": {
+              "deleted": 5,
+              "added": 6
+            }
+          }
+        },
+        {
+          "old_start": 19666,
+          "new_start": 19784,
+          "deleted": 0,
+          "added": 8,
+          "regions": {
+            "embedded:engine/pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 8
+            }
+          }
+        },
+        {
+          "old_start": 19678,
+          "new_start": 19804,
+          "deleted": 1,
+          "added": 3,
+          "regions": {
+            "embedded:engine/pipeline/true_false.py": {
+              "deleted": 1,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 19680,
+          "new_start": 19808,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "embedded:engine/pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 19691,
+          "new_start": 19820,
+          "deleted": 1,
+          "added": 2,
+          "regions": {
+            "embedded:engine/pipeline/true_false.py": {
+              "deleted": 1,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 19693,
+          "new_start": 19823,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "embedded:engine/pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 19694,
+          "new_start": 19825,
+          "deleted": 3,
+          "added": 0,
+          "regions": {
+            "embedded:engine/pipeline/true_false.py": {
+              "deleted": 3,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 19706,
+          "new_start": 19834,
+          "deleted": 1,
+          "added": 8,
+          "regions": {
+            "embedded:engine/pipeline/true_false.py": {
+              "deleted": 1,
+              "added": 8
+            }
+          }
+        },
+        {
+          "old_start": 19710,
+          "new_start": 19845,
+          "deleted": 3,
+          "added": 1,
+          "regions": {
+            "embedded:engine/pipeline/true_false.py": {
+              "deleted": 3,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 19716,
+          "new_start": 19849,
+          "deleted": 3,
+          "added": 1,
+          "regions": {
+            "embedded:engine/pipeline/true_false.py": {
+              "deleted": 3,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 19720,
+          "new_start": 19851,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "embedded:engine/pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 19728,
+          "new_start": 19861,
+          "deleted": 4,
+          "added": 8,
+          "regions": {
+            "embedded:engine/pipeline/true_false.py": {
+              "deleted": 4,
+              "added": 8
+            }
+          }
+        },
+        {
+          "old_start": 19733,
+          "new_start": 19870,
+          "deleted": 15,
+          "added": 7,
+          "regions": {
+            "embedded:engine/pipeline/true_false.py": {
+              "deleted": 15,
+              "added": 7
+            }
+          }
+        },
+        {
+          "old_start": 19749,
+          "new_start": 19878,
+          "deleted": 0,
+          "added": 3,
+          "regions": {
+            "embedded:engine/pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 19750,
+          "new_start": 19882,
+          "deleted": 0,
+          "added": 17,
+          "regions": {
+            "embedded:engine/pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 17
+            }
+          }
+        },
+        {
+          "old_start": 19792,
+          "new_start": 19941,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "embedded:engine/pipeline/true_false.py": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 20784,
+          "new_start": 20935,
+          "deleted": 3,
+          "added": 3,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 3,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 20791,
+          "new_start": 20942,
+          "deleted": 1,
+          "added": 3,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 1,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 20801,
+          "new_start": 20954,
+          "deleted": 0,
+          "added": 63,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 0,
+              "added": 63
+            }
+          }
+        },
+        {
+          "old_start": 20805,
+          "new_start": 21021,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 20811,
+          "new_start": 21028,
+          "deleted": 4,
+          "added": 3,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 4,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 20818,
+          "new_start": 21034,
+          "deleted": 1,
+          "added": 0,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 1,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 20835,
+          "new_start": 21050,
+          "deleted": 0,
+          "added": 42,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 0,
+              "added": 42
+            }
+          }
+        },
+        {
+          "old_start": 20842,
+          "new_start": 21099,
+          "deleted": 12,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 12,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 20855,
+          "new_start": 21101,
+          "deleted": 22,
+          "added": 0,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 22,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 20880,
+          "new_start": 21104,
+          "deleted": 1,
+          "added": 0,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 1,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 20891,
+          "new_start": 21114,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 20897,
+          "new_start": 21120,
+          "deleted": 21,
+          "added": 2,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 21,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 20919,
+          "new_start": 21123,
+          "deleted": 9,
+          "added": 8,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 9,
+              "added": 8
+            }
+          }
+        },
+        {
+          "old_start": 20930,
+          "new_start": 21133,
+          "deleted": 0,
+          "added": 7,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 0,
+              "added": 7
+            }
+          }
+        },
+        {
+          "old_start": 20956,
+          "new_start": 21166,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 20958,
+          "new_start": 21168,
+          "deleted": 1,
+          "added": 0,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 1,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 20968,
+          "new_start": 21177,
+          "deleted": 12,
+          "added": 4,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 12,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 20983,
+          "new_start": 21184,
+          "deleted": 2,
+          "added": 3,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 2,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 21016,
+          "new_start": 21218,
+          "deleted": 1,
+          "added": 0,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 1,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 21019,
+          "new_start": 21220,
+          "deleted": 2,
+          "added": 0,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 2,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 21024,
+          "new_start": 21223,
+          "deleted": 7,
+          "added": 4,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 7,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 21033,
+          "new_start": 21229,
+          "deleted": 2,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 2,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 21037,
+          "new_start": 21232,
+          "deleted": 2,
+          "added": 3,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 2,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 21070,
+          "new_start": 21266,
+          "deleted": 1,
+          "added": 0,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 1,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 21072,
+          "new_start": 21267,
+          "deleted": 2,
+          "added": 0,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 2,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 21077,
+          "new_start": 21270,
+          "deleted": 7,
+          "added": 4,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 7,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 21086,
+          "new_start": 21276,
+          "deleted": 2,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 2,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 21122,
+          "new_start": 21311,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 21125,
+          "new_start": 21314,
+          "deleted": 1,
+          "added": 0,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 1,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 21128,
+          "new_start": 21316,
+          "deleted": 9,
+          "added": 12,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 9,
+              "added": 12
+            }
+          }
+        },
+        {
+          "old_start": 21139,
+          "new_start": 21330,
+          "deleted": 4,
+          "added": 4,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 4,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 21145,
+          "new_start": 21336,
+          "deleted": 2,
+          "added": 2,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 2,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 21288,
+          "new_start": 21479,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/indicator-renderer.js": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 21295,
+          "new_start": 21487,
+          "deleted": 3,
+          "added": 3,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 3,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 21304,
+          "new_start": 21496,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 21335,
+          "new_start": 21527,
+          "deleted": 2,
+          "added": 0,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 2,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 21362,
+          "new_start": 21552,
+          "deleted": 13,
+          "added": 32,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 13,
+              "added": 32
+            }
+          }
+        },
+        {
+          "old_start": 21377,
+          "new_start": 21586,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 21380,
+          "new_start": 21589,
+          "deleted": 1,
+          "added": 4,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 1,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 21388,
+          "new_start": 21600,
+          "deleted": 7,
+          "added": 6,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 7,
+              "added": 6
+            }
+          }
+        },
+        {
+          "old_start": 21396,
+          "new_start": 21607,
+          "deleted": 6,
+          "added": 10,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 6,
+              "added": 10
+            }
+          }
+        },
+        {
+          "old_start": 21403,
+          "new_start": 21618,
+          "deleted": 8,
+          "added": 12,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 8,
+              "added": 12
+            }
+          }
+        },
+        {
+          "old_start": 21412,
+          "new_start": 21631,
+          "deleted": 6,
+          "added": 2,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 6,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 21419,
+          "new_start": 21634,
+          "deleted": 7,
+          "added": 2,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 7,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 21427,
+          "new_start": 21637,
+          "deleted": 1,
+          "added": 0,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 1,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 21429,
+          "new_start": 21638,
+          "deleted": 1,
+          "added": 5,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 1,
+              "added": 5
+            }
+          }
+        },
+        {
+          "old_start": 21432,
+          "new_start": 21645,
+          "deleted": 4,
+          "added": 2,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 4,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 21454,
+          "new_start": 21665,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 21462,
+          "new_start": 21673,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 21527,
+          "new_start": 21738,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 21532,
+          "new_start": 21744,
+          "deleted": 0,
+          "added": 2,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 0,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 21533,
+          "new_start": 21747,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 21535,
+          "new_start": 21749,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 21540,
+          "new_start": 21754,
+          "deleted": 0,
+          "added": 3,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 0,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 21606,
+          "new_start": 21823,
+          "deleted": 1,
+          "added": 0,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 1,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 21618,
+          "new_start": 21834,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 21636,
+          "new_start": 21852,
+          "deleted": 1,
+          "added": 0,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 1,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 21638,
+          "new_start": 21853,
+          "deleted": 0,
+          "added": 5,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 0,
+              "added": 5
+            }
+          }
+        },
+        {
+          "old_start": 21639,
+          "new_start": 21859,
+          "deleted": 3,
+          "added": 2,
+          "regions": {
+            "embedded:apps/chart/src/chart/primary-structure.js": {
+              "deleted": 3,
+              "added": 2
+            }
+          }
+        },
+        {
+          "old_start": 21707,
+          "new_start": 21926,
+          "deleted": 3,
+          "added": 3,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 3,
+              "added": 3
+            }
+          }
+        },
+        {
+          "old_start": 21714,
+          "new_start": 21933,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/true-false-label.js": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 21731,
+          "new_start": 21950,
+          "deleted": 0,
+          "added": 4,
+          "regions": {
+            "embedded:apps/chart/src/chart/true-false-label.js": {
+              "deleted": 0,
+              "added": 4
+            }
+          }
+        },
+        {
+          "old_start": 21737,
+          "new_start": 21960,
+          "deleted": 2,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/true-false-label.js": {
+              "deleted": 2,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 21740,
+          "new_start": 21962,
+          "deleted": 1,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/true-false-label.js": {
+              "deleted": 1,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 21746,
+          "new_start": 21968,
+          "deleted": 1,
+          "added": 0,
+          "regions": {
+            "embedded:apps/chart/src/chart/true-false-label.js": {
+              "deleted": 1,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 21748,
+          "new_start": 21969,
+          "deleted": 2,
+          "added": 37,
+          "regions": {
+            "embedded:apps/chart/src/chart/true-false-label.js": {
+              "deleted": 2,
+              "added": 37
+            }
+          }
+        },
+        {
+          "old_start": 21753,
+          "new_start": 22009,
+          "deleted": 7,
+          "added": 8,
+          "regions": {
+            "embedded:apps/chart/src/chart/true-false-label.js": {
+              "deleted": 7,
+              "added": 8
+            }
+          }
+        },
+        {
+          "old_start": 21761,
+          "new_start": 22018,
+          "deleted": 9,
+          "added": 0,
+          "regions": {
+            "embedded:apps/chart/src/chart/true-false-label.js": {
+              "deleted": 9,
+              "added": 0
+            }
+          }
+        },
+        {
+          "old_start": 21771,
+          "new_start": 22019,
+          "deleted": 0,
+          "added": 1,
+          "regions": {
+            "embedded:apps/chart/src/chart/true-false-label.js": {
+              "deleted": 0,
+              "added": 1
+            }
+          }
+        },
+        {
+          "old_start": 21772,
+          "new_start": 22021,
+          "deleted": 0,
+          "added": 13,
+          "regions": {
+            "embedded:apps/chart/src/chart/true-false-label.js": {
+              "deleted": 0,
+              "added": 13
+            }
+          }
+        },
+        {
+          "old_start": 21840,
+          "new_start": 22102,
+          "deleted": 0,
+          "added": 855,
+          "regions": {
+            "outside_exact_source_blocks": {
+              "deleted": 0,
+              "added": 42
+            },
+            "embedded:apps/chart/src/chart/indicator-positions.js": {
+              "deleted": 0,
+              "added": 162
+            },
+            "embedded:apps/chart/src/drawings/drawing-math.js": {
+              "deleted": 0,
+              "added": 131
+            },
+            "embedded:engine/buy_algorithm.py": {
+              "deleted": 0,
+              "added": 13
+            },
+            "embedded:engine/pipeline/position_rules.py": {
+              "deleted": 0,
+              "added": 406
+            },
+            "embedded:engine/sell_algorithm.py": {
+              "deleted": 0,
+              "added": 13
+            },
+            "embedded:apps/chart/src/chart/indicator-liquidity.js": {
+              "deleted": 0,
+              "added": 88
+            }
+          }
+        }
+      ],
+      "semantic_status": "DIRECT_TEXT_DIFF_RECOVERED_NOT_WHOLE_FILE_OR_TRANSITIVE_ACCEPTANCE"
+    }
+  ],
+  "preserved": {
+    "structural_union": 51900,
+    "local_unmatched": 748,
+    "bounded_w2": 245,
+    "named_changed_anchors": 18,
+    "b11_local_partition": 1446,
+    "bounded_semantic_patch_reviews": 80,
+    "previous_review": "UNCHANGED",
+    "historical_acceptances": "UNCHANGED",
+    "CP417_E16_E17": "UNCHANGED",
+    "B06_exact_union": "UNCHANGED",
+    "open_findings": [
+      "CP351-F03",
+      "CP352-F03",
+      "CP353-F03",
+      "CP354-F03",
+      "CP355-F02",
+      "CP372-F02",
+      "CP417-B02"
+    ],
+    "RB02": "WAIVED_NON_BLOCKING historical only"
+  },
+  "bounded_semantic_observations": [
+    {
+      "scope": "three Reference documents",
+      "finding": "Normative delta includes immediate-successor Basic T/F classification, same-base F repair transfer, base-run ordinal and repeated-F disclosure; position and Foundation liquidity reference links, separate chart render configuration, new source manifests and generated inventories. Embedded changed Bridge, Live and T/F blocks and new Buy, Sell and Position blocks are not independent normative evidence. Primary additionally embeds changed chart renderer, primary and T/F label modules and new position, drawing math and liquidity modules. Historical assertions are not newly verified. Full normative/source transitive review remains open."
+    },
+    {
+      "scope": "main.js",
+      "blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc",
+      "spans": [
+        [
+          2401,
+          2415
+        ],
+        [
+          2635,
+          2696
+        ],
+        [
+          2858,
+          2897
+        ],
+        [
+          3358,
+          3403
+        ],
+        [
+          3445,
+          3490
+        ]
+      ],
+      "finding": "Report open uses persisted calculationId, not UI-edited geometry. Cached chart restore removes explicitly invalid calculations before rebuilding; report routes independently read persisted payload. Same-calculation history restores position presentation overrides by ID; other history is projected from current payload. Trend objects are sourced from trendVisualObjects. All other diff blocks and transitive review remain open."
+    }
+  ],
+  "report_attribution": {
+    "id": "CP417-B02-REPORT-ATTRIBUTION",
+    "status": "OPEN_CONDITIONAL_REPORT_INPUT_CONTRACT_DISCREPANCY_LEGACY_PASSTHROUGH_ESTABLISHED_NATIVE_REACHABILITY_NOT_ESTABLISHED",
+    "retained_counterexample": "Valid higher-priority same-source row with missing decisionTime and eligible lower-priority row: Position selects the latter, Manual Review selects the former. Symbolic input only, not runtime or proof of native reachability.",
+    "evidence": [
+      {
+        "path": "apps/chart/vite.config.js",
+        "blob": "c52578bb34d286b09c3c247e0254a1d0e1037c7e",
+        "spans": [
+          [
+            223,
+            268
+          ],
+          [
+            311,
+            356
+          ],
+          [
+            546,
+            588
+          ],
+          [
+            831,
+            850
+          ],
+          [
+            1032,
+            1145
+          ]
+        ],
+        "finding": "Latest report reads one open active record for ETag and payload. Live archived file is passed through; memory/active fallback preserves payload and optionally persists it. Legacy live ID path reads a stored file. Manual archived report parses payload and attaches metadata; missing metadata supplies legacy metadata only. None of these report-delivery branches normalizes Position owner identity or eligibility. Active cache route returns payload/snapshot/proof and changes tab identity, not row eligibility. Recovery compares source fingerprint and historical prefix/result digest before using a new seed, otherwise falls back to fresh source calculation. New manual/live production routes persist current result with input and fingerprint checks. Provenance integrity is not a report attribution schema proof."
+      },
+      {
+        "path": "apps/chart/server/calculation-cache.js",
+        "blob": "771684004646110c19b4e934c8456c91ca285181",
+        "spans": [
+          [
+            5,
+            14
+          ],
+          [
+            30,
+            48
+          ]
+        ],
+        "finding": "Atomic write and digest-sidecar cache preserve serialized output; no report owner normalization."
+      },
+      {
+        "path": "apps/chart/server/live-engine-recovery.js",
+        "blob": "07adc0983cf068d8703da68126c41a66f389713a",
+        "spans": [
+          [
+            3,
+            22
+          ]
+        ],
+        "finding": "Snapshot recovery checks byte prefix digest; payload digest omits timings. Neither proves row ownership."
+      },
+      {
+        "path": "apps/chart/src/features/manual-review/tab.js",
+        "blob": "857ee62c2470b588f2824f72e218de2c204019ef",
+        "spans": [
+          [
+            1,
+            29
+          ]
+        ],
+        "finding": "Supports legacy live IDs and archived manual IDs; follows only structured live IDs."
+      },
+      {
+        "path": "apps/chart/src/features/manual-review/entry.js",
+        "blob": "d26842e62842bfbf3cd96edc06bfd45a052d213d",
+        "spans": [
+          [
+            101,
+            176
+          ]
+        ],
+        "finding": "GET manual, POST live, GET follow latest all feed same buildReviewBody and export wiring. Duplicate calculation ID skips rendering. No eligibility repair at entry."
+      },
+      {
+        "path": "apps/chart/src/features/manual-review/render.js",
+        "blob": "312eaad6c4ec5ff41c53be5394060f63c0917f17",
+        "spans": [
+          [
+            148,
+            184
+          ],
+          [
+            269,
+            291
+          ],
+          [
+            413,
+            433
+          ],
+          [
+            832,
+            855
+          ]
+        ],
+        "finding": "Prebuilt report details bypass reconstruction; native aggregate rows skip calculationSegments. Position anchor/trigger search uses timestamp and validity only, not decision or regime horizon. buildInfoPayload independently uses manualInfoObject over arrays, so alternate info construction retains discrepancy. Payload hash is not an eligibility check."
+      }
+    ],
+    "remaining": "Prove native timestamp/index uniqueness across ingest, aggregation and alternate providers, disjoint regime membership, every producer eligibility, post-visibility mutation and segment/aggregate alignment; independently classify actual historical/legacy payload schema guarantees and every remaining report/export producer. Do not equate lack of normalization with reachable production bug."
+  },
+  "ui_reference_trend_icon": {
+    "id": "CP417-B02-UI-REFERENCE-TREND-ICON",
+    "status": "CONFIRMED_SCOPED_DOCUMENTATION_SOURCE_INCONSISTENCY",
+    "doc": {
+      "path": "engineering/docs/architecture/ui-ux-reference.md",
+      "blob": "2e321462727e1835dad66db716e53e9a85142722",
+      "span": [
+        273,
+        277
+      ]
+    },
+    "factory": {
+      "path": "apps/chart/src/chart/primary-structure.js",
+      "blob": "28956fec319198b262cf8c87e235055ce9d6b8b3",
+      "span": [
+        60,
+        95
+      ]
+    },
+    "consumer": {
+      "path": "apps/chart/src/main.js",
+      "blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc",
+      "span": [
+        3481,
+        3486
+      ]
+    },
+    "finding": "Object Tree prose lists a line, icon and timestamp. Native trend visual factory emits line and optional valid timestamp only; main.js adds exactly the returned objects. This corroborates Review 13 as documentation drift, not production defect or new formal historical finding. Correct algorithm normative wording only after substantive gate; main unchanged."
+  },
+  "gates": {
+    "direct_text_recovery": "4/4",
+    "bounded_patch_semantic": "80/84 preserved; four direct diff scripts recovered but not individually semantically accepted",
+    "whole_file_transitive": "0/84 globally accepted",
+    "w2_global": "0/245",
+    "unmatched_global": "0/748",
+    "changed_anchor_global": "0/18",
+    "b11_active": "0/1446",
+    "cp418": "BLOCKED",
+    "active_contracts_completion_reconciliation_plan": "UNCHANGED"
+  },
+  "restrictions": {
+    "raw_payload": "NOT READ",
+    "production_runtime": "NOT RUN",
+    "zip": "NOT CREATED",
+    "production_changes": "NONE",
+    "main_changes": "NONE"
+  },
+  "limitations": [
+    "Direct minimal edit script does not use GitHub's exact hunk alignment. Outside exact source blocks still needs independent classification of normative, historical, inventory, and reconstruction text. No whole-file or transitive semantic promotion.",
+    "Read review metadata and selected evidence; did not independently re-review each prior record, in accordance with preservation of bounded work, and did not claim global acceptance.",
+    "This is a partial recovery and report-path evidence record, not final closure."
+  ]
+}

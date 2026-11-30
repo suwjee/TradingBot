@@ -1,0 +1,17 @@
+{
+  "checkpoint": "CP417-B02",
+  "status": "INCOMPLETE",
+  "expected_parent": "1a2c4d52b79874c001df456644ec9c99910cef27",
+  "parent_tree": "99d8c7be97445a91242b782051f7e2f1f3b3320d",
+  "main": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+  "main_tree": "0d76b3b551c30ee4798839cc84634d4712cbd965",
+  "artifact": {
+    "path": "Audit/Phase_07/Rebaseline_v2_8_7/CP417_B02_AST_Recovery/Direct_Four_File_Diff_And_Report_Path_Review_14.json",
+    "blob": "68dd9c374f8f3c94d2317d98e92044ff36a743aa",
+    "bytes": 134270,
+    "sha256": "be19b69871006af051cd3b04e08c30ae05004bdf6a5fc5c59854d08cf29a245a"
+  },
+  "scope": "Direct four-file diff recovery only; bounded report path and documentation evidence; no global semantic promotion. Review 13 and all earlier acceptances preserved.",
+  "publication": "Expected HEAD, non-forced fast-forward, complete candidate recursive tree diff, remote commit/tree/blob readback required.",
+  "cp418": "BLOCKED"
+}
