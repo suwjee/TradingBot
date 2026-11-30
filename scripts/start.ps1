@@ -151,10 +151,16 @@ function Get-LauncherShortcutRows([string]$Controls, [int]$Width) {
     $keys += @('[R] Restart', '[D] Details', '[E] Issues', '[H] Health')
   }
   if ($script:OnWindows) { $keys += '[K] Kill All' }
+  $separator = '  '
+  # Preserve the original single-row footer where all shortcuts fit.
+  if (($keys -join $separator).Length -gt $Width -and $keys[-1] -eq '[K] Kill All') {
+    $compact = @($keys | ForEach-Object { if ($_ -eq '[K] Kill All') { '[K] Kill' } else { $_ } })
+    if (($compact -join ' ').Length -le $Width) { $keys = $compact; $separator = ' ' }
+  }
   $line = ''
   foreach ($key in $keys) {
-    if ($line -and ($line.Length + $key.Length + 2 -gt $Width)) { $line; $line = '' }
-    if ($line) { $line += '  ' }
+    if ($line -and ($line.Length + $key.Length + $separator.Length -gt $Width)) { $line; $line = '' }
+    if ($line) { $line += $separator }
     $line += $key
   }
   $line
@@ -1901,7 +1907,7 @@ function Update-LauncherProcessView([string]$Key) {
     $view.Scanner.Commands.Clear()
     $view.Scanner.Streams.Error.Clear()
     $body = (Get-Command Get-LauncherInstances -CommandType Function).ScriptBlock.ToString()
-    [void]$view.Scanner.AddScript($body).AddArgument($PSCommandPath).AddArgument($PID)
+    [void]$view.Scanner.AddScript($body).AddArgument((Join-Path $Root 'scripts/start.ps1')).AddArgument($PID)
     $view.Task = $view.Scanner.BeginInvoke()
   }
   switch -Regex ($Key) {

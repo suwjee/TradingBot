@@ -386,8 +386,8 @@ try {
   $script:runner.ServerSince = [DateTime]::UtcNow.AddSeconds(-74)
   $rows = @(Get-LauncherLayout 23 $addresses @('test activity') 'Server')
   Assert-Launcher ($rows.Count -le 23 -and ($rows.Text -match 'RELEASE') -and ($rows.Text -match 'ACTIVITY') -and
-    ($rows.Text -match 'NETWORK') -and $rows[-1].Text -match 'Restart' -and
-    $rows[-1].Text -match 'Details') 'The dashboard must fit release, activity and network above the shortcuts.'
+    ($rows.Text -match 'NETWORK') -and ($rows.Text -match '\[R\] Restart') -and
+    ($rows.Text -match '\[D\] Details') -and (-not $script:OnWindows -or ($rows.Text -match '\[K\] Kill'))) 'The dashboard must fit release, activity and network above the shortcuts.'
   Assert-Launcher (($rows.Text -match 'Local\s+http://localhost:5188/') -and
     ($rows.Text -match 'IPv4\s+http://10\.0\.0\.1:5188/\s+Ethernet') -and
     ($rows.Text -match 'IPv4\s+http://192\.168\.1\.3:5188/\s+Wi-Fi')) 'The overview must list the IPv4 addresses of the active adapters.'
@@ -450,7 +450,9 @@ try {
   $script:launcherResources = $null
   $shortcuts = @(Get-LauncherShortcutRows 'Server' 48)
   Assert-Launcher ($narrowRows.Count -le 18 -and ($shortcuts | Measure-Object Length -Maximum).Maximum -lt 48) 'The narrow footer must fit without scrolling.'
-  foreach ($key in @('U', 'Esc', 'R', 'D', 'E', 'H')) {
+  $expectedKeys = @('U', 'Esc', 'R', 'D', 'E', 'H')
+  if ($script:OnWindows) { $expectedKeys += 'K' }
+  foreach ($key in $expectedKeys) {
     Assert-Launcher (($shortcuts -join ' ') -match ('\[' + [regex]::Escape($key) + '\]')) "The key legend must show $key even when it wraps."
   }
   Assert-Launcher (($shortcuts -join ' ') -notmatch '\[C\]|\[Q\]|Up/Down|PgUp/PgDn|\[End\]') 'Optional keys must not crowd the visible controls.'
@@ -534,7 +536,7 @@ try {
   $longMessage = ('path' * 40)
   $wrapped = @(Get-LauncherActivityLines @($longMessage) 48 'Activity' $addresses)
   Assert-Launcher ($wrapped.Count -gt 1 -and (($wrapped | ForEach-Object { $_.Cells[-1] }) -join '') -eq $longMessage) 'Long messages must wrap without losing text.'
-  foreach ($letter in @('u', 'r', 'c', 'h', 'q', 'd', 'e')) {
+  foreach ($letter in @('u', 'r', 'c', 'h', 'q', 'd', 'e', 'k')) {
     $inputKey = [ConsoleKeyInfo]::new([char]$letter, [Enum]::ToObject([ConsoleKey], 0), $false, $false, $false)
     Assert-Launcher ((Get-LauncherKeyName $inputKey) -ceq $letter.ToUpperInvariant()) 'Printable terminal input must work without a virtual-key code.'
   }
