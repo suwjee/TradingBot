@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 
 const identityFields = ["dev", "ino", "size", "birthtimeMs", "ctimeMs", "mtimeMs"];
 const changedMessage = "The selected RAW file changed while calculating. Apply again with the current file.";
+const rawHashChunkBytes = 1024 * 1024;
 
 export class RawInputChangedError extends Error {
   constructor(cause) {
@@ -26,7 +27,7 @@ export async function captureRawInputIdentity(sourcePath, { includeBytes = false
       bytes = await fs.promises.readFile(sourcePath, { signal });
       hash.update(bytes);
     } else {
-      for await (const chunk of fs.createReadStream(sourcePath, { signal })) hash.update(chunk);
+      for await (const chunk of fs.createReadStream(sourcePath, { signal, highWaterMark: rawHashChunkBytes })) hash.update(chunk);
     }
     const after = fs.statSync(sourcePath);
     if (!sameStat(before, after)) throw new RawInputChangedError();

@@ -645,9 +645,9 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
   footerTrigger.addEventListener("blur", hidePreview);
   preview.addEventListener("pointerenter", showPreview);
   preview.addEventListener("pointerleave", queuePreviewHide);
-  function persistPreferences() {
+  function persistPreferences(updateDefault = true) {
     const chartId = getChartId();
-    if (chartId) savePreferences?.(chartId, { ...currentPreferences, indicatorCalculation: preferredIndicatorCalculation });
+    if (chartId) savePreferences?.(chartId, { ...currentPreferences, indicatorCalculation: preferredIndicatorCalculation }, updateDefault);
   }
   toggle.addEventListener("click", () => {
     if (enabled) scheduler.stop();
@@ -662,12 +662,14 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
     preferredIndicatorCalculation = indicator.checked;
     scheduler.setIndicatorCalculation(preferredIndicatorCalculation);
     persistPreferences();
-    const chartId = getChartId();
+    rememberIndicatorPreference(getChartId());
+  });
+  function rememberIndicatorPreference(chartId) {
     if (!chartId) return;
     try {
       sessionStorage.setItem(`market-canvas:${chartId}:realtime-indicator`, String(preferredIndicatorCalculation));
     } catch { /* The scheduler already applied the tab's current preference. */ }
-  });
+  }
   verifyAll.addEventListener("click", scheduler.verifyAll);
 
   function closeOutside(event) {
@@ -701,23 +703,28 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
     if (!document.hidden) scheduler.wake();
   });
 
-  function contextChanged() {
+  function contextChanged(resumeLive) {
     const chartId = getChartId();
     let preferences = chartId && getPreferences?.(chartId);
-    let migrateLegacyPreference = false;
-    if (chartId && !preferences) {
+    if (chartId) {
       try {
         const value = sessionStorage.getItem(`market-canvas:${chartId}:realtime-indicator`);
         if (value === "true" || value === "false") {
-          preferences = { indicatorCalculation: value === "true" };
-          migrateLegacyPreference = true;
+          preferences = { ...preferences, indicatorCalculation: value === "true" };
         }
       } catch { /* The default preference is available without storage. */ }
+      if (typeof resumeLive === "boolean") {
+        preferences = { ...preferences, indicatorCalculation: resumeLive };
+        if (resumeLive) preferences.enabled = true;
+      }
     }
     preferredIndicatorCalculation = Boolean(preferences?.indicatorCalculation);
     scheduler.contextChanged(chartId, chartId ? getSourceTimeframeSeconds?.() : undefined,
       chartId ? getStoredVerification?.() : null, preferences);
-    if (migrateLegacyPreference) persistPreferences();
+    if (typeof resumeLive === "boolean") {
+      rememberIndicatorPreference(chartId);
+      if (resumeLive) persistPreferences(false);
+    }
     if (open) setOpen(false, menu.contains(document.activeElement));
     hidePreview();
   }

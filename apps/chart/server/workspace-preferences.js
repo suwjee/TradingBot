@@ -55,6 +55,7 @@ function validPreference(key, value) {
 
 export function createWorkspacePreferencesApi(cacheRoot) {
   const file = path.join(cacheRoot, "workspace-preferences.json");
+  let clearRevision = 0;
 
   function readPreferences() {
     try {
@@ -78,16 +79,22 @@ export function createWorkspacePreferencesApi(cacheRoot) {
       res.setHeader("Cache-Control", "no-store");
       res.end(JSON.stringify(body));
     };
-    if (!["GET", "PATCH"].includes(req.method)) {
-      res.setHeader("Allow", "GET, PATCH");
+    if (!["GET", "PATCH", "DELETE"].includes(req.method)) {
+      res.setHeader("Allow", "GET, PATCH, DELETE");
       return send(405, { error: "Method not allowed." });
     }
     try {
       if (req.method === "GET") return send(200, { preferences: readPreferences() });
+      if (req.method === "DELETE") {
+        fs.rmSync(file, { force: true });
+        clearRevision += 1;
+        return send(200, { cleared: true });
+      }
       if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json") {
         return send(415, { error: "Workspace preferences require JSON." });
       }
       let update;
+      const revision = clearRevision;
       try {
         update = JSON.parse(await readBoundedBody(req, MAX_REQUEST_BYTES));
       } catch {
@@ -96,6 +103,7 @@ export function createWorkspacePreferencesApi(cacheRoot) {
       if (!isRecord(update) || !validPreference(update.key, update.value)) {
         return send(400, { error: "Invalid workspace preference." });
       }
+      if (revision !== clearRevision) return send(409, { error: "Workspace preferences were cleared." });
       const preferences = readPreferences();
       preferences[update.key] = update.value;
       writeAtomicCalculationCache(file, JSON.stringify({ version: 1, preferences }));

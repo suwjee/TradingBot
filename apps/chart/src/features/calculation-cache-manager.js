@@ -1,0 +1,604 @@
+const appCacheGroups = [
+  ["Browser", "web", [
+    ["browser-cache", "Browser cache", "Cached requests and responses for this site"],
+    ["browser-storage", "Local storage", "Browser-only settings, alerts, and workspace state"],
+    ["session-storage", "Session storage", "Temporary settings for this browser tab"],
+    ["indexeddb", "IndexedDB", "Databases stored by this site"],
+  ]],
+  ["Project state", "server", [
+    ["calculations", "Calculation cache", "Saved indicator results and calculation reports"],
+    ["drawings", "Saved drawings", "Chart drawings and browser backups"],
+    ["templates", "Indicator templates", "Saved indicator presets"],
+    ["preferences", "Workstation preferences", "Synced settings and dataset bookmarks"],
+    ["error-journal", "Error log", "Recorded errors and queued diagnostics"],
+    ["temporary", "Temporary FARAZ exports", "Scratch files from inactive export and update jobs"],
+    ["response-captures", "FARAZ response captures", "Saved diagnostics from packet capture"],
+    ["secret", "FARAZ session", "Saved sign-in used by this workstation"],
+  ]],
+];
+
+const cacheDate = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Tehran", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+});
+
+function dateLabel(value) {
+  if (value == null) return "Unavailable";
+  const date = new Date(typeof value === "number" ? value * 1_000 : value);
+  if (Number.isNaN(date.getTime())) return "Unavailable";
+  const parts = Object.fromEntries(cacheDate.formatToParts(date).map(({ type, value }) => [type, value]));
+  return `${parts.year}/${parts.month}/${parts.day}  ${parts.hour}:${parts.minute}:${parts.second}`;
+}
+
+function resolution(seconds) {
+  if (!seconds) return "—";
+  if (seconds % 3_600 === 0) return `${seconds / 3_600}h`;
+  if (seconds % 60 === 0) return `${seconds / 60}m`;
+  return `${seconds}s`;
+}
+
+export function cacheManagerMarkup(icon) {
+  return `<div id="indicatorCacheManager" class="modal-backdrop hidden">
+    <section class="modal indicator-cache-dialog" role="dialog" aria-modal="true" aria-labelledby="indicatorCacheTitle">
+      <header class="modal-title">
+        <div class="transfer-heading"><span class="transfer-heading-icon">${icon("database", 16)}</span><strong id="indicatorCacheTitle">Project cache</strong></div>
+        <button type="button" class="icon-btn modal-close" data-cache-action="close" aria-label="Close project cache">${icon("close", 15)}</button>
+      </header>
+      <div class="indicator-cache-toolbar">
+        <div class="indicator-cache-scope" role="tablist" aria-label="Cache view">
+          <button type="button" class="btn" role="tab" id="cacheAllTab" data-cache-action="all" aria-controls="cacheChartPanel" aria-selected="true">${icon("layers", 13)}All charts</button>
+          <button type="button" class="btn" role="tab" id="cacheCurrentTab" data-cache-action="current" aria-controls="cacheChartPanel" aria-selected="false" tabindex="-1">${icon("chart", 13)}Current chart</button>
+          <button type="button" class="btn" role="tab" id="cacheAppTab" data-cache-action="app" aria-controls="cacheClearModal" aria-selected="false" tabindex="-1">${icon("server", 13)}App cache</button>
+        </div>
+        <span data-cache-count></span>
+      </div>
+      <div class="indicator-cache-scroll" id="cacheChartPanel" role="tabpanel" aria-labelledby="cacheAllTab">
+        <table class="indicator-cache-table">
+          <thead><tr><th><input type="checkbox" data-cache-select-all aria-label="Select all displayed caches"></th><th scope="col">Cache name</th><th scope="col">Analysis</th><th scope="col">Saved · Tehran</th><th scope="col"><span class="indicator-cache-sr">Cache actions</span></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="indicator-cache-empty" data-cache-message role="status"></p>
+      </div>
+      <div class="indicator-cache-scroll indicator-app-cache" id="cacheClearModal" role="tabpanel" aria-labelledby="cacheAppTab" hidden>
+        <div class="indicator-app-cache-groups">
+          ${appCacheGroups.map(([group, glyph, layers]) => `<fieldset><legend><span>${icon(glyph, 14)}${group}</span></legend>
+            ${layers.map(([id, label, description]) => `<label class="indicator-app-cache-option">
+              <input type="checkbox" data-app-cache-layer value="${id}">
+              <span><strong>${label}</strong><small>${description}</small></span>
+            </label>`).join("")}
+          </fieldset>`).join("")}
+        </div>
+        <p class="indicator-cache-empty" data-app-cache-message role="status"></p>
+      </div>
+      <footer class="indicator-cache-footer">
+        <div class="indicator-cache-footer-content" data-chart-cache-actions>
+          <div class="indicator-cache-footer-group">
+            <button type="button" class="btn indicator-cache-delete" data-cache-action="delete" disabled>${icon("trash", 13)}Delete selected</button>
+            <span data-cache-selected aria-live="polite"></span>
+          </div>
+          <label class="indicator-cache-resume"><input type="checkbox" data-cache-resume>${icon("activity", 13)}Continue Live after load</label>
+        </div>
+        <div class="indicator-cache-footer-content" data-app-cache-actions hidden>
+          <span data-app-cache-selected aria-live="polite"></span>
+          <button type="button" class="btn indicator-cache-delete" data-cache-action="clear-app" disabled>${icon("trash", 13)}Clear selected</button>
+        </div>
+        <div class="indicator-cache-confirm" hidden>
+          <p data-cache-confirm-message></p>
+          <button type="button" class="btn" data-cache-action="cancel-delete">Cancel</button>
+          <button type="button" class="btn indicator-cache-delete" data-cache-action="confirm-delete">${icon("trash", 13)}<span data-cache-confirm-label>Delete</span></button>
+        </div>
+      </footer>
+      <aside class="popover indicator-cache-detail" id="indicatorCacheDetail" role="tooltip" hidden></aside>
+    </section>
+  </div>`;
+}
+
+function cell(row) {
+  return row.insertCell();
+}
+
+async function cacheRequest(url, options) {
+  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(20_000), ...options });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || `Cache request failed (HTTP ${response.status}).`);
+  return result;
+}
+
+export function mountCalculationCacheManager({ root, icon, getChart, getActiveId, getBrokers, chartDetails, load, removed, clearApp }) {
+  const find = selector => root.querySelector(selector);
+  const action = name => find(`[data-cache-action="${name}"]`);
+  const tableBody = find("tbody");
+  const scroll = find(".indicator-cache-scroll");
+  const detail = find("#indicatorCacheDetail");
+  const status = find("[data-cache-message]");
+  const selectAll = find("[data-cache-select-all]");
+  const confirm = find(".indicator-cache-confirm");
+  const selected = new Set();
+  const appPanel = find("#cacheClearModal");
+  const appInputs = [...appPanel.querySelectorAll("[data-app-cache-layer]")];
+  const appStatus = find("[data-app-cache-message]");
+  const tabs = ["all", "current", "app"].map(action);
+  const checkedLayers = () => appInputs.filter(input => input.checked);
+  const writes = new Map();
+  let entries = [], brokers = [], opener, scope = "all", busy = false, revision = 0, anchor, hoverTimer, detailRevision = 0, confirmation, finishEdit;
+
+  function closeDetails() {
+    clearTimeout(hoverTimer);
+    detailRevision += 1;
+    anchor?.removeAttribute("aria-describedby");
+    anchor = null;
+    detail.hidden = true;
+  }
+
+  function positionDetails() {
+    if (detail.hidden || !anchor?.isConnected) return;
+    const target = anchor.getBoundingClientRect();
+    const viewport = scroll.getBoundingClientRect();
+    if (target.bottom < viewport.top || target.top > viewport.bottom) return closeDetails();
+    const dialog = find(".modal").getBoundingClientRect();
+    const right = dialog.right + 7;
+    const inner = target.right + 9;
+    const maxLeft = innerWidth - detail.offsetWidth - 10;
+    const left = right <= maxLeft ? right : inner <= maxLeft ? inner : maxLeft;
+    const maxTop = innerHeight - detail.offsetHeight - 10;
+    const narrow = dialog.width < 450;
+    const desiredTop = narrow ? (target.bottom + 9 <= maxTop ? target.bottom + 9 : target.top - detail.offsetHeight - 9) : target.top;
+    const top = Math.max(10, Math.min(desiredTop, maxTop));
+    detail.style.left = `${Math.max(10, left)}px`;
+    detail.style.top = `${top}px`;
+  }
+
+  async function showDetails(button, entry) {
+    if (busy || confirmation || finishEdit || scope === "app" || !button.isConnected) return;
+    closeDetails();
+    anchor = button;
+    const token = detailRevision;
+    const heading = document.createElement("header");
+    const mark = document.createElement("span");
+    mark.className = "indicator-cache-detail-icon";
+    mark.innerHTML = icon("chart", 15);
+    const title = document.createElement("div");
+    const name = document.createElement("bdi");
+    name.className = "indicator-cache-label";
+    name.textContent = entry.name;
+    const subtitle = document.createElement("small");
+    subtitle.textContent = [entry.symbol, entry.broker].filter(Boolean).join(" · ");
+    title.append(name, subtitle);
+    heading.append(mark, title);
+    const fields = document.createElement("dl");
+    function add(label, value) {
+      const term = document.createElement("dt"), description = document.createElement("dd");
+      term.textContent = label;
+      description.textContent = value;
+      fields.append(term, description);
+      return description;
+    }
+    add("Direction", entry.direction === "bearish" ? "Bearish" : "Bullish");
+    add("Analysis · chart · RAW", [entry.timeframe, entry.chartTimeframe, entry.rawTimeframeSeconds].map(resolution).join(" / "));
+    add("From · Tehran", dateLabel(entry.from));
+    add("To · Tehran", dateLabel(entry.to));
+    add("Saved · Tehran", dateLabel(entry.calculatedAt));
+    const realtime = add("Real-time Chart", entry.currentSourceFile ? "Loading…" : "Chart unavailable");
+    const drawings = add("Saved drawings", entry.currentSourceFile ? "Loading…" : "Chart unavailable");
+    const identity = document.createElement("footer");
+    const idLabel = document.createElement("span");
+    idLabel.textContent = "Cache ID";
+    const id = document.createElement("code");
+    id.textContent = entry.cacheId;
+    identity.append(idLabel, id);
+    detail.replaceChildren(heading, fields, identity);
+    detail.hidden = false;
+    button.setAttribute("aria-describedby", detail.id);
+    positionDetails();
+    if (!entry.currentSourceFile) return;
+    try {
+      const state = await chartDetails(entry);
+      if (token !== detailRevision) return;
+      realtime.textContent = state.realtime;
+      drawings.textContent = state.drawings;
+      positionDetails();
+    } catch {
+      if (token !== detailRevision) return;
+      realtime.textContent = drawings.textContent = "Unavailable";
+    }
+  }
+
+  function updateSelection() {
+    selectAll.checked = entries.length > 0 && selected.size === entries.length;
+    selectAll.indeterminate = selected.size > 0 && selected.size < entries.length;
+    selectAll.disabled = busy || entries.length === 0;
+    action("delete").disabled = busy || selected.size === 0;
+    find("[data-cache-selected]").textContent = selected.size ? `${selected.size} selected` : "";
+    const count = checkedLayers().length;
+    action("clear-app").disabled = busy || count === 0;
+    find("[data-app-cache-selected]").textContent = count ? `${count} selected` : "Select the items to clear";
+  }
+
+  function renderConfirmation(next = null) {
+    confirmation = next;
+    confirm.hidden = !next;
+    find("[data-app-cache-actions]").hidden = Boolean(next) || scope !== "app";
+    find("[data-chart-cache-actions]").hidden = Boolean(next) || scope === "app";
+    scroll.inert = Boolean(next) || busy;
+    appPanel.inert = Boolean(next) || busy;
+  }
+
+  function editName(entry, button, label, feedback) {
+    finishEdit?.();
+    closeDetails();
+    const input = document.createElement("input");
+    input.type = "text";
+    input.dir = "auto";
+    input.maxLength = 96;
+    input.className = "indicator-cache-name-input";
+    input.setAttribute("aria-label", "Cache name");
+    input.setAttribute("aria-describedby", feedback.id);
+    input.value = entry.name;
+    button.hidden = true;
+    button.after(input);
+    let timer, composing = false, sent = entry.name;
+
+    function save() {
+      clearTimeout(timer);
+      const name = input.value.trim().normalize("NFC");
+      if (!name || name === sent) return;
+      sent = name;
+      feedback.textContent = "Saving…";
+      feedback.dataset.state = "saving";
+      const task = (writes.get(entry.cacheId) || Promise.resolve()).then(async () => {
+        const result = await cacheRequest("/api/reactions/caches", {
+          method: "PATCH", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cacheId: entry.cacheId, name }),
+        });
+        entry.name = result.name;
+        label.textContent = result.name;
+        button.setAttribute("aria-label", `Rename ${result.name}`);
+        if (sent !== name) return;
+        if (!composing && input.value.trim().normalize("NFC") === name) input.value = sent = result.name;
+        feedback.textContent = "Name saved";
+        feedback.dataset.state = "saved";
+      }).catch(error => {
+        if (sent !== name) return;
+        sent = entry.name;
+        feedback.textContent = error.message;
+        feedback.dataset.state = "error";
+      });
+      writes.set(entry.cacheId, task);
+      void task.then(() => { if (writes.get(entry.cacheId) === task) writes.delete(entry.cacheId); });
+    }
+
+    function finish({ cancel = false, focus = false } = {}) {
+      if (finishEdit !== finish) return;
+      finishEdit = null;
+      clearTimeout(timer);
+      if (!cancel) save();
+      input.remove();
+      button.hidden = false;
+      if (focus) button.focus();
+    }
+
+    function schedule() {
+      clearTimeout(timer);
+      timer = setTimeout(save, 500);
+    }
+    finishEdit = finish;
+    input.addEventListener("input", event => { if (!composing && !event.isComposing) schedule(); });
+    input.addEventListener("compositionstart", () => { composing = true; clearTimeout(timer); });
+    input.addEventListener("compositionend", () => { composing = false; schedule(); });
+    input.addEventListener("blur", () => finish());
+    input.addEventListener("keydown", event => {
+      if (composing || event.isComposing || !["Enter", "Escape"].includes(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      finish({ cancel: event.key === "Escape", focus: true });
+    });
+    input.focus();
+    input.select();
+  }
+
+  function bindDetails(button, entry) {
+    button.onpointerenter = event => {
+      if (event.pointerType === "touch") return;
+      clearTimeout(hoverTimer);
+      hoverTimer = setTimeout(() => void showDetails(button, entry), 130);
+    };
+    button.onpointerleave = () => {
+      clearTimeout(hoverTimer);
+      if (anchor === button && document.activeElement !== button) hoverTimer = setTimeout(closeDetails, 160);
+    };
+    button.onfocus = () => void showDetails(button, entry);
+    button.onblur = () => { if (anchor === button) closeDetails(); };
+  }
+
+  function drawEntry(entry, activeId) {
+    const id = entry.cacheId;
+    const row = tableBody.insertRow();
+    row.dataset.cacheEntry = id;
+    const pick = document.createElement("input");
+    pick.type = "checkbox";
+    pick.checked = selected.has(id);
+    pick.setAttribute("aria-label", `Select ${entry.symbol} cache ${id.slice(0, 8)}`);
+    pick.onchange = () => {
+      if (pick.checked) selected.add(id);
+      else selected.delete(id);
+      updateSelection();
+    };
+    cell(row).append(pick);
+    const identity = cell(row);
+    const name = document.createElement("button");
+    name.className = "indicator-cache-name";
+    name.type = "button";
+    name.setAttribute("aria-label", `Rename ${entry.name}`);
+    const label = document.createElement("bdi");
+    label.className = "indicator-cache-label";
+    label.textContent = entry.name;
+    name.innerHTML = icon("edit", 12);
+    name.prepend(label);
+    bindDetails(name, entry);
+    const subtitle = document.createElement("small");
+    subtitle.textContent = [entry.symbol, scope === "current" ? entry.broker : null, id === activeId ? "Loaded" : null]
+      .filter(Boolean).join(" · ");
+    const feedback = document.createElement("small");
+    feedback.setAttribute("role", "status");
+    feedback.id = `cache-name-status-${id}`;
+    feedback.className = "indicator-cache-name-status";
+    name.onclick = () => editName(entry, name, label, feedback);
+    identity.className = "indicator-cache-identity";
+    identity.append(name, subtitle, feedback);
+    const analysis = cell(row);
+    const direction = document.createElement("span");
+    direction.className = "indicator-cache-direction";
+    direction.dataset.cacheDirection = entry.direction;
+    direction.textContent = entry.direction === "bearish" ? "Bearish" : "Bullish";
+    const mode = document.createElement("small");
+    mode.textContent = resolution(entry.timeframe);
+    analysis.append(direction, mode);
+    const saved = cell(row);
+    saved.className = "indicator-cache-saved";
+    saved.textContent = dateLabel(entry.calculatedAt);
+    const loadButton = document.createElement("button");
+    loadButton.type = "button";
+    loadButton.className = "icon-btn indicator-cache-load";
+    loadButton.dataset.cacheLoad = id;
+    loadButton.innerHTML = icon("download", 15);
+    loadButton.title = "Load cache";
+    loadButton.setAttribute("aria-label", `Load ${entry.symbol} cache ${id.slice(0, 8)}`);
+    loadButton.disabled = !entry.currentSourceFile;
+    if (loadButton.disabled) loadButton.title = "The linked chart is unavailable";
+    loadButton.onclick = () => void run(async () => {
+      await load(entry, find("[data-cache-resume]").checked);
+      close(true, true);
+    });
+    const detailsButton = document.createElement("button");
+    detailsButton.type = "button";
+    detailsButton.className = "icon-btn";
+    detailsButton.innerHTML = icon("infoCircle", 15);
+    detailsButton.setAttribute("aria-label", `Details for ${entry.symbol} cache ${id.slice(0, 8)}`);
+    detailsButton.onclick = () => void showDetails(detailsButton, entry);
+    bindDetails(detailsButton, entry);
+    const actions = document.createElement("div");
+    actions.className = "indicator-cache-row-actions";
+    actions.append(detailsButton, loadButton);
+    cell(row).append(actions);
+  }
+
+  function draw() {
+    closeDetails();
+    tableBody.replaceChildren();
+    const activeId = getActiveId();
+    if (scope === "all") {
+      const groups = new Map(brokers.map(broker => [broker, []]));
+      for (const entry of entries) {
+        const broker = entry.broker || "Unknown broker";
+        if (!groups.has(broker)) groups.set(broker, []);
+        groups.get(broker).push(entry);
+      }
+      for (const [broker, records] of [...groups].sort(([a, first], [b, second]) =>
+        Number(Boolean(second.length)) - Number(Boolean(first.length)) || a.localeCompare(b))) {
+        const row = tableBody.insertRow();
+        row.className = "indicator-cache-broker";
+        const header = document.createElement("th");
+        header.colSpan = 5;
+        header.scope = "row";
+        const content = document.createElement("div");
+        content.innerHTML = icon("folder", 14);
+        const name = document.createElement("bdi");
+        name.textContent = broker;
+        const count = document.createElement("span");
+        count.textContent = `${records.length} ${records.length === 1 ? "cache" : "caches"}`;
+        content.append(name, count);
+        header.append(content);
+        row.append(header);
+        for (const entry of records) drawEntry(entry, activeId);
+      }
+    } else {
+      for (const entry of entries) drawEntry(entry, activeId);
+    }
+    const visible = new Set(entries.map(entry => entry.cacheId));
+    for (const id of selected) if (!visible.has(id)) selected.delete(id);
+    updateSelection();
+    find("[data-cache-count]").textContent = `${entries.length} ${entries.length === 1 ? "cache" : "caches"}`;
+  }
+
+  async function refresh() {
+    const token = ++revision;
+    status.textContent = "Loading saved calculations…";
+    const chart = getChart();
+    action("current").disabled = !chart?.chartId;
+    if (scope === "current" && !chart?.chartId) {
+      status.textContent = "Open a chart to see its saved calculations.";
+      return;
+    }
+    const query = scope === "current" ? `?chartId=${encodeURIComponent(chart.chartId)}` : "";
+    try {
+      await Promise.all(writes.values());
+      if (token !== revision) return;
+      const result = await cacheRequest(`/api/reactions/caches${query}`);
+      if (token !== revision) return;
+      entries = result.entries;
+      brokers = [...new Set([...(result.brokers || []), ...getBrokers()].filter(Boolean))];
+      draw();
+      status.textContent = entries.length ? "" : "No saved calculations in this view.";
+    } catch (error) {
+      if (token !== revision) return;
+      status.textContent = error.message;
+    }
+  }
+
+  async function run(operation) {
+    if (busy) return;
+    finishEdit?.();
+    busy = true;
+    updateSelection();
+    closeDetails();
+    renderConfirmation();
+    try {
+      await operation();
+    } catch (error) {
+      (scope === "app" ? appStatus : status).textContent = error.message;
+    } finally {
+      busy = false;
+      renderConfirmation();
+      updateSelection();
+    }
+  }
+
+  function close(restoreFocus = true, force = false) {
+    if (busy && !force) return;
+    finishEdit?.();
+    revision += 1;
+    closeDetails();
+    root.classList.add("hidden");
+    renderConfirmation();
+    if (restoreFocus) opener?.focus();
+  }
+
+  function setScope(value) {
+    finishEdit?.();
+    scope = value;
+    revision += 1;
+    selected.clear();
+    entries = [];
+    brokers = [];
+    action("current").disabled = !getChart()?.chartId;
+    for (const tab of tabs) {
+      const current = tab.dataset.cacheAction === scope;
+      tab.setAttribute("aria-selected", String(current));
+      tab.tabIndex = current ? 0 : -1;
+    }
+    renderConfirmation();
+    appPanel.hidden = scope !== "app";
+    scroll.hidden = scope === "app";
+    scroll.setAttribute("aria-labelledby", action(scope).id);
+    find("[data-cache-count]").hidden = scope === "app";
+    draw();
+    if (scope === "app") return;
+    return refresh();
+  }
+
+  for (const tab of tabs) tab.onclick = () => { if (!busy) void setScope(tab.dataset.cacheAction); };
+  for (const input of appInputs) input.onchange = updateSelection;
+  action("close").onclick = () => close();
+  root.onclick = event => { if (event.target === root) close(); };
+  selectAll.onchange = () => {
+    selected.clear();
+    if (selectAll.checked) for (const entry of entries) selected.add(entry.cacheId);
+    for (const input of tableBody.querySelectorAll('input[type="checkbox"]')) input.checked = selectAll.checked;
+    updateSelection();
+  };
+  function requestConfirmation(kind, label) {
+    closeDetails();
+    find("[data-cache-confirm-label]").textContent = kind === "app" ? "Clear" : "Delete";
+    find("[data-cache-confirm-message]").textContent = label;
+    renderConfirmation(kind);
+    action("cancel-delete").focus();
+  }
+  action("delete").onclick = () => {
+    requestConfirmation("calculations", `Delete ${selected.size} ${selected.size === 1 ? "calculation cache" : "calculation caches"}?`);
+  };
+  action("clear-app").onclick = () => {
+    const labels = checkedLayers().map(input => input.nextElementSibling.querySelector("strong").textContent);
+    requestConfirmation("app", `Clear ${labels.join(", ")}?`);
+  };
+  action("cancel-delete").onclick = () => {
+    const previous = confirmation;
+    renderConfirmation();
+    action(previous === "app" ? "clear-app" : "delete").focus();
+  };
+  action("confirm-delete").onclick = () => {
+    const previous = confirmation;
+    if (!previous) return;
+    void run(async () => {
+      if (previous === "app") {
+        const inputs = checkedLayers();
+        appStatus.textContent = "Clearing selected items…";
+        const results = await clearApp(inputs.map(input => input.value));
+        const complete = results.filter(result => result.ok);
+        for (const input of inputs) if (complete.some(result => result.id === input.value)) input.checked = false;
+        appStatus.replaceChildren(...results.map(result => {
+          const item = document.createElement("span");
+          const label = inputs.find(input => input.value === result.id).nextElementSibling.querySelector("strong");
+          item.textContent = `${label.textContent} · ${result.message}`;
+          item.dataset.state = result.ok ? "success" : "error";
+          return item;
+        }));
+        appPanel.scrollTop = appPanel.scrollHeight;
+        action("app").focus();
+        return;
+      }
+      const ids = [...selected];
+      await cacheRequest("/api/reactions/caches", {
+        method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }),
+      });
+      removed(ids);
+      selected.clear();
+      await refresh();
+      action(scope).focus();
+    });
+  };
+  document.addEventListener("keydown", event => {
+    if (root.classList.contains("hidden")) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      if (confirmation) action("cancel-delete").click();
+      else if (!detail.hidden) closeDetails();
+      else close();
+    }
+    const index = tabs.indexOf(document.activeElement);
+    if (index >= 0 && !busy && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+      event.preventDefault();
+      const available = tabs.filter(tab => !tab.disabled);
+      const offset = available.indexOf(tabs[index]);
+      const next = event.key === "Home" ? 0 : event.key === "End" ? available.length - 1
+        : (offset + (event.key === "ArrowRight" ? 1 : -1) + available.length) % available.length;
+      available[next].click();
+      available[next].focus();
+    }
+    if (event.key !== "Tab") return;
+    const items = [...root.querySelectorAll("button:enabled:not([tabindex='-1']), input:enabled")]
+      .filter(node => node.getClientRects().length && !node.closest("[inert]"));
+    if (!items.length) return;
+    if (event.shiftKey && document.activeElement === items[0]) {
+      event.preventDefault();
+      items.at(-1).focus();
+    } else if (!event.shiftKey && document.activeElement === items.at(-1)) {
+      event.preventDefault();
+      items[0].focus();
+    }
+  });
+  detail.onpointerenter = () => clearTimeout(hoverTimer);
+  detail.onpointerleave = () => { if (document.activeElement !== anchor) closeDetails(); };
+  scroll.addEventListener("scroll", positionDetails, { passive: true });
+  window.addEventListener("resize", positionDetails, { passive: true });
+  return {
+    open(trigger) {
+      opener = trigger;
+      for (const input of appInputs) input.checked = false;
+      appStatus.textContent = "";
+      find("[data-cache-resume]").checked = false;
+      root.classList.remove("hidden");
+      void setScope("all");
+      action("all").focus();
+    },
+  };
+}
