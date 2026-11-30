@@ -9,7 +9,7 @@ scope:
   - sessions
   - cache
   - raw
-last_modified_at: 2026-11-27T07:14:01+03:30
+last_modified_at: 2026-11-30T14:33:50+03:30
 ---
 
 # TradingBot Local State
@@ -34,7 +34,7 @@ TradingBot has more than one kind of local state. Classify an artifact by its ow
 | Browser workspace/preferences | Chart | Browser-local persistent state | Some preferences can be recreated; user work may not be reconstructable exactly | Clear only through a scoped user/maintenance action |
 | Workstation preferences and bookmarks | Chart/Vite | Filesystem state with browser fallback | User-authored preferences follow the workstation across restarts | Preserve during calculation-cache maintenance |
 | Saved drawings/templates | Chart | Persistent filesystem/browser state | User-created; not assumed rebuildable | Preserve unless deletion is explicitly requested and scoped |
-| Calculation results and reports | Vite/Chart integration | Latest result per chart and display timeframe, saved report snapshots, and bounded in-memory report history | The latest snapshot can be displayed directly. Live recovery validates the current inputs and Source. | Use Reload cache and select Server calculations |
+| Calculation results and reports | Vite/Chart integration | Latest successful result per cache ID, saved report snapshots, and bounded in-memory report history | A saved result can be displayed directly. Live recovery validates the current inputs and Source. | Use Project cache to delete selected results |
 | FARAZ authentication/session | FARAZ integration | Persistent secret-sensitive state | Normally reacquired by authentication, not reconstructed from public project data | Treat as credentials; never commit, report, or copy casually |
 | FARAZ acquisition temporary output | FARAZ integration | Ephemeral filesystem state | Recreated by the acquisition workflow | Remove only when no active job or unpublished result depends on it |
 | Vite/process coordination state | Vite/local server | Process-local ephemeral state | Recreated on process start | Ends with the owning process unless explicitly persisted elsewhere |
@@ -77,7 +77,7 @@ Filesystem persistence under the Chart cache owner currently includes durable co
 
 The local server writes workstation preferences to `cache/workspace-preferences.json` under the configured Chart state root. Chart uses `GET /api/workspace-preferences` to restore the settings and `PATCH /api/workspace-preferences` to persist individual changes. Each write atomically replaces the preference file. Browser storage supplies the fallback and replays pending edits on a subsequent workspace load.
 
-Real-time Chart defaults and the indicator controls are workstation preferences shared by all charts. Calculation ranges and RAW bookmarks are keyed by permanent chart ID. A RAW filename change during acquisition or append retains the same identity. Existing chart-specific preferences provide migration fallbacks until a shared value is saved. Drawing defaults, toolbar location, and tool order are workstation preferences. The calculation cache and drawing files retain their separate storage scopes. The local Error log journal stores browser warnings/errors, captured Engine request failures, and server API errors. It reloads after a server restart and is removed through the Error log clear action. Browser storage retains unsent diagnostics until the server acknowledges them. Calculation Report request failures retain the HTTP status, route, and stack in that queue. Server-supplied error text is displayed as text in the report page.
+Indicator appearance controls use workstation defaults. Calculation ranges, Real-time Chart settings and RAW bookmarks are keyed by permanent chart ID. A RAW filename change during acquisition or append retains the same identity. The prior workstation Real-time Chart setting remains the fallback for charts without saved settings. Drawing defaults, toolbar location, and tool order are workstation preferences. The calculation cache and drawing files retain their separate storage scopes. The local Error log journal stores browser warnings/errors, captured Engine request failures, and server API errors. It reloads after a server restart and is removed through the Error log clear action. Browser storage retains unsent diagnostics until the server acknowledges them. Calculation Report request failures retain the HTTP status, route, and stack in that queue. Server-supplied error text is displayed as text in the report page.
 
 These categories have different recovery properties. Saved drawings and templates can contain user-created state and are not presumed reproducible. Saved calculation results are report snapshots tied to their original input and Source. Apply and Live updates compute a fresh result from RAW.
 
@@ -91,7 +91,7 @@ Process-local maps, channels, subprocess coordination, and similar transient str
 
 The server also owns the persistent calculation/drawing/template storage boundary assigned to the Chart state root. Persistent filesystem state and process memory must not be conflated.
 
-The indicator-calculations directory stores the latest successful Apply or Live result for each stable chart identity and display timeframe. Each publication atomically replaces that entry with the finalized result and its RAW and calculation provenance. Reload cache removes entries in the selected scope when Server calculations is selected. The latest entry and explicitly saved Manual Review reports survive a server restart. Unopened previous Live revisions are retained in memory for a limited time.
+The indicator-calculations directory stores independent results by chart identity, display timeframe, and cache ID. A Live publication atomically replaces the last successful result for its ID together with RAW and calculation provenance. New tabs and reloaded charts default to the latest successful result for their chart and display timeframe. Each saved cache and explicitly saved Manual Review report survives a server restart. Project cache stores names by stable calculation ID inside the calculation cache directory, independent of Live revisions. Unopened previous Live revisions are retained in memory for a limited time. Saved real-time preferences use chart identity, with the previous workstation default available as a fallback. A tab can continue or pause its indicator without changing the active computation in another tab.
 
 Generated build output and installed dependencies are rebuildable development artifacts, not workstation user state. Their Git/release classification belongs to [Repository Integrity](../verification/repository-integrity.md) and the release subsystem.
 
@@ -152,6 +152,8 @@ Rules:
 Current repository policy may intentionally track curated baseline RAW while ordinary machine-local RAW remains excluded. That tracking distinction does not change RAW's evidence semantics.
 
 ## 10. Cache policy
+
+The App cache tab clears selected workstation layers. Browser actions address this site's cache, local storage, session storage, or IndexedDB. Project actions address calculation files, drawings and their browser fallback, indicator templates, workstation preferences, the error journal, the FARAZ session, or FARAZ scratch files and response captures. The FARAZ temporary-file owner clears its generated file types only when no active job or pending coverage decision requires them. RAW datasets use the chart inventory's separate data controls.
 
 “Cache” is a lifecycle claim that must be proven, not inferred from a filename.
 

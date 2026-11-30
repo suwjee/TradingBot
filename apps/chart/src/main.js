@@ -25,7 +25,8 @@ import { mountMarketClock } from "./features/market-clock.js";
 import { mountAlerts } from "./features/alerts/page.js";
 import { coordinateToRawTime, createViewAnchorCache, rawIndexAtTime, rawIndexToCoordinate, remapCandleLogicalRange, selectDensityMode } from "./chart/view-transform.js";
 import { calculationStageKey, calculationStageProgress, plannedCalculationStages, updateStageAggregate } from "./chart/progress.js";
-import { cacheClearLayers, clearIndicatorBrowserState } from "./features/indicator-cache.js";
+import { clearAppCacheStorage, clearAppDatabases, clearAppStorage, clearDrawingStorage } from "./features/indicator-cache.js";
+import { cacheManagerMarkup, mountCalculationCacheManager } from "./features/calculation-cache-manager.js";
 import { buildIndicatorCalculationRequest } from "./features/indicator-calculation-request.js";
 import { captureCalculationInputs, calculationInputsMatch, engineCalculationDuration, migrateIndicatorVisibility, restoreIndicatorLifecycle } from "./features/indicator-lifecycle.js";
 import { primaryDetectionSummary } from "./features/primary-detection-summary.js";
@@ -60,6 +61,7 @@ import { calculateMeasureStats, positionLevels, initialPositionLevels, editPosit
 import { fullChartId, shortChartId } from "./ui/chart-identity.js";
 import "./styles/tokens.css";
 import "./styles/app.css";
+import "./styles/indicator-cache.css";
 import "./styles/realtime-chart.css";
 import "./features/alerts/styles.css";
 import "./drawings/drawing.css";
@@ -68,7 +70,7 @@ import "../../../engine/styles/reaction-detector.css";
 import "./styles/qg-modern.css";
 
 function allowsCheckboxLabelToggle(label) {
-  return Boolean(label?.matches(".master-switch, .module-row, .alert-toggle"));
+  return Boolean(label?.matches(".master-switch, .module-row, .alert-toggle, .indicator-app-cache-option, .indicator-cache-resume"));
 }
 
 // Export controls keep their checkbox-only hit target, while the indicator's
@@ -472,7 +474,7 @@ document.querySelector("#app").innerHTML = `<main class="app">
  <div class="topbar-scroll" role="group" aria-label="Workspace controls">
  <div class="topbar-left" data-workspace-group="chart-left"><button class="control symbol-control" id="symbolBtn" aria-label="Select symbol" aria-haspopup="dialog" aria-expanded="false">FXCM:USOIL ${materialIcon("expand_more")}</button><div class="divider"></div><div class="timeframes" aria-label="Pinned timeframes"></div></div>
  <div class="top-drawing-tools" data-workspace-group="drawing" aria-label="Drawing tools. Drag to reorder, or use Alt plus Left or Right Arrow."></div>
- <div class="top-actions"><button class="icon-btn update-data-btn" id="updateDataBtn" title="Update chart data · Ready" aria-label="Update chart data · Ready" data-update-state="idle"><span class="ud-wrap"><svg class="ud-icon ud-idle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6v5h-5"/><path d="M4 18v-5h5"/><path d="M18.4 9A7 7 0 0 0 6.2 6.4L4 9"/><path d="M5.6 15A7 7 0 0 0 17.8 17.6L20 15"/></svg><svg class="ud-icon ud-load" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8" opacity="0.16"/><path d="M12 4a8 8 0 0 1 8 8" stroke-linecap="round"/></svg><svg class="ud-icon ud-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.3L9.6 16.3L18.5 7.5"/></svg><svg class="ud-icon ud-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.8 21 20.2H3L12 3.8Z"/><path d="M12 9v5.1"/><path d="M12 17.5h.01"/></svg><svg class="ud-icon ud-err" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7L17 17"/><path d="M17 7L7 17"/></svg></span></button><button class="icon-btn" id="undoBtn" title="Undo" aria-label="Undo">${materialIcon("undo")}</button><button class="icon-btn" id="redoBtn" title="Redo" aria-label="Redo">${materialIcon("redo")}</button><button class="icon-btn" id="hideAllBtn" title="Hide drawings" aria-label="Hide drawings" aria-pressed="false">${materialIcon("visibility")}</button><div class="divider"></div><button class="icon-btn" id="screenshotBtn" title="Screenshot chart" aria-label="Screenshot chart"><span class="material-symbols-outlined">photo_camera</span></button><button class="icon-btn" id="reportBtn" title="Calculation report" aria-label="Calculation report">${icon("exportCandles", 17)}</button><button class="icon-btn" id="fullscreenBtn" title="Full screen" aria-label="Full screen">${materialIcon("fullscreen")}</button><button class="icon-btn" id="reloadIndicatorBtn" title="Reload indicator cache" aria-label="Reload indicator cache">${materialIcon("refresh")}</button><button class="icon-btn" id="gotoBtn" title="Go to date" aria-label="Go to date">${materialIcon("event")}</button></div></div></header>
+ <div class="top-actions"><button class="icon-btn update-data-btn" id="updateDataBtn" title="Update chart data · Ready" aria-label="Update chart data · Ready" data-update-state="idle"><span class="ud-wrap"><svg class="ud-icon ud-idle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6v5h-5"/><path d="M4 18v-5h5"/><path d="M18.4 9A7 7 0 0 0 6.2 6.4L4 9"/><path d="M5.6 15A7 7 0 0 0 17.8 17.6L20 15"/></svg><svg class="ud-icon ud-load" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8" opacity="0.16"/><path d="M12 4a8 8 0 0 1 8 8" stroke-linecap="round"/></svg><svg class="ud-icon ud-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.3L9.6 16.3L18.5 7.5"/></svg><svg class="ud-icon ud-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.8 21 20.2H3L12 3.8Z"/><path d="M12 9v5.1"/><path d="M12 17.5h.01"/></svg><svg class="ud-icon ud-err" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7L17 17"/><path d="M17 7L7 17"/></svg></span></button><button class="icon-btn" id="undoBtn" title="Undo" aria-label="Undo">${materialIcon("undo")}</button><button class="icon-btn" id="redoBtn" title="Redo" aria-label="Redo">${materialIcon("redo")}</button><button class="icon-btn" id="hideAllBtn" title="Hide drawings" aria-label="Hide drawings" aria-pressed="false">${materialIcon("visibility")}</button><div class="divider"></div><button class="icon-btn" id="screenshotBtn" title="Screenshot chart" aria-label="Screenshot chart"><span class="material-symbols-outlined">photo_camera</span></button><button class="icon-btn" id="reportBtn" title="Calculation report" aria-label="Calculation report">${icon("exportCandles", 17)}</button><button class="icon-btn" id="fullscreenBtn" title="Full screen" aria-label="Full screen">${materialIcon("fullscreen")}</button><button class="icon-btn" id="reloadIndicatorBtn" title="Project cache" aria-label="Project cache" aria-haspopup="dialog" aria-controls="indicatorCacheManager">${icon("database", 17)}</button><button class="icon-btn" id="gotoBtn" title="Go to date" aria-label="Go to date">${materialIcon("event")}</button></div></div></header>
  <section class="workspace"><aside class="leftbar" aria-label="Workspace navigation">${navigationItems.map(([name, label, id]) => `<button class="tool nav-item ${id === "chartNavBtn" ? "active" : ""}" id="${id}" data-label="${label}" title="${label}" aria-label="${label}">${id === "candleExportBtn" ? icon(name, 18) : materialIcon(name)}</button>`).join("")}</aside>
  <div class="chart-shell"><div id="chart" class="chart"></div><canvas id="draw" class="drawing-layer"></canvas><div class="chart-head"><div class="instrument"><span id="chartSymbol">—</span><span class="badge" id="chartTf">1m</span></div><div class="ohlc" aria-label="Open high low close"><span>O <b id="o">—</b></span><span>H <b id="h">—</b></span><span>L <b id="l">—</b></span><span>C <b id="c">—</b></span></div></div><div id="indicatorRangeHandles" class="indicator-range-handles hidden" aria-hidden="true"><div id="rangeFromGuide" class="range-guide from"></div><div id="rangeToGuide" class="range-guide to"></div><button id="rangeFromHandle" class="range-handle from" type="button" aria-label="Indicator range From"><span class="material-symbols-outlined range-handle-mark" aria-hidden="true">drag_handle</span><span class="range-handle-tip"></span></button><button id="rangeToHandle" class="range-handle to" type="button" aria-label="Indicator range To"><span class="material-symbols-outlined range-handle-mark" aria-hidden="true">drag_handle</span><span class="range-handle-tip"></span></button></div><div class="chart-nav-wrap"><button class="chart-nav-btn" id="navGoFirst" title="First candle" aria-label="First candle"><span class="material-symbols-outlined">keyboard_double_arrow_left</span></button><button class="chart-nav-btn" id="navGoLast" title="Last candle" aria-label="Last candle"><span class="material-symbols-outlined">keyboard_double_arrow_right</span></button></div><div id="loading" class="loading"><div class="loader-card"><div class="spinner"></div><div class="progress" id="progress">Loading market data...</div></div></div></div></section>
  <footer class="statusbar" aria-label="Workstation status">
@@ -480,7 +482,7 @@ document.querySelector("#app").innerHTML = `<main class="app">
    <div class="status-cluster status-runtime" aria-label="Runtime status">
      <button class="status-group status-state status-health" id="healthStatus" type="button" data-state="healthy" title="Application health"><i class="dot" aria-hidden="true"></i><b id="healthLabel">Healthy</b></button>
      <button class="status-group status-state status-indicator" id="indicatorStatusFooter" type="button" data-state="inactive" title="Open indicator settings" aria-label="Open indicator settings"><i class="dot" aria-hidden="true"></i><b>Indicator</b></button>
-     <button class="status-group status-state status-cache" id="cacheStatusFooter" type="button" data-state="idle" title="Reload indicator cache" aria-haspopup="dialog" aria-controls="cacheClearModal"><i class="dot" aria-hidden="true"></i><b>Cache</b></button>
+     <button class="status-group status-state status-cache" id="cacheStatusFooter" type="button" data-state="idle" title="Project cache" aria-haspopup="dialog" aria-controls="indicatorCacheManager"><i class="dot" aria-hidden="true"></i><b>Project cache</b></button>
      <button class="status-group status-state status-faraz" id="farazStatusFooter" type="button" data-state="inactive" title="Open FARAZ Exporter" aria-label="Open FARAZ Exporter"><i class="dot" aria-hidden="true"></i><b>FARAZ</b></button>
      <button class="status-group status-state status-realtime" id="realtimeStatusFooter" type="button" data-state="inactive" aria-label="Real-Time · Disabled"><i class="dot" aria-hidden="true"></i><b>Real-Time</b></button>
      <span class="status-group status-state status-live-calculation" id="liveCalculationStatusFooter" data-state="inactive" title="Live-Calculation is disabled"><i class="dot" aria-hidden="true"></i><b>Live-Calculation</b></span>
@@ -497,7 +499,7 @@ document.querySelector("#app").innerHTML = `<main class="app">
  <div id="symbolMenu" class="popover symbol-menu hidden" role="dialog" aria-label="Local symbols"><div id="symbolList" role="list"></div></div>
  <div id="updateChoiceModal" class="modal-backdrop hidden"><section class="modal update-choice-dialog" role="dialog" aria-modal="true" aria-labelledby="updateChoiceTitle" aria-describedby="updateChoiceDescription"><header class="modal-title"><strong id="updateChoiceTitle">Update chart data</strong><button id="closeUpdateChoice" class="icon-btn modal-close" type="button" aria-label="Close update options">${icon("close", 18)}</button></header><p id="updateChoiceDescription">Choose exactly one operation. FARAZ requests always use this RAW file's source timeframe.</p><div class="update-choice-options" role="radiogroup" aria-label="Chart data operation"><label class="update-choice-option"><input type="radio" name="chartUpdateMode" value="gap-full" checked><span><strong>Gap Detector — Full File</strong><small>Scan every stored interval and request every missing source slot.</small></span></label><label class="update-choice-option"><input type="radio" name="chartUpdateMode" value="gap-since"><span><strong>Gap Detector — Since Last Check</strong><small>Scan from the last durable checkpoint; first use scans the full file.</small></span></label><label class="update-choice-option"><input type="radio" name="chartUpdateMode" value="latest"><span><strong>Update Candle</strong><small>Append new closed candles after the current final RAW candle.</small></span></label></div><footer class="modal-actions"><button id="cancelUpdateChoice" class="btn" type="button">Cancel</button><button id="runChartUpdate" class="btn primary" type="button">Run</button></footer></section></div>
  <div id="updateProgressModal" class="modal-backdrop hidden"><section class="modal update-dialog update-status-dialog" role="dialog" aria-modal="true" aria-labelledby="updateProgressTitle" aria-describedby="updateProgressFile" tabindex="-1"><header class="modal-title"><div><strong id="updateProgressTitle">Updating chart data</strong><small id="updateProgressFile">Selected RAW file</small></div><time id="updateProgressElapsed">0s</time></header><div class="update-progress"><div class="update-steps" aria-label="Update stages"><span data-update-step="fetch">Fetch from FARAZ</span><span data-update-step="compare">Check coverage</span><span data-update-step="save">Save RAW</span><span data-update-step="verify">Record verification</span></div><div class="update-current" aria-live="polite"><strong id="updateProgressStage">Preparing source packets</strong><small id="updateProgressDetail">Starting</small></div><div class="update-progress-track" role="progressbar" aria-label="Chart update progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="updateProgressFill"></i></div><div class="update-metrics"><span><small>FARAZ packets</small><b id="updateProgressPackets">0 / 0</b></span><span><small>Source candles</small><b id="updateProgressReceived">0</b></span><span><small>RAW gaps repaired</small><b id="updateProgressRepaired">0</b></span><span><small>Verified slots</small><b id="updateProgressVerified">0</b></span></div><p class="update-note">HTTP 200 with an empty valid response means FARAZ has no candle for that source interval. No candle is fabricated.</p></div></section></div>
-<div id="cacheClearModal" class="modal-backdrop hidden"><section class="modal cache-clear-dialog" role="dialog" aria-modal="true" aria-labelledby="cacheClearTitle" aria-describedby="cacheClearDescription"><header class="modal-title"><span id="cacheClearTitle">Reload cache</span><button id="closeCacheClear" class="icon-btn modal-close" type="button" aria-label="Close cache options">${icon("close", 18)}</button></header><p id="cacheClearDescription">Choose a scope and exactly which local layers to clear.</p><div class="cache-clear-options" role="radiogroup" aria-label="Cache scope"><label class="cache-clear-option"><input type="radio" name="cacheScope" value="symbol" checked><span><strong>Current chart</strong><small id="cacheClearSymbol">Current symbol</small></span>${icon("target", 18)}</label><label class="cache-clear-option danger"><input type="radio" name="cacheScope" value="all"><span><strong>All charts</strong><small>Includes an optional local FARAZ session removal</small></span>${icon("delete_sweep", 18)}</label></div><fieldset class="cache-layer-options"><legend>Layers</legend><label><input type="checkbox" value="calculations" checked> Server calculations</label><label><input type="checkbox" value="browser-storage" checked> Browser indicator settings</label><label><input type="checkbox" value="browser-cache" checked> Browser request cache</label><label><input type="checkbox" value="indexeddb" checked> Browser IndexedDB</label><label><input type="checkbox" value="drawings"> Saved drawings</label><label id="cacheSecretLayer" class="danger"><input type="checkbox" value="secret" disabled> Remove local FARAZ session</label></fieldset><footer class="modal-actions"><button id="cancelCacheClear" class="btn" type="button">Cancel</button><button id="clearSelectedCache" class="btn primary" type="button">Clear selected</button></footer></section></div>
+ ${cacheManagerMarkup(icon)}
  <div id="gotoModal" class="modal-backdrop hidden"><div class="modal goto-dialog" role="dialog" aria-modal="true" aria-labelledby="gotoTitle"><div class="modal-title"><span id="gotoTitle">Go to date and time</span><button class="icon-btn modal-close" aria-label="Close">${icon("close")}</button></div><p>Jump to an exact candle in Tehran time.</p><div class="field"><label>Tehran date & time</label><button class="date-field" id="gotoPickerButton"><b id="gotoInputDisplay">Select date & time</b>${icon("calendar",16)}</button><input type="hidden" id="gotoInput"></div><div class="modal-actions"><button class="btn modal-close">Cancel</button><button class="btn primary" id="gotoApply">Go to candle</button></div></div></div>
  <div id="chartSettings" class="settings-backdrop hidden"><section class="settings-panel modern-chart-settings" role="dialog" aria-modal="true" aria-labelledby="chartSettingsTitle"><header><div class="settings-title-icon">${icon("chartSettings",20)}</div><div><strong id="chartSettingsTitle">Chart settings</strong><small>Display, scales and interaction</small></div><button id="closeSettings" aria-label="Close">${icon("close",18)}</button></header><div class="settings-body"><div class="settings-section"><h3>Canvas</h3><div class="color-grid"><label>Background<input id="backgroundColor" type="color" value="#ffffff"></label><label>Axis text<input id="axisTextColor" type="color" value="#5f636e"></label></div></div><div class="settings-section"><h3>Candles</h3><div class="color-grid"><label>Bullish<input id="upColor" type="color" value="#089981"></label><label>Bearish<input id="downColor" type="color" value="#f23645"></label><label>Wick up<input id="wickUpColor" type="color" value="#089981"></label><label>Wick down<input id="wickDownColor" type="color" value="#f23645"></label></div></div><div class="settings-section"><h3>Time and scales</h3><label class="settings-select"><span><b>Time format</b><small>Applied to the bottom chart axis</small></span><select id="timeFormat"><option value="compact">DD MMM HH:mm</option><option value="numeric">DD/MM HH:mm</option><option value="time">HH:mm:ss</option><option value="full">YYYY-MM-DD HH:mm:ss</option></select></label><label class="settings-toggle"><span><b>Price scale border</b><small>Right axis divider</small></span><input id="priceBorderEnabled" type="checkbox" checked></label><label class="settings-toggle"><span><b>Time scale border</b><small>Bottom axis divider</small></span><input id="timeBorderEnabled" type="checkbox" checked></label></div><div class="settings-section"><h3>Interaction</h3><label class="settings-toggle"><span><b>Crosshair</b><small>Show precise tracking guides</small></span><input id="crosshairEnabled" type="checkbox" checked></label><button id="resetChartSettings" class="settings-reset">Restore defaults</button></div></div></section></div><div id="toast" class="toast hidden" aria-atomic="true"><span id="toastIcon" class="toast-icon" aria-hidden="true"></span><span class="toast-copy"><strong id="toastTitle"></strong><span id="toastMessage"></span></span><button id="toastClose" type="button" aria-label="Close notification">${icon("close", 16)}</button><i class="toast-progress" aria-hidden="true"></i></div><div id="errorLogModal" class="modal-backdrop error-log-backdrop hidden"><section class="modal error-log-dialog" role="dialog" aria-modal="true" aria-labelledby="errorLogTitle"><header class="modal-title"><div><strong id="errorLogTitle">Error log</strong><small id="errorLogSummary">No errors recorded</small></div><button id="closeErrorLog" class="icon-btn" type="button" aria-label="Close error log">${icon("close", 18)}</button></header><div id="errorLogList" class="error-log-list"></div><footer class="modal-actions"><button id="clearErrorLogs" class="icon-btn" type="button" title="Clear all errors" aria-label="Clear all errors"><span class="material-symbols-outlined">delete_sweep</span></button><button id="copyErrorLogs" class="icon-btn" type="button" title="Copy all errors" aria-label="Copy all errors"><span class="material-symbols-outlined">content_copy</span></button></footer></section></div>`;
 
@@ -2018,7 +2020,7 @@ async function readCommittedRealtimeAppend(file, lastCandleTime) {
   }
 }
 
-async function loadFile(item, { reconcileLive = false } = {}) {
+async function loadFile(item, { reconcileLive = false, cachedCalculation, resumeLive } = {}) {
   if (!item) return;
   const previous = state.file;
   const preserve = Boolean(reconcileLive && previous?.chartId && item.chartId === previous.chartId
@@ -2032,6 +2034,7 @@ async function loadFile(item, { reconcileLive = false } = {}) {
   const started = performance.now();
   let reconciledCandles = false;
   let repairedHistory = false;
+  let loadedCache = false;
   log.chart.info("SYMBOL_LOAD_STARTED", { id: item.id, symbol: item.symbol });
   $("#loading").classList.remove("hidden");
   $("#progress").textContent = `Loading ${item.symbol}…`;
@@ -2093,7 +2096,7 @@ async function loadFile(item, { reconcileLive = false } = {}) {
       state.history = [];
       state.redo = [];
       state.drawings = [];
-      loadDrawings();
+      if (cachedCalculation) state.tf = cachedCalculation.chartTimeframe;
     }
     updateTimeframeAvailability();
     persistWorkspaceRefresh();
@@ -2109,7 +2112,15 @@ async function loadFile(item, { reconcileLive = false } = {}) {
       rawCandles: state.raw.length,
       durationMs: Math.round((performance.now() - started) * 100) / 100,
     });
-    if (!preserve) await restoreCachedIndicator();
+    if (!preserve) {
+      const [, restored] = await Promise.all([
+        loadDrawings(), restoreCachedIndicator(cachedCalculation?.cacheId),
+      ]);
+      loadedCache = Boolean(restored);
+      if (cachedCalculation && !loadedCache && loadRevision === symbolLoadRevision) {
+        throw new Error("The selected calculation cache is unavailable.");
+      }
+    }
     if (loadRevision !== symbolLoadRevision) return;
     toast(`${parseName(item)} loaded • ${state.raw.length.toLocaleString()} candles`, "success");
   } catch (error) {
@@ -2119,7 +2130,7 @@ async function loadFile(item, { reconcileLive = false } = {}) {
     if (loadRevision === symbolLoadRevision) {
       symbolLoadController = null;
       $("#loading").classList.add("hidden");
-      if (!preserve) realtimeChart?.contextChanged();
+      if (!preserve) realtimeChart?.contextChanged(loadedCache && cachedCalculation ? resumeLive : undefined);
       else if (reconciledCandles) {
         realtimeChart?.useStoredVerification(item.chartId, item.metadata?.candleVerification);
         if (!chartUpdateRunning) realtimeChart?.requestIndicatorUpdate({ repair: repairedHistory });
@@ -2632,7 +2643,7 @@ function resetChartIndicatorContext() {
   setFooterCacheStatus();
   state.indicatorRange = { from: null, to: null, dragging: null, preview: false };
 }
-async function restoreCachedIndicator() {
+async function restoreCachedIndicator(cacheId) {
   const file = state.file;
   if (!file || indicatorCacheClearing) return;
   indicatorRestoreController?.abort();
@@ -2644,6 +2655,7 @@ async function restoreCachedIndicator() {
     && !indicatorCalculationOwner && !state.indicator.resultContext;
   const query = new URLSearchParams({ id: file.id, chartTimeframe, tabId: liveIndicatorTabId });
   if (file.chartId) query.set("chartId", file.chartId);
+  if (cacheId) query.set("cacheId", cacheId);
   try {
     const response = await fetch(`/api/reactions/cached?${query}`, {
       cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
@@ -2652,17 +2664,17 @@ async function restoreCachedIndicator() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const { payload, snapshot, proof, sourceFingerprint } = await response.json();
     if (!isCurrent()) return;
-    const { calculationId, chartId, direction, timeframe, from, to } = snapshot.calculation;
+    const { calculationId, cacheId: savedCacheId, chartId, direction, timeframe, from, to } = snapshot.calculation;
     const saved = readPersistedIndicatorState(file.id);
     const restoredTimeframe = $("#indicatorTf").value === "follow" && timeframe === chartTimeframe
       ? "follow" : String(timeframe);
-    if (!saved?.form && !workspacePreferences.get("indicator-default")) {
+    if (cacheId || (!saved?.form && !workspacePreferences.get("indicator-default"))) {
       const form = captureIndicatorForm();
       applyIndicatorForm({ ...form, controls: { ...form.controls, indicatorTf: restoredTimeframe }, direction });
     }
-    setDateTimeValue("#indicatorFrom", saved?.from || inputFromTehran(from));
-    setDateTimeValue("#indicatorTo", saved?.to || inputFromTehran(to));
-    const enabled = workspacePreferences.get("indicator-enabled", saved?.enabled !== false);
+    setDateTimeValue("#indicatorFrom", cacheId ? inputFromTehran(from) : saved?.from || inputFromTehran(from));
+    setDateTimeValue("#indicatorTo", cacheId ? inputFromTehran(to) : saved?.to || inputFromTehran(to));
+    const enabled = Boolean(cacheId) || workspacePreferences.get("indicator-enabled", saved?.enabled !== false);
     $("#indicatorEnabled").checked = enabled;
     const settings = { ...indicatorSettings(), direction, timeframe: restoredTimeframe };
     const key = calculationKey(settings, from, to, timeframe, chartTimeframe);
@@ -2672,7 +2684,7 @@ async function restoreCachedIndicator() {
     state.indicator.resultContext = {
       fileId: file.id, chartId, symbol: file.symbol, source: file,
       chartTimeframe, analysisTimeframe: timeframe, from, to, direction,
-      calculationId, calculationKey: key, sourceFingerprint, liveProof: proof,
+      calculationId, cacheId: savedCacheId, calculationKey: key, sourceFingerprint, liveProof: proof,
     };
     state.indicator.lastCalculation = {
       status: "Restored from calculation cache", cache: "file", timeframe, direction,
@@ -2685,6 +2697,7 @@ async function restoreCachedIndicator() {
     setFooterCacheStatus("file");
     setIndicatorVisibility(enabled, { persist: false });
     indicatorStatus(enabled ? "Cached indicator restored" : "", enabled ? "success" : undefined);
+    return true;
   } catch (error) {
     if (isCurrent()) {
       setFooterCacheStatus("error");
@@ -5829,9 +5842,9 @@ function setFooterCacheStatus(cache) {
   const cold = source === "miss" || source === "cold" || source === "bypass";
   const failed = source === "error";
   footer.dataset.state = failed ? "error" : fromCache ? "cache" : cold ? "cold" : "idle";
-  const status = failed ? "Indicator cache error" : fromCache ? "Indicator result loaded from cache"
+  const status = failed ? "Project cache error" : fromCache ? "Indicator result loaded from cache"
     : cold ? "Indicator result calculated without a cache hit" : "Calculation source is not available";
-  footer.title = `Reload indicator cache · ${status}`;
+  footer.title = `Project cache · ${status}`;
   footer.setAttribute("aria-label", footer.title);
 }
 function formatDuration(durationMs) {
@@ -6339,6 +6352,7 @@ async function calculateIndicator() {
     state.indicator.resultContext = {
       ...nextContext, source: calculationSource, calculationKey: nextKey,
       calculationId: r.headers.get("X-QG-Calculation-Id"),
+      cacheId: r.headers.get("X-QG-Cache-Id"),
       sourceFingerprint: r.headers.get("X-QG-Source-Fingerprint"),
       liveSessionId: r.headers.get("X-QG-Live-Session"),
       liveProof: JSON.parse(r.headers.get("X-QG-Live-Proof") || "null"),
@@ -6596,7 +6610,7 @@ async function fetchAndApplyRealtimeIndicator({ context, file, signal, isCurrent
   const request = rebuild ? {
     ...proof.request, id: file.id, chartId: file.chartId, tabId: liveIndicatorTabId,
     to: repairOnly ? context.to : Math.floor(rawTo / context.chartTimeframe) * context.chartTimeframe,
-    liveSession: true, rebuildCached: proof.cached === true,
+    liveSession: true, rebuildCached: proof.cached === true, cacheId: context.cacheId,
   } : { id: file.id, chartId: file.chartId, tabId: liveIndicatorTabId, sessionId: context.liveSessionId, proof,
     ...(keepAlive ? { keepAlive: true } : {}) };
   const endpoint = rebuild ? "/api/reactions" : "/api/reactions/continue";
@@ -6647,6 +6661,7 @@ async function fetchAndApplyRealtimeIndicator({ context, file, signal, isCurrent
     fileId: file.id, chartId: file.chartId, symbol: file.symbol, source: Object.freeze(clone(file)),
     from, to, direction, analysisTimeframe, chartTimeframe,
     calculationKey: nextKey, calculationId: response.headers.get("X-QG-Calculation-Id"),
+    cacheId: response.headers.get("X-QG-Cache-Id") || context.cacheId,
     liveSessionId: response.headers.get("X-QG-Live-Session") || (rebuild ? null : context.liveSessionId),
     liveProof,
     sourceFingerprint, liveRawTo: repairOnly ? null : rawTo, liveContactAt: performance.now(),
@@ -7305,35 +7320,6 @@ if ($("#navGoLast")) {
 };
 }
 
-// ---- Symbol switch: clear drawings ----
-let cacheClearOpener;
-function closeCacheClearDialog({ restoreFocus = true } = {}) {
-  $("#cacheClearModal").classList.add("hidden");
-  if (restoreFocus) cacheClearOpener?.focus();
-}
-function selectedCacheScope() {
-  return $("input[name='cacheScope']:checked")?.value === "all" ? "all" : "symbol";
-}
-function updateCacheScope() {
-  const all = selectedCacheScope() === "all";
-  const secret = $("#cacheSecretLayer input");
-  secret.disabled = !all;
-  if (!all) secret.checked = false;
-  $("#cacheSecretLayer").classList.toggle("hidden", !all);
-}
-function selectedCacheLayersFromDialog() {
-  return $$("#cacheClearModal .cache-layer-options input:checked:not(:disabled)").map((input) => input.value);
-}
-function openCacheClearDialog(opener) {
-  if (state.indicator.loading || !state.file) return;
-  cacheClearOpener = opener;
-  $("#cacheClearSymbol").textContent = `${parseName(state.file)} only`;
-  $("input[name='cacheScope'][value='symbol']").checked = true;
-  $$("#cacheClearModal .cache-layer-options input").forEach((input) => { input.checked = input.value !== "drawings" && input.value !== "secret"; });
-  updateCacheScope();
-  $("#cacheClearModal").classList.remove("hidden");
-  $("input[name='cacheScope'][value='symbol']").focus();
-}
 function clearDisplayedCalculationCache() {
   resetChartIndicatorContext();
   state.indicator.activity = [];
@@ -7343,87 +7329,145 @@ function clearDisplayedCalculationCache() {
 window.addEventListener("storage", (event) => {
   if (event.key !== indicatorCacheClearEventKey || !event.newValue || !state.file) return;
   try {
-    const { scope, symbol } = JSON.parse(event.newValue);
-    if (scope === "all" || symbol === state.file.symbol) clearDisplayedCalculationCache();
+    const { scope, symbol, ids, drawings } = JSON.parse(event.newValue);
+    if (drawings) clearVisibleDrawings();
+    if (ids ? ids.includes(state.indicator.resultContext?.cacheId) : scope === "all" || symbol === state.file.symbol)
+      clearDisplayedCalculationCache();
   } catch (error) {
     log.indicator.warn("CACHE_CLEAR_NOTIFICATION_FAILED", { message: error.message });
   }
 });
-async function clearIndicatorCache(scope, selectedLayers) {
-  const button = $("#reloadIndicatorBtn");
-  const file = state.file;
-  if (!file || state.indicator.loading || indicatorCacheClearing) return;
-  button.classList.add("is-loading");
-  try {
-    const browserLayers = selectedLayers.filter((layer) => cacheClearLayers(scope).includes(layer));
-    const serverLayers = browserLayers.filter((layer) => ["calculations", "drawings", "secret"].includes(layer));
-    indicatorCacheClearing = serverLayers.includes("calculations");
-    const query = new URLSearchParams({ scope, ...(scope === "symbol" ? { symbol: file.symbol || "" } : {}) });
-    if (serverLayers.length) query.set("layers", serverLayers.join(","));
-    const result = serverLayers.length
-      ? await fetch(`/api/reactions/cache?${query}`, { method: "DELETE" }).then(async (response) => {
-          if (!response.ok) throw new Error("Unable to clear the selected server cache");
-          return response.json();
-        })
-      : { filesCleared: 0, drawingsCleared: 0, localSessionCleared: false };
-    const affected = () => scope === "all" || state.file?.symbol === file.symbol;
-    if (indicatorCacheClearing) {
-      if (affected()) clearDisplayedCalculationCache();
-      try {
-        localStorage.setItem(indicatorCacheClearEventKey, JSON.stringify({ scope, symbol: file.symbol, id: createUniqueId() }));
-      } catch { /* The filesystem clear already succeeded. */ }
-    }
-    const scopedFiles = scope === "symbol" ? state.inventory.filter((item) => item.symbol === file.symbol) : [];
-    const browserCache = await clearIndicatorBrowserState({
-      scope,
-      fileId: file.id,
-      fileIds: scopedFiles.map((item) => item.id),
-      symbol: file.symbol,
-      layers: browserLayers,
-    });
-    if (browserLayers.includes("browser-storage") && affected()) {
-      applyIndicatorForm(indicatorDefaults);
-      openIndicator.restoredFor = null;
-    }
-    if (browserLayers.includes("drawings") && affected()) state.drawings = [];
-    drawAll();
-    log.indicator.info("CACHE_CLEARED", { ...result, ...browserCache, selectedLayers: browserLayers });
-    const description = scope === "symbol" ? `for ${parseName(file)}` : "for all symbols";
-    const counts = [`${result.filesCleared} calculation cache ${result.filesCleared === 1 ? "file" : "files"}`];
-    if (browserLayers.includes("drawings")) counts.push(`${result.drawingsCleared || 0} drawing file${result.drawingsCleared === 1 ? "" : "s"}`);
-    if (result.localSessionCleared) counts.push("local FARAZ session");
-    toast(`${counts.join(", ")} cleared ${description}.`, "success");
-  } catch (error) {
-    log.indicator.error("RELOAD_FAILED", error);
-    setFooterCacheStatus("error");
-    toast(error.message, "error");
-  } finally {
-    indicatorCacheClearing = false;
-    button.classList.remove("is-loading");
-  }
+function clearVisibleDrawings() {
+  state.drawings = [];
+  state.selected = null;
+  state.history = [];
+  state.redo = [];
+  updateToolbar();
+  renderObjectTree();
+  drawAll();
 }
-$("#reloadIndicatorBtn").onclick = $("#cacheStatusFooter").onclick = event => openCacheClearDialog(event.currentTarget);
-$("#closeCacheClear").onclick = $("#cancelCacheClear").onclick = () => closeCacheClearDialog();
-$("#cacheClearModal").onclick = (event) => {
-  if (event.target === $("#cacheClearModal")) closeCacheClearDialog();
-};
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !$("#cacheClearModal").classList.contains("hidden")) {
-    event.preventDefault();
-    closeCacheClearDialog();
+
+async function cacheMaintenanceRequest(url, method, body) {
+  const response = await fetch(url, {
+    method, cache: "no-store", signal: AbortSignal.timeout(20_000),
+    ...(body && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+  });
+  if (response.status === 204) return null;
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Could not clear the selected item.");
+  return data;
+}
+
+async function clearAppCacheLayers(layers) {
+  async function clearLayer(id) {
+    switch (id) {
+      case "calculations": {
+        if (state.indicator.loading) throw new Error("Wait for the calculation in this tab to finish.");
+        indicatorCacheClearing = true;
+        try {
+          const { filesCleared } = await cacheMaintenanceRequest("/api/reactions/cache?scope=all&layers=calculations", "DELETE");
+          clearDisplayedCalculationCache();
+          try { localStorage.setItem(indicatorCacheClearEventKey, JSON.stringify({ scope: "all", id: createUniqueId() })); }
+          catch { /* The server clear already completed. */ }
+          return filesCleared + " files cleared";
+        } finally {
+          indicatorCacheClearing = false;
+        }
+      }
+      case "drawings": {
+        const { drawingsCleared } = await cacheMaintenanceRequest("/api/reactions/cache?scope=all&layers=drawings", "DELETE");
+        clearDrawingStorage(localStorage);
+        clearVisibleDrawings();
+        try { localStorage.setItem(indicatorCacheClearEventKey, JSON.stringify({ drawings: true, id: createUniqueId() })); }
+        catch { /* The server clear already completed. */ }
+        return drawingsCleared + " files cleared";
+      }
+      case "templates":
+        await cacheMaintenanceRequest("/api/indicator-templates", "PUT", { templates: {} });
+        templates = {};
+        activeTemplateName = "";
+        templatesLoaded = true;
+        renderTemplates();
+        return "Cleared";
+      case "preferences":
+        await workspacePreferences.clear();
+        return "Cleared";
+      case "error-journal":
+        await errorJournal.clear();
+        journalUnavailable = false;
+        refreshRuntimeHealth();
+        return "Cleared";
+      case "secret":
+        await cacheMaintenanceRequest("/api/faraz/auth/logout", "POST");
+        farazFooterConnection = { connected: false, status: { state: "not_connected" } };
+        updateFarazFooter();
+        return "Cleared";
+      case "temporary":
+      case "response-captures": {
+        const kind = id === "temporary" ? "scratch" : "captures";
+        const { deleted } = await cacheMaintenanceRequest("/api/faraz/candles/temporary?kind=" + kind, "DELETE");
+        return deleted + " files cleared";
+      }
+      case "browser-cache":
+        await clearAppCacheStorage(globalThis.caches);
+        await cacheMaintenanceRequest("/api/app-cache/browser", "DELETE");
+        return "Site cache cleared";
+      case "browser-storage":
+        return clearAppStorage(localStorage) + " entries cleared";
+      case "session-storage":
+        return clearAppStorage(sessionStorage) + " entries cleared";
+      case "indexeddb":
+        await clearAppDatabases(globalThis.indexedDB);
+        return "Cleared";
+      default:
+        throw new Error("Unknown cache item.");
+    }
   }
+
+  const results = [];
+  for (const id of layers) {
+    try { results.push({ id, ok: true, message: await clearLayer(id) }); }
+    catch (error) { results.push({ id, ok: false, message: error.message }); }
+  }
+  return results;
+}
+const cacheManager = mountCalculationCacheManager({
+  root: $("#indicatorCacheManager"),
+  icon,
+  getChart: () => state.file,
+  getActiveId: () => state.indicator.resultContext?.cacheId,
+  getBrokers: () => [...($("#candleExportSymbol")?.options || [])]
+    .map(option => option.value.includes(":") ? option.value.split(":")[0] : null),
+  async chartDetails(entry) {
+    const active = state.file?.chartId === entry.chartId;
+    const preferences = workspacePreferences.get(`realtime:${entry.chartId}`, workspacePreferences.get("realtime-default"));
+    const enabled = active && alertLiveView?.hasChart ? alertLiveView.enabled : preferences?.enabled !== false;
+    const status = enabled ? "On" : "Off";
+    const query = new URLSearchParams({ id: entry.currentSourceFile, chartId: entry.chartId || "" });
+    const response = await fetch(`/api/drawings?${query}`, { cache: "no-store", signal: AbortSignal.timeout(6_000) });
+    const drawings = response.ok ? drawingArray(await response.json(), null) : null;
+    return { realtime: status, drawings: drawings ? String(drawings.filter(validStoredDrawing).length) : "Unavailable" };
+  },
+  async load(entry, resumeLive) {
+    if (state.indicator.loading) throw new Error("Wait for the current calculation in this tab to finish.");
+    const inventory = await requestSymbolInventory();
+    const item = inventory.find(candidate => entry.chartId ? candidate.chartId === entry.chartId : candidate.id === entry.currentSourceFile);
+    if (!item) throw new Error("The chart linked to this cache is unavailable.");
+    if (!Number.isSafeInteger(entry.chartTimeframe) || entry.chartTimeframe < sourceTimeframeSeconds(item)) {
+      throw new Error("The saved display timeframe is unavailable for this chart.");
+    }
+    state.inventory = inventory;
+    await loadFile(item, { cachedCalculation: entry, resumeLive });
+    if (state.indicator.resultContext?.cacheId !== entry.cacheId) throw new Error("The calculation was not loaded.");
+  },
+  removed(ids) {
+    if (ids.includes(state.indicator.resultContext?.cacheId)) clearDisplayedCalculationCache();
+    try { localStorage.setItem(indicatorCacheClearEventKey, JSON.stringify({ ids, id: createUniqueId() })); }
+    catch { /* The server deletion already succeeded. */ }
+  },
+  clearApp: clearAppCacheLayers,
 });
-$$("input[name='cacheScope']").forEach((choice) => { choice.onchange = updateCacheScope; });
-$("#clearSelectedCache").onclick = async () => {
-  const scope = selectedCacheScope();
-  const layers = selectedCacheLayersFromDialog();
-  if (!layers.length) return toast("Select at least one cache layer", "error");
-  if (layers.includes("secret") && !window.confirm("Remove the local FARAZ session too? This does not sign you out of the FARAZ website.")) return;
-  const opener = cacheClearOpener;
-  closeCacheClearDialog({ restoreFocus: false });
-  await clearIndicatorCache(scope, layers);
-  opener?.focus();
-};
+$("#reloadIndicatorBtn").onclick = $("#cacheStatusFooter").onclick = event => cacheManager.open(event.currentTarget);
 $("#closeIndicator").onclick = $("#cancelIndicator").onclick = () =>
   closeSidePanel($("#indicatorModal"));
 $("#indicatorModal").onclick = (e) => {
@@ -7843,8 +7887,11 @@ realtimeChart = mountRealtimeChart({
   getChartId: () => symbolLoadController ? null : state.file?.chartId,
   getSourceTimeframeSeconds: () => sourceTimeframeSeconds(),
   getStoredVerification: () => state.file?.metadata?.candleVerification,
-  getPreferences: (chartId) => workspacePreferences.get("realtime-default", workspacePreferences.get(`realtime:${chartId}`)),
-  savePreferences: (_chartId, preferences) => workspacePreferences.set("realtime-default", preferences),
+  getPreferences: (chartId) => workspacePreferences.get(`realtime:${chartId}`, workspacePreferences.get("realtime-default")),
+  savePreferences(chartId, preferences, updateDefault) {
+    workspacePreferences.set(`realtime:${chartId}`, preferences);
+    if (updateDefault) workspacePreferences.set("realtime-default", preferences);
+  },
   runUpdate: runRealtimeChartUpdate,
   onStateChange(view) {
     alertLiveView = view;
@@ -7857,11 +7904,11 @@ realtimeChart = mountRealtimeChart({
 });
 window.addEventListener("storage", event => {
   const key = workspacePreferences.syncStorage(event.key);
-  if (key === "realtime-default") realtimeChart.contextChanged();
   if (key === "indicator-default") {
-    invalidateIndicatorCalculation();
-    applyIndicatorForm(workspacePreferences.get(key));
-    if (state.indicator.results) applyVisualSettings();
+    const shared = workspacePreferences.get(key);
+    if (!shared || indicatorCalculationOwner) return;
+    const { controls, direction } = captureIndicatorForm();
+    applyIndicatorForm(state.file ? { direction, controls: { ...shared.controls, indicatorTf: controls.indicatorTf } } : shared);
   }
   if (key === "indicator-enabled") {
     const enabled = workspacePreferences.get(key);

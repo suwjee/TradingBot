@@ -65,25 +65,28 @@ const startVite = `
     gatePlugin = { name: "test-raw-read-gate", configureServer(server) {
       server.middlewares.use("/__test/raw-read-gate", (req, res) => {
         if (req.method === "POST") release?.();
-        if (req.method === "PUT") holdAt = reads + 1;
+        if (req.method === "PUT") holdAt = reads + Number(new URL(req.url, "http://localhost").searchParams.get("after") || 1);
         res.setHeader("Content-Type", "application/json");
         res.end(JSON.stringify({ reads, cancelled }));
       });
     } };
   }
+  // Keep the ephemeral test server outside the blocked-port ranges used by browsers and Undici.
+  const port = 42000 + Math.floor(Math.random() * 6000);
   const server = await createServer({ configLoader: "native", plugins: [gatePlugin],
-    server: { port: 0, host: "127.0.0.1", ws: false } });
+    server: { port, host: "127.0.0.1", ws: false } });
   await server.listen();
   console.log("TEST_PORT:" + server.httpServer.address().port);
   process.stdin.resume();
   process.stdin.once("end", () => server.close());
 `;
 
-async function launch(stateRoot, marketFixture = "", holdRaw = "", holdRawStream = 0) {
+async function launch(stateRoot, marketFixture = "", holdRaw = "", holdRawStream = 0, workingChart = chart) {
   const child = spawn(process.execPath, ["--input-type=module", "-e", startVite], {
-    cwd: chart, env: { ...process.env, TRADINGBOT_LOCAL_STATE_ROOT: stateRoot,
+    cwd: workingChart, env: { ...process.env, TRADINGBOT_LOCAL_STATE_ROOT: stateRoot,
       TRADINGBOT_TEST_MARKET: marketFixture, TRADINGBOT_TEST_HOLD_RAW: holdRaw,
-      TRADINGBOT_TEST_HOLD_RAW_STREAM: String(holdRawStream) }, windowsHide: true,
+      TRADINGBOT_TEST_HOLD_RAW_STREAM: String(holdRawStream),
+      ...(holdRaw && { TRADINGBOT_MAX_ENGINE_CONCURRENCY: "1" }) }, windowsHide: true,
   });
   const closed = once(child, "close");
   const output = createInterface({ input: child.stdout });
@@ -105,7 +108,7 @@ async function launch(stateRoot, marketFixture = "", holdRaw = "", holdRawStream
     return { stop, origin: `http://127.0.0.1:${port}`, getReport: id => report(id, "GET"), saveReport: id => report(id, "POST"),
       post: (route, body, signal) => post(`/reactions${route}`, body, signal),
       update: body => post("/candle-files/realtime", body),
-      rawReadGate: (method = "GET") => fetch(`http://127.0.0.1:${port}/__test/raw-read-gate`, { method })
+      rawReadGate: (method = "GET", after = 1) => fetch(`http://127.0.0.1:${port}/__test/raw-read-gate?after=${after}`, { method })
         .then(response => response.json()),
       progress: requestId => fetch(`http://127.0.0.1:${port}/api/reactions/progress?requestId=${encodeURIComponent(requestId)}`,
         { signal: AbortSignal.timeout(30_000) }) };
@@ -156,6 +159,109 @@ function withoutTimings(payload) {
   const { timings, ...output } = payload;
   return output;
 }
+
+test("Apply and Live recover when Engine source changes before publication", {
+  skip: process.platform !== "win32" && "Live recovery uses Windows named pipes",
+  timeout: 45_000,
+}, async t => {
+  const temporary = path.join(chart, "state", "tmp");
+  await fs.mkdir(temporary, { recursive: true });
+  const workspace = await fs.mkdtemp(path.join(temporary, "source-revision-test-"));
+  const copiedChart = path.join(workspace, "apps", "chart");
+  const stateRoot = path.join(copiedChart, "state");
+  let server;
+  t.after(async () => {
+    if (server) await server.stop();
+    assert.equal(path.dirname(workspace), temporary);
+    await fs.rm(workspace, { recursive: true, force: true });
+  });
+  await fs.mkdir(copiedChart, { recursive: true });
+  await Promise.all([
+    ...["package.json", "vite.config.js"].map(name => fs.copyFile(path.join(chart, name), path.join(copiedChart, name))),
+    ...["server", "src"].map(name => fs.cp(path.join(chart, name), path.join(copiedChart, name), { recursive: true })),
+    fs.symlink(path.resolve(chart, "node_modules"), path.join(copiedChart, "node_modules"), "junction"),
+    fs.cp(path.resolve(chart, "../../engine"), path.join(workspace, "engine"), {
+      recursive: true, filter: source => !path.relative(path.resolve(chart, "../../engine"), source)
+        || ["pipeline", "bridge"].includes(path.basename(source)) || source.endsWith(".py"),
+    }),
+  ]);
+  const engineSource = path.join(workspace, "engine", "pipeline", "position_rules.py");
+  const from = 1_795_000_020;
+  const to = from + 1200;
+  const candles = Array.from({ length: 241 }, (_, index) => {
+    const price = 100 + index * 13 % 41;
+    return { time: from + index * 5, open: price, high: price + 2, low: price - 2, close: price + 1 };
+  });
+  const store = createRawResourceStore({ rootDir: path.join(stateRoot, "data", "raw") });
+  const raw = store.write({ broker: "TEST", symbol: "SOURCE", timeframe: "5S", candles });
+  server = await launch(stateRoot, "", raw.dataPath, 2, copiedChart);
+  const fingerprint = async () => (await (await fetch(`${server.origin}/api/reactions/source`)).json()).sourceFingerprint;
+  const readCount = async () => (await server.rawReadGate()).reads;
+
+  async function changeWhileVerifying(pending, reads, holdNextRead = 0) {
+    pending.catch(() => {});
+    try {
+      const deadline = Date.now() + 10_000;
+      while ((await readCount()) < reads) {
+        assert.ok(Date.now() < deadline, "Calculation did not reach its final RAW verification");
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      const previous = await fingerprint();
+      await fs.appendFile(engineSource, "\n# A new Engine source revision\n");
+      const current = await fingerprint();
+      assert.notEqual(current, previous);
+      if (holdNextRead) await server.rawReadGate("PUT", holdNextRead);
+      return current;
+    } finally {
+      await server.rawReadGate("POST");
+    }
+  }
+
+  for (const direction of ["bullish", "bearish"]) {
+    // A complete Apply streams RAW before it starts and after it finishes.
+    const heldRead = (await server.rawReadGate("PUT", 2)).reads + 2;
+    const request = { id: raw.id, chartId: raw.chartId, tabId: `${direction}-source-tab`,
+      timeframe: 30, chartTimeframe: 30, from, to, direction, blueLines: true, liveSession: true };
+    const apply = server.post("", request);
+    const appliedRevision = await changeWhileVerifying(apply, heldRead);
+    const applied = await apply;
+    const appliedOutput = await indicator(applied);
+    assert.equal(applied.headers.get("X-QG-Source-Fingerprint"), appliedRevision);
+    const sessionId = applied.headers.get("X-QG-Live-Session");
+    assert.ok(sessionId);
+    const proof = JSON.parse(applied.headers.get("X-QG-Live-Proof"));
+
+    const finalRead = (await readCount()) + 1;
+    await server.rawReadGate("PUT");
+    const continuation = server.post("/continue", { id: raw.id, chartId: raw.chartId, tabId: request.tabId, sessionId, proof });
+    const changeDuringRecovery = direction === "bearish";
+    let liveRevision = await changeWhileVerifying(continuation, finalRead, changeDuringRecovery ? 1 : 0);
+    if (changeDuringRecovery) liveRevision = await changeWhileVerifying(continuation, finalRead + 1);
+    const continued = await continuation;
+    const output = await indicator(continued);
+    assert.equal(continued.headers.get("X-QG-Source-Fingerprint"), liveRevision);
+    assert.ok(continued.headers.get("X-QG-Live-Session"));
+    assert.notEqual(continued.headers.get("X-QG-Live-Session"), sessionId);
+    const updatedProof = JSON.parse(continued.headers.get("X-QG-Live-Proof"));
+    assert.equal(updatedProof.cacheId, proof.cacheId);
+    assert.notEqual(updatedProof.workerFingerprint, proof.workerFingerprint);
+    assert.equal(updatedProof.resultDigest, proof.resultDigest);
+    assert.equal(JSON.stringify(output), JSON.stringify(appliedOutput));
+    assert.equal(JSON.stringify(output), JSON.stringify(await indicator(await server.post("", { ...request, liveSession: false }))));
+  }
+
+  const cache = path.join(stateRoot, "cache", "indicator-calculations");
+  const records = (await fs.readdir(cache, { recursive: true })).sort();
+  const heldRead = (await server.rawReadGate("PUT", 2)).reads + 2;
+  const unstableApply = server.post("", { id: raw.id, chartId: raw.chartId, timeframe: 30, chartTimeframe: 30,
+    direction: "bullish", from, to, blueLines: true });
+  await changeWhileVerifying(unstableApply, heldRead, 2);
+  await changeWhileVerifying(unstableApply, heldRead + 2);
+  const conflict = await unstableApply;
+  assert.equal(conflict.status, 409);
+  assert.equal((await conflict.json()).code, "ENGINE_CHANGED");
+  assert.deepEqual((await fs.readdir(cache, { recursive: true })).sort(), records);
+});
 
 test("disconnecting calculation tabs releases abandoned work and retains identical surviving requests", {
   skip: process.platform !== "win32" && "Selected-range Engine input uses Windows named pipes",
@@ -289,6 +395,261 @@ test("disconnecting calculation tabs releases abandoned work and retains identic
   }
 });
 
+test("parallel results from one chart persist independently and continue under the selected cache ID", {
+  skip: process.platform !== "win32" && "Selected-range Engine input uses Windows named pipes",
+  timeout: 90_000,
+}, async t => {
+  const directory = path.resolve(chart, "state", "tmp");
+  await fs.mkdir(directory, { recursive: true });
+  const stateRoot = await fs.mkdtemp(path.join(directory, "parallel-cache-test-"));
+  const store = createRawResourceStore({ rootDir: path.join(stateRoot, "data", "raw") });
+  let server;
+  t.after(async () => {
+    if (server) await server.stop();
+    assert.equal(path.dirname(stateRoot), directory);
+    await fs.rm(stateRoot, { recursive: true, force: true });
+  });
+  const from = 1_795_000_020;
+  const candles = Array.from({ length: 270 }, (_, index) => {
+    const close = 100 + index * 13 % 41;
+    return { time: from + index * 5, open: close, high: close + 1, low: close - 1, close };
+  });
+  let raw = store.get(store.write({ broker: "TEST", symbol: "PARALLEL", timeframe: "5S", candles: candles.slice(0, 240) }).id);
+  const other = store.write({ broker: "OTHER", symbol: "OIL", timeframe: "5S", candles: candles.slice(0, 240) });
+  store.write({ broker: "NEWBROKER", symbol: "EXAMPLE", timeframe: "5S", candles: candles.slice(0, 10) });
+  const request = { id: raw.id, chartId: raw.chartId, timeframe: 30, chartTimeframe: 30, from,
+    to: Math.floor(raw.to / 30) * 30, direction: "bullish", blueLines: true, liveSession: true };
+  server = await launch(stateRoot);
+  const responses = await Promise.all([
+    server.post("", { ...request, tabId: "parallel-full" }),
+    server.post("", { ...request, to: from + 540, tabId: "parallel-range" }),
+    server.post("", { ...request, from: from + 30, to: from + 600, direction: "bearish", tabId: "parallel-bearish" }),
+  ]);
+  const ids = responses.map(response => response.headers.get("X-QG-Cache-Id"));
+  const original = await Promise.all(responses.map(indicator));
+  assert.equal(new Set(ids).size, 3);
+  const otherResponse = await server.post("", { ...request, id: other.id, chartId: other.chartId, tabId: "other-tab" });
+  await indicator(otherResponse);
+  const otherId = otherResponse.headers.get("X-QG-Cache-Id");
+  await server.stop();
+  server = await launch(stateRoot);
+  const list = async (chartId = "") => {
+    const response = await fetch(`${server.origin}/api/reactions/caches?chartId=${chartId}`);
+    assert.equal(response.status, 200);
+    return (await response.json()).entries;
+  };
+  const cached = cacheId => fetch(`${server.origin}/api/reactions/cached?${new URLSearchParams({
+    id: raw.id, chartId: raw.chartId, chartTimeframe: 30, tabId: "reopened-tab", ...(cacheId && { cacheId }),
+  })}`);
+  assert.deepEqual(new Set((await list()).map(entry => entry.cacheId)), new Set([...ids, otherId]));
+  const initialEntries = await list(raw.chartId);
+  assert.equal(initialEntries.length, 3);
+  assert.deepEqual(new Set(initialEntries.map(entry => entry.name)), new Set(["unknown-1", "unknown-2", "unknown-3"]));
+  assert.equal((await list()).find(entry => entry.cacheId === otherId).name, "unknown-1");
+  async function rename(cacheId, name) {
+    const response = await fetch(`${server.origin}/api/reactions/caches`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cacheId, name }),
+    });
+    assert.equal(response.status, 200);
+    return (await response.json()).name;
+  }
+  assert.equal(await rename(ids[0], "تحلیل طلا"), "تحلیل طلا");
+  assert.equal(await rename(ids[1], "تحلیل طلا"), "تحلیل طلا (2)");
+  assert.equal(await rename(otherId, "تحلیل طلا"), "تحلیل طلا");
+  await server.stop();
+  server = await launch(stateRoot);
+  assert.equal((await list(raw.chartId)).find(entry => entry.cacheId === ids[0]).name, "تحلیل طلا");
+  assert.equal((await (await cached()).json()).snapshot.calculation.cacheId, initialEntries[0].cacheId);
+  const restored = await Promise.all(ids.map(async (id, index) => {
+    const response = await cached(id);
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.deepEqual(withoutTimings(result.payload), original[index]);
+    return result;
+  }));
+  const jsonRequest = (route, method, body) => fetch(`${server.origin}/api/${route}`, {
+    method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000),
+  });
+  assert.equal((await jsonRequest("workspace-preferences", "PATCH", {
+    key: `realtime:${other.chartId}`, value: { enabled: false, indicatorCalculation: false, intervalMs: 30_000 },
+  })).status, 200);
+  assert.equal((await jsonRequest("drawings", "PUT", { id: other.id, chartId: other.chartId,
+    drawings: [{ id: "saved-cache-drawing", type: "trendline", a: { time: from, price: 100 }, b: { time: from + 30, price: 112 } }],
+  })).status, 200);
+  const executablePath = "C:/Program Files/Google/Chrome/Application/chrome.exe";
+  if ((await fs.stat(executablePath).catch(() => null))?.isFile()) {
+    const browser = await chromium.launch({ executablePath });
+    try {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 780 } });
+      await context.route(/^https:\/\//, route => route.fulfill({ body: "", contentType: "text/css" }));
+      const page = await context.newPage();
+      page.setDefaultTimeout(8_000);
+      const pageErrors = [];
+      const cacheRequests = [];
+      page.on("request", request => { if (request.url().includes("/api/reactions/caches")) cacheRequests.push(request.url()); });
+      page.on("pageerror", error => pageErrors.push(error.message));
+      const initial = `${server.origin}/?chartId=${raw.chartId}&tf=30`;
+      await page.goto(initial, { waitUntil: "commit" });
+      const dialog = page.locator("#indicatorCacheManager");
+      const details = page.locator("#indicatorCacheDetail");
+      await page.locator('#indicatorStatusFooter[data-state="active"]').waitFor();
+      await page.getByRole("button", { name: "Project cache", exact: true }).click();
+      const rows = dialog.locator("[data-cache-entry]");
+      await rows.nth(3).waitFor();
+      assert.equal(await rows.count(), 4);
+      assert.equal(await dialog.getByRole("dialog", { name: "Project cache" }).count(), 1);
+      const brokerHeadings = await dialog.locator(".indicator-cache-broker bdi").allTextContents();
+      assert.ok(["FOREXCOM", "FXCM", "NEWBROKER", "OTHER", "TEST"].every(broker => brokerHeadings.includes(broker)));
+      const editedRow = rows.filter({ has: page.locator(`[data-cache-load="${ids[2]}"]`) });
+      await editedRow.locator(".indicator-cache-name").click();
+      const nameInput = editedRow.getByRole("textbox", { name: "Cache name" });
+      await nameInput.fill("تحلیل طلا");
+      await page.waitForFunction(() => document.activeElement.value === "تحلیل طلا (3)");
+      assert.equal(await nameInput.getAttribute("dir"), "auto");
+      assert.equal((await list(raw.chartId)).find(entry => entry.cacheId === ids[2]).name, "تحلیل طلا (3)");
+      assert.match(await dialog.locator(".indicator-cache-saved").first().textContent(),
+        /^\d{4}\/\d{2}\/\d{2} {2}\d{2}:\d{2}:\d{2}$/);
+      assert.equal(await dialog.locator(".indicator-cache-confirm").isVisible(), false);
+      const scopeButton = dialog.getByRole("tab", { name: "Current chart", exact: true });
+      await scopeButton.click();
+      await dialog.getByText("3 caches", { exact: true }).waitFor().catch(async error => {
+        throw new Error(`${error.message}\nChart: ${page.url()}\nScope: ${await scopeButton.getAttribute("aria-selected")}\nRequests: ${cacheRequests.join(", ")}\n${pageErrors.join("\n")}`);
+      });
+      assert.equal(await rows.count(), 3);
+      assert.equal(await dialog.locator(".indicator-cache-broker").count(), 0);
+      assert.equal(await editedRow.locator(".indicator-cache-name bdi").textContent(), "تحلیل طلا (3)");
+      await dialog.getByRole("tab", { name: "All charts", exact: true }).click();
+      await dialog.getByRole("tab", { name: "All charts", exact: true }).press("End");
+      assert.equal(await dialog.getByRole("tab", { name: "App cache", exact: true }).getAttribute("aria-selected"), "true");
+      assert.equal(await dialog.locator("[data-app-cache-layer]:checked").count(), 0);
+      const appBounds = await dialog.locator("#cacheClearModal").evaluate(panel => [panel.clientWidth, panel.scrollWidth]);
+      assert.ok(appBounds[0] >= appBounds[1]);
+      await dialog.getByRole("tab", { name: "All charts", exact: true }).click();
+      const target = dialog.locator(`tr:has([data-cache-load="${otherId}"])`);
+      await target.locator(".indicator-cache-name").hover();
+      await details.waitFor();
+      await details.getByText("1", { exact: true }).waitFor();
+      assert.match(await details.innerText(), /Real-time Chart\s+Off/);
+      const dated = await details.locator("dt").filter({ hasText: "Tehran" }).evaluateAll(terms =>
+        terms.map(term => term.nextElementSibling.textContent));
+      assert.equal(dated.length, 3);
+      assert.ok(dated.every(value => /^\d{4}\/\d{2}\/\d{2} {2}\d{2}:\d{2}:\d{2}$/.test(value)));
+      assert.equal(await details.locator("canvas").count(), 0);
+      assert.equal(await details.locator("header svg").count(), 1);
+      const [popover, modal] = await Promise.all([details.boundingBox(), dialog.locator(".modal").boundingBox()]);
+      assert.ok(popover.x >= modal.x + modal.width, "Desktop details should appear to the right of the dialog");
+      if (process.env.TRADINGBOT_CACHE_SCREENSHOT) await page.screenshot({ path: process.env.TRADINGBOT_CACHE_SCREENSHOT });
+      await page.setViewportSize({ width: 390, height: 700 });
+      await target.locator(".indicator-cache-name").focus();
+      await details.waitFor();
+      const mobile = await details.boundingBox();
+      assert.ok(mobile.x >= 0 && mobile.x + mobile.width <= 390);
+      await page.keyboard.press("Escape");
+      await target.locator("[data-cache-load]").click();
+      await page.waitForURL(url => url.searchParams.get("chartId") === other.chartId);
+      await dialog.waitFor({ state: "hidden" });
+      await page.locator('#realtimeStatusFooter[data-state="inactive"]').waitFor();
+      await page.locator('#indicatorStatusFooter[data-state="active"]').waitFor();
+      await page.locator("#reloadIndicatorBtn").click();
+      await dialog.locator(`[data-cache-load="${ids[2]}"]`).click();
+      await page.waitForURL(url => url.searchParams.get("chartId") === raw.chartId);
+      await page.locator("#reloadIndicatorBtn").click();
+      const retained = dialog.locator(`tr:has([data-cache-load="${ids[2]}"])`);
+      await retained.getByText(/Loaded/).waitFor();
+      await dialog.getByRole("checkbox", { name: `Select OIL cache ${otherId.slice(0, 8)}` }).check();
+      await dialog.getByRole("button", { name: "Delete selected" }).click();
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+      assert.equal(await dialog.locator(`[data-cache-load="${otherId}"]`).count(), 1);
+      await dialog.getByRole("checkbox", { name: "Continue Live after load" }).check();
+      await dialog.locator(`[data-cache-load="${ids[0]}"]`).click();
+      await page.locator('#liveCalculationStatusFooter[data-state="active"]').waitFor();
+
+      const exportTemp = path.join(stateRoot, "tmp", "faraz-candle-exports");
+      const fixtureId = "00000000-0000-4000-8000-000000000001";
+      const scratch = path.join(exportTemp, `${fixtureId}.json.tmp`);
+      const audit = path.join(exportTemp, `${fixtureId}.faraz-responses.ndjson`);
+      const extra = path.join(exportTemp, "keep-evidence.txt");
+      const sessionFile = path.join(stateRoot, "secret", "faraz-session.dpapi.json");
+      await fs.mkdir(exportTemp, { recursive: true });
+      await fs.mkdir(path.dirname(sessionFile), { recursive: true });
+      await Promise.all([scratch, audit, extra, sessionFile].map(file => fs.writeFile(file, "{}")));
+      assert.equal((await jsonRequest("indicator-templates", "PUT", {
+        templates: { Fixture: { direction: "bullish", controls: { indicatorTf: "30" } } },
+      })).status, 200);
+      assert.ok((await (await fetch(`${server.origin}/api/indicator-templates`)).json()).Fixture);
+      const diagnosticId = "app-cache-journal-fixture";
+      assert.equal((await jsonRequest("error-journal", "POST", {
+        id: diagnosticId, scope: "TEST", event: "FIXTURE", level: "ERROR", recordedAt: Date.now(),
+      })).status, 200);
+      await page.evaluate(async () => {
+        localStorage.setItem("qg:cache-test", "local");
+        localStorage.setItem("unrelated-cache-test", "keep");
+        sessionStorage.setItem("qg:cache-test", "tab");
+        await (await caches.open("app-cache-fixture")).put("/fixture", new Response("cached"));
+        await new Promise((resolve, reject) => {
+          const request = indexedDB.open("app-cache-fixture");
+          request.onsuccess = () => { request.result.close(); resolve(); };
+          request.onerror = () => reject(request.error);
+        });
+      });
+      await page.locator("#reloadIndicatorBtn").click();
+      await dialog.getByRole("tab", { name: "App cache", exact: true }).click();
+      const appStatus = dialog.locator("[data-app-cache-message]");
+      const clearButton = dialog.getByRole("button", { name: "Clear selected", exact: true });
+      assert.equal(await clearButton.isDisabled(), true);
+      const compactApp = await dialog.locator("#cacheClearModal").evaluate(panel => [panel.clientWidth, panel.scrollWidth]);
+      assert.ok(compactApp[0] >= compactApp[1] && await clearButton.isVisible());
+      async function clearLayers(layers) {
+        for (const layer of layers) await dialog.locator(`[data-app-cache-layer][value="${layer}"]`).check();
+        await clearButton.click();
+        await dialog.getByRole("button", { name: "Clear", exact: true }).click();
+        await appStatus.locator('[data-state="success"]').nth(layers.length - 1).waitFor();
+        assert.equal(await appStatus.locator('[data-state="error"]').count(), 0);
+      }
+      await clearLayers(["temporary", "browser-storage"]);
+      await assert.rejects(fs.stat(scratch), { code: "ENOENT" });
+      for (const file of [audit, extra, sessionFile]) assert.ok((await fs.stat(file)).isFile());
+      assert.equal(await page.evaluate(() => localStorage.getItem("qg:cache-test")), null);
+      assert.equal(await page.evaluate(() => localStorage.getItem("unrelated-cache-test")), "keep");
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("qg:cache-test")), "tab");
+      assert.equal((await (await fetch(`${server.origin}/api/drawings?chartId=${other.chartId}`)).json()).length, 1);
+      assert.equal((await list()).length, 4);
+      await clearLayers(["response-captures", "secret", "session-storage", "indexeddb",
+        "browser-cache", "templates", "preferences", "error-journal", "drawings"]);
+      for (const file of [audit, sessionFile]) await assert.rejects(fs.stat(file), { code: "ENOENT" });
+      assert.ok((await fs.stat(extra)).isFile());
+      assert.equal(await page.evaluate(() => sessionStorage.getItem("qg:cache-test")), null);
+      assert.equal(await page.evaluate(async () => (await indexedDB.databases()).some(db => db.name === "app-cache-fixture")), false);
+      assert.equal(await page.evaluate(async () => (await caches.keys()).includes("app-cache-fixture")), false);
+      assert.deepEqual(await (await fetch(`${server.origin}/api/indicator-templates`)).json(), {});
+      assert.deepEqual(await (await fetch(`${server.origin}/api/workspace-preferences`)).json(), { preferences: {} });
+      assert.equal((await (await fetch(`${server.origin}/api/error-journal`)).json()).entries.some(item => item.id === diagnosticId), false);
+      assert.deepEqual(await (await fetch(`${server.origin}/api/drawings?chartId=${other.chartId}`)).json(), []);
+      assert.equal((await list()).length, 4);
+      assert.deepEqual(pageErrors, []);
+    } finally {
+      await browser.close();
+    }
+  }
+  raw = await store.appendLatest(raw, candles.slice(240), 5, store.version(raw.id), new AbortController().signal);
+  const updated = await server.post("/continue", { id: raw.id, chartId: raw.chartId, tabId: "reopened-tab", proof: restored[0].proof });
+  assert.equal(updated.headers.get("X-QG-Cache-Id"), ids[0]);
+  await indicator(updated);
+  assert.equal((await list(raw.chartId))[0].cacheId, ids[0]);
+  assert.equal((await list(raw.chartId))[0].name, "تحلیل طلا");
+  assert.deepEqual(withoutTimings((await (await cached(ids[2])).json()).payload), original[2]);
+  const removed = await fetch(`${server.origin}/api/reactions/caches`, {
+    method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [ids[0], ids[1]] }),
+  });
+  assert.equal(removed.status, 200);
+  assert.deepEqual((await list(raw.chartId)).map(entry => entry.cacheId), [ids[2]]);
+  assert.equal((await cached(ids[0])).status, 404);
+  const invalid = await server.post("/continue", { id: raw.id, chartId: raw.chartId, tabId: "reopened-tab", proof: restored[0].proof });
+  assert.equal((await invalid.json()).code, "CALCULATION_CACHE_CLEARED");
+  assert.deepEqual(new Set((await list()).map(entry => entry.cacheId)), new Set([ids[2], otherId]));
+});
+
 test("latest applied and live results survive server restart and are isolated by chart timeframe", {
   skip: process.platform !== "win32" && "Selected-range Engine input uses Windows named pipes",
   timeout: 90_000,
@@ -358,6 +719,7 @@ test("latest applied and live results survive server restart and are isolated by
     const browser = await chromium.launch({ executablePath });
     try {
       const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
+      await context.route(/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//, route => route.fulfill({ body: "", contentType: "text/css" }));
       const tab = await context.newPage();
       const errors = [];
       tab.on("pageerror", error => errors.push(error.message));
@@ -385,7 +747,7 @@ test("latest applied and live results survive server restart and are isolated by
       await tab.locator("#copyRawFilename").click();
       assert.equal(await tab.evaluate(() => navigator.clipboard.readText()), raw.id.split("/").at(-1));
       assert.deepEqual(await tab.locator(".status-runtime .status-state b").allTextContents(),
-        ["Healthy", "Indicator", "Cache", "FARAZ", "Real-Time", "Live-Calculation"]);
+        ["Healthy", "Indicator", "Project cache", "FARAZ", "Real-Time", "Live-Calculation"]);
       const styles = await tab.locator(".status-runtime .status-state").evaluateAll(states => states.map(state => {
         const label = getComputedStyle(state.querySelector("b"));
         const dot = state.querySelector(".dot").getBoundingClientRect();
@@ -414,6 +776,7 @@ test("latest applied and live results survive server restart and are isolated by
       const cacheButton = tab.locator("#cacheStatusFooter");
       const cacheDialog = tab.locator("#cacheClearModal");
       await cacheButton.click();
+      await tab.locator("#indicatorCacheManager").getByRole("tab", { name: "App cache", exact: true }).click();
       await cacheDialog.waitFor();
       await tab.keyboard.press("Escape");
       await cacheDialog.waitFor({ state: "hidden" });
@@ -478,6 +841,7 @@ test("latest applied and live results survive server restart and are isolated by
       await tab.waitForSelector('#indicatorStatusFooter[data-state="active"]', { timeout: 10_000 });
 
       const settingsTab = await browser.newPage({ viewport: { width: 1280, height: 820 } });
+      await settingsTab.route(/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//, route => route.fulfill({ body: "", contentType: "text/css" }));
       await settingsTab.addInitScript(() => {
         window.overlayLabels = [];
         const { clearRect, fillText } = CanvasRenderingContext2D.prototype;
@@ -647,7 +1011,7 @@ test("a tab catches up after five minutes and recovers its checkpoint across a r
       const proof = JSON.parse(response.headers.get("X-QG-Live-Proof"));
       const reportId = response.headers.get("X-QG-Calculation-Id");
       assert(sessionId && proof);
-      assert.match(reportId, /^live\/RECOVERY\/30s\/[a-f0-9]{16}\/[a-f0-9]{32}$/);
+      assert.match(reportId, /^live\/RECOVERY\/30s\/[a-f0-9]{16}\/[a-f0-9]{32}\/[a-f0-9]{32}$/);
       const report = await server.getReport(reportId);
       assert.equal(report.status, 200);
       assert.equal((await report.json()).snapshot.calculation.direction, request.direction);

@@ -3,7 +3,7 @@ import {
 } from "../drawings/drawing-math.js";
 
 const POSITION_WIDTH_BARS = 50;
-const POSITION_TYPES = ["1.1", "1.2", "2.1", "2.2", "3.1", "3.2", "3.3"];
+const POSITION_TYPES = ["1.1", "1.2", "1.3", "2.1", "2.2", "2.3", "3.1", "3.2", "3.3"];
 export const POSITION_VISIBILITY_GROUPS = [
   ["Buy", POSITION_TYPES.map(type => `${type}B`)],
   ["Sell", POSITION_TYPES.map(type => `${type}S`)],
@@ -155,4 +155,22 @@ export function drawIndicatorPositions(ctx, rows, {
     ctx.fillText(base.positionType, labelX, labelY);
     ctx.restore();
   }
+}
+
+export function drawPositionBreakout(ctx, breakout, { timeToX, priceToY, width, height }) {
+  const source = timeToX(breakout.sourceTime);
+  const end = timeToX(breakout.endTime);
+  const y = priceToY(Number(breakout.price));
+  if (![source, end, y].every(Number.isFinite) || y < 0 || y > height) return;
+  const left = Math.max(0, source), right = Math.min(width, end);
+  if (right <= left) return;
+  ctx.save();
+  ctx.strokeStyle = "#6d28d9";
+  ctx.lineWidth = 1;
+  ctx.setLineDash([6, 5]);
+  ctx.beginPath();
+  ctx.moveTo(left, y);
+  ctx.lineTo(right, y);
+  ctx.stroke();
+  ctx.restore();
 }

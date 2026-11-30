@@ -11,7 +11,7 @@ function deferred() {
 }
 
 test("Engine concurrency configuration has a bounded positive default", () => {
-  assert.equal(parseEngineConcurrency(undefined), 1);
+  assert.equal(parseEngineConcurrency(undefined), 3);
   assert.equal(parseEngineConcurrency("2"), 2);
   assert.equal(parseEngineConcurrency("1"), 1);
   assert.equal(parseEngineConcurrency("8"), 8);

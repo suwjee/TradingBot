@@ -33,6 +33,8 @@ paths.language = 'M4 5h10M9 3c2 2.2 3 4.7 3 7s-1 4.8-3 7m-2 1 2 2 2-2M14 19h6m-3
 // browser action rather than the generic language selector glyph.
 paths.web = 'M3 12a9 9 0 1 0 18 0A9 9 0 0 0 3 12zm1.2 0h15.6M12 3c2.2 2.4 3.3 5.4 3.3 9S14.2 18.6 12 21M12 3C9.8 5.4 8.7 8.4 8.7 12s1.1 6.6 3.3 9M6 7.1h12M6 16.9h12M5.6 9.1l1.1 4 1.2-4 1.2 4 1.1-4M11.1 9.1l1.1 4 1.2-4 1.2 4 1.1-4';
 paths.check = 'm5 12 4 4L19 6';
+paths.edit = 'M4 16v4h4L20 8l-4-4L4 16zm10-10 4 4';
+paths.infoCircle = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 8v5m0-8v.01';
 paths.cross = 'M6 6l12 12M18 6 6 18';
 paths.terminal = 'M5 7l5 5-5 5m7 0h7';
 paths.account_tree = 'M6 4h5v5H6zM13 15h5v5h-5zM6 15h5v5H6zM8.5 9v3.5H15V15m-6.5-2.5V15';

@@ -1672,6 +1672,32 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
         try { await logoutFromLoginBrowser(); json(res, 200, { ok: true, state: "not_connected" }); }
         catch (error) { json(res, 500, { error: error.message }); }
       });
+      useExactApi(server.middlewares, "/api/faraz/candles/temporary", (req, res) => {
+        if (req.method !== "DELETE") return json(res, 405, { error: "DELETE is required." });
+        const kind = new URL(req.url || "", "http://localhost").searchParams.get("kind");
+        const pattern = kind === "scratch" ? /^(?:update-)?[a-f0-9-]{36}\.json\.tmp$/i
+          : kind === "captures" ? /^[a-f0-9-]{36}\.faraz-responses\.ndjson$/i : null;
+        if (!pattern) return json(res, 400, { error: "Select a temporary FARAZ file category." });
+        if (realtimeUpdates.size || [...jobs.values()].some(job => job.running || job.awaitingCoverageDecision)) {
+          return json(res, 409, { error: "A FARAZ job is using temporary files. Try again after it finishes." });
+        }
+        try {
+          if (!fs.existsSync(temporaryOutputDir)) return json(res, 200, { deleted: 0 });
+          const directory = fs.realpathSync(temporaryOutputDir);
+          if (directory !== path.join(fs.realpathSync(localState.root), "tmp", "faraz-candle-exports")) {
+            return json(res, 409, { error: "The temporary FARAZ folder is outside its expected location." });
+          }
+          let deleted = 0;
+          for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+            if (!entry.isFile() || !pattern.test(entry.name)) continue;
+            fs.unlinkSync(path.join(directory, entry.name));
+            deleted += 1;
+          }
+          return json(res, 200, { deleted });
+        } catch {
+          return json(res, 500, { error: "Could not clear the selected FARAZ files." });
+        }
+      });
       useExactApi(server.middlewares, "/api/faraz/candles/start", async (req, res) => {
         if (req.method !== "POST") return json(res, 405, { error: "POST is required." });
         try {

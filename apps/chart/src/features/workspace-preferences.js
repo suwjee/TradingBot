@@ -4,6 +4,7 @@ const STORAGE_PREFIX = "qg:workspace-preference:v1:";
 export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage } = {}) {
   const values = new Map();
   const saving = new Set();
+  let revision = 0;
 
   function read(key) {
     try {
@@ -63,10 +64,12 @@ export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage
   }
 
   async function load() {
+    const current = revision;
     try {
       const response = await fetcher(API, { cache: "no-store", signal: AbortSignal.timeout(3_000) });
       if (response.ok) {
         const { preferences } = await response.json();
+        if (current !== revision) return;
         for (const [key, value] of Object.entries(preferences || {})) {
           if (values.has(key) || read(key)?.pending) continue;
           const entry = { value, pending: false };
@@ -75,6 +78,7 @@ export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage
         }
       }
     } catch { /* Browser preferences remain available offline. */ }
+    if (current !== revision) return;
     try {
       for (let index = 0; index < storage?.length; index++) {
         const storageKey = storage.key(index);
@@ -92,10 +96,24 @@ export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage
     if (!storageKey?.startsWith(STORAGE_PREFIX)) return null;
     const key = storageKey.slice(STORAGE_PREFIX.length);
     const entry = read(key);
+    if (!entry) {
+      values.delete(key);
+      revision += 1;
+      return null;
+    }
     if (!entry || JSON.stringify(values.get(key)?.value) === JSON.stringify(entry.value)) return null;
     values.set(key, entry);
     return key;
   }
 
-  return { get, set, load, syncStorage };
+  async function clear() {
+    const response = await fetcher(API, { method: "DELETE", signal: AbortSignal.timeout(8_000) });
+    if (!response.ok) throw new Error(`Workspace preferences clear HTTP ${response.status}`);
+    revision += 1;
+    values.clear();
+    const keys = Array.from({ length: storage?.length || 0 }, (_, index) => storage.key(index));
+    for (const key of keys) if (key?.startsWith(STORAGE_PREFIX)) storage.removeItem(key);
+  }
+
+  return { get, set, load, syncStorage, clear };
 }

@@ -250,10 +250,10 @@ test("indicator positions draw mirrored 4R and mark their type beyond the stop",
   };
   const coordinates = new Map([[100, 20], [900, 40], [1680, 280], [2340, 520], [2400, 540]]);
   const draw = (position) => ({ reactions: [], positions: [position] });
-  const buy = draw({ id: "buy-1", type: "1.1B", side: "buy", entryTime: 100,
+  const buy = draw({ id: "buy-1", type: "1.3B", side: "buy", entryTime: 100,
     entryPrice: "100.00", stopPrice: "97.50", targetPrice: "110" });
   buy.calculationEndTime = 1680;
-  const sell = draw({ id: "sell-1", type: "3.3S", side: "sell", entryTime: 900,
+  const sell = draw({ id: "sell-1", type: "2.3S", side: "sell", entryTime: 900,
     entryPrice: "101.25", stopPrice: "104.25", targetPrice: "89.25" });
   const state = {
     tf: 30,
@@ -275,8 +275,8 @@ test("indicator positions draw mirrored 4R and mark their type beyond the stop",
   assert.deepEqual(entryLines, [[20, 50], [520, 50], [40, 48.75], [540, 48.75]]);
   assert.deepEqual(clips, [[0, 0, 280, 200]]);
   assert.deepEqual(labels.map(({ text, x, baseline }) => ({ text, x, baseline })), [
-    { text: "1.1B", x: 270, baseline: "top" },
-    { text: "3.3S", x: 290, baseline: "bottom" },
+    { text: "1.3B", x: 270, baseline: "top" },
+    { text: "2.3S", x: 290, baseline: "bottom" },
   ]);
   assert.ok(labels[0].y > 52.5);
   assert.ok(labels[1].y < 45.75);
@@ -361,4 +361,37 @@ test("Basic ordinal marks follow the verdict outward and use the Secondary N/A s
     assert.equal(mark.color, "#909090");
     assert.equal(mark.baseline, verdict.baseline);
   }
+});
+
+
+test("position breakout paints the reference and adds N/A beside the native verdict", () => {
+  const segments = [], labels = [];
+  const ctx = {
+    save() {}, restore() {}, beginPath() {}, setLineDash() {}, stroke() {}, arc() {}, fill() {},
+    moveTo(...point) { segments.push(point); },
+    lineTo(...point) { segments.push(point); },
+    fillText(label, x, y) { labels.push({ label, x, y }); },
+  };
+  const group = {
+    reactions: [],
+    stopAlls: [
+      { sourceTime: 80, number: 5, price: "70", trueFalse: "F" },
+      { sourceTime: 90, number: 6, price: "75", trueFalse: "T" },
+    ],
+    positionBreakout: { sourceTime: 10, endTime: 50, price: "100", ineligibleStopAllSourceTimes: [80] },
+  };
+  drawIndicator(200, 200, {
+    ctx,
+    state: { tf: 10, indicator: { enabled: true, settings: { stopAllVisible: true, stopAllGap: 5 },
+      results: { directions: { bullish: group } } } },
+    indicatorTimeToCoordinate: time => time,
+    priceToY: price => price,
+    overlayPriceCoordinate: price => price,
+    indicatorObject: () => null,
+    offsetIndicatorPoint: (_object, x, y) => ({ x, y }),
+    rgba: () => "#fff",
+  });
+  assert.deepEqual(segments, [[10, 100], [50, 100]]);
+  assert.deepEqual(labels.filter(({ x }) => x === 80).map(({ label }) => label), ["5", "F", "N/A"]);
+  assert.deepEqual(labels.filter(({ x }) => x === 90).map(({ label }) => label), ["6", "T"]);
 });

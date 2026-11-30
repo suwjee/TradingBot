@@ -1,6 +1,6 @@
 import { clipHistoricalHitBoxes, drawPrimaryStructures, drawTrendTransitions, indicatorCalculationSegments } from "./primary-structure.js";
 import { drawIndicatorText, drawTrueFalseLabel, trueFalseAppearance, trueFalseVisualObjects, TRUE_FALSE_STOPALL_PRIMARY_WEIGHT } from "./true-false-label.js";
-import { drawIndicatorPositions } from "./indicator-positions.js";
+import { drawIndicatorPositions, drawPositionBreakout, positionVisibilityKey } from "./indicator-positions.js";
 import { drawLiquidityLines } from "./indicator-liquidity.js";
 
 export const INDICATOR_MARKER_DEFAULTS = Object.freeze({
@@ -12,6 +12,11 @@ export const INDICATOR_MARKER_DEFAULTS = Object.freeze({
 });
 
 const liquiditySourceMarkers = new WeakMap();
+
+function positionBreakoutVisible(group, direction, settings) {
+  const type = direction === "bullish" ? "2.3B" : "2.3S";
+  return Boolean(group.positionBreakout) && settings[positionVisibilityKey(type)] !== false;
+}
 
 function behaviorLabelSize(object, settings, key) {
   return (object?.customized ? object.size : undefined) ?? settings[key] ?? INDICATOR_MARKER_DEFAULTS[key];
@@ -56,6 +61,8 @@ export function indicatorDecorationObjects(group, direction, settings, offsets) 
       size: settings.numberSize, weight: settings.numberWeight, color: settings.numberColor,
     };
   });
+  const positionRepeats = new Set(positionBreakoutVisible(group, direction, settings)
+    ? group.positionBreakout.ineligibleStopAllSourceTimes : []);
   for (const [field, key, appearance, weight] of [
     ["sZones", "s", foundation], ["eZones", "e", foundation],
     ["stopAlls", "stopall", secondary, TRUE_FALSE_STOPALL_PRIMARY_WEIGHT],
@@ -66,7 +73,8 @@ export function indicatorDecorationObjects(group, direction, settings, offsets) 
       const sizeKey = key === "stopall" ? "stopAllSize" : `${key}Size`;
       const size = settings[sizeKey] ?? INDICATOR_MARKER_DEFAULTS[sizeKey];
       const label = key === "s" ? "S" : key === "e" ? `E${item.number}` : `StopAll ${item.number}`;
-      for (const object of trueFalseVisualObjects(id, item, size, appearance, { weight, repeated: item.trueFalseRepeated === true })) {
+      const repeated = item.trueFalseRepeated === true || (key === "stopall" && positionRepeats.has(item.sourceTime));
+      for (const object of trueFalseVisualObjects(id, item, size, appearance, { weight, repeated })) {
         objects.push({ ...object, name: `${label} ${object.text}` });
       }
     }
@@ -131,6 +139,13 @@ export function drawIndicator(canvasWidth, canvasHeight, {
           return behaviorLabelSize(object, settings, marker?.kind === "s" ? "sSize" : "eSize");
         },
         width: plotWidth, height: plotHeight,
+      });
+    }
+    const breakout = positionBreakoutVisible(group, direction, settings) ? group.positionBreakout : null;
+    const positionRepeats = new Set(breakout?.ineligibleStopAllSourceTimes);
+    if (breakout) {
+      drawPositionBreakout(ctx, breakout, {
+        timeToX: positionTimeToCoordinate, priceToY: overlayPriceCoordinate, width: plotWidth, height: plotHeight,
       });
     }
     if (group.positions?.length) {
@@ -393,7 +408,8 @@ export function drawIndicator(canvasWidth, canvasHeight, {
       });
       drawTrueFalseLabel(ctx, zone.trueFalse, secondaryVerdict.visible, labelSize,
         shifted.x, labelY + (bullish ? labelSize : -labelSize), bullish,
-        TRUE_FALSE_STOPALL_PRIMARY_WEIGHT, zone.trueFalseRepeated === true, 0, secondaryVerdict, zone,
+        TRUE_FALSE_STOPALL_PRIMARY_WEIGHT, zone.trueFalseRepeated === true || positionRepeats.has(zone.sourceTime),
+        0, secondaryVerdict, zone,
         { ...textObjects, parentId: objectId });
     }
     if (settings.orderStopVisible) {

@@ -4,6 +4,7 @@
 engine/** -text
 
 # Keep the companion reference's Chart snapshots byte-exact at checkout.
+apps/chart/src/chart/indicator-positions.js text eol=lf
 apps/chart/src/chart/indicator-renderer.js text eol=lf
 apps/chart/src/chart/primary-structure.js text eol=lf
 apps/chart/src/chart/true-false-label.js text eol=lf

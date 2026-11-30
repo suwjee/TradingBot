@@ -141,6 +141,29 @@ function deleteDatabase(indexedDB, name) {
   });
 }
 
+export function clearAppStorage(storage) {
+  const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
+  const owned = keys.filter(key => /^(?:qg:|market-canvas:)/.test(key || "")
+    && !key.startsWith("qg:workspace-preference:v1:")
+    && !/^market-canvas:.*:drawings(?:$|:invalid:)/.test(key));
+  for (const key of owned) storage.removeItem(key);
+  return owned.length;
+}
+
+export async function clearAppDatabases(indexedDB) {
+  if (!indexedDB?.databases) throw new Error("This browser cannot list IndexedDB databases.");
+  const names = (await indexedDB.databases()).map(database => database.name).filter(Boolean);
+  if ((await Promise.all(names.map(name => deleteDatabase(indexedDB, name)))).includes(false)) {
+    throw new Error("Some databases are open. Close other TradingBot tabs and retry.");
+  }
+}
+
+export async function clearAppCacheStorage(cacheStorage) {
+  if (!cacheStorage) throw new Error("Cache Storage is unavailable in this browser.");
+  const names = await cacheStorage.keys();
+  await Promise.all(names.map(name => cacheStorage.delete(name)));
+}
+
 export async function clearIndicatorIndexedDb(
   indexedDB = browserObject("indexedDB"),
 ) {

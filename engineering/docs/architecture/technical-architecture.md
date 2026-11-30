@@ -10,7 +10,7 @@ scope:
   - engine
   - runtime-boundaries
   - state-and-transport
-last_modified_at: 2026-11-27T06:39:30+03:30
+last_modified_at: 2026-11-30T20:02:18+03:30
 ---
 
 # TradingBot Technical Architecture
@@ -98,7 +98,7 @@ The workstation exposes direct `/chart`, `/faraz`, `/algorithm`, and `/alert` li
 
 A manual Apply can start a dedicated Engine session scoped to its selected start, direction and analysis timeframe. The worker retains epoch-aligned RAW buckets, append lineage, and their market indexes. A verified append refreshes affected input buckets and index ranges, including the provisional tail. The trading stages recalculate at the requested horizon, including the last analysis candle. The bridge publishes the same indicator schema as the CLI.
 
-The Engine publishes Basic, StopAll and directional primary T/F labels on final behavior rows. Each finalized directional primary resets the StopAll verdict history at its source candle. The shared response builder applies this stage for manual and live calculation. It computes the closed-candle horizon from the RAW duration supplied by Vite. Repeated StopAll rows carry both their evaluated verdict and the repetition flag. RAW repair lookup uses the reference direction, including after reversal. Chart renders those labels as presentation, and Manual Review continues to present finalized events. The Buy and Sell position stage consumes the finalized rows and closed analysis candles. It publishes stable position identities with entry, stop and visual target levels per regime. Chart owns generated position selection and presentation overrides. The [position algorithm reference](../../../engine/algorithms/TradingBot_Position_Algorithm_Reference.md) defines the shared Buy/Sell calculation.
+The Engine publishes Basic, StopAll and directional primary T/F labels on final behavior rows. Each finalized directional primary resets the StopAll verdict history at its source candle. The shared response builder applies this stage for manual and live calculation. It computes the closed-candle horizon from the RAW duration supplied by Vite. Repeated StopAll rows carry both their evaluated verdict and the repetition flag. RAW repair lookup uses the reference direction, including after reversal. Chart renders those labels as presentation, and Manual Review continues to present finalized events. The Buy and Sell position stage consumes the finalized rows and closed analysis candles. It consumes published Foundation liquidity for the 1.3 entry and uses the RAW range index for the 2.3 reference. It publishes stable position identities with entry, stop and visual target levels per regime. Position breakout annotations also carry the StopAll sources ineligible for 2.3. Chart owns generated position selection and presentation overrides. The [position algorithm reference](../../../engine/algorithms/TradingBot_Position_Algorithm_Reference.md) defines the shared Buy/Sell calculation.
 
 The shared response builder publishes Foundation liquidity alongside positions. The Engine owns movement, repetition, collection, and line eligibility. Chart paints the published geometry and applies visibility preferences. The [position algorithm reference](../../../engine/algorithms/TradingBot_Position_Algorithm_Reference.md#foundation-liquidity) defines the liquidity contract.
 
@@ -199,7 +199,7 @@ The Vite/local-server layer owns:
 
 Vite launches the Python bridge as a separate process. It provides Engine component locations and request arguments. The standalone bridge returns JSON on stdout and sends prefixed progress records on stderr. A dedicated Live worker sends framed progress and results on stdout, preserving each request's event order through the result message.
 
-Apply, active Live replays, and Live recovery share one FIFO coordinator. It defaults to one active calculation and accepts a limit of 1 through 8 through `TRADINGBOT_MAX_ENGINE_CONCURRENCY`. The server reads and verifies the selected RAW at admission and verifies RAW and the active calculation Source before publishing.
+Apply, active Live replays, and Live recovery share one FIFO coordinator. It defaults to three active calculations and accepts a limit of 1 through 8 through `TRADINGBOT_MAX_ENGINE_CONCURRENCY`. The server reads and verifies the selected RAW at admission and verifies RAW and the active calculation Source before publishing. Each Apply receives a stable cache ID. Continuation and repair address that ID, and each successful publication has its own Manual Review revision. Compare-and-replace checks reject writes after deletion or a competing publication for the same ID.
 
 A disconnect releases the client's progress stream and its interest in the calculation. Identical in-flight requests retain their remaining subscribers. The coordinator removes abandoned queued work before admission. Active cancellation interrupts the owned read, range transport, or worker operation and keeps the slot until that operation exits. A queued Live cancellation leaves the existing checkpoint available for a future request. A failed Windows range pipe also drains its consumer before the slot can be used again.
 
@@ -350,7 +350,7 @@ Operational storage placement and migration rules are owned by [Local State](../
 
 Apply executes the Engine even when the RAW and calculation settings match a previous request. Live updates replay validated RAW through the trading stages with detector state scoped to each calculation. The live worker retains input buckets, reusable market indexes, digest lineage, and the independently calculated prefixes of closed regimes. The current market sets the next trend boundaries and supplies the input for the active regime. A keep-alive request can maintain the session without publishing a calculation.
 
-The server exposes a content fingerprint to validate the running Source. A calculation discards its result when the relevant Source or RAW changes during execution. Stored report payloads remain available by report ID for Manual Review.
+The server exposes a content fingerprint to validate the running Source. It checks the fingerprint after final RAW verification and discards any result computed across a source change. Apply retries once with a new fingerprint. Live replaces an obsolete worker using the tab's applied range and the current RAW, and retries the recovery once if the source changes again. A further source conflict returns HTTP 409 before saving a result. RAW changes follow their existing snapshot and append validation rules. Stored report payloads remain available by report ID for Manual Review.
 
 ### RAW inventory cache
 

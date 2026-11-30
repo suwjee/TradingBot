@@ -1,4 +1,4 @@
-"""Calculate the fourteen chart position types from finalized indicator events."""
+"""Calculate directional chart position setups from finalized indicator events."""
 from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
@@ -27,6 +27,20 @@ def source_event_lookup(lower_index, from_epoch, to_epoch, timeframe):
             if getattr(candle, extreme) == level:
                 return to_epoch(candle.timestamp)
         return source
+
+    return find
+
+
+def favorable_extreme_lookup(lower_index, from_epoch, to_epoch):
+    """Find the favorable RAW extreme and its first owner within inclusive bounds."""
+    def find(direction, start, end):
+        left = bisect_left(lower_index.times, from_epoch(start))
+        right = bisect_right(lower_index.times, from_epoch(end), lo=left)
+        if left == right:
+            return None
+        query = lower_index.range_maximum if direction == "bullish" else lower_index.range_minimum
+        price, index = query(left, right)
+        return to_epoch(lower_index.times[index]), price
 
     return find
 
@@ -131,49 +145,139 @@ class PositionRules:
                 return setup
         return None
 
-    def two_stage(self, pairs_for_verdict, ready_at):
-        first = self.first_s(pairs_for_verdict("T", None), ready_at=ready_at)
+    def two_stage(self, pairs_for_verdict, before):
+        first = self.first_s(pairs_for_verdict("T", None), before=before)
         if first is None:
             return None, None
-        if first.stopped_at is None:
+        if first.stopped_at is None or first.stopped_at >= before:
             return first, None
         second = self.first_s(
             pairs_for_verdict("F", first.stopped_at),
-            ready_at=max(ready_at, first.trigger.closed_at),
+            ready_at=first.trigger.closed_at, before=before,
         )
         return first, second
 
-    def foundation(self, events):
-        for ready_at, window in position_windows(events, {"stopAlls", self.primary_key}):
-            fundamentals = [event for event in window if event.collection in FOUNDATION]
-            signals = sorted((event for event in fundamentals if event.collection == "sZones"),
-                             key=lambda event: event.confirmation_order)
-            if not signals:
+    def foundation(self, events, liquidity):
+        window, before = position_prefix(events, {"stopAlls", self.primary_key}, self.closed_through)
+        fundamentals = [event for event in window if event.collection in FOUNDATION]
+        signals = sorted((event for event in fundamentals if event.collection == "sZones"),
+                         key=lambda event: event.confirmation_order)
+        if not signals:
+            return
+        t_anchors, f_anchors = foundation_anchors(fundamentals)
+
+        def pairs(verdict, stopped_at):
+            anchors = t_anchors if verdict == "T" else (
+                anchor for anchor in f_anchors if anchor.formation_time >= stopped_at
+            )
+            return foundation_pairs(signals, tuple(anchors))
+
+        first, second = self.two_stage(pairs, before)
+        yield "1.1", first
+        yield "1.2", second
+        yield "1.3", self.foundation_liquidity(fundamentals, signals, liquidity, before)
+
+    def foundation_liquidity(self, fundamentals, signals, liquidity, before):
+        f_by_source = {event.source_time: event for event in fundamentals if event.verdict == "F"}
+        eligible = [level for level in liquidity if level["sourceTime"] in f_by_source
+                    and level["visibleFrom"] is not None and level["visibleFrom"] < before]
+        next_visible = {}
+        levels = []
+        for level in sorted(eligible, key=lambda row: row["sourceTime"], reverse=True):
+            source = level["sourceTime"]
+            ready = level["visibleFrom"]
+            group = level.get("repeatGroupSourceTime")
+            end = min(before, level["collectedTime"] if level["collectedTime"] is not None else before)
+            if group is not None:
+                replacement = next_visible.get(group, before)
+                end = min(end, replacement)
+                next_visible[group] = min(ready, replacement)
+            if ready < end:
+                levels.append((ready, source, end))
+
+        available = 0
+        for visible_at, source, end in sorted(levels):
+            ready = max(available, visible_at)
+            if ready >= end:
                 continue
-            t_anchors, f_anchors = foundation_anchors(fundamentals)
+            available = end
+            origin = f_by_source[source]
+            anchor_ready = {}
+            upgrade_at = end
+            for event in fundamentals:
+                if event.formation_time <= origin.formation_time:
+                    continue
+                available_at = max(origin.closed_at, event.closed_at)
+                if (ready <= available_at < upgrade_at and liquidity_upgrade(origin, event)
+                        and (event.closed_at >= visible_at
+                             or self.policy.strict_cross(origin.price, event.price))):
+                    upgrade_at = available_at
+                if event.verdict == "F" and upgrade_at < end:
+                    anchor_ready[event] = upgrade_at
 
-            def pairs(verdict, stopped_at):
-                anchors = t_anchors if verdict == "T" else (
-                    anchor for anchor in f_anchors if anchor.formation_time >= stopped_at
-                )
-                return foundation_pairs(signals, tuple(anchors))
+            pairs = ((anchor, signal) for anchor, signal in foundation_pairs(signals, tuple(anchor_ready))
+                     if signal.closed_at >= anchor_ready[anchor])
+            setup = self.first_s(pairs, before=end)
+            if setup is not None:
+                return setup
+        return None
 
-            first, second = self.two_stage(pairs, ready_at)
-            yield "1.1", first
-            yield "1.2", second
+    def stopall(self, events, calculation_start, favorable_extreme, position_annotations):
+        window, before = position_prefix(events, {self.primary_key}, self.closed_through)
+        owned = stopall_signal_pairs(window)
 
-    def stopall(self, events):
-        for ready_at, window in position_windows(events, {self.primary_key}):
-            owned = stopall_signal_pairs(window)
+        def pairs(verdict, stopped_at):
+            return ((anchor, signal) for anchor, signal in owned
+                    if anchor.verdict == verdict
+                    and (stopped_at is None or anchor.formation_time >= stopped_at))
 
-            def pairs(verdict, stopped_at):
-                return ((anchor, signal) for anchor, signal in owned
-                        if anchor.verdict == verdict
-                        and (stopped_at is None or anchor.formation_time >= stopped_at))
+        first, second = self.two_stage(pairs, before)
+        yield "2.1", first
+        yield "2.2", second
+        if (second is None or second.stopped_at is None or second.stopped_at >= before
+                or favorable_extreme is None):
+            return
 
-            first, second = self.two_stage(pairs, ready_at)
-            yield "2.1", first
-            yield "2.2", second
+        extreme = favorable_extreme(calculation_start, second.stopped_at)
+        if extreme is None:
+            return
+        reference_time, reference = extreme
+        breakout = self.first_crossing(
+            self.policy.opposite_direction, second.stopped_at + 1, str(reference),
+        )
+        if breakout is not None and breakout >= min(before, self.closed_through):
+            breakout = None
+        ceiling = None
+        ineligible = []
+        if breakout is not None:
+            stopalls = [event for event in window if event.collection == "stopAlls"]
+            ceiling = max(event.number for event in stopalls if event.formation_time <= breakout)
+            ineligible = [event.source_time for event in stopalls
+                          if event.formation_time > breakout and event.closed_at < before
+                          and event.number <= ceiling]
+
+        if position_annotations is not None:
+            end = min(before, self.closed_through) - 1 if breakout is None else breakout
+            position_annotations["positionBreakout"] = {
+                "sourceTime": reference_time,
+                "price": str(reference),
+                "endTime": end,
+                "breakTime": breakout,
+                "stopAllCeiling": ceiling,
+                "ineligibleStopAllSourceTimes": ineligible,
+            }
+        if breakout is None:
+            return
+
+        used = set()
+        for anchor, signal in owned:
+            if anchor.formation_time <= breakout or anchor.number <= ceiling or anchor in used:
+                continue
+            setup = self.first_s(((anchor, signal),),
+                                 ready_at=max(second.trigger.closed_at, breakout + 1), before=before)
+            if setup is not None:
+                used.add(anchor)
+                yield "2.3", setup
 
     def primary(self, events):
         first = second = third = None
@@ -193,19 +297,18 @@ class PositionRules:
         signals = sorted(
             (event for event in events if event.collection == "sZones"
              and first.source_time < event.source_time
-             and (second is None or event.source_time < second.source_time)),
+             and (third is None or event.source_time < third.source_time)),
             key=lambda event: event.confirmation_order,
         )
         entry_one = self.first_s(((first, signal) for signal in signals), strict=True,
-                                 before=second.closed_at if second is not None else None)
+                                 before=third.closed_at if third is not None else None)
         yield "3.1", entry_one
-        if (second is None or second.closed_at > self.closed_through
-                or first.closed_at > second.closed_at or not stopped_by(entry_one, second.closed_at)):
+        if second is None or second.closed_at > self.closed_through or first.closed_at > second.closed_at:
             return
-        entry_two = self.setup(second, second)
-        yield "3.2", entry_two
-        if (entry_one is None and third is not None and third.closed_at <= self.closed_through
-                and second.closed_at <= third.closed_at and stopped_by(entry_two, third.closed_at)):
+        if entry_one is not None:
+            if entry_one.trigger.closed_at < second.closed_at and stopped_by(entry_one, second.closed_at):
+                yield "3.2", self.setup(second, second)
+        elif third is not None and second.closed_at <= third.closed_at <= self.closed_through:
             yield "3.3", self.setup(third, third)
 
     def serialize(self, number, setup):
@@ -217,6 +320,10 @@ class PositionRules:
         reward = abs(entry - stop) * TARGET_RISK_MULTIPLE
         if number.startswith("3."):
             owner = ("PL" if self.buy else "PH") + number[-1]
+        elif number == "1.3":
+            owner = "Foundation_L+1"
+        elif number == "2.3":
+            owner = "StopAll_+1"
         else:
             owner = ("Foundation_" if number.startswith("1.") else "StopAll_") + anchor.verdict
 
@@ -241,6 +348,22 @@ class PositionRules:
 
 def stopped_by(setup, time):
     return setup is None or (setup.stopped_at is not None and setup.stopped_at < time)
+
+
+def position_prefix(events, boundaries, limit):
+    for index, event in enumerate(events):
+        if event.collection in boundaries:
+            return events[:index], min(limit + 1, event.formation_time)
+    return events, limit + 1
+
+
+def liquidity_upgrade(origin, candidate):
+    s_red = sequence_priority("s", "red")
+    if origin.rank[0] < s_red:
+        return candidate.rank == (s_red, 0) or candidate.rank == (
+            sequence_priority("e", "blue"), origin.number + 1,
+        )
+    return candidate.rank == (sequence_priority("e", "red"), origin.number + 1)
 
 
 def position_windows(events, boundaries):
@@ -290,16 +413,25 @@ def stopall_signal_pairs(events):
 
 
 def calculate_positions(group, close_at: Callable, first_crossing: Callable, *, direction,
-                        timeframe, closed_through, source_event_at: Callable | None = None):
+                        timeframe, closed_through, source_event_at: Callable | None = None,
+                        liquidity=(), favorable_extreme=None, calculation_start=0,
+                        position_annotations=None):
     """Publish positions from final T/F and confirmed trigger closes for one regime."""
     end = group.get("calculationEndTime")
     limit = closed_through if end is None else min(closed_through, end)
     rules = PositionRules(direction, timeframe, limit, close_at, first_crossing)
     events = position_source_events(group, direction, timeframe, limit, source_event_at)
+    if position_annotations is not None:
+        position_annotations.pop("positionBreakout", None)
+    families = (
+        rules.foundation(events, liquidity),
+        rules.stopall(events, calculation_start, favorable_extreme, position_annotations),
+        rules.primary(events),
+    )
     output = [
         rules.serialize(label, setup)
-        for family in (rules.foundation, rules.stopall, rules.primary)
-        for label, setup in family(events)
+        for family in families
+        for label, setup in family
         if setup is not None
     ]
     return sorted(output, key=lambda row: (row["entryTime"], row["type"], row["anchorSourceTime"]))

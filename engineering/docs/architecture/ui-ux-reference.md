@@ -12,7 +12,7 @@ scope:
   - faraz-ui
   - algorithm-reference-ui
   - responsive-accessibility
-last_modified_at: 2026-11-27T06:10:14+03:30
+last_modified_at: 2026-11-30T19:32:07+03:30
 ---
 
 # TradingBot UI/UX Reference
@@ -278,7 +278,7 @@ Selecting an object can focus it in the Chart context. Object visibility, lockin
 
 Finalized Buy and Sell positions appear in the Object Tree under their compact type labels. The position object supports selection, locking, visibility and deletion through the same Chart controls. Unlock the object to move its time and price coordinates or adjust its stop, target and width. Configuration includes a Positions section with separate Buy and Sell lists and one visibility switch per type. The type switch acts on the whole type, and the Object Tree acts on one drawing.
 
-Chart retains position edits and deletions by the finalized position ID. They are applied when the same position is available on a subsequent Apply, Live update or chart reload. Editing the chart changes its presentation geometry. The Engine result and Manual Review evidence keep the finalized values. See the [position algorithm reference](../../../engine/algorithms/TradingBot_Position_Algorithm_Reference.md) for the Engine contract.
+The 2.3 visibility controls also toggle the corresponding dashed purple breakout reference and its position-related N/A labels. Those labels follow the existing StopAll and secondary verdict settings. Chart retains position edits and deletions by the finalized position ID. They are applied when the same position is available on a subsequent Apply, Live update or chart reload. Editing the chart changes its presentation geometry. The Engine result and Manual Review evidence keep the finalized values. See the [position algorithm reference](../../../engine/algorithms/TradingBot_Position_Algorithm_Reference.md) for the Engine contract.
 
 Configure includes a Liquidity section with visibility switches for active, collected, and repeated F liquidity. Collected visibility also applies to collected members of repetition groups. Eligible lines use the same half-pixel gray stroke regardless of status. The centered `$$$` follows its source S/E label size. A liquidity line appears in the Object Tree and supports presentation edits, movement, endpoint resizing, locking, and deletion. Shift holds the other endpoint's price during endpoint edits. Double-clicking an indicator object copies its Tehran timestamp, direction, and behavior or object label.
 
@@ -507,9 +507,9 @@ Users should expect the following current restoration behavior:
 - indicator input form/range can restore, but a prior active calculation is not treated as live merely because its form values return;
 - FARAZ exporter preferences and a still-valid acquisition job identity can restore;
 - Algorithm language/direction/navigation preferences can restore;
-- Fixed Manual Review links reopen the saved calculation snapshot. A report opened in follow mode resumes following the current calculation after refresh.
+- Fixed Manual Review links reopen the saved calculation snapshot. A report opened in follow mode resumes following its calculation cache ID after refresh.
 
-Cache clearing is explicit and scoped. The UI distinguishes calculation cache, browser storage/cache, IndexedDB, drawings, and—only for the broadest clear operation—local FARAZ session state.
+The Project cache dialog has All charts, Current chart, and App cache tabs. All charts groups results by broker and includes brokers from the local inventory and the FARAZ symbol picker. Default names count upward per chart from unknown-1. Click a cache name to edit it inline. Names support Persian and save after a short pause or when focus leaves the field. Repeated names on a chart receive a numeric suffix. Hover or focus a calculation name to see its identity, date range, direction, timeframes, latest drawing count, and Real-time Chart setting in a separate popover. The list and popover show Tehran dates as `YYYY/MM/DD  HH:mm:ss`. Load opens the linked chart with its current saved drawings, saved polling setting, and the selected finalized result. Continue Live after load opts that tab into updating the selected cache ID. Checkboxes select calculations or app cache items for deletion, and the footer shows confirmation for the selection. App cache starts with every item unselected and reports results per item.
 
 Operational directory details are intentionally delegated to [Local State](../operations/local-state.md).
 
@@ -568,7 +568,7 @@ Examples of current behavior include:
 - missing Manual Review reports remain an inline report error;
 - destructive RAW deletion requires explicit confirmation.
 
-The workstation footer groups Health, Indicator, Cache, FARAZ, Real-Time and Live-Calculation in one compact bordered cluster. Market context and the right-aligned clock have separate borders and dividers. At narrow widths the two left groups can scroll while the clock stays visible. Real-Time reflects candle polling and verification. Live-Calculation reflects the indicator continuation switch and its calculation errors. Active states have green indicators, inactive states have amber indicators, and errors pulse red with a steady red indicator when reduced motion is enabled. The health control opens the error log. Cache opens the Reload cache dialog and turns yellow when the displayed result came from cache. Real-Time opens the same popover as the toolbar control. Hovering over or focusing Real-Time shows the next candle poll and full verification countdowns. Clicking the From/To range copies the full filename of the selected RAW file, including its extension.
+The workstation footer groups Health, Indicator, Project cache, FARAZ, Real-Time and Live-Calculation in one compact bordered cluster. Market context and the right-aligned clock have separate borders and dividers. At narrow widths the two left groups can scroll while the clock stays visible. Real-Time reflects candle polling and verification. Live-Calculation reflects the indicator continuation switch and its calculation errors. Active states have green indicators, inactive states have amber indicators, and errors pulse red with a steady red indicator when reduced motion is enabled. The health control opens the error log. Project cache opens the Project cache dialog and turns yellow when the displayed result came from cache. Real-Time opens the same popover as the toolbar control. Hovering over or focusing Real-Time shows the next candle poll and full verification countdowns. Clicking the From/To range copies the full filename of the selected RAW file, including its extension.
 
 Hover over, focus, or tap the footer clock to see the selected broker and symbol's market session. Both the footer clock and the next scheduled transition display Tehran time. The clock border shows green for open and red for closed. Broker profiles use New York time for sessions, including automatic daylight saving changes, daily breaks, and weekend closures. The bundled holiday calendar applies published shorter sessions and full closures without a network request. When an applicable holiday schedule is unavailable, the popup flags the missing hours and shows a countdown only if the next transition is known. Continuous spot markets show their regular 24/7 schedule.
 

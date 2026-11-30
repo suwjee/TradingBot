@@ -2,7 +2,7 @@ const MAX_ENGINE_CONCURRENCY = 8;
 const PROGRESS_HISTORY_LIMIT = 120;
 
 export function parseEngineConcurrency(value) {
-  if (value === undefined) return 1;
+  if (value === undefined) return 3;
   if (typeof value !== "string" || !/^[1-8]$/.test(value)) {
     throw new Error(`TRADINGBOT_MAX_ENGINE_CONCURRENCY must be an integer from 1 to ${MAX_ENGINE_CONCURRENCY}.`);
   }

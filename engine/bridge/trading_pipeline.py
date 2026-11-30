@@ -18,6 +18,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from time import perf_counter
 from typing import Callable, Iterable, Sequence
@@ -37,7 +38,9 @@ for _import_root in (_ENGINE_ROOT.parent, _PIPELINE_DIR):
 
 from engine.buy_algorithm import calculate_buy_positions
 from engine.sell_algorithm import calculate_sell_positions
-from engine.pipeline.position_rules import calculate_liquidity, source_event_lookup
+from engine.pipeline.position_rules import (
+    calculate_liquidity, favorable_extreme_lookup, source_event_lookup,
+)
 from core_utils import as_decimal, order_identity
 from order_audit_engine import accepted_audit_entries, order_b_leg_identity
 from true_false import apply_true_false, repair_crossing_lookup
@@ -45,9 +48,9 @@ from true_false import apply_true_false, repair_crossing_lookup
 _DTFMT = "{:04d}-{:02d}-{:02d} {:02d}:{:02d}:{:02d}"
 
 
-TRADING_PIPELINE_VERSION = "1.15.0"
-TRADING_PIPELINE_IMPLEMENTATION_VERSION = "1.22.0"
-TRADING_PIPELINE_LAST_MODIFIED = "2026-11-26T16:04:42+03:30"
+TRADING_PIPELINE_VERSION = "1.16.0"
+TRADING_PIPELINE_IMPLEMENTATION_VERSION = "1.23.0"
+TRADING_PIPELINE_LAST_MODIFIED = "2026-11-30T19:28:01+03:30"
 MBL_EXTENSION_CANDLES = 400
 
 TEHRAN = ZoneInfo("Asia/Tehran")
@@ -3701,6 +3704,7 @@ def build_response_payload(
         return row["decisionTime"] + args.timeframe <= closed_through
 
     source_event_at = source_event_lookup(market.lower_index, local_datetime, epoch, args.timeframe)
+    favorable_extreme = favorable_extreme_lookup(market.lower_index, local_datetime, epoch)
     closes = {epoch(candle.timestamp): candle.close
               for candle in market.candles[market.start_index:market.end_index + 1]}
     candle_times = tuple(closes)
@@ -3712,15 +3716,6 @@ def build_response_payload(
             timed(timings, f"Evaluate T/F - {direction.title()}", lambda: apply_true_false(
                 direction, segment, find_repair, stopall_confirmation_closed=stopall_confirmation_closed,
             ))
-            positions = timed(timings, f"Evaluate positions - {direction.title()}", lambda: calculate_positions(
-                segment, closes.get, find_repair,
-                timeframe=args.timeframe, closed_through=closed_through,
-                source_event_at=source_event_at,
-            ))
-            if positions:
-                segment["positions"] = positions
-            else:
-                segment.pop("positions", None)
             liquidity = timed(timings, f"Evaluate liquidity - {direction.title()}", lambda: calculate_liquidity(
                 segment, find_repair, direction=direction,
                 timeframe=args.timeframe, closed_through=closed_through,
@@ -3730,6 +3725,18 @@ def build_response_payload(
                 segment["liquidity"] = liquidity
             else:
                 segment.pop("liquidity", None)
+            positions = timed(timings, f"Evaluate positions - {direction.title()}", lambda: calculate_positions(
+                segment, closes.get, find_repair,
+                timeframe=args.timeframe, closed_through=closed_through,
+                source_event_at=source_event_at, liquidity=liquidity,
+                favorable_extreme=partial(favorable_extreme, direction),
+                calculation_start=segment.get("calculationStartTime", payload["actualFrom"]),
+                position_annotations=segment,
+            ))
+            if positions:
+                segment["positions"] = positions
+            else:
+                segment.pop("positions", None)
         if "calculationSegments" in group:
             positions = [position for segment in segments for position in segment.get("positions", ())]
             if positions:

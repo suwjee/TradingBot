@@ -20,9 +20,11 @@ import { apiNotFound, useExactApi } from './server/api-routing.js';
 import { createProgressChannels } from './server/progress-channels.js';
 import { assertRawInputUnchanged, captureRawInputIdentity, RawInputChangedError } from './server/raw-input-identity.js';
 import { writeAtomicCalculationCache, writeCalculationCache } from './server/calculation-cache.js';
+import { calculationDirectories, calculationFiles, calculationRecordFile, isCacheId, normalizeCalculationName,
+  parseCalculationRecord, readCalculationMetadata, updateCalculationNames, writeCalculationRecord } from './server/calculation-records.js';
 import { isCalculationReportId, isLiveReportId, liveReportLocation } from './src/features/manual-review/tab.js';
 import { createLiveEngineSessions, LiveEngineError, startLiveEngineWorker } from './server/live-engine-sessions.js';
-import { indicatorDigest, restoreRawSnapshot } from './server/live-engine-recovery.js';
+import { indicatorDigest, restoreRawSnapshot, serializeLiveIndicator } from './server/live-engine-recovery.js';
 import { chartWatchOptions, preserveOpenChart } from './server/ui-live-update.js';
 
 // Anchor source paths to this config and local state to the chart-owned subtree.
@@ -88,6 +90,28 @@ function liveSourceFingerprint(sourceFingerprint) {
     throw error;
   }
 }
+
+function calculationSourceRevision(live) {
+  const sourceFingerprint = calculationSourceFingerprint();
+  return { sourceFingerprint, workerFingerprint: live ? liveSourceFingerprint(sourceFingerprint) : null };
+}
+
+function assertCalculationSources({ sourceFingerprint, workerFingerprint }) {
+  const current = calculationSourceRevision(Boolean(workerFingerprint));
+  if (current.sourceFingerprint !== sourceFingerprint || current.workerFingerprint !== workerFingerprint) {
+    throw new LiveEngineError(409, 'Calculation sources changed during execution. Retry after the source update finishes.', 'ENGINE_CHANGED');
+  }
+}
+
+async function retryChangedCalculationSources(run, report) {
+  try {
+    return await run();
+  } catch (error) {
+    if (error.code !== 'ENGINE_CHANGED') throw error;
+    report({ status: 'started', label: 'Retry with updated calculation sources' });
+    return run();
+  }
+}
 // Durable, human-navigable cache root.  Calculation results must never rely on
 // Vite's process memory: restarting the dev server must preserve the exact
 // serialized payload and each chart source gets an independent drawing file.
@@ -124,7 +148,7 @@ function cacheSegment(value, fallback) {
     .replace(/[^a-zA-Z0-9._-]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 72);
-  return cleaned || fallback;
+  return cleaned && cleaned !== '.' && cleaned !== '..' ? cleaned : fallback;
 }
 
 function identityDigest(identity) {
@@ -174,6 +198,7 @@ function calculationMetadata(item, request, reportId) {
     calculationId: reportId,
     chartId: item.chartId || null,
     symbol: item.symbol,
+    broker: item.broker,
     sourceFile: item.id,
     timeframe: request.timeframe,
     chartTimeframe: request.chartTimeframe,
@@ -199,15 +224,106 @@ function activeCalculationPath(symbol, timeframe, chartKey) {
   return path.join(calculationsDir, symbol, 'active', timeframe, `${chartKey}.json`);
 }
 
-function activeCalculationFile(item, chartTimeframe) {
-  return activeCalculationPath(cacheSegment(item.symbol, 'unnamed-symbol'), `${chartTimeframe}s`,
-    identityDigest(item.chartId || item.id));
+function savedCalculationLocation(item, chartTimeframe, cacheId) {
+  return { symbol: cacheSegment(item.symbol, 'unnamed-symbol'), timeframe: `${chartTimeframe}s`,
+    chartKey: identityDigest(item.chartId || item.id), cacheId };
 }
 
-function assertActiveCalculationExists(item, chartTimeframe) {
-  if (!fs.existsSync(activeCalculationFile(item, chartTimeframe))) {
-    throw new LiveEngineError(409, 'Calculation cache was cleared. Use Apply again.', 'CALCULATION_CACHE_CLEARED');
+function legacyCacheId(file) {
+  return createHash('sha256').update(calculationId(file)).digest('hex').slice(0, 32);
+}
+
+function listSavedCalculations(symbols = calculationDirectories(calculationsDir)) {
+  const entries = new Map();
+  function legacy(file, metadata, type, fallbackTimeframe) {
+    if (!metadata) return;
+    const cacheId = legacyCacheId(file);
+    if (!entries.has(cacheId)) entries.set(cacheId, { file, type, metadata: {
+      ...metadata, cacheId, chartTimeframe: metadata.chartTimeframe || fallbackTimeframe || metadata.timeframe,
+    } });
+    else entries.get(cacheId).legacyFile = file;
   }
+  for (const symbol of symbols) {
+    const root = path.join(calculationsDir, symbol);
+    const active = path.join(root, 'active');
+    for (const timeframe of calculationDirectories(active)) {
+      const folder = path.join(active, timeframe);
+      for (const chartKey of calculationDirectories(folder)) {
+        const chartFolder = path.join(folder, chartKey);
+        for (const name of calculationFiles(chartFolder)) {
+          if (!/^[a-f0-9]{32}\.cache$/.test(name)) continue;
+          const file = path.join(chartFolder, name);
+          const metadata = readCalculationMetadata(file);
+          if (metadata?.cacheId === name.slice(0, -6)) entries.set(metadata.cacheId, { file, metadata, type: 'saved' });
+        }
+      }
+      for (const name of calculationFiles(folder)) {
+        if (!/^[a-f0-9]{16}\.json$/.test(name)) continue;
+        const file = path.join(folder, name);
+        legacy(file, readCalculationRecord(file)?.snapshot?.calculation, 'active', Number(timeframe.slice(0, -1)));
+      }
+    }
+    for (const timeframe of calculationDirectories(root).filter(name => /^\d+s$/.test(name))) {
+      for (const direction of ['bullish', 'bearish']) {
+        const folder = path.join(root, timeframe, direction);
+        for (const name of calculationFiles(folder)) {
+          if (!/^\d+-\d+--[a-f0-9]{16}\.json$/.test(name)) continue;
+          const file = path.join(folder, name);
+          const metadata = readCalculationRecord(calculationMetadataPath(file));
+          const [from, to] = name.split('--')[0].split('-').map(Number);
+          legacy(file, metadata || { symbol, direction, timeframe: Number(timeframe.slice(0, -1)), from, to,
+            calculationId: calculationId(file), calculatedAt: fs.statSync(file).mtime.toISOString() }, 'report');
+        }
+      }
+    }
+  }
+  return [...entries.values()].sort((a, b) => Date.parse(b.metadata.calculatedAt) - Date.parse(a.metadata.calculatedAt)
+    || b.metadata.cacheId.localeCompare(a.metadata.cacheId));
+}
+
+function sameCalculationChart(metadata, item) {
+  return metadata.chartId ? metadata.chartId === item.chartId : metadata.sourceFile === item.id;
+}
+
+function calculationCacheInventory(items) {
+  const byChart = new Map(items.map(item => [item.chartId, item]));
+  const byFile = new Map(items.map(item => [item.id, item]));
+  return listSavedCalculations().map(({ metadata, type }) => {
+    const item = metadata.chartId ? byChart.get(metadata.chartId) : byFile.get(metadata.sourceFile);
+    const { recovery: _recovery, ...publicMetadata } = metadata;
+    const sourceBroker = metadata.sourceFile?.split('/').length > 1 ? metadata.sourceFile.split('/')[0] : null;
+    return { ...publicMetadata, chartId: metadata.chartId || item?.chartId, currentSourceFile: item?.id,
+      broker: item?.broker || metadata.broker || sourceBroker, mode: metadata.mode || (type === 'report' ? 'snapshot' : 'live') };
+  });
+}
+
+function findSavedCalculation(item, chartTimeframe, cacheId) {
+  const location = savedCalculationLocation(item, chartTimeframe, cacheId);
+  if (cacheId) {
+    const file = calculationRecordFile(calculationsDir, location);
+    const metadata = readCalculationMetadata(file);
+    if (metadata?.cacheId === cacheId && sameCalculationChart(metadata, item)) return { file, metadata, type: 'saved' };
+  }
+  return listSavedCalculations([location.symbol]).find(({ metadata }) => sameCalculationChart(metadata, item)
+    && metadata.chartTimeframe === chartTimeframe && (!cacheId || metadata.cacheId === cacheId));
+}
+
+function removedCalculation() {
+  return new LiveEngineError(409, 'Calculation cache was cleared. Use Apply again.', 'CALCULATION_CACHE_CLEARED');
+}
+
+function guardSavedCalculation(item, chartTimeframe, cacheId) {
+  if (!isCacheId(cacheId)) throw removedCalculation();
+  const original = findSavedCalculation(item, chartTimeframe, cacheId);
+  if (!original) throw removedCalculation();
+  return () => {
+    const current = original.type === 'saved'
+      ? readCalculationMetadata(original.file) : fs.existsSync(original.file) && original.metadata;
+    if (!current) throw removedCalculation();
+    if (current.calculationId !== original.metadata.calculationId
+        || (original.type !== 'saved' && fs.existsSync(calculationRecordFile(calculationsDir,
+          savedCalculationLocation(item, chartTimeframe, cacheId))))) throw rawSnapshotSuperseded();
+  };
 }
 
 function calculationClearGuard(symbol) {
@@ -222,9 +338,10 @@ function calculationClearGuard(symbol) {
 
 function readCalculationRecord(file) {
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
+    const text = fs.readFileSync(file, 'utf8');
+    return file.endsWith('.cache') ? parseCalculationRecord(text) : JSON.parse(text);
   } catch (error) {
-    if (error?.code === 'ENOENT') return null;
+    if (error?.code === 'ENOENT' || error instanceof SyntaxError) return null;
     throw error;
   }
 }
@@ -241,31 +358,32 @@ function sendCurrentCalculationReport(req, res, file) {
       res.end();
       return;
     }
-    const { payload, snapshot } = JSON.parse(fs.readFileSync(descriptor, 'utf8'));
+    const text = fs.readFileSync(descriptor, 'utf8');
+    const { payload, snapshot } = file.endsWith('.cache') ? parseCalculationRecord(text) : JSON.parse(text);
     res.end(JSON.stringify({ payload, snapshot }));
   } finally {
     fs.closeSync(descriptor);
   }
 }
 
-function livePublication(item, request, to, payload, sourceFingerprint, workerFingerprint, tabId) {
-  const symbol = cacheSegment(item.symbol, 'unnamed-symbol');
-  const timeframe = `${request.chartTimeframe}s`;
-  const chartKey = identityDigest(item.chartId || item.id);
-  const reportId = `live/${symbol}/${timeframe}/${chartKey}/${randomUUID().replaceAll('-', '')}`;
-  const output = JSON.stringify(payload);
+function livePublication(item, request, to, payload, sourceFingerprint, workerFingerprint, tabId, cacheId) {
+  const location = savedCalculationLocation(item, request.chartTimeframe, cacheId);
+  const { symbol, timeframe, chartKey } = location;
+  const reportId = `live/${symbol}/${timeframe}/${chartKey}/${cacheId}/${randomUUID().replaceAll('-', '')}`;
+  const { output, resultDigest } = serializeLiveIndicator(payload);
   const proof = {
-    chartId: item.chartId, tabId, request, to, workerFingerprint, cached: true,
-    rawBytes: item.metadata.dataBytes, rawSha256: item.metadata.dataSha256, resultDigest: indicatorDigest(payload),
+    chartId: item.chartId, tabId, cacheId, request, to, workerFingerprint, cached: true,
+    rawBytes: item.metadata.dataBytes, rawSha256: item.metadata.dataSha256, resultDigest,
   };
-  const snapshot = JSON.stringify({ timezone: 'Asia/Tehran', calculation: calculationMetadata(item, { ...request, to }, reportId) });
+  const calculation = { ...calculationMetadata(item, { ...request, to }, reportId), cacheId, mode: 'live' };
+  const snapshot = JSON.stringify({ timezone: 'Asia/Tehran', calculation });
   const report = `{"payload":${output},"snapshot":${snapshot}}`;
   const provenance = JSON.stringify({ sourceFingerprint, proof });
-  writeAtomicCalculationCache(activeCalculationPath(symbol, timeframe, chartKey),
+  writeCalculationRecord(calculationRecordFile(calculationsDir, location), calculation,
     `{"payload":${output},"snapshot":${snapshot},"provenance":${provenance}}`);
   liveReports.set(reportId, { report, symbol: item.symbol });
   if (liveReports.size > 16) liveReports.delete(liveReports.keys().next().value);
-  return { calculationId: reportId, output, proof };
+  return { calculationId: reportId, cacheId, output, proof };
 }
 
 function engineCalculationArgs(dataPath, request, bounds, rawTimeframe) {
@@ -276,9 +394,9 @@ function engineCalculationArgs(dataPath, request, bounds, rawTimeframe) {
     '--a-zones', 'enabled', '--s-zones', 'enabled', '--bridge-output'];
 }
 
-function seedLiveEngine({ chartId, tabId, workerFingerprint, request, sourcePath, args, onProgress, rawSha256, signal }) {
+function seedLiveEngine({ chartId, tabId, cacheId, workerFingerprint, request, sourcePath, args, onProgress, rawSha256, signal }) {
   signal?.throwIfAborted();
-  return liveEngineSessions.seed({ chartId, tabId, sourceFingerprint: workerFingerprint, request, rawSha256 },
+  return liveEngineSessions.seed({ chartId, tabId, cacheId, sourceFingerprint: workerFingerprint, request, rawSha256 },
     () => startLiveEngineWorker({
       command: pythonCommand, args: [liveBridgePath, ...engineArgs, ...args],
       env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1', PYTHONUTF8: '1',
@@ -302,7 +420,7 @@ function validLiveProof(proof, selected, tabId) {
 const RAW_SNAPSHOT_SUPERSEDED = 'RAW_SNAPSHOT_SUPERSEDED';
 const rawSnapshotSuperseded = () => new LiveEngineError(409, 'A newer RAW revision is available. Synchronizing the indicator.', RAW_SNAPSHOT_SUPERSEDED);
 
-async function recoverLiveEngine({ selected, proof, tabId, workerFingerprint, onProgress, signal }) {
+async function recoverLiveEngine({ selected, proof, tabId, cacheId, workerFingerprint, onProgress, signal }) {
   if (!validLiveProof(proof, selected, tabId)) {
     throw new LiveEngineError(404, 'Run an indicator calculation with Apply in this tab before enabling automatic continuation.', 'NO_INDICATOR_CALCULATION');
   }
@@ -318,7 +436,7 @@ async function recoverLiveEngine({ selected, proof, tabId, workerFingerprint, on
     rows, sourcePath, from: applied.from, to, chartTimeframeSeconds: applied.chartTimeframe, signal: seedSignal,
     run: async (input, bounds, taskSignal) => {
       const seed = await seedLiveEngine({
-        chartId: selected.chartId, tabId, workerFingerprint, request: applied, sourcePath,
+        chartId: selected.chartId, tabId, cacheId, workerFingerprint, request: applied, sourcePath,
         args: engineCalculationArgs(input, applied, bounds, selected.timeframe), rawSha256, onProgress, signal: taskSignal,
       });
       checkSeed(seed, taskSignal);
@@ -386,7 +504,8 @@ function cacheFileCount(directory) {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
     const child = path.join(directory, entry.name);
     if (entry.isDirectory()) count += cacheFileCount(child);
-    else if (entry.isFile() && entry.name.endsWith('.json') && !entry.name.endsWith('.info.json')) count++;
+    else if (entry.isFile() && (entry.name.endsWith('.cache')
+      || (entry.name.endsWith('.json') && !entry.name.endsWith('.info.json')))) count++;
   }
   return count;
 }
@@ -410,31 +529,24 @@ function removeChartArtifacts(item) {
     drawingsCleared += 1;
   }
 
-  let calculationFilesCleared = 0;
-  const calculationRoot = path.join(calculationsDir, cacheSegment(item.symbol, 'unnamed-symbol'));
-  const walk = (directory) => {
-    if (!fs.existsSync(directory)) return;
-    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
-      const target = path.join(directory, entry.name);
-      if (entry.isDirectory()) {
-        walk(target);
-        try { if (!fs.readdirSync(target).length) fs.rmdirSync(target); } catch {}
-        continue;
-      }
-      if (!entry.isFile() || !entry.name.endsWith('.info.json')) continue;
-      let metadata = null;
-      try { metadata = JSON.parse(fs.readFileSync(target, 'utf8')); } catch {}
-      if (metadata?.sourceFile !== item.id && (!item.chartId || metadata?.chartId !== item.chartId)) continue;
-      const calculationFile = target.slice(0, -'.info.json'.length);
-      if (fs.existsSync(calculationFile)) fs.unlinkSync(calculationFile);
-      const digestFile = `${calculationFile}.raw-sha256`;
-      if (fs.existsSync(digestFile)) fs.unlinkSync(digestFile);
-      fs.unlinkSync(target);
-      calculationFilesCleared += 1;
+  const owned = listSavedCalculations([cacheSegment(item.symbol, 'unnamed-symbol')])
+    .filter(({ metadata }) => sameCalculationChart(metadata, item));
+  for (const entry of owned) deleteSavedCalculation(entry);
+  return { drawingsCleared, calculationFilesCleared: owned.length };
+}
+
+function deleteSavedCalculation({ file, metadata, type, legacyFile }) {
+  // Remove the legacy source first so it cannot resurface after deleting the replacement.
+  for (const target of [legacyFile, file].filter(Boolean)) {
+    fs.rmSync(target, { force: true });
+    if (type === 'report' || target === legacyFile) {
+      fs.rmSync(calculationMetadataPath(target), { force: true });
+      fs.rmSync(`${target}.raw-sha256`, { force: true });
     }
-  };
-  walk(calculationRoot);
-  return { drawingsCleared, calculationFilesCleared };
+  }
+  for (const id of liveReports.keys()) {
+    if (liveReportLocation(id)?.cacheId === metadata.cacheId || id === metadata.calculationId) liveReports.delete(id);
+  }
 }
 
 function readBody(req, maxBytes = 100_000) {
@@ -550,9 +662,12 @@ function localDataApi() {
           const url = new URL(req.url ?? '/', 'http://localhost');
           const route = decodeURIComponent(url.pathname).replace(/^\/+/, '');
           const live = liveReportLocation(route);
+          const currentFile = live && (live.cacheId ? calculationRecordFile(calculationsDir, live)
+            : activeCalculationPath(live.symbol, live.timeframe, live.chartKey));
           if (req.method === 'GET' && url.searchParams.get('latest') === '1') {
             if (!live) throw new Error('This calculation does not have a live report.');
-            const file = activeCalculationPath(live.symbol, live.timeframe, live.chartKey);
+            const upgraded = !live.cacheId && calculationRecordFile(calculationsDir, { ...live, cacheId: legacyCacheId(currentFile) });
+            const file = upgraded && fs.existsSync(upgraded) ? upgraded : currentFile;
             if (!fs.existsSync(file)) throw new Error('No current calculation is saved for this chart timeframe.');
             sendCurrentCalculationReport(req, res, file);
             return;
@@ -565,7 +680,7 @@ function localDataApi() {
             if (fs.existsSync(file)) { res.end(fs.readFileSync(file)); return; }
             let output = liveReports.get(route)?.report;
             if (!output && live) {
-              const active = readCalculationRecord(activeCalculationPath(symbol, timeframe, chartKey));
+              const active = readCalculationRecord(currentFile);
               if (active?.snapshot.calculation.calculationId === route) {
                 output = JSON.stringify({ payload: active.payload, snapshot: active.snapshot });
               }
@@ -650,6 +765,11 @@ function localDataApi() {
           if (!res.headersSent) res.statusCode = 500;
           if (!res.writableEnded) res.end('Unable to read candle file');
         }
+      });
+      useExactApi(server.middlewares, '/api/app-cache/browser', (req, res) => {
+        if (req.method !== 'DELETE') { res.writeHead(405, { Allow: 'DELETE' }); res.end(); return; }
+        res.writeHead(204, { 'Clear-Site-Data': '"cache"', 'Cache-Control': 'no-store' });
+        res.end();
       });
       useExactApi(server.middlewares, '/api/reactions/cache', (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -828,6 +948,49 @@ function localDataApi() {
           res.end(JSON.stringify({ error: 'Calculation source identity is unavailable' }));
         }
       });
+      useExactApi(server.middlewares, '/api/reactions/caches', async (req, res) => {
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        try {
+          if (req.method === 'GET') {
+            const chartId = new URL(req.url ?? '', 'http://localhost').searchParams.get('chartId');
+            const items = inventory();
+            const caches = calculationCacheInventory(items);
+            const names = updateCalculationNames(calculationsDir, caches);
+            const entries = caches.filter(entry => !chartId || entry.chartId === chartId)
+              .map(entry => ({ ...entry, name: names[entry.cacheId] }));
+            const brokers = [...new Set(items.map(item => item.broker).filter(Boolean))];
+            res.end(JSON.stringify({ entries, brokers }));
+            return;
+          }
+          if (!['DELETE', 'PATCH'].includes(req.method)) throw new LiveEngineError(405, 'GET, PATCH or DELETE is required.');
+          const body = await readJson(req).catch(() => null);
+          if (req.method === 'PATCH') {
+            const cacheId = body?.cacheId;
+            const name = normalizeCalculationName(body?.name);
+            if (!isCacheId(cacheId) || !name) throw new LiveEngineError(400, 'Enter a cache name of up to 96 characters.');
+            const caches = calculationCacheInventory(inventory());
+            if (!caches.some(entry => entry.cacheId === cacheId)) throw new LiveEngineError(404, 'Calculation cache not found.');
+            const names = updateCalculationNames(calculationsDir, caches, { cacheId, name });
+            res.end(JSON.stringify({ cacheId, name: names[cacheId] }));
+            return;
+          }
+          if (!Array.isArray(body?.ids) || !body.ids.length || !body.ids.every(isCacheId)) {
+            throw new LiveEngineError(400, 'Select valid calculation cache IDs.');
+          }
+          const ids = new Set(body.ids);
+          const deleted = [];
+          for (const entry of listSavedCalculations()) {
+            if (!ids.has(entry.metadata.cacheId)) continue;
+            deleteSavedCalculation(entry);
+            deleted.push(entry.metadata.cacheId);
+          }
+          res.end(JSON.stringify({ deleted }));
+        } catch (error) {
+          res.statusCode = error.status || 500;
+          res.end(JSON.stringify({ error: error.message }));
+        }
+      });
       useExactApi(server.middlewares, '/api/reactions/cached', (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
@@ -837,17 +1000,28 @@ function localDataApi() {
           const chartId = query.get('chartId') || null;
           const chartTimeframe = Number(query.get('chartTimeframe'));
           const tabId = query.get('tabId');
+          const cacheId = query.get('cacheId');
           if (!Number.isSafeInteger(chartTimeframe) || chartTimeframe < 1
+              || (cacheId !== null && !isCacheId(cacheId))
               || !/^[a-zA-Z0-9-]{8,80}$/.test(tabId || '')) {
             throw new LiveEngineError(400, 'Invalid chart timeframe or indicator tab identity.');
           }
           const item = rawStore.getListed(query.get('id'));
           if (!item || (item.chartId || null) !== chartId) throw new LiveEngineError(404, 'Chart not found.');
-          const record = readCalculationRecord(activeCalculationFile(item, chartTimeframe));
+          const entry = findSavedCalculation(item, chartTimeframe, cacheId);
+          const stored = entry && readCalculationRecord(entry.file);
+          const { recovery, ...calculation } = entry?.metadata || {};
+          const record = entry?.type !== 'report' ? stored : stored && { payload: stored,
+            snapshot: { timezone: 'Asia/Tehran', calculation }, provenance: recovery || {
+              sourceFingerprint: null,
+              proof: { chartId, request: { ...calculation, blueLines: true, bridgeOutput: true }, to: calculation.to },
+            } };
           if (!record) throw new LiveEngineError(404, 'No saved calculation for this chart timeframe.');
           const { payload, snapshot, provenance } = record;
-          res.end(JSON.stringify({ payload, snapshot, sourceFingerprint: provenance.sourceFingerprint,
-            proof: { ...provenance.proof, tabId } }));
+          res.end(JSON.stringify({ payload, snapshot: { ...snapshot, calculation: {
+            ...snapshot.calculation, cacheId: entry.metadata.cacheId,
+          } }, sourceFingerprint: provenance.sourceFingerprint,
+            proof: { ...provenance.proof, cacheId: entry.metadata.cacheId, cached: true, tabId } }));
         } catch (error) {
           res.statusCode = error.status || 500;
           res.end(JSON.stringify({ error: error.message }));
@@ -880,104 +1054,121 @@ function localDataApi() {
               (sessionId != null && (typeof sessionId !== 'string' || !/^[a-f0-9]{32}$/.test(sessionId)))) {
             throw new LiveEngineError(400, 'A valid live indicator session and RAW identity are required.');
           }
-          const sourceFingerprint = calculationSourceFingerprint();
-          const workerFingerprint = liveSourceFingerprint(sourceFingerprint);
-          if (!workerFingerprint) throw new LiveEngineError(503, 'The live Engine is unavailable. Retrying at the next check.');
+          function readLiveRevision() {
+            const revision = calculationSourceRevision(true);
+            if (!revision.workerFingerprint)
+              throw new LiveEngineError(503, 'The live Engine is unavailable. Retrying at the next check.');
+            return revision;
+          }
+          const revision = readLiveRevision();
           const selected = rawStore.get(id);
           if (!selected || selected.chartId !== chartId || (rawSha256 && selected.metadata.dataSha256 !== rawSha256))
             throw rawSnapshotSuperseded();
           const { dataPath, metadata } = selected;
-          if (proof?.cached && validLiveProof(proof, selected, tabId)) {
-            assertActiveCalculationExists(selected, proof.request.chartTimeframe);
-          }
+          const validProof = validLiveProof(proof, selected, tabId);
+          const cacheId = validProof && proof.cacheId ? proof.cacheId : randomUUID().replaceAll('-', '');
+          const assertSaved = validProof && proof.cacheId
+            ? guardSavedCalculation(selected, proof.request.chartTimeframe, cacheId) : () => {};
           const assertCacheNotCleared = calculationClearGuard(selected.symbol);
-          let rawIdentity;
-          let currentSessionId = sessionId;
-          async function validate(includeBytes = false, delta = false, signal) {
-            signal?.throwIfAborted();
-            if (liveSourceFingerprint(calculationSourceFingerprint()) !== workerFingerprint) {
-              liveEngineSessions.discard(currentSessionId);
-              throw new LiveEngineError(409, 'Calculation sources changed. Use Apply again.', 'ENGINE_CHANGED');
+          async function verifyLiveRaw(identity, signal) {
+            try { await assertRawInputUnchanged(dataPath, identity, { signal }); }
+            catch (error) {
+              if (!(error instanceof RawInputChangedError) || !rawStore.canServeAppendSnapshot(selected)) throw error;
             }
-            if (delta) {
-              if (!rawStore.canServeAppendSnapshot(selected)) throw rawSnapshotSuperseded();
-              return;
-            }
-            if (rawIdentity) {
-              try { await assertRawInputUnchanged(dataPath, rawIdentity, { signal }); }
-              catch (error) {
-                if (!(error instanceof RawInputChangedError) || !rawStore.canServeAppendSnapshot(selected)) throw error;
-              }
-              return;
-            }
-            const { bytes, ...identity } = await captureRawInputIdentity(dataPath, { includeBytes, signal });
-            if (identity.sha256 !== metadata.dataSha256) throw rawSnapshotSuperseded();
-            rawIdentity = identity;
-            return bytes;
           }
-          const session = { chartId, tabId, sourceFingerprint: workerFingerprint };
-          function advance(token, {
+          const sessionFor = (token, revision) => ({ chartId, tabId, cacheId, sessionId: token,
+            sourceFingerprint: revision.workerFingerprint });
+          function advance(token, revision, {
             reportProgress = requestId ? report : undefined, ownsCalculationSlot = false, signal = client.signal,
           } = {}) {
+            let rawIdentity;
+            async function validate(includeBytes, delta, taskSignal) {
+              taskSignal.throwIfAborted();
+              if (delta) {
+                if (!rawStore.canServeAppendSnapshot(selected)) throw rawSnapshotSuperseded();
+              } else if (rawIdentity) {
+                await verifyLiveRaw(rawIdentity, taskSignal);
+              }
+              try { assertCalculationSources(revision); }
+              catch (error) { liveEngineSessions.discard(token); throw error; }
+              if (delta || rawIdentity) return;
+              const { bytes, ...identity } = await captureRawInputIdentity(dataPath, { includeBytes, signal: taskSignal });
+              if (identity.sha256 !== metadata.dataSha256) throw rawSnapshotSuperseded();
+              rawIdentity = identity;
+              return bytes;
+            }
             return liveEngineSessions.advance({
-              ...session, sessionId: token, rawSha256: metadata.dataSha256, data: dataPath,
+              ...sessionFor(token, revision), rawSha256: metadata.dataSha256, data: dataPath,
             }, { validate, reportProgress, signal,
               schedule: ownsCalculationSlot ? undefined : (work, options) => calculationCoordinator.run(Symbol(), work, undefined, options),
               readAppend: base => rawStore.readAppendDelta(selected, base), publish(payload, request) {
               const to = Math.floor(selected.to / request.chartTimeframe) * request.chartTimeframe;
               assertCacheNotCleared();
-              return livePublication(selected, request, to, payload, sourceFingerprint, workerFingerprint, tabId);
+              assertSaved();
+              return livePublication(selected, request, to, payload, revision.sourceFingerprint, revision.workerFingerprint, tabId, cacheId);
             } });
           }
           let result;
+          let { sourceFingerprint } = revision;
           try {
             if (keepAlive === true) {
-              liveEngineSessions.keepAlive({ ...session, sessionId });
+              liveEngineSessions.keepAlive(sessionFor(sessionId, revision));
               res.statusCode = 204;
               res.end();
               return;
             }
             report({ status: 'started', label: 'Validate RAW checkpoint' });
-            result = await advance(sessionId);
+            result = await advance(sessionId, revision);
           } catch (error) {
             client.signal.throwIfAborted();
             const lostSession = ['LIVE_SESSION_EXPIRED', 'LIVE_SESSION_CLOSED', 'LIVE_ENGINE_TIMEOUT',
               'LIVE_ENGINE_FAILED', 'LIVE_ENGINE_PROTOCOL'].includes(error.code);
             const staleHistory = ['ENGINE_CHANGED', 'RAW_CHANGED'].includes(error.code);
             if (!lostSession && !(proof && staleHistory)) throw error;
-            const key = JSON.stringify(['live-recovery', chartId, tabId, sessionId, proof, metadata.dataSha256, workerFingerprint]);
-            const recovered = await calculationCoordinator.run(key, async (publish, signal) => {
-              publish({ status: 'started', label: 'Recover live Engine checkpoint' });
-              const { token, fresh } = await recoverLiveEngine({ selected, proof, tabId, workerFingerprint, onProgress: publish, signal });
-              currentSessionId = token;
-              rawIdentity = fresh?.identity;
-              try {
-                if (!fresh) return { result: await advance(token, { reportProgress: publish, ownsCalculationSlot: true, signal }), token };
-                // The successful seed already calculated through the current
-                // RAW tail in this request. Validate it before publication.
-                await validate(false, false, signal);
-                signal.throwIfAborted();
-                liveEngineSessions.keepAlive({ ...session, sessionId: token });
-                assertCacheNotCleared();
-                const result = livePublication(selected, fresh.request, fresh.to, fresh.payload, sourceFingerprint, workerFingerprint, tabId);
-                return { result, token };
-              }
-              catch (recoveryError) { liveEngineSessions.discard(token); throw recoveryError; }
-            }, report, { signal: client.signal });
+            const recovered = await retryChangedCalculationSources(() => {
+              client.signal.throwIfAborted();
+              const revision = readLiveRevision();
+              const { sourceFingerprint, workerFingerprint } = revision;
+              const key = JSON.stringify(['live-recovery', chartId, tabId, sessionId, proof, metadata.dataSha256, workerFingerprint]);
+              return calculationCoordinator.run(key, async (publish, signal) => {
+                assertCalculationSources(revision);
+                publish({ status: 'started', label: 'Recover live Engine checkpoint' });
+                const { token, fresh } = await recoverLiveEngine({ selected, proof, tabId, cacheId, workerFingerprint, onProgress: publish, signal });
+                try {
+                  let result;
+                  if (fresh) {
+                    // The seed already calculated through the current RAW tail.
+                    await verifyLiveRaw(fresh.identity, signal);
+                    signal.throwIfAborted();
+                    assertCalculationSources(revision);
+                    liveEngineSessions.keepAlive(sessionFor(token, revision));
+                    assertCacheNotCleared();
+                    assertSaved();
+                    result = livePublication(selected, fresh.request, fresh.to, fresh.payload, sourceFingerprint, workerFingerprint, tabId, cacheId);
+                  } else {
+                    result = await advance(token, revision, { reportProgress: publish, ownsCalculationSlot: true, signal });
+                  }
+                  return { result, token, sourceFingerprint };
+                } catch (recoveryError) { liveEngineSessions.discard(token); throw recoveryError; }
+              }, report, { signal: client.signal });
+            }, report);
             client.signal.throwIfAborted();
             result = recovered.result;
+            sourceFingerprint = recovered.sourceFingerprint;
             res.setHeader('X-QG-Live-Session', recovered.token);
           }
           client.signal.throwIfAborted();
           res.setHeader('X-QG-Source-Fingerprint', sourceFingerprint);
           res.setHeader('X-QG-Calculation-Id', result.calculationId);
+          res.setHeader('X-QG-Cache-Id', result.cacheId);
           res.setHeader('X-QG-Live-Proof', JSON.stringify(result.proof));
           report({ status: 'finished', label: 'Response ready' });
           res.end(result.output);
         } catch (error) {
           if (res.destroyed) return;
           const problem = error instanceof RawInputChangedError ? rawSnapshotSuperseded() : error;
-          if (problem.code !== RAW_SNAPSHOT_SUPERSEDED) errorJournal.capture(res, 'LIVE_CALCULATION_FAILED', problem, { requestId });
+          if (![RAW_SNAPSHOT_SUPERSEDED, 'ENGINE_CHANGED', 'CALCULATION_CACHE_CLEARED'].includes(problem.code))
+            errorJournal.capture(res, 'LIVE_CALCULATION_FAILED', problem, { requestId });
           report({ status: 'failed', label: problem.message });
           res.statusCode = problem.status || 500;
           res.end(JSON.stringify({ error: problem.message, code: problem.code }));
@@ -1019,7 +1210,10 @@ function localDataApi() {
           const timeframe = Number(body.timeframe), chartTimeframe = Number(body.chartTimeframe), from = Number(body.from), to = Number(body.to);
           if (!Number.isInteger(timeframe) || timeframe < 1 || !Number.isInteger(chartTimeframe) || chartTimeframe < 1
             || !Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from > to) throw new Error('Invalid indicator range or timeframe');
-          if (body.rebuildCached === true) assertActiveCalculationExists(valid, chartTimeframe);
+          const existingCacheId = body.rebuildCached === true ? body.cacheId : null;
+          const assertSaved = body.rebuildCached === true
+            ? guardSavedCalculation(valid, chartTimeframe, existingCacheId) : () => {};
+          const cacheId = existingCacheId || randomUUID().replaceAll('-', '');
           const sourceFromBucket = Math.floor(Number(valid.from) / chartTimeframe) * chartTimeframe;
           const sourceToBucket = Math.floor(Number(valid.to) / chartTimeframe) * chartTimeframe;
           if (from % chartTimeframe !== 0 || to % chartTimeframe !== 0 || from < sourceFromBucket || to > sourceToBucket) {
@@ -1029,7 +1223,6 @@ function localDataApi() {
           if (typeof body.blueLines !== 'boolean') throw new Error('Invalid Blue Line setting');
           const sourcePath = valid.dataPath;
           const rawIdentity = { stat: fs.statSync(sourcePath), sha256: valid.metadata.dataSha256 };
-          const sourceFingerprint = calculationSourceFingerprint();
           const inputScope = from === sourceFromBucket && to === sourceToBucket ? 'complete-source' : 'selected-range';
           const bridgeOutput = true;
           const calculationRequest = { timeframe, chartTimeframe, from, to, direction: body.direction, blueLines: body.blueLines, bridgeOutput };
@@ -1038,14 +1231,15 @@ function localDataApi() {
           if (tabId !== null && (typeof tabId !== 'string' || !/^[a-zA-Z0-9-]{8,80}$/.test(tabId))) {
             throw new Error('Invalid indicator tab identity');
           }
-          const workerFingerprint = liveRequested && valid.chartId ? liveSourceFingerprint(sourceFingerprint) : null;
-          const calculated = await calculationCoordinator.run(Symbol(), async (publish, signal) => {
+          async function calculate(publish, signal) {
             const rawCheckStarted = performance.now();
             publish({ status: 'started', label: 'Verify RAW input' });
             let selectedBytes = await assertRawInputUnchanged(sourcePath, rawIdentity, {
               includeBytes: inputScope === 'selected-range', signal,
             });
             publish({ status: 'completed', label: 'Verify RAW input', durationMs: performance.now() - rawCheckStarted });
+            const revision = calculationSourceRevision(liveRequested && valid.chartId);
+            const { workerFingerprint } = revision;
             let jobDetectorMs = 0;
             let jobLiveSessionId = null;
             const runCalculation = async (calculationInputPath, bounds, taskSignal = signal) => {
@@ -1056,7 +1250,7 @@ function localDataApi() {
               let result;
               if (workerFingerprint) {
                 try {
-                  const seed = await seedLiveEngine({ chartId: valid.chartId, tabId, workerFingerprint,
+                  const seed = await seedLiveEngine({ chartId: valid.chartId, tabId, cacheId, workerFingerprint,
                     request: calculationRequest, sourcePath, args, onProgress: publish, rawSha256: rawIdentity.sha256, signal: taskSignal });
                   jobLiveSessionId = seed.sessionId;
                   taskSignal.throwIfAborted();
@@ -1091,12 +1285,6 @@ function localDataApi() {
               }
               const verifyStarted = performance.now();
               publish({ status: 'started', label: 'Verify calculation inputs' });
-              if (calculationSourceFingerprint() !== sourceFingerprint) {
-                throw new Error('Calculation sources changed while running. Apply again with the current engines.');
-              }
-              if (workerFingerprint && liveSourceFingerprint(sourceFingerprint) !== workerFingerprint) {
-                throw new Error('Live calculation sources changed while running. Apply again with the current engines.');
-              }
               let completedAfterAppend = false;
               try {
                 await assertRawInputUnchanged(sourcePath, rawIdentity, { signal });
@@ -1107,16 +1295,20 @@ function localDataApi() {
                     || !rawStore.canServeAppendSnapshot(valid)) throw error;
                 completedAfterAppend = true;
               }
+              signal.throwIfAborted();
+              assertCalculationSources(revision);
               publish({ status: 'completed', label: 'Verify calculation inputs', durationMs: performance.now() - verifyStarted });
-              return { ...result, detectorMs: jobDetectorMs, liveSessionId: jobLiveSessionId, completedAfterAppend };
+              return { ...result, ...revision, detectorMs: jobDetectorMs, liveSessionId: jobLiveSessionId, completedAfterAppend };
             } catch (error) {
               if (jobLiveSessionId) liveEngineSessions.discard(jobLiveSessionId);
               throw error;
             }
-          }, event => {
+          }
+          const calculated = await calculationCoordinator.run(Symbol(), (publish, signal) =>
+            retryChangedCalculationSources(() => calculate(publish, signal), publish), event => {
             if (!client.signal.aborted) publishProgress(requestId, event);
           }, { signal: client.signal });
-          const { payload, detectorMs, liveSessionId } = calculated;
+          const { payload, detectorMs, liveSessionId, sourceFingerprint, workerFingerprint } = calculated;
           if (client.signal.aborted) {
             if (liveSessionId) liveEngineSessions.discard(liveSessionId);
             return;
@@ -1128,20 +1320,31 @@ function localDataApi() {
             if (liveSessionId) liveEngineSessions.discard(liveSessionId);
             throw new RawInputChangedError();
           }
-          assertCacheNotCleared();
+          try {
+            assertCacheNotCleared();
+            assertSaved();
+          } catch (error) {
+            if (liveSessionId) liveEngineSessions.discard(liveSessionId);
+            throw error;
+          }
           if (liveRequested) {
-            const live = livePublication(valid, calculationRequest, to, payload ?? JSON.parse(output), sourceFingerprint, workerFingerprint, tabId);
+            const live = livePublication(valid, calculationRequest, to, payload ?? JSON.parse(output), sourceFingerprint, workerFingerprint, tabId, cacheId);
             output ??= live.output;
             res.setHeader('X-QG-Live-Proof', JSON.stringify(live.proof));
             res.setHeader('X-QG-Calculation-Id', live.calculationId);
+            res.setHeader('X-QG-Cache-Id', cacheId);
           } else {
             const reportFile = calculationPath(valid, calculationRequest, randomUUID());
             const reportId = calculationId(reportFile);
             writeCalculationCache(reportFile, rawIdentity.sha256, output);
-            fs.writeFileSync(calculationMetadataPath(reportFile), JSON.stringify(
-              calculationMetadata(valid, calculationRequest, reportId),
-            ), 'utf8');
+            writeAtomicCalculationCache(calculationMetadataPath(reportFile), JSON.stringify({
+              ...calculationMetadata(valid, calculationRequest, reportId),
+              mode: 'snapshot', recovery: { sourceFingerprint, proof: {
+                chartId: valid.chartId, request: calculationRequest, to,
+              } },
+            }));
             res.setHeader('X-QG-Calculation-Id', reportId);
+            res.setHeader('X-QG-Cache-Id', legacyCacheId(reportFile));
           }
           publishProgress(requestId, { status: 'completed', label: 'Save calculation result', durationMs: performance.now() - cacheSaveStarted });
           res.setHeader('X-QG-Cache', 'bypass');
@@ -1157,7 +1360,8 @@ function localDataApi() {
         } catch (error) {
           if (res.destroyed) return;
           const problem = pinnedRaw && error instanceof RawInputChangedError ? rawSnapshotSuperseded() : error;
-          if (problem.code !== RAW_SNAPSHOT_SUPERSEDED) errorJournal.capture(res, 'CALCULATION_FAILED', problem, { requestId });
+          if (![RAW_SNAPSHOT_SUPERSEDED, 'ENGINE_CHANGED'].includes(problem.code))
+            errorJournal.capture(res, 'CALCULATION_FAILED', problem, { requestId });
           publishProgress(requestId, { status: 'failed', label: problem.message });
           res.statusCode = problem.status || 400;
           res.end(JSON.stringify({ error: problem.message, code: problem.code }));

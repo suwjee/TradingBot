@@ -130,7 +130,7 @@ export function createLiveEngineSessions({ maxSessions = 4, idleTtlMs = 30 * 60_
   const timer = setInterval(expire, Math.min(idleTtlMs, 60_000));
   timer.unref();
 
-  async function seed({ chartId, tabId, sourceFingerprint, request, rawSha256 }, launch) {
+  async function seed({ chartId, tabId, cacheId, sourceFingerprint, request, rawSha256 }, launch) {
     if (closed) throw new LiveEngineError(503, "The server is shutting down.");
     expire();
     if (sessions.size >= maxSessions) {
@@ -141,7 +141,7 @@ export function createLiveEngineSessions({ maxSessions = 4, idleTtlMs = 30 * 60_
     }
     const id = randomBytes(16).toString("hex");
     const worker = launch();
-    const session = { worker, chartId, tabId, sourceFingerprint, request, rawSha256,
+    const session = { worker, chartId, tabId, cacheId, sourceFingerprint, request, rawSha256,
       seeding: true, touched: now() };
     sessions.set(id, session);
     try {
@@ -160,10 +160,10 @@ export function createLiveEngineSessions({ maxSessions = 4, idleTtlMs = 30 * 60_
     }
   }
 
-  function activeSession(sessionId, chartId, tabId, sourceFingerprint) {
+  function activeSession(sessionId, chartId, tabId, cacheId, sourceFingerprint) {
     expire();
     const session = sessions.get(sessionId);
-    if (!session || session.seeding || session.chartId !== chartId || session.tabId !== tabId)
+    if (!session || session.seeding || session.chartId !== chartId || session.tabId !== tabId || session.cacheId !== cacheId)
       throw new LiveEngineError(410, EXPIRED, "LIVE_SESSION_EXPIRED");
     if (session.worker.closed) {
       discard(sessionId);
@@ -176,15 +176,15 @@ export function createLiveEngineSessions({ maxSessions = 4, idleTtlMs = 30 * 60_
     return session;
   }
 
-  function keepAlive({ sessionId, chartId, tabId, sourceFingerprint }) {
-    activeSession(sessionId, chartId, tabId, sourceFingerprint).touched = now();
+  function keepAlive({ sessionId, chartId, tabId, cacheId, sourceFingerprint }) {
+    activeSession(sessionId, chartId, tabId, cacheId, sourceFingerprint).touched = now();
   }
 
-  async function advance({ sessionId, chartId, tabId, sourceFingerprint, rawSha256, data }, {
+  async function advance({ sessionId, chartId, tabId, cacheId, sourceFingerprint, rawSha256, data }, {
     validate, publish, readAppend, reportProgress, signal, schedule = work => work(),
   }) {
     signal?.throwIfAborted();
-    const session = activeSession(sessionId, chartId, tabId, sourceFingerprint);
+    const session = activeSession(sessionId, chartId, tabId, cacheId, sourceFingerprint);
     const consumer = { signal, onProgress: reportProgress };
     if (session.pending) {
       const { work } = session.pending;

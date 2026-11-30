@@ -441,8 +441,8 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
     const groups = page.locator("#indicator-configure-positions fieldset");
     assert.deepEqual(await groups.locator("legend").allTextContents(), ["Buy", "Sell"]);
     assert.deepEqual(await groups.locator("label > span > b").allTextContents(), [
-      "1.1B", "1.2B", "2.1B", "2.2B", "3.1B", "3.2B", "3.3B",
-      "1.1S", "1.2S", "2.1S", "2.2S", "3.1S", "3.2S", "3.3S",
+      "1.1B", "1.2B", "1.3B", "2.1B", "2.2B", "2.3B", "3.1B", "3.2B", "3.3B",
+      "1.1S", "1.2S", "1.3S", "2.1S", "2.2S", "2.3S", "3.1S", "3.2S", "3.3S",
     ]);
     const buyToggle = groups.getByRole("checkbox", { name: "Toggle 1.1B" });
     const clickBuyToggle = () => groups.locator("label").filter({ has: page.locator("#position1_1BVisible") }).click();
