@@ -416,6 +416,7 @@ try {
     @{ Name = 'Node.js'; Status = 'Ready'; Detail = 'v24.13.0' }
     @{ Name = 'Python'; Status = 'Update'; Detail = '3.12.8 -> 3.12.10' }
     @{ Name = 'orjson'; Status = 'Failed'; Detail = 'Missing or could not be imported' }
+    @{ Name = 'lightweight-charts'; Status = 'Ready'; Detail = '5.2.1' }
   )
   Set-LauncherViewKey 'H'
   $healthRows = @(Get-LauncherLayout 24 $addresses @() 'Server')
@@ -424,6 +425,7 @@ try {
     Assert-Launcher ([bool]($healthParts | Where-Object { $_.Text -match [regex]::Escape($test[0]) -and $_.Tone -eq $test[1] })) "Health must color the $($test[0]) row by its status."
   }
   Assert-Launcher (($healthRows.Text -match 'HEALTH') -and ($healthRows.Text -match '\[U\] Update dependencies')) 'H must show the health view with its own update action.'
+  Assert-Launcher ([bool]($healthRows.Text -match 'lightweight-charts\s{2,}5\.2\.1')) 'Long dependency names must leave a gutter before their versions.'
   Set-LauncherViewKey 'H'
   $candidates = @(Get-LauncherWingetCandidates "Git  Git.Git  2.53.0  2.54.0  winget`nOther  Other.Sample  1.0  2.0  winget")
   Assert-Launcher ($candidates.Count -eq 1 -and $candidates[0].Id -eq 'Git.Git') 'Health must exclude unrelated system applications from the upgrade plan.'

@@ -207,9 +207,9 @@ function Get-LauncherActivityLines([object[]]$Events, [int]$Width, [string]$Mode
         'Failed' { 'Danger'; [string][char]0x2717 }
         default { 'Muted'; '-' }
       }
-      $name = $entry.Name.PadRight(17)
-      if ($name.Length + $entry.Detail.Length + 7 -le $Width) {
-        @{ Cells = @($tone, "$mark  $name", $tone, $entry.Detail) }
+      $name = $entry.Name.PadRight(19)
+      if ($name.Length + $entry.Detail.Length + 9 -le $Width) {
+        @{ Cells = @($tone, "$mark  $name  ", $tone, $entry.Detail) }
       } else {
         @{ Cells = @($tone, "$mark  $($entry.Name)") }
         foreach ($line in Get-LauncherActivityLines @($entry.Detail) $Width 'Plain' @()) {
