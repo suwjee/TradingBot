@@ -3,7 +3,7 @@ title: TradingBot
 document_role: reference
 lifecycle: maintained
 owner: project-navigation
-last_modified_at: 2026-11-30T14:33:50+03:30
+last_modified_at: 2026-12-01T01:38:20+03:30
 ---
 
 # TradingBot
@@ -21,17 +21,21 @@ TradingBot is a Windows candlestick workstation for inspecting market history, d
 
 ## Install and start
 
-Double-click [`scripts/launch.bat`](scripts/launch.bat) on Windows, or run the PowerShell launcher directly. On Windows, the launcher opens Chart in the default browser at the actual local URL after the HTTP readiness check passes.
+Double-click [`scripts/launch.bat`](scripts/launch.bat) on Windows, or run the PowerShell launcher directly. On Windows, the launcher opens Chart in the default browser after the HTTP readiness check passes. The dashboard header shows the Chart PID and uptime. Below activity, Network shows the local URL and active IPv4 adapters. Resources samples CPU and resident RAM for the launcher, Chart server, and its workers every three seconds. The panels sit side by side in wide terminals and use a stacked or compact layout in smaller windows. Press **D** to see the full address list and runtime details. Use the arrow keys or **Page Up / Page Down** to browse activity, **End** to follow live entries, or **E** to filter warnings and errors.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
 ```
 
-Use `pwsh -NoProfile -File ./scripts/start.ps1` with PowerShell 7 on Linux. The runner shows the installed version, GitHub update status, checked runtime versions, and the server PID and uptime. An interactive ANSI terminal pins the local and IPv4 network addresses and keyboard shortcuts in a separate footer. Press **C** to copy the actual local address, **H** to check the current Chart HTTP response, **D** for runtime and state paths, or **E** to filter warnings and errors. Use **Page Up / Page Down** to review activity and **End** to follow the latest entries. Press **R** to restart Chart or **Q / Ctrl+C** to quit. The local URL becomes available once the server passes its HTTP readiness check. The server prefers port 5173, and browser storage is specific to the URL origin.
+Use `pwsh -NoProfile -File ./scripts/start.ps1` with PowerShell 7 on Linux. Press **C** to copy the actual local address, **H** to check the Chart HTTP response, **R** to restart Chart, or **Q / Ctrl+C** to quit. The server prefers port 5173, and browser storage is specific to the URL origin.
 
-The launcher shows the installed release and the published `production` revision from the configured GitHub `origin`. Press **U** to check again. On a `production` checkout with a highlighted update, **U** downloads the selected revision, validates and applies its tracked runtime changes, and restarts TradingBot. The download bar reports the Git object percentage when Git supplies it. The update bar tracks the completed download, installation, and HTTP readiness milestones. Development checkouts report the production version and preserve their working files. The updater checks for local conflicts and advances only to a descendant revision while preserving workstation state.
+The launcher shows the installed version and the published `production` revision from the configured GitHub `origin`. An available update highlights the GitHub version in bold red with a warning icon. Press **Esc** to dismiss the warning. On a `production` checkout, **U** downloads and validates the current branch tip before installing it and restarting Chart in the same terminal. Activity shows download and installation progress, messages, warnings, and errors. The progress reaches 100% after HTTP readiness. The launcher probes internet reachability every three seconds during normal operation and reports an offline **U** in Activity. Development checkouts report the production version and preserve their working files. The updater checks for local conflicts and advances only to a descendant revision while preserving workstation state.
 
-Use `-Console` for plain, scrollable output, `-Loopback` to restrict Chart to this computer, or `-SkipUpdateCheck` to start without querying GitHub. The launcher installs missing Python packages and restores Chart dependencies from the lockfile. It can install the required Node.js and Python runtimes through winget on Windows. On Linux, install the host runtimes before starting the launcher. If Linux Python needs packages, the launcher creates a project-local virtual environment and uses that interpreter for the Engine.
+Chart listens on all network interfaces by default, using IPv4 and IPv6 when the host supports dual-stack binding. Use `-Console` for plain, scrollable output, `-Loopback` to restrict Chart to this computer, or `-SkipUpdateCheck` to start without checking the published production version. Use `scripts\launch.bat -WideWindow` to open a 132-by-36 Windows Terminal window when Windows Terminal is available.
+
+Startup shows numbered dependency checks and installer output in Activity before entering the main dashboard. On Windows, WinGet can install missing Git for a Git checkout and provision a supported Node.js with npm and Python. App Installer must be available, and Windows may ask for administrator approval. Python package repair uses a project-local virtual environment. Chart packages are restored from the npm lockfile when needed. On Linux, install the host runtimes before starting the launcher.
+
+Press **H** to check local tool versions, package imports, installed Chart packages, the FARAZ browser path, and the Chart HTTP response. Health looks for available tool and Python package upgrades only while Health is open and internet access is available. Press **U** within Health to apply supported WinGet upgrades and project Python updates, or restore Chart dependencies to the project's locked versions. The launcher logs each step in Activity and restarts Chart after maintenance. Tools outside the supported installation channels are maintained through their own package manager.
 
 For manual development on the local computer, use Node.js 20.19 or newer in the 20.x line, or Node.js 22.12 or newer. Use Python 3.12 or newer.
 

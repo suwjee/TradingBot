@@ -10,7 +10,8 @@ function Assert-Launcher([bool]$Condition, [string]$Message) {
   if (-not $Condition) { throw $Message }
 }
 
-function Write-Step([string]$Text, [ConsoleColor]$Color = 'Gray') {}
+function Write-Step([string]$Text, [ConsoleColor]$Color = 'Gray') { $script:lastActivityMessage = $Text }
+function Write-SetupProgress([int]$Step, [string]$Description) {}
 function Set-Clipboard {
   [CmdletBinding()]
   param([string]$Value)
@@ -27,6 +28,9 @@ function Write-LauncherEvent([string]$Kind, [string]$Value, [string]$Color = 'Gr
   if ($Kind -eq 'Ready') {
     $script:readyPort = $Value
     $script:runner.LocalUrl = "http://localhost:$Value/"
+    $script:runner.Server = 'Ready'
+  } elseif ($Kind -ne 'Log') {
+    $script:runner[$Kind] = $Value
   }
 }
 function Start-Process {
@@ -37,7 +41,7 @@ function Start-Process {
 }
 
 function New-InstalledDependencies {
-  foreach ($relative in @('vite\package.json', 'vite\bin\vite.js', 'lightweight-charts\package.json', 'playwright-core\package.json')) {
+  foreach ($relative in @('vite\package.json', 'vite\bin\vite.js', 'lightweight-charts\package.json', 'playwright-core\package.json', 'fflate\package.json')) {
     $file = Join-Path $ChartRoot ('node_modules\' + $relative)
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $file))
     [IO.File]::WriteAllText($file, '{}')
@@ -48,6 +52,36 @@ function Invoke-FakeNpm {
   $script:installCalls.Add(($args -join ' '))
   New-InstalledDependencies
   $global:LASTEXITCODE = 0
+}
+
+function Test-LauncherRuntimeBootstrap {
+  $Root = Join-Path $fixture 'bootstrap'
+  [void][IO.Directory]::CreateDirectory((Join-Path $Root '.git'))
+  $installedTools = [Collections.Generic.List[string]]::new()
+  function Find-Command([string[]]$Names) {
+    if ($Names[0] -eq 'git.exe' -and $installedTools.Contains('Git.Git')) { return 'git.exe' }
+  }
+  function Install-Winget([string]$Id, [string]$Label) { $installedTools.Add($Id) }
+  function Find-SupportedNode {
+    if ($installedTools.Contains('OpenJS.NodeJS.LTS')) {
+      return @{ Node = 'node.exe'; Npm = 'npm.cmd'; NodeVersion = 'v22.12.0'; NpmVersion = '10.9.0' }
+    }
+  }
+  function Find-SupportedPython {
+    if ($installedTools.Contains('Python.Python.3.12')) { return @{ Path = 'python.exe'; VersionText = 'Python 3.12.0' } }
+  }
+  function Ensure-PythonPackages([string]$Python) {
+    Assert-Launcher ($Python -eq 'python.exe') 'Python dependencies must use the runtime verified by the launcher.'
+    $installedTools.Add('Python packages')
+    return 'project-python.exe'
+  }
+  Ensure-LauncherGit
+  $tools = Ensure-Runtimes
+  Assert-Launcher (($installedTools -join ',') -eq 'Git.Git,OpenJS.NodeJS.LTS,Python.Python.3.12,Python packages' -and
+    $tools.Npm -eq 'npm.cmd' -and $tools.Python -eq 'project-python.exe') 'An empty Windows checkout must provision tools in dependency order and use the selected environment.'
+  Ensure-LauncherGit
+  $null = Ensure-Runtimes
+  Assert-Launcher ($installedTools.Count -eq 5) 'A warm startup must reuse healthy Git, Node and Python.'
 }
 
 $script:OnWindows = [Environment]::OSVersion.Platform -eq 'Win32NT'
@@ -66,6 +100,117 @@ function Invoke-FixtureGit([string]$Directory, [string[]]$Arguments) {
   $result = Invoke-LauncherGit $Directory $Arguments
   Assert-Launcher ($result.ExitCode -eq 0) "Fixture Git failed: $($Arguments -join ' ') $($result.Error)"
   return $result.Output.Trim()
+}
+
+function Test-LauncherUpdateShortcut([string]$Node) {
+  $ServerProgram = @'
+console.log('TRADINGBOT_VITE_READY 5188');
+process.stdin.resume();
+'@
+  function Read-LauncherKey {
+    if ($script:runner.Server -eq 'Ready' -and $fixtureKeys.Count) {
+      $key = $fixtureKeys.Dequeue()
+      if ($key -eq 'U' -and $scenario.Ignore) {
+        Assert-Launcher (!$script:runner.UpdateNotice -and $script:runner.Update -eq 'Update ignored') 'Esc must dismiss the warning and keep the server running.'
+      }
+      return $key
+    }
+  }
+  function Invoke-LauncherUpdate([switch]$Manual) {
+    Assert-Launcher $Manual.IsPresent 'U must perform a fresh production check.'
+    $refreshes.Add($true)
+    $script:pendingUpdate = $scenario.Fresh
+    $script:runner.Internet = $scenario.Internet
+  }
+  function Prepare-LauncherPendingUpdate {
+    $preparations.Add($script:pendingUpdate.Candidate)
+    return $scenario.Ready
+  }
+
+  $latest = @{ Candidate = 'latest' }
+  $stale = @{ Candidate = 'stale' }
+  foreach ($scenario in @(
+    @{ Previous = $null; Fresh = $latest; Ready = $true; Internet = 'Online'; Action = 'Update' },
+    @{ Previous = $stale; Fresh = $latest; Ready = $true; Internet = 'Online'; Action = 'Update'; Ignore = $true },
+    @{ Previous = $stale; Fresh = $null; Ready = $false; Internet = 'Offline'; Action = 'Stopped' },
+    @{ Previous = $null; Fresh = $null; Ready = $false; Internet = 'GitHub unreachable'; Action = 'Stopped' },
+    @{ Previous = $stale; Fresh = $latest; Ready = $false; Internet = 'Online'; Action = 'Stopped' }
+  )) {
+    $keys = if ($scenario.Ignore) { @('Escape', 'U', 'Q') } else { @('U', 'Q') }
+    $fixtureKeys = [Collections.Generic.Queue[string]]::new([string[]]$keys)
+    $refreshes = [Collections.Generic.List[bool]]::new()
+    $preparations = [Collections.Generic.List[string]]::new()
+    $script:pendingUpdate = $scenario.Previous
+    $script:runner.UpdateNotice = if ($scenario.Previous) { 'UPDATE AVAILABLE' } else { '' }
+    $action = Start-DevServer $Node 'fixture python.exe'
+    Assert-Launcher ($refreshes.Count -eq 1 -and $action -eq $scenario.Action) 'One U must install the fresh candidate or keep Chart running when the check or download cannot proceed.'
+    if ($scenario.Fresh) {
+      Assert-Launcher ($preparations.Count -eq 1 -and $preparations[0] -eq 'latest') 'The launcher must prepare only the freshly checked revision.'
+    } else {
+      Assert-Launcher (!$preparations.Count) 'A failed check must not download or install a stale candidate.'
+    }
+  }
+}
+
+function Test-UnavailableProduction {
+  function Test-LauncherConnection { $true }
+  function Get-LauncherCheckout { [pscustomobject]@{ Branch = 'production'; GitHub = $true; Version = 'v1.0.0' } }
+  function Get-ProductionCandidate { throw 'Fixture GitHub unavailable.' }
+  $script:pendingUpdate = @{ Candidate = 'stale' }
+  $script:runner.UpdateNotice = 'UPDATE AVAILABLE'
+  Invoke-LauncherUpdate -Manual
+  Assert-Launcher (!$script:pendingUpdate -and !$script:runner.UpdateNotice -and
+    $script:runner.Latest -eq 'Unavailable' -and $script:runner.Update -eq 'Check deferred') 'An unavailable origin must clear any prior candidate and defer installation.'
+}
+
+function Test-LauncherOfflineUpdate {
+  function Test-LauncherConnection { $false }
+  function Get-LauncherCheckout { [pscustomobject]@{ Branch = 'production'; GitHub = $true; Version = 'v1.0.0' } }
+  function Get-ProductionCandidate { throw 'An offline launcher must not query production.' }
+  function Write-Step([string]$Text, [ConsoleColor]$Color = 'Gray') { [void]$messages.Add(@{ Text = $Text; Color = $Color }) }
+  $messages = [Collections.Generic.List[object]]::new()
+  Invoke-LauncherUpdate -Manual
+  Assert-Launcher ($script:runner.Internet -eq 'Disconnected' -and !$script:pendingUpdate -and
+    @($messages | Where-Object { $_.Text -match 'disconnected' -and $_.Color -eq 'Red' }).Count -eq 1) 'Offline U must report one red error without contacting production.'
+}
+
+function Test-LauncherHealthUpdateShortcut([string]$Node) {
+  $ServerProgram = "console.log('TRADINGBOT_VITE_READY 5188'); process.stdin.resume();"
+  function Read-LauncherKey { if ($script:runner.Server -eq 'Ready' -and $fixtureKeys.Count) { $fixtureKeys.Dequeue() } }
+  function Write-LauncherText {}
+  function Test-LauncherConnection { $online }
+  function Set-LauncherHealth([switch]$Online) {
+    [void]$checksSeen.Add($Online.IsPresent)
+    if ($Online) { $script:healthUpgrades = @(@{ Kind = 'pip'; Name = 'orjson' }) }
+  }
+  function Invoke-LauncherUpdate { throw 'Health U must not initiate a source update.' }
+  foreach ($online in @($true, $false)) {
+    $checksSeen = [Collections.Generic.List[bool]]::new()
+    $fixtureKeys = [Collections.Generic.Queue[string]]::new([string[]]@('H', 'U', 'Q'))
+    $script:screenView.Mode = 'Activity'
+    $action = Start-DevServer $Node 'fixture python.exe'
+    if ($online) {
+      Assert-Launcher ($action -eq 'HealthUpdate' -and $checksSeen.Count -eq 2 -and $checksSeen[1]) 'Health U must refresh and apply dependency updates when connected.'
+    } else {
+      Assert-Launcher ($action -eq 'Stopped' -and $checksSeen.Count -eq 1 -and -not $checksSeen[0] -and
+        !$script:healthUpgrades) 'Offline Health must check local functions only and refuse dependency upgrades.'
+    }
+    Assert-Launcher ($script:screenView.Mode -eq 'Activity') 'Health U must return to Activity for progress and errors.'
+  }
+}
+
+function Test-LauncherHealthPackages {
+  function Find-Command { 'git.exe' }
+  function Find-SupportedNode { @{ Node = 'node.exe'; NodeVersion = 'v24.13.0'; NpmVersion = '11.0.0' } }
+  function Invoke-LauncherToolProbe([string]$Executable, [string[]]$Arguments) {
+    if ($Arguments[0] -eq '--input-type=module' -and $Arguments[2] -match 'package-lock') {
+      return @{ Ok = $true; Text = '[{"name":"fflate","version":"0.8.3","expected":"0.8.3"},{"name":"vite","version":"8.2.6","expected":"8.2.6"}]' }
+    }
+    return @{ Ok = $true; Text = 'v1.0.0' }
+  }
+  Set-LauncherHealth
+  $detected = @($script:health | Where-Object { $_.Name -in @('fflate','vite') -and $_.Status -eq 'Ready' })
+  Assert-Launcher ($detected.Count -eq 2 -and !$script:healthUpgrades) 'Health must list each locked npm dependency as a separate healthy item.'
 }
 
 function Test-ProductionUpdate {
@@ -123,13 +268,22 @@ function Test-ProductionUpdate {
     Assert-Launcher ([IO.File]::ReadAllText((Join-Path $state $relative)) -eq $relative) "The update changed workstation data at $relative."
   }
 
+  [IO.File]::WriteAllText($original, 'after untagged update')
+  [void](Invoke-FixtureGit $upstream @('add', '.'))
+  [void](Invoke-FixtureGit $upstream @('-c', 'user.name=Launcher Test', '-c', 'user.email=test@invalid', 'commit', '-m', 'Update production without a tag'))
+  $untagged = Get-ProductionCandidate $installed
+  $untaggedPlan = @(Get-ProductionUpdatePlan $installed $candidate.Commit $untagged.Commit)
+  Assert-Launcher ($untaggedPlan.Count -eq 1 -and $untagged.Version -like 'Revision *') 'The production tip must be available before it receives a release tag.'
+  Install-ProductionUpdate $installed $candidate.Commit $untagged.Commit
+  Assert-Launcher ((Get-LauncherCheckout $installed).Version -eq $untagged.Version) 'The installed version must identify the untagged HEAD instead of its previous release.'
+
   $unexpectedState = Join-Path $upstream 'apps\chart\state\cache'
   [void][IO.Directory]::CreateDirectory($unexpectedState)
   [IO.File]::WriteAllText((Join-Path $unexpectedState 'incoming.json'), 'must not install')
   [void](Invoke-FixtureGit $upstream @('add', '.'))
   [void](Invoke-FixtureGit $upstream @('-c', 'user.name=Launcher Test', '-c', 'user.email=test@invalid', 'commit', '-m', 'Invalid release'))
   $unsafe = Get-ProductionCandidate $installed
-  $failure = try { $null = Get-ProductionUpdatePlan $installed $candidate.Commit $unsafe.Commit } catch { $_ }
+  $failure = try { $null = Get-ProductionUpdatePlan $installed $untagged.Commit $unsafe.Commit } catch { $_ }
   Assert-Launcher ($failure.Exception.Message -match 'protected' -and
     -not (Test-Path -LiteralPath (Join-Path $state 'cache\incoming.json'))) 'The updater must reject incoming files anywhere under workstation state.'
 }
@@ -138,10 +292,14 @@ $tokens = $null
 $errors = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $repoRoot 'scripts\start.ps1'), [ref]$tokens, [ref]$errors)
 Assert-Launcher ($errors.Count -eq 0) 'The launcher must parse in Windows PowerShell.'
-foreach ($name in @('Get-LauncherLayout', 'Get-LauncherShortcutRows', 'Get-LauncherAddresses', 'Copy-LauncherLocalUrl', 'Test-LauncherHttp', 'Get-LauncherKeyName', 'Read-LauncherKey', 'Set-LauncherViewKey', 'Write-NativeLog',
-    'New-LauncherProcessInfo', 'Stop-LauncherProcess', 'Ensure-NpmDependencies', 'Start-DevServer',
+foreach ($name in @('Get-LauncherLayout', 'Get-LauncherShortcutRows', 'Format-LauncherProgress', 'New-LauncherRow',
+    'New-LauncherPanelRow', 'New-LauncherPanelTop', 'New-LauncherPanelBottom', 'Get-LauncherActivityLines', 'Get-LauncherUptime',
+    'Get-LauncherResourceUsage', 'Get-LauncherResourceRows', 'Get-LauncherNetworkRows', 'Join-LauncherPanels',
+    'Get-LauncherProgressRows', 'Get-LauncherWingetCandidates', 'Set-LauncherHealth',
+    'Get-LauncherAddresses', 'Copy-LauncherLocalUrl', 'Get-LauncherHttpHealth', 'Get-LauncherKeyName', 'Read-LauncherKey', 'Set-LauncherViewKey', 'Ignore-LauncherUpdate', 'Write-NativeLog',
+    'New-LauncherProcessInfo', 'Stop-LauncherProcess', 'Ensure-NpmDependencies', 'Ensure-LauncherGit', 'Ensure-Runtimes', 'Start-DevServer',
     'Find-SupportedPython', 'ConvertTo-LauncherProcessArguments', 'Invoke-LauncherGit', 'Get-ProductionCandidate', 'Get-LauncherCheckout',
-    'Assert-ProductionCheckout', 'Get-ProductionUpdatePlan', 'Install-ProductionUpdate')) {
+    'Assert-ProductionCheckout', 'Get-ProductionUpdatePlan', 'Install-ProductionUpdate', 'Invoke-LauncherUpdate')) {
   $functionDefinition = $ast.Find({
     param($node)
     $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -151,48 +309,148 @@ foreach ($name in @('Get-LauncherLayout', 'Get-LauncherShortcutRows', 'Get-Launc
 }
 
 try {
-  $addresses = @('Local  http://localhost:5188/', 'LAN    http://10.0.0.1:5188/')
+  $addresses = @(
+    'Local  http://localhost:5188/'
+    'LAN    http://10.0.0.1:5188/           Ethernet'
+    'LAN    http://192.168.1.3:5188/        Wi-Fi'
+    'LAN    http://172.0.0.1:5188/          VMware Network Adapter VMnet8'
+  )
+  $script:runner.ServerPid = 1924
+  $script:runner.ServerSince = [DateTime]::UtcNow.AddSeconds(-74)
   $rows = @(Get-LauncherLayout 23 $addresses @('test activity') 'Server')
-  Assert-Launcher ($rows.Count -eq 23 -and $rows[-6].Text -match '^\s*-+\s*$' -and
-    $rows[-4].Text -match 'localhost:5188' -and $rows[-3].Text -match '10.0.0.1:5188' -and
-    $rows[-2].Text -match 'Restart' -and $rows[-1].Text -match 'End') 'A divider must separate the fixed addresses and controls from the activity pane.'
+  Assert-Launcher ($rows.Count -le 23 -and ($rows.Text -match 'RELEASE') -and ($rows.Text -match 'ACTIVITY') -and
+    ($rows.Text -match 'NETWORK') -and $rows[-1].Text -match 'Restart' -and
+    $rows[-1].Text -match 'Details') 'The dashboard must fit release, activity and network above the shortcuts.'
+  Assert-Launcher (($rows.Text -match 'Local\s+http://localhost:5188/') -and
+    ($rows.Text -match 'IPv4\s+http://10\.0\.0\.1:5188/\s+Ethernet') -and
+    ($rows.Text -match 'IPv4\s+http://192\.168\.1\.3:5188/\s+Wi-Fi')) 'The overview must list the IPv4 addresses of the active adapters.'
+  Assert-Launcher (!((Get-LauncherAddresses 5188) -match 'fe80:|^IPv6\s+|http://\[')) 'The address list must omit IPv6 endpoints across console modes.'
+  $top = $rows | Where-Object { $_.Text -match 'RELEASE' } | Select-Object -First 1
+  $bottom = $rows | Where-Object { $_.Text.EndsWith([string][char]0x2518) } | Select-Object -Last 1
+  Assert-Launcher ($top.Text.StartsWith([string][char]0x250C) -and $top.Text.EndsWith([string][char]0x2510) -and
+    $bottom.Text.StartsWith([string][char]0x2514) -and $bottom.Text.EndsWith([string][char]0x2518)) 'Panel corners must use the standard box-drawing characters.'
+  foreach ($dimensions in @(@(32,16), @(48,18), @(80,24), @(120,32), @(155,42))) {
+    $width, $height = $dimensions
+    $layout = @(Get-LauncherLayout $height $addresses @('test activity') 'Server' $width)
+    $panelWidth = $width - 1
+    Assert-Launcher ($layout.Count -le $height -and !$($layout | Where-Object { $_.Text.Length -gt $panelWidth })) 'Every row must fit the viewport without wrapping the frame.'
+    Assert-Launcher (!$($layout | Where-Object { $_.Text.StartsWith([string][char]0x2502) -and
+      ($_.Text.Length -ne $panelWidth -or -not $_.Text.EndsWith([string][char]0x2502)) })) 'Panel edges must stay aligned at every width.'
+  }
+  $largeRows = @(Get-LauncherLayout 32 $addresses @('test activity') 'Server' 155)
+  $releaseIndex = [array]::IndexOf($largeRows.Text, ($largeRows.Text -match 'RELEASE' | Select-Object -First 1))
+  $activityIndex = [array]::IndexOf($largeRows.Text, ($largeRows.Text -match 'ACTIVITY' | Select-Object -First 1))
+  $networkIndex = [array]::IndexOf($largeRows.Text, ($largeRows.Text -match 'NETWORK' | Select-Object -First 1))
+  Assert-Launcher ($releaseIndex -eq 2 -and !$largeRows[1].Text -and $largeRows[$releaseIndex].Text.Length -eq 154 -and
+    !$largeRows[$activityIndex - 1].Text -and !$largeRows[$networkIndex - 1].Text -and
+    ($networkIndex - $activityIndex) -gt ($activityIndex - $releaseIndex) -and
+    ($networkIndex - $activityIndex) -gt ($largeRows.Count - $networkIndex) -and !$largeRows[-2].Text -and
+    $largeRows[$networkIndex].Text -match "$([char]0x2510) $([char]0x250C)") 'Activity must be the largest panel, with a single gutter and no centered side margins.'
   $narrowRows = @(Get-LauncherLayout 18 $addresses @('test activity') 'Server' 48)
+  $shortRows = @(Get-LauncherLayout 17 $addresses @('test activity') 'Server' 80)
+  Assert-Launcher (($shortRows.Text -match '\+\d+ in Details') -and ($shortRows.Text -match 'ACTIVITY') -and
+     ($shortRows.Text -match 'test activity')) 'A short dashboard must indicate hidden addresses and preserve live activity.'
+  foreach ($rendered in @(@{ Rows = $rows }, @{ Rows = $narrowRows })) {
+    Assert-Launcher ([bool]($rendered.Rows.Text -match 'PID 1924.*Uptime 00:01:\d\d')) 'PID and uptime must be visible in both wide and compact dashboards.'
+  }
+  $started = [DateTime]::UtcNow
+  $frequency = [Diagnostics.Stopwatch]::Frequency
+  $beforeCpu = @{ At = $frequency; Utc = $started; Cpu = @{ '100:1' = 0.25; '200:1' = 1.0 } }
+  $newWorker = "200:$($started.AddMilliseconds(10).Ticks)"
+  $afterCpu = @{ At = 3 * $frequency; Utc = $started.AddSeconds(2); Bytes = 512MB; Cpu = @{ '100:1' = 2.25; $newWorker = 0.5 } }
+  $script:launcherResources = Get-LauncherResourceUsage $beforeCpu $afterCpu 8GB 4
+  Assert-Launcher ($script:launcherResources.Cpu -eq 31.25 -and $script:launcherResources.Ram -eq 0.5 -and
+    $script:launcherResources.RamPercent -eq 6.25) 'Resource usage must include new workers, handle PID reuse, and normalize to system capacity.'
+  $firstUsage = Get-LauncherResourceUsage $null $afterCpu 8GB 4
+  Assert-Launcher ($null -eq $firstUsage.Cpu -and $firstUsage.Ram -eq 0.5) 'The first sample must report memory before CPU has a baseline.'
+  foreach ($dimensions in @(@(32,16), @(48,18), @(80,24), @(120,32))) {
+    $width, $height = $dimensions
+    $resourceRows = @(Get-LauncherLayout $height $addresses @('test activity') 'Server' $width)
+    $view = $resourceRows.Text -join "`n"
+    Assert-Launcher ($resourceRows.Count -le $height -and
+      $view -match '(?s)ACTIVITY.*CPU\s+31[.,\d]*%.*RAM\s+0[.,]\d+.*6[.,\d]*%') 'Resource usage belongs below activity and must remain usable in a compact terminal.'
+    if ($width -ge 120) {
+      Assert-Launcher ([bool]($resourceRows.Text -match 'NETWORK.*RESOURCES.*\d{2}:\d{2}:\d{2}')) 'Wide terminals must align both footer titles and show the last sample time.'
+      $percentParts = @($resourceRows | ForEach-Object { $_.Parts } | Where-Object { $_.Text -match '^(31[.,\d]*%| \(6[.,\d]*%\))$' })
+      Assert-Launcher ($percentParts.Count -eq 2 -and !($percentParts | Where-Object { $_.Tone -ne 'Network' })) 'CPU and RAM percentages must share the violet tone.'
+    } elseif ($width -eq 80) {
+      Assert-Launcher ($view -match '(?s)NETWORK.*RESOURCES' -and !($resourceRows.Text -match 'NETWORK.*RESOURCES') -and
+        $view -match '172\.0\.0\.1:5188/\s+VMware Network Adapter VMnet8') 'Mid-size terminals must stack the footer cards and fit the active adapter address rows.'
+    }
+  }
+  $addressParts = @($rows | ForEach-Object { $_.Parts } | Where-Object { $_.Text -match 'http://(10\.0\.0\.1|localhost):5188/' })
+  Assert-Launcher ($addressParts.Count -ge 2 -and !($addressParts | Where-Object { $_.Tone -ne 'Address' })) 'Network addresses must use the dedicated normal-weight tone.'
+  $script:launcherResources = $null
   $shortcuts = @(Get-LauncherShortcutRows 'Server' 48)
-  Assert-Launcher ($narrowRows.Count -eq 18 -and ($shortcuts | Measure-Object Length -Maximum).Maximum -lt 48) 'The narrow footer must fit without scrolling.'
-  foreach ($key in @('U', 'R', 'C', 'H', 'D', 'E', 'PgUp/PgDn', 'End', 'Q/Ctrl+C')) {
+  Assert-Launcher ($narrowRows.Count -le 18 -and ($shortcuts | Measure-Object Length -Maximum).Maximum -lt 48) 'The narrow footer must fit without scrolling.'
+  foreach ($key in @('U', 'Esc', 'R', 'D', 'E', 'H')) {
     Assert-Launcher (($shortcuts -join ' ') -match ('\[' + [regex]::Escape($key) + '\]')) "The key legend must show $key even when it wraps."
   }
+  Assert-Launcher (($shortcuts -join ' ') -notmatch '\[C\]|\[Q\]|Up/Down|PgUp/PgDn|\[End\]') 'Optional keys must not crowd the visible controls.'
   $script:runner.LocalUrl = 'http://localhost:5188/'
   Copy-LauncherLocalUrl
-  Assert-Launcher ($script:copiedLauncherUrl -eq $script:runner.LocalUrl -and $script:screenView.Message -eq 'Local URL copied') 'Copy URL must use the actual bound URL and confirm the result in the footer.'
-  Test-LauncherHttp
-  Assert-Launcher ($script:healthProbeUrl -eq 'http://127.0.0.1:5188/' -and $script:screenView.Message -match '^HTTP 200 in \d+ ms$') 'Health check must probe the actual chart port and report its result in the footer.'
-  $script:screenView.Message = ''
-  Assert-Launcher (($rows.Text -match 'Installed\s+v1\.0\.0.+GitHub production\s+v1\.1\.0') -and
-    ($rows | Where-Object { $_.Text -match 'UPDATE AVAILABLE' -and $_.Style -eq '1;93' })) 'The version strip must show both versions and highlight an available update.'
+  Assert-Launcher ($script:copiedLauncherUrl -eq $script:runner.LocalUrl -and $script:lastActivityMessage -eq 'Local URL copied.') 'Copy URL must use the actual bound URL and log its result in Activity.'
+  $httpHealth = Get-LauncherHttpHealth
+  Assert-Launcher ($script:healthProbeUrl -eq 'http://127.0.0.1:5188/' -and $httpHealth.Status -eq 'Ready' -and
+    $httpHealth.Detail -match '^HTTP 200 in \d+ ms$') 'Health must probe the actual Chart port and report the response.'
+  $warningParts = @($rows | ForEach-Object { $_.Parts } | Where-Object { $_.Tone -eq 'Danger' })
+  Assert-Launcher (($rows.Text -match 'Installed\s+v1\.0\.0') -and
+    ($warningParts.Text -contains '[!] v1.1.0') -and ($warningParts.Text -contains 'GitHub production  ') -and
+    (($narrowRows.Text -join ' ') -match '\[U\] Update\s+\[Esc\] Ignore')) 'The warning must distinguish the available production version and show both shortcuts.'
   $script:updateProgress = @{ Stage = 'Downloading production'; Complete = 0; Download = 45 }
   $transferRows = @(Get-LauncherLayout 23 @('Local http://localhost:5188/') @() 'U  Update')
-  Assert-Launcher (($transferRows.Text -match 'Download\s+\[={9}\.{11}\]\s+45%') -and
-    ($transferRows.Text -match 'Update\s+\[\.{20}\]\s+0%')) 'The progress bars must distinguish the reported download and completed update steps.'
+  Assert-Launcher (($transferRows.Text -match 'Download\s+\[={9}-{11}\]\s+45%.*Git objects') -and
+    (($transferRows.Text -join "`n") -match '(?s)ACTIVITY.*Update\s+\[-{20}\]\s+0%.*Downloading production')) 'Both progress bars must render inside Activity.'
+  $script:preparing = $true
+  $script:setupProgress = @{ Label = 'Setup'; Stage = '3/7 Node.js and npm'; Percent = 28 }
+  $setupRows = @(Get-LauncherLayout 23 @() @() 'Preparing dependencies')
+  Assert-Launcher (!($setupRows.Text -match 'RELEASE|NETWORK') -and
+    (($setupRows.Text -join "`n") -match '(?s)ACTIVITY.*28%\s+3/7 Node.js and npm')) 'Preflight must show Activity and its numbered progress before the main dashboard.'
+  $script:setupProgress = $null
+  $script:preparing = $false
+  $script:updateProgress = @{ Stage = 'Update complete'; Complete = 100; Download = -1 }
+  $completedRows = @(Get-LauncherLayout 23 $addresses @() 'Server')
+  Assert-Launcher ([bool]($completedRows.Text -match '\[={20}\]\s+100%\s+Update complete')) 'The completed bar must display 100% without missing glyphs.'
   $script:updateProgress = @{ Stage = ''; Complete = 0; Download = -1 }
+  $script:health = @(
+    @{ Name = 'Node.js'; Status = 'Ready'; Detail = 'v24.13.0' }
+    @{ Name = 'Python'; Status = 'Update'; Detail = '3.12.8 -> 3.12.10' }
+    @{ Name = 'orjson'; Status = 'Failed'; Detail = 'Missing or could not be imported' }
+  )
+  Set-LauncherViewKey 'H'
+  $healthRows = @(Get-LauncherLayout 24 $addresses @() 'Server')
+  $healthParts = @($healthRows | ForEach-Object { $_.Parts })
+  foreach ($test in @(@('Node.js', 'Success'), @('Python', 'Warning'), @('orjson', 'Danger'))) {
+    Assert-Launcher ([bool]($healthParts | Where-Object { $_.Text -match [regex]::Escape($test[0]) -and $_.Tone -eq $test[1] })) "Health must color the $($test[0]) row by its status."
+  }
+  Assert-Launcher (($healthRows.Text -match 'HEALTH') -and ($healthRows.Text -match '\[U\] Update dependencies')) 'H must show the health view with its own update action.'
+  Set-LauncherViewKey 'H'
+  $candidates = @(Get-LauncherWingetCandidates "Git  Git.Git  2.53.0  2.54.0  winget`nOther  Other.Sample  1.0  2.0  winget")
+  Assert-Launcher ($candidates.Count -eq 1 -and $candidates[0].Id -eq 'Git.Git') 'Health must exclude unrelated system applications from the upgrade plan.'
   $events = @(
-    @{ Text = 'regular message'; Style = '37'; IsIssue = $false }
-    @{ Text = 'fixture warning'; Style = '93'; IsIssue = $true }
+    @{ Text = 'regular message'; Time = '10:10:00'; Level = 'INFO'; IsIssue = $false }
+    @{ Text = 'fixture warning'; Time = '10:10:01'; Level = 'WARN'; IsIssue = $true }
   )
   Set-LauncherViewKey 'E'
   $issueRows = @(Get-LauncherLayout 23 @('Local http://localhost:5188/') $events 'R  Restart')
   Assert-Launcher (($issueRows.Text -match 'fixture warning') -and -not ($issueRows.Text -match 'regular message')) 'Issue view must include warnings and omit regular activity.'
   Set-LauncherViewKey 'D'
   $detailRows = @(Get-LauncherLayout 18 @('Local http://localhost:5188/') $events 'R  Restart')
-  Assert-Launcher (($detailRows.Text -match 'DETAILS') -and ($detailRows.Text -match [regex]::Escape($Root))) 'Details must show the checkout even in a compact terminal.'
+  Assert-Launcher (($detailRows.Text -match 'DETAILS') -and ($detailRows.Text -match 'Project')) 'Details must open at the beginning of the checkout information.'
   Set-LauncherViewKey 'D'
+  $history = @(1..30 | ForEach-Object { @{ Text = "event $_"; Time = '10:10:00'; Level = 'INFO'; IsIssue = $false } })
+  $null = @(Get-LauncherLayout 18 $addresses $history 'Server' 80)
   Set-LauncherViewKey 'PageUp'
-  Assert-Launcher ($script:screenView.Offset -eq 4) 'PageUp must scroll the log pane upward.'
-  Set-LauncherViewKey 'PageDown'
-  Assert-Launcher ($script:screenView.Offset -eq 0) 'PageDown must scroll the log pane downward.'
-  Set-LauncherViewKey 'PageUp'
+  Assert-Launcher ($script:screenView.Offset -gt 0) 'PageUp must scroll the log pane upward.'
+  $newHistory = $history + @{ Text = 'new event while browsing'; Time = '10:10:01'; Level = 'OK'; IsIssue = $false }
+  $historyRows = @(Get-LauncherLayout 18 $addresses $newHistory 'Server' 80)
+  Assert-Launcher (($historyRows.Text -match 'HISTORY') -and -not ($historyRows.Text -match 'new event while browsing')) 'Incoming logs must leave the visible history in place.'
   Set-LauncherViewKey 'End'
-  Assert-Launcher ($script:screenView.Offset -eq 0) 'End must return the log pane to live activity.'
+  $liveRows = @(Get-LauncherLayout 18 $addresses $newHistory 'Server' 80)
+  Assert-Launcher (($liveRows.Text -match 'LIVE') -and ($liveRows.Text -match 'new event while browsing')) 'End must return the log pane to live activity.'
+  $longMessage = ('path' * 40)
+  $wrapped = @(Get-LauncherActivityLines @($longMessage) 48 'Activity' $addresses)
+  Assert-Launcher ($wrapped.Count -gt 1 -and (($wrapped | ForEach-Object { $_.Cells[-1] }) -join '') -eq $longMessage) 'Long messages must wrap without losing text.'
   foreach ($letter in @('u', 'r', 'c', 'h', 'q', 'd', 'e')) {
     $inputKey = [ConsoleKeyInfo]::new([char]$letter, [Enum]::ToObject([ConsoleKey], 0), $false, $false, $false)
     Assert-Launcher ((Get-LauncherKeyName $inputKey) -ceq $letter.ToUpperInvariant()) 'Printable terminal input must work without a virtual-key code.'
@@ -208,19 +466,25 @@ try {
     $runtime = Find-SupportedPython
     Assert-Launcher ($runtime.Path -eq (Join-Path $fixtureBin 'py.cmd')) 'Python discovery must continue after a broken executable.'
   } finally { $env:Path = $previousPath }
+  if ($script:OnWindows) { Test-LauncherRuntimeBootstrap }
 
   New-InstalledDependencies
+  Copy-Item -LiteralPath (Join-Path $repoRoot 'apps/chart/package.json') -Destination $ChartRoot
   $lockfile = Join-Path $ChartRoot 'package-lock.json'
   $stamp = Join-Path $ChartRoot 'node_modules\.tradingbot-lock-sha256'
   [IO.File]::WriteAllText($lockfile, '{"lockfileVersion":3}')
   [IO.File]::WriteAllText($stamp, (Get-FileHash -LiteralPath $lockfile).Hash)
 
-  Remove-Item -LiteralPath $ViteCommand
+  Remove-Item -LiteralPath @($ViteCommand, (Join-Path $ChartRoot 'node_modules/fflate/package.json'))
   Ensure-NpmDependencies 'Invoke-FakeNpm'
-  Assert-Launcher ($script:installCalls.Count -eq 1 -and $script:installCalls[0] -eq 'ci --include=dev') 'A missing Vite CLI must trigger a locked install that includes the development dependencies.'
-  Assert-Launcher (Test-Path -LiteralPath $ViteCommand -PathType Leaf) 'The Vite CLI was not repaired.'
+  Assert-Launcher ($script:installCalls.Count -eq 1 -and $script:installCalls[0] -eq 'ci --include=dev --prefer-offline --no-audit --no-fund') 'A missing dependency must trigger a locked install that includes development dependencies.'
+  Assert-Launcher ((Test-Path -LiteralPath $ViteCommand -PathType Leaf) -and
+    (Test-Path -LiteralPath (Join-Path $ChartRoot 'node_modules/fflate/package.json'))) 'The Vite CLI and the missing direct dependency must be repaired.'
   Ensure-NpmDependencies 'Invoke-FakeNpm'
   Assert-Launcher ($script:installCalls.Count -eq 1) 'A complete warm install must not rerun npm.'
+  [IO.File]::AppendAllText($lockfile, ' ')
+  Ensure-NpmDependencies 'Invoke-FakeNpm'
+  Assert-Launcher ($script:installCalls.Count -eq 2) 'A changed lockfile must refresh installed Chart dependencies.'
 
   $originalLocation = (Get-Location).Path
   $originalPython = $env:TRADINGBOT_PYTHON
@@ -245,6 +509,11 @@ console.log('TRADINGBOT_VITE_READY 5188');
       Assert-Launcher ((Start-DevServer $nodePath 'fixture python.exe') -eq 'Exited' -and $script:browserUrls[-1] -eq 'http://localhost:5189/') 'The launcher must attempt the new address and tolerate an unavailable browser.'
     }
     Assert-Launcher ($env:TRADINGBOT_PYTHON -eq 'fixture python.exe' -and $env:TRADINGBOT_PROJECT_ROOT -eq $root) 'The launcher must pass its runtime and checkout context to Vite.'
+    Test-LauncherUpdateShortcut $nodePath
+    Test-UnavailableProduction
+    Test-LauncherOfflineUpdate
+    Test-LauncherHealthUpdateShortcut $nodePath
+    Test-LauncherHealthPackages
   } finally {
     $env:TRADINGBOT_PYTHON = $originalPython
     $env:TRADINGBOT_PROJECT_ROOT = $originalProjectRoot
@@ -254,7 +523,7 @@ console.log('TRADINGBOT_VITE_READY 5188');
   $failure = $null
   try { Ensure-NpmDependencies 'Invoke-FakeNpm' } catch { $failure = $_ }
   Assert-Launcher ($null -ne $failure -and $failure.Exception.Message -match 'package-lock\.json') 'A missing lockfile must fail explicitly.'
-  Assert-Launcher ($script:installCalls.Count -eq 1) 'The launcher must not fall back to npm install.'
+  Assert-Launcher ($script:installCalls.Count -eq 2) 'The launcher must not fall back to npm install.'
 
   if ($script:OnWindows) {
     $fixtureScripts = Join-Path $fixture 'scripts'

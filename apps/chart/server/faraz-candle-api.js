@@ -346,7 +346,7 @@ function registryDefaultBrowserExecutable() {
   }
 }
 
-function browserExecutable() {
+export function browserExecutable() {
   const explicit = process.env.FARAZ_BROWSER_PATH;
   if (explicit && fs.existsSync(explicit)) return explicit;
   const systemDefault = registryDefaultBrowserExecutable();
