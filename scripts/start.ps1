@@ -6,6 +6,7 @@ param(
   [switch]$AfterUpdate,
   [switch]$WideWindow,
   [switch]$CurrentWindow,
+  [string]$TerminalHandoff,
   [switch]$Dashboard = $true
 )
 
@@ -42,6 +43,8 @@ $script:addresses = @('Waiting for the Chart server')
 $script:openedBrowserUrl = ''
 $script:launcherResources = $null
 $script:controls = 'Ctrl+C  Stop'
+$script:processView = $null
+$script:stopSignal = $null
 $script:screenView = @{
   Mode = 'Activity'; Offset = 0; Size = ''; Previous = @(); RepaintAt = $null
   LastEvents = @(); History = $null; PageRows = 1; MaxOffset = 0; JumpToStart = $false
@@ -147,10 +150,17 @@ function Get-LauncherShortcutRows([string]$Controls, [int]$Width) {
     if ($script:runner.UpdateNotice -eq 'UPDATE AVAILABLE') { $keys += '[Esc] Ignore' }
     $keys += @('[R] Restart', '[D] Details', '[E] Issues', '[H] Health')
   }
+  if ($script:OnWindows) { $keys += '[K] Kill All' }
+  $separator = '  '
+  # Preserve the original single-row footer where all shortcuts fit.
+  if (($keys -join $separator).Length -gt $Width -and $keys[-1] -eq '[K] Kill All') {
+    $compact = @($keys | ForEach-Object { if ($_ -eq '[K] Kill All') { '[K] Kill' } else { $_ } })
+    if (($compact -join ' ').Length -le $Width) { $keys = $compact; $separator = ' ' }
+  }
   $line = ''
   foreach ($key in $keys) {
-    if ($line -and ($line.Length + $key.Length + 2 -gt $Width)) { $line; $line = '' }
-    if ($line) { $line += '  ' }
+    if ($line -and ($line.Length + $key.Length + $separator.Length -gt $Width)) { $line; $line = '' }
+    if ($line) { $line += $separator }
     $line += $key
   }
   $line
@@ -482,6 +492,15 @@ function Get-LauncherProgressRows([int]$Width) {
 
 function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events, [string]$Controls, [int]$Width = 80) {
   $width = $Width - 1
+  if ($script:screenView.Mode -eq 'Processes' -and $script:processView) {
+    if ($width -ge 28 -and $Rows -ge 8) { Get-LauncherProcessLayout $width $Rows }
+    else {
+      New-LauncherRow $width @('Heading', 'KILL ALL')
+      New-LauncherRow $width @('Text', 'Resize for list')
+      New-LauncherRow $width @('Muted', '[Esc] Back')
+    }
+    return
+  }
   $state = [string]$script:runner.Server
   $stateTone = switch ($state) { 'Ready' { 'Success' } 'Failed' { 'Danger' } default { 'Warning' } }
   $uptime = Get-LauncherUptime
@@ -494,7 +513,8 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
       New-LauncherRow $width @('Muted', "Uptime $uptime")
     }
     New-LauncherRow $width @('Muted', 'Resize for dashboard')
-    New-LauncherRow $width @('Text', '[U] Update')
+    if ($state -eq 'Monitor') { New-LauncherRow $width @('Text', '[K] Kill All') }
+    else { New-LauncherRow $width @('Text', '[U] Update') }
     return
   }
 
@@ -868,7 +888,9 @@ function Write-LauncherConsoleEvent([string]$Kind, [string]$Value, [ConsoleColor
         }
       }
       if (-not [Console]::IsInputRedirected) {
-        Write-LauncherText '  [U] Update   [R] Restart' Gray
+        $shortcuts = '  [U] Update   [R] Restart'
+        if ($script:OnWindows) { $shortcuts += '   [K] Kill All' }
+        Write-LauncherText $shortcuts Gray
       }
       Write-Host ''
     }
@@ -1524,7 +1546,16 @@ function Start-DevServer([string]$Node, [string]$Python) {
         }
       }
       if (-not $ready -and [DateTime]::UtcNow -ge $deadline) { throw 'The server did not become ready within 75 seconds.' }
+      if ($script:stopSignal -and $script:stopSignal.WaitOne(0)) { return 'Stopped' }
       $key = Read-LauncherKey
+      if ($key -eq 'K' -and $script:OnWindows -and -not $script:processView) {
+        Open-LauncherProcessView
+        $key = $null
+      }
+      if ($script:processView) {
+        if (Update-LauncherProcessView $key) { return 'Stopped' }
+        $key = $null
+      }
       if ($key -eq 'R') { return 'Restart' }
       if ($key -eq 'H') {
         Set-LauncherViewKey $key
@@ -1659,6 +1690,7 @@ function Start-DevServer([string]$Node, [string]$Python) {
     if (-not $ready) { throw 'The server stopped before reporting readiness.' }
     return 'Exited'
   } finally {
+    if ($script:processView) { Close-LauncherProcessView -Quiet }
     if ($resourceMonitor) { $resourceMonitor.Dispose() }
     $script:runner.ServerPid = $null
     $script:runner.ServerSince = $null
@@ -1712,6 +1744,244 @@ function Stop-LauncherProcess([Diagnostics.Process]$Process) {
     if (-not $Process.HasExited) { $Process.Kill() }
   }
   [void]$Process.WaitForExit(5000)
+  if (-not $Process.HasExited) { throw "Process $($Process.Id) did not exit." }
+}
+
+function Get-LauncherInstances {
+  param([string]$LauncherPath, [int]$LauncherId)
+  $ErrorActionPreference = 'Stop'
+  $self = Get-Process -Id $LauncherId
+  try {
+    $sessionId = $self.SessionId
+    $started = $self.StartTime.ToUniversalTime().Ticks
+    @{ Id = $LauncherId; Started = $started; Key = "$LauncherId/$started"; Current = $true
+      Path = Split-Path -Parent (Split-Path -Parent $LauncherPath) }
+  } finally { $self.Dispose() }
+  $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+  $scriptFiles = @{}
+  foreach ($candidate in Get-CimInstance Win32_Process -Filter "SessionId=$sessionId AND (Name='powershell.exe' OR Name='pwsh.exe')" -OperationTimeoutSec 2) {
+    $id = [int]$candidate.ProcessId
+    if ($id -eq $LauncherId) { continue }
+    if ($candidate.CommandLine -notmatch '^(?:"[^"]+"|\S+)(?:(?!\s+"?-(?:file|f|command|c|encodedcommand|enc)"?(?:\s|$)).)*\s+"?-(?:file|f)"?\s+(?:"([^"]+)"|(\S+))') { continue }
+    $file = if ($Matches[1]) { $Matches[1] } else { $Matches[2] }
+    if ($file -notmatch '^(?:[A-Za-z]:[\\/]|\\\\).*[\\/]scripts[\\/]start(?:-preview)?\.ps1$') { continue }
+    if (-not $scriptFiles.ContainsKey($file)) {
+      try {
+        $source = Get-Content -LiteralPath $file -Raw -ErrorAction Stop
+        $scriptFiles[$file] = $source -and $source.Contains('TradingBotLauncher_') -and $source.Contains('TRADINGBOT_VITE_READY')
+      } catch { $scriptFiles[$file] = $false }
+    }
+    try {
+      $owner = Invoke-CimMethod -InputObject $candidate -MethodName GetOwnerSid -OperationTimeoutSec 2
+      if ($owner.ReturnValue -ne 0 -or $owner.Sid -ne $sid) { continue }
+      $process = Get-Process -Id $id -ErrorAction SilentlyContinue
+      if (-not $process) { continue }
+      try {
+        $started = $process.StartTime.ToUniversalTime().Ticks
+        if (-not $candidate.CreationDate -or [Math]::Abs($started - $candidate.CreationDate.ToUniversalTime().Ticks) -gt [TimeSpan]::TicksPerSecond) { continue }
+        if (-not $scriptFiles[$file]) {
+          try { $identity = [Threading.EventWaitHandle]::OpenExisting("TradingBot-stop-$id-$started"); $identity.Dispose() }
+          catch { continue }
+        }
+        @{ Id = $id; Started = $started; Key = "$id/$started"; Current = $false
+          Path = Split-Path -Parent (Split-Path -Parent $file) }
+      } finally { $process.Dispose() }
+    } catch { continue }
+  }
+}
+
+function Resolve-LauncherProcessSelection([string]$Line, [hashtable]$Numbers) {
+  if ($Line -notmatch '^\s*[1-9][0-9]*(?:\s*,\s*[1-9][0-9]*)*\s*$') { throw 'Enter process numbers separated by commas.' }
+  $selected = [Collections.Generic.List[object]]::new()
+  foreach ($number in ($Line.Trim() -split '\s*,\s*' | Select-Object -Unique)) {
+    if (-not $Numbers.ContainsKey($number)) { throw "Process number $number is no longer available." }
+    $selected.Add($Numbers[$number])
+  }
+  return $selected.ToArray()
+}
+
+function Set-LauncherProcessEntries($View, [object[]]$Entries) {
+  $live = @{}
+  foreach ($entry in ($Entries | Sort-Object { $_.Started }, { $_.Id })) {
+    if (-not $View.Numbers.ContainsKey($entry.Key)) {
+      $View.Next = [int]$View.Next + 1
+      $View.Numbers[$entry.Key] = $View.Next
+    }
+    $entry.Number = $View.Numbers[$entry.Key]
+    $live[[string]$entry.Number] = $entry
+  }
+  $View.Entries = $live
+}
+
+function Get-LauncherProcessLayout([int]$Width, [int]$Rows) {
+  $view = $script:processView
+  $entries = @($view.Entries.Values | Sort-Object { $_.Number })
+  $pageSize = [Math]::Max(1, $Rows - 7)
+  $view.Skip = [Math]::Min($view.Skip, [Math]::Max(0, $entries.Count - $pageSize))
+  $status = if ($view.ScanFailed) { 'scan unavailable' } elseif ($view.Task) { "$($entries.Count) live / scanning" } else { "$($entries.Count) live" }
+  New-LauncherRow $Width @('Brand', '  TradingBot  ')
+  New-LauncherPanelTop $Width 'KILL ALL' $status $(if ($view.ScanFailed) { 'Warning' } else { 'Success' })
+  New-LauncherPanelRow $Width @('Muted', 'NO.  PID      CHECKOUT')
+  foreach ($entry in $entries | Select-Object -Skip $view.Skip -First $pageSize) {
+    $tone = if ($entry.Current) { 'Accent' } else { 'Text' }
+    $label = if ($entry.Current) { '(current) ' } else { '' }
+    New-LauncherPanelRow $Width @($tone, ('{0,-5}{1,-9}{2}{3}' -f $entry.Number, $entry.Id, $label, $entry.Path))
+  }
+  if (-not $entries.Count) { New-LauncherPanelRow $Width @('Muted', 'Discovering launchers...') }
+  New-LauncherPanelBottom $Width
+  New-LauncherRow $Width @('Heading', '  Number: ', 'Text', $view.Input)
+  New-LauncherRow $Width @('Text', $view.Note)
+  New-LauncherRow $Width @('Muted', '  [Enter] Stop selected  [Esc] Back  [Up/Down] Scroll')
+}
+
+function Open-LauncherProcessView {
+  $script:processView = @{ Entries = @{}; Numbers = @{}; Next = 0; Skip = 0; Input = ''; Note = '  Enter numbers such as 1 or 1,2,3.'
+    Scanner = [PowerShell]::Create(); Task = $null; NextRefresh = [DateTime]::MinValue; ScanFailed = $false; Signature = '' }
+  $self = Get-Process -Id $PID
+  try {
+    $started = $self.StartTime.ToUniversalTime().Ticks
+    Set-LauncherProcessEntries $script:processView @(@{ Id = $PID; Started = $started; Key = "$PID/$started"; Current = $true; Path = $Root })
+  } finally { $self.Dispose() }
+  $script:screenView.Mode = 'Processes'
+  if ($script:screenActive) { Show-LauncherFrame }
+  else { Write-LauncherText '  KILL ALL - [Esc] Back' Cyan }
+}
+
+function Close-LauncherProcessView([switch]$Quiet) {
+  $view = $script:processView
+  $script:processView = $null
+  $script:screenView.Mode = 'Activity'
+  $script:screenView.Offset = 0
+  $script:screenView.History = $null
+  $script:screenView.JumpToStart = $false
+  if ($view -and $view.Scanner) { try { $view.Scanner.Dispose() } catch {} }
+  if (-not $Quiet) {
+    if ($script:screenActive) { Show-LauncherFrame }
+    else { Write-LauncherText '  Back to launcher. [K] Kill All' Cyan }
+  }
+}
+
+function Request-LauncherStop($Entry, [switch]$SignalOnly) {
+  $process = Get-Process -Id $Entry.Id -ErrorAction SilentlyContinue
+  if (-not $process) { return 'Already exited' }
+  try {
+    [void]$process.Handle
+    if ($process.StartTime.ToUniversalTime().Ticks -ne $Entry.Started) { return 'Already exited (PID reused)' }
+    $signal = $null
+    try { $signal = [Threading.EventWaitHandle]::OpenExisting("TradingBot-stop-$($Entry.Id)-$($Entry.Started)") }
+    catch [Threading.WaitHandleCannotBeOpenedException] {}
+    if ($signal) {
+      try { [void]$signal.Set() } finally { $signal.Dispose() }
+      if ($SignalOnly) { return 'Stop requested' }
+      if ($process.WaitForExit(4000)) { return 'Stopped' }
+      if ($process.StartTime.ToUniversalTime().Ticks -ne $Entry.Started) { return 'Already exited (PID reused)' }
+      Stop-LauncherProcess $process
+      return 'Stopped (forced)'
+    }
+    if ($SignalOnly) { return 'Force required' }
+    Stop-LauncherProcess $process
+    return 'Stopped'
+  } finally { $process.Dispose() }
+}
+
+function Update-LauncherProcessView([string]$Key) {
+  $view = $script:processView
+  if ($Key -eq 'Escape') { Close-LauncherProcessView; return $false }
+  if ($Key -eq 'Ctrl+C') { return $true }
+  $changed = $false
+  if ($view.Task -and $view.Task.IsCompleted) {
+    try {
+      $entries = @($view.Scanner.EndInvoke($view.Task))
+      if ($view.Scanner.HadErrors) { throw 'Process discovery returned errors.' }
+      Set-LauncherProcessEntries $view $entries
+      if ($view.ScanFailed) { $view.Note = '  Enter numbers such as 1 or 1,2,3.' }
+      $view.ScanFailed = $false
+    } catch {
+      $view.ScanFailed = $true
+      $view.Note = "  Could not refresh processes: $($_.Exception.Message)"
+    }
+    $view.Task = $null
+    $view.NextRefresh = [DateTime]::UtcNow.AddSeconds(1)
+    $changed = $true
+  }
+  if (-not $view.Task -and [DateTime]::UtcNow -ge $view.NextRefresh) {
+    $view.Scanner.Commands.Clear()
+    $view.Scanner.Streams.Error.Clear()
+    $body = (Get-Command Get-LauncherInstances -CommandType Function).ScriptBlock.ToString()
+    [void]$view.Scanner.AddScript($body).AddArgument((Join-Path $Root 'scripts/start.ps1')).AddArgument($PID)
+    $view.Task = $view.Scanner.BeginInvoke()
+  }
+  switch -Regex ($Key) {
+    '^(Up|Down)Arrow$' {
+      if ($Key -eq 'UpArrow') { $view.Skip = [Math]::Max(0, $view.Skip - 1) } else { $view.Skip++ }
+      $changed = $true
+    }
+    '^Backspace$' { if ($view.Input.Length) { $view.Input = $view.Input.Substring(0, $view.Input.Length - 1); $changed = $true } }
+    '^[0-9, ]$' { if ($view.Input.Length -lt 100) { $view.Input += $Key; $changed = $true } }
+    '^Enter$' {
+      $changed = $true
+      try {
+        if ($view.ScanFailed) { throw 'Wait for a successful process refresh before stopping any launcher.' }
+        $selected = @(Resolve-LauncherProcessSelection $view.Input $view.Entries)
+        $currentSelected = $false
+        $results = @()
+        foreach ($entry in $selected) {
+          if (-not $entry.Current) { try { $null = Request-LauncherStop $entry -SignalOnly } catch {} }
+        }
+        foreach ($entry in $selected) {
+          if ($entry.Current) { $currentSelected = $true; continue }
+          try { $results += "PID $($entry.Id): $(Request-LauncherStop $entry)" }
+          catch { $results += "PID $($entry.Id): $($_.Exception.Message)" }
+        }
+        foreach ($result in $results) { Write-Step $result Gray }
+        if ($currentSelected) { return $true }
+        $view.Input = ''
+        $view.Note = '  ' + ($results -join '; ')
+        $view.NextRefresh = [DateTime]::MinValue
+      } catch { $view.Note = "  $($_.Exception.Message)" }
+    }
+  }
+  if ($script:screenActive) { if ($changed) { Show-LauncherFrame } }
+  else {
+    $signature = (($view.Entries.Values | Sort-Object { $_.Number } | ForEach-Object { "$($_.Number)/$($_.Key)" }) -join ',') + "|$($view.Note)"
+    if ($signature -ne $view.Signature) {
+      foreach ($entry in $view.Entries.Values | Sort-Object { $_.Number }) {
+        $label = if ($entry.Current) { ' (current)' } else { '' }
+        Write-LauncherText "  $($entry.Number)  PID $($entry.Id)$label  $($entry.Path)"
+      }
+      Write-LauncherText $view.Note
+      $view.Signature = $signature
+      $changed = $true
+    }
+    if ($changed) { Write-LauncherText "  Number: $($view.Input)  [Enter] Stop selected  [Esc] Back" }
+  }
+  return $false
+}
+
+function Wait-LauncherMonitor {
+  $script:preparing = $false
+  $script:runner.Server = 'Monitor'
+  $script:controls = '[K] Kill All  [Q] Exit'
+  Write-Step 'Chart is already owned by another launcher from this checkout. This instance is a process monitor.' Yellow
+  if ([Console]::IsInputRedirected) { return 1 }
+  $oldControl = [Console]::TreatControlCAsInput
+  try {
+    [Console]::TreatControlCAsInput = $true
+    if (-not $script:screenActive) { Write-LauncherText '  [K] Kill All  [Q] Exit' Cyan }
+    while (-not $script:stopSignal -or -not $script:stopSignal.WaitOne(0)) {
+      $key = Read-LauncherKey
+      if ($script:processView) {
+        if (Update-LauncherProcessView $key) { break }
+      } elseif ($key -eq 'K') { Open-LauncherProcessView }
+      elseif ($key -in @('Q', 'Escape', 'Ctrl+C')) { break }
+      if ($script:screenActive) { Show-LauncherFrame }
+      Start-Sleep -Milliseconds 80
+    }
+    return 0
+  } finally {
+    if ($script:processView) { Close-LauncherProcessView -Quiet }
+    [Console]::TreatControlCAsInput = $oldControl
+  }
 }
 
 function Read-LauncherFetchProgress([Diagnostics.Process]$Process, [int]$TimeoutSeconds) {
@@ -1762,9 +2032,9 @@ function Invoke-LauncherGit([string]$Directory, [string[]]$Arguments, [int]$Time
   }
 }
 
-function Get-ProductionCandidate([string]$Directory) {
-  $remote = Invoke-LauncherGit $Directory @('ls-remote', '--exit-code', '--sort=-version:refname', 'origin', 'refs/heads/production', 'refs/tags/*')
-  if ($remote.ExitCode -ne 0) { throw "GitHub production is unavailable (Git exit $($remote.ExitCode)). $($remote.Error.Trim())" }
+function Get-ProductionCandidate([string]$Directory, [string]$RemoteName = 'origin') {
+  $remote = Invoke-LauncherGit $Directory @('ls-remote', '--exit-code', '--sort=-version:refname', $RemoteName, 'refs/heads/production', 'refs/tags/*')
+  if ($remote.ExitCode -ne 0) { throw "GitHub production is unavailable (Git exit $($remote.ExitCode)). $(([string]$remote.Error).Trim())" }
   $tip = [regex]::Match($remote.Output, '(?m)^([0-9a-f]{40,64})\trefs/heads/production\r?$')
   if (-not $tip.Success) { throw 'GitHub did not advertise a production branch.' }
   $commit = $tip.Groups[1].Value
@@ -1773,23 +2043,80 @@ function Get-ProductionCandidate([string]$Directory) {
   return [pscustomobject]@{ Commit = $commit; Version = $version }
 }
 
+function Get-LauncherBundleVersion([string]$Directory) {
+  # GitHub source archives do not include .git. The folder name is a hint, not proof.
+  $leaf = Split-Path -Leaf $Directory
+  if ($leaf -match '^TradingBot-(v?\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?)$') {
+    $label = $Matches[1]
+    if (-not $label.StartsWith('v')) { $label = 'v' + $label }
+    return "$label (folder)"
+  }
+  return 'Unknown'
+}
+
+function Get-GitHubProductionApi {
+  $api = 'https://api.github.com/repos/suwjee/TradingBot'
+  $headers = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'TradingBot-Launcher'; 'X-GitHub-Api-Version' = '2022-11-28' }
+  $tip = Invoke-RestMethod -Uri "$api/git/ref/heads/production" -Headers $headers -UseBasicParsing -TimeoutSec 10
+  $commit = [string]$tip.object.sha
+  if ($tip.ref -cne 'refs/heads/production' -or $tip.object.type -ne 'commit' -or $commit -notmatch '^[0-9a-f]{40,64}$') {
+    throw 'GitHub API did not return a valid production commit.'
+  }
+  $version = 'Revision ' + $commit.Substring(0, 8)
+  try {
+    $release = Invoke-RestMethod -Uri "$api/releases/latest" -Headers $headers -UseBasicParsing -TimeoutSec 10
+    $tag = [string]$release.tag_name
+    if ($tag -match '^v?[0-9][A-Za-z0-9.+-]*$') {
+      $encoded = [uri]::EscapeDataString($tag)
+      $ref = Invoke-RestMethod -Uri "$api/git/ref/tags/$encoded" -Headers $headers -UseBasicParsing -TimeoutSec 10
+      $object = $ref.object
+      if ($ref.ref -ceq "refs/tags/$tag") {
+        # Dereference annotated tags; never use target_commitish or a release title as proof.
+        for ($depth = 0; $object.type -eq 'tag' -and $depth -lt 4; $depth++) {
+          if ($object.sha -notmatch '^[0-9a-f]{40,64}$') { break }
+          $object = (Invoke-RestMethod -Uri "$api/git/tags/$($object.sha)" -Headers $headers -UseBasicParsing -TimeoutSec 10).object
+        }
+        if ($object.type -eq 'commit' -and $object.sha -eq $commit) { $version = $tag }
+      }
+    }
+  } catch {
+    Write-Step 'Production commit was verified, but its release tag could not be verified.' Yellow
+  }
+  return [pscustomobject]@{ Commit = $commit; Version = $version }
+}
+
+function Get-PublicProductionCandidate([string]$Directory) {
+  try { return Get-ProductionCandidate $Directory 'https://github.com/suwjee/TradingBot.git' }
+  catch {
+    Write-Step 'Public Git transport failed; checking GitHub API.' Yellow
+    return Get-GitHubProductionApi
+  }
+}
+
 function Get-LauncherCheckout([string]$Directory) {
   try {
     $top = Invoke-LauncherGit $Directory @('rev-parse', '--show-toplevel')
-    if ($top.ExitCode -ne 0 -or [IO.Path]::GetFullPath($top.Output.Trim()) -ne $Directory) { return }
+    if ($top.ExitCode -ne 0) { throw 'Git checkout metadata is unavailable.' }
+    $actualRoot = [IO.Path]::GetFullPath($top.Output.Trim()).TrimEnd([char[]]@('\', '/'))
+    $expectedRoot = [IO.Path]::GetFullPath($Directory).TrimEnd([char[]]@('\', '/'))
+    $comparison = if ($script:OnWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
+    if (-not [string]::Equals($actualRoot, $expectedRoot, $comparison)) { throw 'Git root differs from the launcher project root.' }
 
     $head = (Invoke-LauncherGit $Directory @('rev-parse', '--verify', 'HEAD')).Output.Trim()
-    if ($head -notmatch '^[0-9a-f]{40,64}$') { return }
+    if ($head -notmatch '^[0-9a-f]{40,64}$') { throw 'Git HEAD could not be resolved.' }
     $branch = (Invoke-LauncherGit $Directory @('symbolic-ref', '--quiet', '--short', 'HEAD')).Output.Trim()
     $remote = (Invoke-LauncherGit $Directory @('remote', 'get-url', 'origin')).Output.Trim()
-    $isGitHub = $remote -match '^(?:https://(?:[^/@]+@)?github\.com/|ssh://git@github\.com(?::22)?/|git@github\.com:)[\w.-]+/[\w.-]+/?$'
+    $isGitHub = $remote -match '^(?:https://(?:[^/@]+@)?github\.com/|ssh://git@github\.com(?::22)?/|git@github\.com:)suwjee/TradingBot(?:\.git)?/?$'
     $version = 'Revision ' + $head.Substring(0, 8)
     $tag = (Invoke-LauncherGit $Directory @('describe', '--tags', '--exact-match', '--match', 'v[0-9]*', '--match', '[0-9]*', 'HEAD')).Output.Trim()
     $subject = (Invoke-LauncherGit $Directory @('log', '-1', '--format=%s', 'HEAD')).Output.Trim()
     if ($tag -match '^v?[0-9][A-Za-z0-9.+-]*$') { $version = $tag }
     elseif ($subject -match '^Release (v?[0-9][A-Za-z0-9.+-]*)(?:\s|:|$)') { $version = $Matches[1] }
     return [pscustomobject]@{ Head = $head; Branch = $branch; GitHub = $isGitHub; Version = $version }
-  } catch { return }
+  } catch {
+    Write-Step "Installed release metadata unavailable: $($_.Exception.Message)" Yellow
+    return
+  }
 }
 
 function Assert-ProductionCheckout([string]$Directory, [string]$Installed) {
@@ -1867,7 +2194,9 @@ function Install-ProductionUpdate([string]$Directory, [string]$Installed, [strin
 function Invoke-LauncherUpdate([switch]$Manual) {
   $script:pendingUpdate = $null
   if ($script:runner.UpdateNotice) { Write-LauncherEvent 'UpdateNotice' '' }
-  $connected = Test-LauncherConnection
+  $connected = $false
+  try { $connected = Test-LauncherConnection }
+  catch { Write-Step 'Internet probe failed; checking the production endpoint directly.' Yellow }
   Write-LauncherEvent 'Internet' $(if ($connected) { 'Online' } else { 'Disconnected' })
   if ($Manual -and $connected) { Ensure-LauncherGit }
   $checkout = Get-LauncherCheckout $Root
@@ -1877,7 +2206,7 @@ function Invoke-LauncherUpdate([switch]$Manual) {
   catch { $chartVersion = 'Unknown' }
   $script:runner.ChartVersion = $chartVersion
   $script:runner.Branch = if ($checkout.Branch) { $checkout.Branch } elseif ($checkout) { 'detached' } else { 'source bundle' }
-  $installedVersion = if ($checkout) { $checkout.Version } else { "Chart $chartVersion" }
+  $installedVersion = if ($checkout) { $checkout.Version } else { Get-LauncherBundleVersion $Root }
   Write-LauncherEvent 'Version' $installedVersion
 
   if ($SkipUpdateCheck -and -not $Manual) {
@@ -1885,29 +2214,43 @@ function Invoke-LauncherUpdate([switch]$Manual) {
     Write-LauncherEvent 'Update' 'Check skipped'
     return
   }
-  if (-not $connected) {
+  # A generic connectivity probe is advisory; the production endpoint is authoritative.
+  $trustedCheckout = $checkout -and $checkout.GitHub
+  $originVerified = $false
+  try {
+    if ($trustedCheckout) {
+      try {
+        $candidate = Get-ProductionCandidate $Root
+        $originVerified = $true
+      } catch {
+        Write-Step 'Configured origin could not be checked; public version lookup is read-only.' Yellow
+        $candidate = Get-PublicProductionCandidate $Root
+      }
+    } else {
+      $candidate = Get-PublicProductionCandidate $Root
+    }
+  } catch {
     Write-LauncherEvent 'Latest' 'Unavailable'
     Write-LauncherEvent 'Update' 'Check deferred' Yellow
-    if ($Manual) { Write-Step 'Internet is disconnected. The update was not started.' Red }
-    return
-  }
-  if (-not $checkout -or -not $checkout.GitHub) {
-    Write-LauncherEvent 'Latest' 'Unavailable'
-    Write-LauncherEvent 'Update' 'GitHub checkout required'
-    if ($Manual) { Write-Step 'A GitHub production checkout is required to update TradingBot.' Red }
-    return
-  }
-
-  try { $candidate = Get-ProductionCandidate $Root }
-  catch {
-    Write-LauncherEvent 'Latest' 'Unavailable'
-    Write-LauncherEvent 'Update' 'Check deferred' Yellow
-    Write-Step $_.Exception.Message $(if ($Manual) { 'Red' } else { 'Yellow' })
+    $reason = if ($connected) { 'GitHub production lookup failed.' } else { 'Internet is disconnected or GitHub is unreachable.' }
+    Write-Step "$reason $($_.Exception.Message)" $(if ($Manual) { 'Red' } else { 'Yellow' })
     return
   }
   Write-LauncherEvent 'Internet' 'Online'
   $script:runner.ProductionCommit = $candidate.Commit
   Write-LauncherEvent 'Latest' $candidate.Version
+  if ($checkout -and $checkout.Head -eq $candidate.Commit -and $checkout.Version -like 'Revision *') {
+    Write-LauncherEvent 'Version' $candidate.Version
+  }
+  if (-not $trustedCheckout) {
+    Write-LauncherEvent 'Update' 'GitHub checkout required'
+    if ($Manual) { Write-Step 'Version information is available; install updates from the official production checkout.' Yellow }
+    return
+  }
+  if (-not $originVerified) {
+    Write-LauncherEvent 'Update' 'Check deferred' Yellow
+    return
+  }
   if ($checkout.Branch -ne 'production') {
     if ($checkout.Version -notlike 'Revision *' -and $checkout.Version.TrimStart('v') -ne $candidate.Version.TrimStart('v')) {
       Write-LauncherEvent 'UpdateNotice' 'PRODUCTION VERSION DIFFERS' Yellow
@@ -2032,37 +2375,83 @@ function Test-LauncherWindowStartup([bool]$Interactive, [bool]$ExplicitWide, [in
     ($Columns -lt $script:initialColumns -or $Rows -lt $script:initialRows))
 }
 
-$interactive = -not [Console]::IsOutputRedirected -and -not [Console]::IsInputRedirected
-if ($interactive -and (Test-LauncherWindowStartup $interactive $WideWindow.IsPresent ([Console]::WindowWidth) ([Console]::WindowHeight) $env:TERM $env:WT_SESSION)) {
-  $terminal = Find-Command @('wt.exe')
-  if ($terminal) {
-    $columns = [Math]::Max($script:initialColumns, [Console]::WindowWidth)
-    $rows = [Math]::Max($script:initialRows, [Console]::WindowHeight)
-    $size = "$columns,$rows"
-    $argsForWindow = @('-w', 'new', '--size', $size, (Get-Process -Id $PID).Path, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-CurrentWindow')
-    if ($Console -or -not $Dashboard) { $argsForWindow += '-Console' }
-    if ($SkipUpdateCheck) { $argsForWindow += '-SkipUpdateCheck' }
-    if ($Loopback) { $argsForWindow += '-Loopback' }
+function Open-LauncherWindow([string]$Terminal, [string[]]$Arguments, [int]$TimeoutMilliseconds = 3500) {
+  $name = 'TradingBot-terminal-' + [guid]::NewGuid().ToString('N')
+  $ready = [Threading.EventWaitHandle]::new($false, 'ManualReset', "$name-ready")
+  try {
+    $accepted = [Threading.EventWaitHandle]::new($false, 'ManualReset', "$name-accepted")
     try {
-      Start-Process -FilePath $terminal -ArgumentList (ConvertTo-LauncherProcessArguments $argsForWindow)
-      exit 0
-    } catch {
-      Write-Step "Could not open a larger terminal: $($_.Exception.Message)" Yellow
-    }
+      $commandLine = ConvertTo-LauncherProcessArguments ($Arguments + @('-TerminalHandoff', $name))
+      Start-Process -FilePath $Terminal -ArgumentList $commandLine
+      if (-not $ready.WaitOne($TimeoutMilliseconds)) { return $false }
+      return $accepted.Set()
+    } finally { $accepted.Dispose() }
+  } finally { $ready.Dispose() }
+}
+
+function Confirm-LauncherWindow([string]$Name) {
+  if ($Name -cnotmatch '^TradingBot-terminal-[0-9a-f]{32}$') { return $false }
+  $ready = $null
+  $accepted = $null
+  try {
+    $ready = [Threading.EventWaitHandle]::OpenExisting("$Name-ready")
+    $accepted = [Threading.EventWaitHandle]::OpenExisting("$Name-accepted")
+    [void]$ready.Set()
+    return $accepted.WaitOne(5000)
+  } catch [Threading.WaitHandleCannotBeOpenedException] { return $false }
+  finally {
+    if ($accepted) { $accepted.Dispose() }
+    if ($ready) { $ready.Dispose() }
   }
 }
 
-$sha = [Security.Cryptography.SHA256]::Create()
-$lockPath = if ($script:OnWindows) { $Root.ToUpperInvariant() } else { $Root }
-try { $checkoutId = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($lockPath))).Replace('-', '') }
-finally { $sha.Dispose() }
-$mutex = [Threading.Mutex]::new($false, "TradingBotLauncher_$checkoutId")
+$interactive = $false
+$mutex = $null
 $ownsMutex = $false
 $originalOutputEncoding = $null
 $exitCode = 1
 try {
+  $interactive = -not [Console]::IsOutputRedirected -and -not [Console]::IsInputRedirected
+  if ($TerminalHandoff -and (-not $CurrentWindow -or -not (Confirm-LauncherWindow $TerminalHandoff))) { exit 0 }
+  if ($interactive) {
+    try {
+      if (Test-LauncherWindowStartup $interactive $WideWindow.IsPresent ([Console]::WindowWidth) ([Console]::WindowHeight) $env:TERM $env:WT_SESSION) {
+        $terminal = Find-Command @('wt.exe')
+        if ($terminal) {
+          $columns = [Math]::Max($script:initialColumns, [Console]::WindowWidth)
+          $rows = [Math]::Max($script:initialRows, [Console]::WindowHeight)
+          $size = "$columns,$rows"
+          $argsForWindow = @('-w', 'new', '--size', $size, (Get-Process -Id $PID).Path, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-CurrentWindow')
+          if ($Console -or -not $Dashboard) { $argsForWindow += '-Console' }
+          if ($SkipUpdateCheck) { $argsForWindow += '-SkipUpdateCheck' }
+          if ($Loopback) { $argsForWindow += '-Loopback' }
+          if (Open-LauncherWindow $terminal $argsForWindow) { exit 0 }
+          Write-Step 'Windows Terminal did not start the dashboard. Continuing in this window.' Yellow
+        }
+      }
+    } catch { Write-Step "Could not open a larger terminal: $($_.Exception.Message)" Yellow }
+  }
+  $sha = [Security.Cryptography.SHA256]::Create()
+  $lockPath = if ($script:OnWindows) { $Root.ToUpperInvariant() } else { $Root }
+  try { $checkoutId = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($lockPath))).Replace('-', '') }
+  finally { $sha.Dispose() }
+  $mutex = [Threading.Mutex]::new($false, "TradingBotLauncher_$checkoutId")
   try { $ownsMutex = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $ownsMutex = $true }
-  if (-not $ownsMutex) { throw 'TradingBot is already running from this checkout.' }
+  if ($script:OnWindows) {
+    $self = Get-Process -Id $PID
+    try { $started = $self.StartTime.ToUniversalTime().Ticks } finally { $self.Dispose() }
+    $script:stopSignal = [Threading.EventWaitHandle]::new($false, 'ManualReset', "TradingBot-stop-$PID-$started")
+  }
+  if ($env:TRADINGBOT_LAUNCH_STATUS_FILE -and -not $TerminalHandoff -and -not $AfterUpdate) {
+    try {
+      $statusFile = [IO.Path]::GetFullPath($env:TRADINGBOT_LAUNCH_STATUS_FILE)
+      $tempPath = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\', '/')
+      if ((Split-Path -Parent $statusFile).TrimEnd('\', '/') -eq $tempPath -and
+          (Split-Path -Leaf $statusFile) -match '^TradingBot-launch-[0-9]+-[0-9]+-[0-9]+\.flag$') {
+        [IO.File]::WriteAllText($statusFile, 'managed')
+      }
+    } catch {}
+  }
   $script:styledConsole = -not $Console -and $Host.UI.SupportsVirtualTerminal -and -not [Console]::IsOutputRedirected -and
     -not (Test-Path Env:NO_COLOR) -and $env:TERM -notin @('dumb', 'xterm-mono')
   if ($script:styledConsole) {
@@ -2093,23 +2482,41 @@ try {
     Write-LauncherText '  TradingBot' Cyan -Bold
     Write-Host ''
   }
-  $exitCode = Invoke-LauncherStartup
+  $exitCode = if ($ownsMutex) { Invoke-LauncherStartup } elseif ($script:OnWindows) { Wait-LauncherMonitor } else { throw 'TradingBot is already running from this checkout.' }
   if ($exitCode -eq 1 -and -not [Console]::IsInputRedirected) {
     if ($script:screenActive) {
       $script:controls = '[Q] Exit  [Up/Down] Review errors'
-      do {
+      if ($script:OnWindows) { $script:controls += '  [K] Kill All' }
+      while ($true) {
+        if ($script:stopSignal -and $script:stopSignal.WaitOne(0)) { $exitCode = 0; break }
+        $key = Read-LauncherKey
+        if ($script:processView) {
+          if (Update-LauncherProcessView $key) { $exitCode = 0; break }
+        } elseif ($key -eq 'K' -and $script:OnWindows) { Open-LauncherProcessView }
+        elseif ($key -in @('Q', 'Escape', 'Ctrl+C', 'Enter')) { break }
+        elseif ($key -notin @('D', 'E', 'H')) { Set-LauncherViewKey $key }
         Show-LauncherFrame
-        $key = Get-LauncherKeyName ([Console]::ReadKey($true))
-        if ($key -notin @('D', 'E', 'H')) { Set-LauncherViewKey $key }
-      } until ($key -in @('Q', 'Escape', 'Ctrl+C', 'Enter'))
+        Start-Sleep -Milliseconds 80
+      }
     } else {
       Write-LauncherText '  Press any key to exit.' Yellow
       [void][Console]::ReadKey($true)
     }
   }
-} catch {
-  Write-Step $_.Exception.Message Red
+ } catch {
+  $exitCode = 1
+  if ($script:screenActive) {
+    [Console]::Write("$script:escape[0m$script:escape[?7h$script:escape[?25h$script:escape[?1049l")
+    $script:screenActive = $false
+  }
+  Write-Host (($_ | Out-String).Trim()) -ForegroundColor Red
+  if ($interactive) {
+    Write-Host '  Press any key to exit.' -ForegroundColor Yellow
+    [void][Console]::ReadKey($true)
+  }
 } finally {
+  if ($script:processView) { Close-LauncherProcessView -Quiet }
+  if ($script:stopSignal) { $script:stopSignal.Dispose(); $script:stopSignal = $null }
   if ($script:internetClient) { $script:internetClient.Dispose() }
   if ($script:screenActive) {
     [Console]::Write("$script:escape[0m$script:escape[?7h$script:escape[?25h$script:escape[?1049l")
@@ -2117,7 +2524,7 @@ try {
   }
   if ($originalOutputEncoding) { [Console]::OutputEncoding = $originalOutputEncoding }
   if ($ownsMutex) { $mutex.ReleaseMutex() }
-  $mutex.Dispose()
+  if ($mutex) { $mutex.Dispose() }
 }
 if ($exitCode -eq 75) {
   # Re-read the installed launcher script before starting the updated server.
