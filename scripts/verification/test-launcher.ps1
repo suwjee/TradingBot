@@ -625,6 +625,7 @@ exit 13
     $launchScript = Join-Path $fixtureScripts 'launch.bat'
     $processInfo = New-LauncherProcessInfo $env:ComSpec ([IO.Path]::GetTempPath()) @()
     $processInfo.Arguments = '/d /s /c ""' + $launchScript + '" -Console -Loopback"'
+    $processInfo.EnvironmentVariables['TRADINGBOT_LAUNCH_NO_PAUSE'] = '1'
     $process = [Diagnostics.Process]::Start($processInfo)
     try {
       $stdout = $process.StandardOutput.ReadToEndAsync()
@@ -637,6 +638,7 @@ exit 13
       $process.Dispose()
     }
   }
+  if ($script:OnWindows) { & (Join-Path $PSScriptRoot 'test-launcher-processes.ps1') }
   Write-Host 'PASS: terminal layout, production update and state protection, dependencies, actual Vite port, default browser handoff, and Windows batch entry.'
 } finally {
   $tempPrefix = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
