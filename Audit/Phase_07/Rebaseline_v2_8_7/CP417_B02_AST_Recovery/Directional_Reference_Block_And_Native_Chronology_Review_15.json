@@ -1,0 +1,3456 @@
+{
+  "checkpoint": "CP417-B02",
+  "status": "INCOMPLETE_BOUNDED_DIRECTIONAL_REFERENCE_BLOCK_REVIEW_AND_NATIVE_CHRONOLOGY",
+  "entry_head": "0b94ecc195cbe38e25b9f57614265e0fb1ea1fea",
+  "entry_tree": "3dc514f0d4c2cc5521423cc60ce9a0c7cac32132",
+  "main": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+  "main_tree": "0d76b3b551c30ee4798839cc84634d4712cbd965",
+  "previous_main": "c99b4c957e932d9ee70c492ca03ce80711447fc1",
+  "previous_main_tree": "9e1ede6672cd5daf2bf099361c17b4a723fd21cc",
+  "review14": {
+    "blob": "68dd9c374f8f3c94d2317d98e92044ff36a743aa",
+    "bytes": 134270,
+    "sha256": "be19b69871006af051cd3b04e08c30ae05004bdf6a5fc5c59854d08cf29a245a",
+    "digest_verified": true
+  },
+  "method": "Consume exact Review 14 edit block coordinates without recomputing diff. Read changed old/current directional reference text, compare each changed slice between the two directions (all 42 pairs equal), inspect actual pinned old/current embedded owner modules and current dependencies; separate source, metadata, generated inventory and normative text. Directly compare complete changed embedded modules, including line endings, to pinned production blobs. Record each block independently by path, ordinal, offsets, changed-text hashes, classification and evidence; no code bodies stored. Changed slices only, not whole-file semantic closure. Generated symbol listing scope classified, not every signature/range independently audited.",
+  "counts": {
+    "new_individual_block_dispositions": 84,
+    "all_direct_blocks": 429,
+    "remaining_blocks": 345,
+    "completed_directional_reference_patch_files": 2,
+    "bounded_patch_review_files": 82,
+    "total_changed_files": 84,
+    "whole_file_transitive_acceptance": 0,
+    "w2_global_acceptance": 0,
+    "unmatched_global_acceptance": 0,
+    "changed_anchor_global_acceptance": 0,
+    "b11_active_promotion": 0
+  },
+  "per_reference": [
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "blocks": 42,
+      "added": 878,
+      "deleted": 284,
+      "inventory_blocks": 4
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "blocks": 42,
+      "added": 878,
+      "deleted": 284,
+      "inventory_blocks": 4
+    }
+  ],
+  "embedded_source_comparisons": [
+    {
+      "path": "engine/bridge/live_pipeline.py",
+      "old_blob": "e1f1e7d3414a75ed073b67ff2ded3a5a481f6182",
+      "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+      "old_bytes": 9694,
+      "current_bytes": 9968,
+      "old_sha256": "5c0effe89dd5ce47c996187ca4da2689915aa83bcc16271432f2c0ee62c2240d",
+      "current_sha256": "682ac1ced42c41bdab93c7f18c070b089d0fb414ea3d532a4e4e38028eb6c455",
+      "old_matches_both_references": true,
+      "current_matches_both_references": true,
+      "old_absent_both": false
+    },
+    {
+      "path": "engine/bridge/trading_pipeline.py",
+      "old_blob": "e1e65ba960c5f726f9a05e2ab89e4457b65e5735",
+      "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+      "old_bytes": 152299,
+      "current_bytes": 154463,
+      "old_sha256": "9f61e63b775a018e49a5f38b69d2a89672f7d6ef0d45c7e76b5b1c8748cb6d19",
+      "current_sha256": "cf2a1570e14181f170155a33dab00dc63725c7dda1d21e7ee068136194a62689",
+      "old_matches_both_references": true,
+      "current_matches_both_references": true,
+      "old_absent_both": false
+    },
+    {
+      "path": "engine/pipeline/true_false.py",
+      "old_blob": "ebf9999d925d1ff5cb41d8be3d42e213c5840d6e",
+      "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+      "old_bytes": 7412,
+      "current_bytes": 8451,
+      "old_sha256": "473db6dd48b4e8a44eb70bc2c0264cd4aecfa60bbd2166a7b05ae640aa5cfa39",
+      "current_sha256": "e4be32f9654d15fed33100c9ee40856ddf6996fa629386eca280eec0fbec9579",
+      "old_matches_both_references": true,
+      "current_matches_both_references": true,
+      "old_absent_both": false
+    },
+    {
+      "path": "engine/buy_algorithm.py",
+      "old_blob": null,
+      "current_blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de",
+      "old_bytes": null,
+      "current_bytes": 446,
+      "old_sha256": null,
+      "current_sha256": "1ea6ae00f492fb9799089d2ade132c6570f92a7ef266780b00c67411a5f5d136",
+      "old_matches_both_references": false,
+      "current_matches_both_references": true,
+      "old_absent_both": true
+    },
+    {
+      "path": "engine/pipeline/position_rules.py",
+      "old_blob": null,
+      "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+      "old_bytes": null,
+      "current_bytes": 16817,
+      "old_sha256": null,
+      "current_sha256": "a114e9e822ce40be1051089ff40e4c6d279af8904312c5f301f3928b3ec71ff7",
+      "old_matches_both_references": false,
+      "current_matches_both_references": true,
+      "old_absent_both": true
+    },
+    {
+      "path": "engine/sell_algorithm.py",
+      "old_blob": null,
+      "current_blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91",
+      "old_bytes": null,
+      "current_bytes": 448,
+      "old_sha256": null,
+      "current_sha256": "0ed15ed3585e84e809c007f6baabf8f924603b3cc5433110c6794ba1f218b87c",
+      "old_matches_both_references": false,
+      "current_matches_both_references": true,
+      "old_absent_both": true
+    }
+  ],
+  "rows": [
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 1,
+      "old_start": 4,
+      "new_start": 4,
+      "deleted": 2,
+      "added": 2,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 2,
+          "added": 2
+        }
+      },
+      "old_changed_text_sha256": "c43295a0284d94a790909ad45971e6a40014c196e5730e24f4c7c3b883baed76",
+      "new_changed_text_sha256": "d037c538a2b67fc14c14618d98f941c107596e34cb9ab72a65a267643aca9da2",
+      "classification": "METADATA",
+      "local_disposition": "Revision timestamps changed; this does not establish a behavioral change or runtime verification.",
+      "source_anchors": [],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 2,
+      "old_start": 10,
+      "new_start": 10,
+      "deleted": 1,
+      "added": 1,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 1,
+          "added": 1
+        }
+      },
+      "old_changed_text_sha256": "c9fa561c079b510675301eb102d30e2aaf839ba68064a912b2f35fea3c06052c",
+      "new_changed_text_sha256": "5fe1097e3cf0b54cb734f10c929e6e993196c412ceb4707b9a781e3fc0861777",
+      "classification": "STATUS_METADATA",
+      "local_disposition": "Scope label adds positions to primary structures and T/F; production ownership still comes from Bridge and Position.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            3694,
+            3743
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 3,
+      "old_start": 13,
+      "new_start": 13,
+      "deleted": 1,
+      "added": 1,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 1,
+          "added": 1
+        }
+      },
+      "old_changed_text_sha256": "5b9c7a815d616fcb4cb60a9e78b268bfcf3943fbf741a2e95906be40d2888329",
+      "new_changed_text_sha256": "49e91df10946e6d73ed3ea2f4f51726bd505452030e5f423a5ec5f59b24f4b1a",
+      "classification": "NORMATIVE_SUMMARY",
+      "local_disposition": "Summary replaces generic lower-rank engulf/same-verdict star behavior with mirrored position entry and Basic-run ordinal, immediate predecessor T and same-base F transfer. The prior rule remains historical.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            35,
+            55
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            98,
+            162
+          ]
+        },
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            3707,
+            3743
+          ]
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+          "span": [
+            146,
+            209
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 4,
+      "old_start": 128,
+      "new_start": 128,
+      "deleted": 0,
+      "added": 2,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 0,
+          "added": 2
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "dd629ea4aedf29038735bd2d386dedb9e1a836d60b8c69d4ec3aa4a000158379",
+      "classification": "NORMATIVE_REFERENCE_LINK",
+      "local_disposition": "Adds Foundation liquidity and line-eligibility reference; liquidity is separate from T/F and from position setup; ordinary visibility, direct collection, group sweep and line cap have distinct horizons.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+          "span": [
+            308,
+            402
+          ]
+        },
+        {
+          "path": "engine/algorithms/TradingBot_Position_Algorithm_Reference.md",
+          "blob": "dbd2b86e5c31ae433b0a48d80f3f4b27148c9310",
+          "span": [
+            100,
+            117
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 5,
+      "old_start": 134,
+      "new_start": 136,
+      "deleted": 2,
+      "added": 2,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 2,
+          "added": 2
+        }
+      },
+      "old_changed_text_sha256": "6a6fea1554ce5395663bcbfacf33f25a0e5af5dc5f91c62b48d8ec241099c47f",
+      "new_changed_text_sha256": "748263282332cd87754ac92784ae8ede9560035a36ad85b53da37d09418f7cbf",
+      "classification": "SOURCE_MANIFEST",
+      "local_disposition": "Updates Live and Bridge declarations, sizes and digests; source identity is not behavioral proof.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/live_pipeline.py",
+          "blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+          "span": [
+            19,
+            19
+          ]
+        },
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            48,
+            50
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 6,
+      "old_start": 147,
+      "new_start": 149,
+      "deleted": 1,
+      "added": 4,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 1,
+          "added": 4
+        }
+      },
+      "old_changed_text_sha256": "9323c0aa789d140708af7e30f988b44b052e4b7198a203ac8c74de06181bd87e",
+      "new_changed_text_sha256": "189d8172c01089251352b2917d003963b4555cb9ce07817175a6240567b3c1d1",
+      "classification": "SOURCE_MANIFEST",
+      "local_disposition": "Updates T/F and adds Buy, Sell and shared Position modules; package-relative Position import is distinct from flat T/F imports.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            10,
+            17
+          ]
+        },
+        {
+          "path": "engine/buy_algorithm.py",
+          "blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de",
+          "span": [
+            3,
+            9
+          ]
+        },
+        {
+          "path": "engine/sell_algorithm.py",
+          "blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91",
+          "span": [
+            3,
+            9
+          ]
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+          "span": [
+            10,
+            15
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 7,
+      "old_start": 810,
+      "new_start": 815,
+      "deleted": 2,
+      "added": 3,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 2,
+          "added": 3
+        }
+      },
+      "old_changed_text_sha256": "b9ae043c56ff7dadd0fe390d009f1d2310d0133ca684aae82304e5e3de7c76a7",
+      "new_changed_text_sha256": "ee4db7fb142f0479d2bda7394efc4258d2fe557ad2a7395a9b8ea7d0c35953ac",
+      "classification": "SYMBOL_INVENTORY",
+      "local_disposition": "Live inventory adds sender helper and remaps worker progress and entry point. Symbol listing is not a runtime assertion.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/live_pipeline.py",
+          "blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+          "span": [
+            159,
+            232
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 8,
+      "old_start": 816,
+      "new_start": 822,
+      "deleted": 200,
+      "added": 196,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 200,
+          "added": 196
+        }
+      },
+      "old_changed_text_sha256": "5c68f58322b32f66a00c170a35cbbadf5400ec1d93007c40fbffdc75342733c3",
+      "new_changed_text_sha256": "126fc82bd19e84e1f52022f9bed9d468e8b2b54942a431952586ee2be29125ee",
+      "classification": "SYMBOL_INVENTORY",
+      "local_disposition": "Bridge declaration inventory is regenerated for import bootstrap, shifted declarations, and post-formation orchestration; this is trace metadata, not a normative rule set. Individual declaration signature equivalence not asserted.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            26,
+            50
+          ]
+        },
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            3694,
+            3849
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 9,
+      "old_start": 1981,
+      "new_start": 1983,
+      "deleted": 13,
+      "added": 17,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 13,
+          "added": 17
+        }
+      },
+      "old_changed_text_sha256": "8acb1809f6df28918166fc95bb0f268e2b3c849cdbcc9903f7dc4531a05571be",
+      "new_changed_text_sha256": "498c1b43d582f4091d10a19471adbb856f513542f020aa4095b989e2938b3bcd",
+      "classification": "SYMBOL_INVENTORY",
+      "local_disposition": "T/F inventory replaces BasicRepeat with BasicRun, adds repeat fields and predecessor helper, remaps functions. It is not a second implementation.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            13,
+            224
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 10,
+      "old_start": 1995,
+      "new_start": 2001,
+      "deleted": 0,
+      "added": 51,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 0,
+          "added": 51
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "dbded41ff9333b808015be172ab88d9701a0735bdd8985746315e755c26a7bc5",
+      "classification": "SYMBOL_INVENTORY",
+      "local_disposition": "New Buy/Sell entry and Position symbol listings identify shared owner, fields and helpers; no independent mirrored implementation introduced. Signature-level coverage remains a separate inventory gate.",
+      "source_anchors": [
+        {
+          "path": "engine/buy_algorithm.py",
+          "blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de",
+          "span": [
+            3,
+            9
+          ]
+        },
+        {
+          "path": "engine/sell_algorithm.py",
+          "blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91",
+          "span": [
+            3,
+            9
+          ]
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+          "span": [
+            1,
+            402
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 11,
+      "old_start": 2107,
+      "new_start": 2164,
+      "deleted": 2,
+      "added": 3,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 2,
+          "added": 3
+        }
+      },
+      "old_changed_text_sha256": "b35c3c35b218a56f6f555206804ae3496917cf2dfe6cc305f84cfdbc0fc802d3",
+      "new_changed_text_sha256": "3a33ff5284de360ebac521f9825dfafb626c562187dc1e03db0533b9df44e32e",
+      "classification": "NORMATIVE_RULE",
+      "local_disposition": "Only same-family direct predecessor run of two or more in current history grants E=T; smaller intervening ranks preserve higher runs; larger pops lower. S always T. Other E uses largest strictly smaller crossed rank, latest eligible reference, otherwise odd F/even T. Price negation is geometry normalization, not formation parent choice.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            44,
+            66
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            84,
+            142
+          ]
+        },
+        {
+          "path": "engine/pipeline/lifecycle_engine.py",
+          "blob": "2885dcbd3af108baadde7510ffd7968ad735c57e",
+          "span": [
+            29,
+            39
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 12,
+      "old_start": 2112,
+      "new_start": 2170,
+      "deleted": 2,
+      "added": 2,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 2,
+          "added": 2
+        }
+      },
+      "old_changed_text_sha256": "dca46b99b14a34ddd744f78e0beffe91d022fa7a6b3ec3f1e5d000b0ff322eb3",
+      "new_changed_text_sha256": "ccc66eaf6f83b8a0de4f9ee8b3b9fada8da2dcc6361a30ab245134d951a6af01",
+      "classification": "NORMATIVE_RULE_AND_PRESENTATION",
+      "local_disposition": "Same-rank T preserves latest F for later matching F, clears singleton eligibility; second F marks both, retains crossing strictly before replacement and transfers later/equal crossing; horizon for T/F is global. Ordinal stars/X and StopAll N/A are presentation; custom font size bypasses automatic size formula. Positions run afterward and have segment limit.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            20,
+            32
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            127,
+            162
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            196,
+            224
+          ]
+        },
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            3694,
+            3743
+          ]
+        },
+        {
+          "path": "apps/chart/src/chart/true-false-label.js",
+          "blob": "9149b6bab7a7723b97a21d3eb5eb6638b10bf444",
+          "span": [
+            14,
+            53
+          ]
+        },
+        {
+          "path": "apps/chart/src/chart/true-false-label.js",
+          "blob": "9149b6bab7a7723b97a21d3eb5eb6638b10bf444",
+          "span": [
+            91,
+            101
+          ]
+        },
+        {
+          "path": "apps/chart/src/chart/primary-structure.js",
+          "blob": "28956fec319198b262cf8c87e235055ce9d6b8b3",
+          "span": [
+            246,
+            263
+          ]
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+          "span": [
+            292,
+            305
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 13,
+      "old_start": 2347,
+      "new_start": 2405,
+      "deleted": 1,
+      "added": 1,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 1,
+          "added": 1
+        }
+      },
+      "old_changed_text_sha256": "844d1d9714d71decb5c7586e9e1672745be5bdc85d350d5d890afd5f3147165a",
+      "new_changed_text_sha256": "42c493e7b4b75e74164b7e5db307cf434d2a13cfa457f1775e7411fc5e56f461",
+      "classification": "RECONSTRUCTION_SCOPE",
+      "local_disposition": "Root, Bridge and Pipeline are described as embedded source inventory; no executable reconstruction performed or copied into algorithm.",
+      "source_anchors": [],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 14,
+      "old_start": 2374,
+      "new_start": 2432,
+      "deleted": 3,
+      "added": 3,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 3,
+          "added": 3
+        }
+      },
+      "old_changed_text_sha256": "bc125a02b487fdfea7534665632851609ba0472cb47dd91c4e0caec90dfeb2d0",
+      "new_changed_text_sha256": "e80a5c744f496ea0189dabd49fe7a41741f2e98c5ca3f716d5e4fe15538d8128",
+      "classification": "EMBEDDED_MANIFEST",
+      "local_disposition": "Live appendix digest, byte and LF metadata updated; both embedded versions compared directly with pinned source.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/live_pipeline.py",
+          "blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+          "span": [
+            1,
+            232
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 15,
+      "old_start": 2542,
+      "new_start": 2600,
+      "deleted": 0,
+      "added": 4,
+      "regions": {
+        "embedded:bridge/live_pipeline.py": {
+          "deleted": 0,
+          "added": 4
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "e9f2b5ef3b44e3087ba0c74b3ca0e01d2e23971aaff41f85c8c5d314c2d2bb8c",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Introduces dedicated progress sender forwarding an event as a worker progress message.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/live_pipeline.py",
+          "blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+          "span": [
+            159,
+            164
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 16,
+      "old_start": 2544,
+      "new_start": 2606,
+      "deleted": 1,
+      "added": 1,
+      "regions": {
+        "embedded:bridge/live_pipeline.py": {
+          "deleted": 1,
+          "added": 1
+        }
+      },
+      "old_changed_text_sha256": "181d6c15e3593d681484808555cc88d5cbc9b2fd24380f29ce8c89c606bc567d",
+      "new_changed_text_sha256": "a49ad8116a76e75c76bed0792613b8f4791b2d139b290fea29f3698cd7d07854",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Update progress filtering remains started-or-completedStages; sender call extracted without widening update filter.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/live_pipeline.py",
+          "blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+          "span": [
+            163,
+            169
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 17,
+      "old_start": 2558,
+      "new_start": 2620,
+      "deleted": 3,
+      "added": 6,
+      "regions": {
+        "embedded:bridge/live_pipeline.py": {
+          "deleted": 3,
+          "added": 6
+        }
+      },
+      "old_changed_text_sha256": "742215f23b05a7102bc5769b8c8cc8c64a9376c0547d8994b58b502683059a9f",
+      "new_changed_text_sha256": "a9b7f0fb877c6b6f301c352280b5e689b1eb0d945f63d9106a05d445f476ddd4",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Seed progress is opt-in via environment and uses unfiltered sender during engine load/initial append, then sends seed payload; update continues using separate filtered sink.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/live_pipeline.py",
+          "blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+          "span": [
+            172,
+            204
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 18,
+      "old_start": 2610,
+      "new_start": 2675,
+      "deleted": 3,
+      "added": 3,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 3,
+          "added": 3
+        }
+      },
+      "old_changed_text_sha256": "df1167adb7436af4084e8e4dc9634322ee75d39c165a1375da302aa50636c89d",
+      "new_changed_text_sha256": "d30cbf65b103948c3a5fd9cb9470cb67bda56b55ceb5bd1cb75457b692372570",
+      "classification": "EMBEDDED_MANIFEST",
+      "local_disposition": "Bridge appendix digest and byte/LF metadata changed; no new rule follows from metadata alone.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            48,
+            50
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 19,
+      "old_start": 2649,
+      "new_start": 2714,
+      "deleted": 3,
+      "added": 3,
+      "regions": {
+        "embedded:bridge/trading_pipeline.py": {
+          "deleted": 3,
+          "added": 3
+        }
+      },
+      "old_changed_text_sha256": "a2a65bc70c4c36080cadbcdcd6be41837cd127eac7e603e6b337e4516de79bd8",
+      "new_changed_text_sha256": "af3deaac7de142da81293409a4fc23cbe89912a86ddc669cd1f4010e0622147b",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Adds engine-parent and flat pipeline import roots if absent, using front insertion. Package and flat identity are not presumed interchangeable.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            26,
+            43
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 20,
+      "old_start": 2653,
+      "new_start": 2718,
+      "deleted": 0,
+      "added": 3,
+      "regions": {
+        "embedded:bridge/trading_pipeline.py": {
+          "deleted": 0,
+          "added": 3
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "8a5dca9ded77404e0a9da66693165f7eb7f68c1f950e1d21935ee41045ba8b96",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Adds package Buy/Sell and position/liquidity imports before existing flat helpers; direction dispatch is explicit.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            38,
+            43
+          ]
+        },
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            3707,
+            3709
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 21,
+      "old_start": 2661,
+      "new_start": 2729,
+      "deleted": 2,
+      "added": 2,
+      "regions": {
+        "embedded:bridge/trading_pipeline.py": {
+          "deleted": 2,
+          "added": 2
+        }
+      },
+      "old_changed_text_sha256": "e86f9dacff2a151baf860954377ddc452c15019012c217051c5c35d1d53f8912",
+      "new_changed_text_sha256": "b275aff3d62ba0c5999a3b12e78555f1b241e40ae57237c26f288f6b846d1c7a",
+      "classification": "EMBEDDED_SOURCE_METADATA",
+      "local_disposition": "Bridge implementation version and last-modified update while interface version remains unchanged.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            48,
+            50
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 22,
+      "old_start": 6315,
+      "new_start": 6383,
+      "deleted": 0,
+      "added": 4,
+      "regions": {
+        "embedded:bridge/trading_pipeline.py": {
+          "deleted": 0,
+          "added": 4
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "fa62b1e2a0e8bfa185370e98fac304e1e446ed03e05f9d671f17f53aedd4d523",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Adds source formation lookup, visible-range main closes mapping and ordered candle times. Source lookup uses Decimal exact level and first matching RAW inside source bucket.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            3703,
+            3706
+          ]
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+          "span": [
+            18,
+            31
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 23,
+      "old_start": 6316,
+      "new_start": 6388,
+      "deleted": 3,
+      "added": 36,
+      "regions": {
+        "embedded:bridge/trading_pipeline.py": {
+          "deleted": 3,
+          "added": 36
+        }
+      },
+      "old_changed_text_sha256": "1c28d6eda58a1c950de0f456a1f3f06dbe26963cbce7ef95cff39685dfc246fc",
+      "new_changed_text_sha256": "3e119b0e65ce4487b35ac4b27874f0f22c13f61dade0514b63eaa968634dd571",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Apply T/F before per-segment positions and liquidity; optional nonempty lists, remove stale empty keys; recurring direction aggregates concatenate segment outputs. T/F repair callback global, Position stop/confirmation segment-limited; liquidity direct collection uses global bound while favorable move/eligibility uses segment limit.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            3694,
+            3743
+          ]
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+          "span": [
+            292,
+            305
+          ]
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+          "span": [
+            350,
+            402
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 24,
+      "old_start": 19532,
+      "new_start": 19637,
+      "deleted": 3,
+      "added": 3,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 3,
+          "added": 3
+        }
+      },
+      "old_changed_text_sha256": "58195c73dc061a2f94dd1c886fd514554ca4e7224e70582f98709dc24dd01702",
+      "new_changed_text_sha256": "a89f2099120a632e83575afdfdec41395fb75a21892d8b971d426af183e02f46",
+      "classification": "EMBEDDED_MANIFEST",
+      "local_disposition": "T/F source metadata changes; both old/new content directly checked.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            1,
+            224
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 25,
+      "old_start": 19553,
+      "new_start": 19658,
+      "deleted": 0,
+      "added": 2,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 0,
+          "added": 2
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "fdd4a5add56cb692705882e22c8519db1ca1a15f23e899075dbb83bd9a1feb0d",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "New ordinal and repeated-F field names distinct from existing boolean repeat and repair timestamp.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            13,
+            17
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 26,
+      "old_start": 19571,
+      "new_start": 19678,
+      "deleted": 5,
+      "added": 6,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 5,
+          "added": 6
+        }
+      },
+      "old_changed_text_sha256": "d8397419914ba6d067deaf71230ce2b35fa400eb677b370a3d69e0021baac15c",
+      "new_changed_text_sha256": "18f4714265b01916d53a1b3a277eb6f9b827fc6aa730c0f341e8cfab88b2b4ce",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "BasicRun stores first row, history identity, count, latest F and singleton F instead of previous latest/verdict/base counters.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            35,
+            41
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 27,
+      "old_start": 19584,
+      "new_start": 19692,
+      "deleted": 0,
+      "added": 8,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 0,
+          "added": 8
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "7af8514b5a42fb663109c9af164e959e492265afce0797533d5817015c212b2d",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Direct repeat predecessor: E1 maps to same-family S, later E to prior E number at same priority.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            44,
+            55
+          ]
+        },
+        {
+          "path": "engine/pipeline/lifecycle_engine.py",
+          "blob": "2885dcbd3af108baadde7510ffd7968ad735c57e",
+          "span": [
+            29,
+            39
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 28,
+      "old_start": 19596,
+      "new_start": 19712,
+      "deleted": 1,
+      "added": 3,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 1,
+          "added": 3
+        }
+      },
+      "old_changed_text_sha256": "2ace82a2050901bafd174e4d96872ee83e8f08fdd2758726cb5e2fac88f2ef4b",
+      "new_changed_text_sha256": "7ebfa4fee7b474b2af0fcd60ef2b901b90da3576bed8528616540b1f51eaff0c",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Replace rank dictionary with descending active-run stack; smaller runs pop on larger input.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            69,
+            76
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            100,
+            107
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 29,
+      "old_start": 19598,
+      "new_start": 19716,
+      "deleted": 0,
+      "added": 1,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 0,
+          "added": 1
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "ce3e99a4659975a0679b6727ef464fbf66d1d2736fa40aab921063892c0d4213",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "History identity begins at zero, distinct from rank and source candle identity.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            74,
+            75
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 30,
+      "old_start": 19609,
+      "new_start": 19728,
+      "deleted": 1,
+      "added": 2,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 1,
+          "added": 2
+        }
+      },
+      "old_changed_text_sha256": "2005f2f22484d2e5cd53827473fc556c6f0cbbdf192d4ac08683eec2e9aa2ee3",
+      "new_changed_text_sha256": "61bc7f1f6dcd7575d2d07d56f6bb2549a0f196bed70e67159a6215180f20666e",
+      "classification": "EMBEDDED_SOURCE_COMMENT",
+      "local_disposition": "Restart comment describes preserving displaced singleton repair eligibility despite ended verdict history.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            85,
+            91
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            102,
+            107
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 31,
+      "old_start": 19611,
+      "new_start": 19731,
+      "deleted": 0,
+      "added": 1,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 0,
+          "added": 1
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "581d82cc401185aaeacd1e8b1a0656ac870e8c6dea899791ef476c183119bf91",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Boundary advances history ID after clearing references; future direct predecessor eligibility cannot cross it.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            85,
+            91
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            104,
+            105
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 32,
+      "old_start": 19612,
+      "new_start": 19733,
+      "deleted": 3,
+      "added": 0,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 3,
+          "added": 0
+        }
+      },
+      "old_changed_text_sha256": "43897e08c8294e5f52951f04a26e831951a8ab443b24d2f89992e1ffc3d15a08",
+      "new_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Removes eager reset of previous repeat counts; history ID prevents old run from serving direct predecessor, but old singleton may still be repaired on displacement.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            85,
+            91
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            100,
+            107
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            127,
+            134
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 33,
+      "old_start": 19624,
+      "new_start": 19742,
+      "deleted": 1,
+      "added": 8,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 1,
+          "added": 8
+        }
+      },
+      "old_changed_text_sha256": "df6b559719694e59b70856d8bbdde42f3bbc3ae7a24c4f4b7bddcfb6e76c9310",
+      "new_changed_text_sha256": "71cda85b530c3616badeb3da05136404f92a8714cd65445b43cb231238c66d8f",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Compute exact predecessor and pop lower ranks; only same-history predecessor with count>=2 grants repeated-predecessor T. Displaced singleton F repair is independent.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            98,
+            107
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 34,
+      "old_start": 19628,
+      "new_start": 19753,
+      "deleted": 3,
+      "added": 1,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 3,
+          "added": 1
+        }
+      },
+      "old_changed_text_sha256": "c783dca6d513c8a91ef424037d49fd65597287d05f2ce415446ce58eeda6de0e",
+      "new_changed_text_sha256": "80cc96d37ae50333df5cd99da8b3180871e75077fda454903329df427724d2c7",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Replaces any-lower-repeat engulf and separate display restart with S or exact repeated predecessor T.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            108,
+            118
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 35,
+      "old_start": 19634,
+      "new_start": 19757,
+      "deleted": 3,
+      "added": 1,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 3,
+          "added": 1
+        }
+      },
+      "old_changed_text_sha256": "79fa1a6625da2079741cdca37f305687e3567a3d7ba1b6198551a9495cd48dee",
+      "new_changed_text_sha256": "5ae1f10b9d391797667464b5445c22e85d4d72819ac1fa3cdb40611eb1a4c468",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "When strict smaller-rank crossed reference exists, invert its verdict; reorganized conditional.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            58,
+            66
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            113,
+            118
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 36,
+      "old_start": 19638,
+      "new_start": 19759,
+      "deleted": 0,
+      "added": 2,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 0,
+          "added": 2
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "51ecd2e5f705e4cfee8fd318724f77bf104af951f4c5a2400291807d7ac4209e",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "No crossed reference uses native E number parity: odd F/even T.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            114,
+            119
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 37,
+      "old_start": 19646,
+      "new_start": 19769,
+      "deleted": 4,
+      "added": 8,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 4,
+          "added": 8
+        }
+      },
+      "old_changed_text_sha256": "7467a10f7660938b293937e30aa149c1ce779fe91fec08e89ab16a83e70d2d0e",
+      "new_changed_text_sha256": "19ce3429e8eeb251c6eef5de1badb2cc9c1219abb22548b76245bce6e8f57768",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Create or reuse same-rank run, replace stale same-rank run when history ID differs, otherwise append rank.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            127,
+            134
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 38,
+      "old_start": 19651,
+      "new_start": 19778,
+      "deleted": 15,
+      "added": 7,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 15,
+          "added": 7
+        }
+      },
+      "old_changed_text_sha256": "5208550acbd8fc4bff0991dfa71d217c6208bb04f141a4717fb69df3a3dc7b10",
+      "new_changed_text_sha256": "21645c1560ab68eca8a6638264772b05c636be6432a886b032bd6b617739e981",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Count all base-run members across verdicts. On second occurrence set first ordinal=1; each subsequent member gets its own ordinal and repeated flag.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            136,
+            142
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 39,
+      "old_start": 19667,
+      "new_start": 19786,
+      "deleted": 0,
+      "added": 3,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 0,
+          "added": 3
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "21dde2a949f40dc733a1359ab63854bc103c44a94f2910f3cc4ed8f35e35b378",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "T clears singleton F repair eligibility but leaves latest F for matching-F transfer.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            144,
+            150
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 40,
+      "old_start": 19668,
+      "new_start": 19790,
+      "deleted": 0,
+      "added": 17,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 0,
+          "added": 17
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "e39dc833a1afce9156e0720cf52e537ddccffe971353452e339ec31572d8fa0d",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "F sets latest F; first is singleton; later F clears singleton, flags both, computes previous crossing if absent, removes crossing at/after current source and repairs newest row from current source.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            148,
+            162
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 41,
+      "old_start": 19710,
+      "new_start": 19849,
+      "deleted": 0,
+      "added": 2,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 0,
+          "added": 2
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "a7039636baa21caab27bbc6124f60301247c1df66b5c8acc2ba89c66f21ae2af",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Remove ordinal and repeated-F flags on every input row before selecting one valid owner; prevents stale annotations, including losing donor rows.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            196,
+            211
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8",
+      "review14_block_id": 42,
+      "old_start": 19729,
+      "new_start": 19870,
+      "deleted": 0,
+      "added": 453,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 0,
+          "added": 21
+        },
+        "embedded:buy_algorithm.py": {
+          "deleted": 0,
+          "added": 13
+        },
+        "embedded:pipeline/position_rules.py": {
+          "deleted": 0,
+          "added": 406
+        },
+        "embedded:sell_algorithm.py": {
+          "deleted": 0,
+          "added": 13
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "184f180caeda7c1667818731e129c3b9539e6dc98d7dcc233c23dd1cc201f43c",
+      "classification": "MIXED_APPENDIX_AND_EMBEDDED_SOURCE",
+      "local_disposition": "Adds new module appendix headers/digests and exact Buy/Sell entry wrappers plus shared Position/liquidity owner. Position eligibility differs from T/F, sources before min(global, regime end), valid non-null decision; seven type paths per side, strict adverse stop, inclusive/exclusive chronology as implemented, Decimal 4R visual target and source-time serialization. Liquidity uses separate runs, favorable and collection horizons, direct line cap. No production bodies reproduced in algorithm.",
+      "source_anchors": [
+        {
+          "path": "engine/buy_algorithm.py",
+          "blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de",
+          "span": [
+            1,
+            9
+          ]
+        },
+        {
+          "path": "engine/sell_algorithm.py",
+          "blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91",
+          "span": [
+            1,
+            9
+          ]
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+          "span": [
+            1,
+            402
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 1,
+      "old_start": 4,
+      "new_start": 4,
+      "deleted": 2,
+      "added": 2,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 2,
+          "added": 2
+        }
+      },
+      "old_changed_text_sha256": "c43295a0284d94a790909ad45971e6a40014c196e5730e24f4c7c3b883baed76",
+      "new_changed_text_sha256": "d037c538a2b67fc14c14618d98f941c107596e34cb9ab72a65a267643aca9da2",
+      "classification": "METADATA",
+      "local_disposition": "Revision timestamps changed; this does not establish a behavioral change or runtime verification.",
+      "source_anchors": [],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 2,
+      "old_start": 10,
+      "new_start": 10,
+      "deleted": 1,
+      "added": 1,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 1,
+          "added": 1
+        }
+      },
+      "old_changed_text_sha256": "c9fa561c079b510675301eb102d30e2aaf839ba68064a912b2f35fea3c06052c",
+      "new_changed_text_sha256": "5fe1097e3cf0b54cb734f10c929e6e993196c412ceb4707b9a781e3fc0861777",
+      "classification": "STATUS_METADATA",
+      "local_disposition": "Scope label adds positions to primary structures and T/F; production ownership still comes from Bridge and Position.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            3694,
+            3743
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 3,
+      "old_start": 13,
+      "new_start": 13,
+      "deleted": 1,
+      "added": 1,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 1,
+          "added": 1
+        }
+      },
+      "old_changed_text_sha256": "5b9c7a815d616fcb4cb60a9e78b268bfcf3943fbf741a2e95906be40d2888329",
+      "new_changed_text_sha256": "49e91df10946e6d73ed3ea2f4f51726bd505452030e5f423a5ec5f59b24f4b1a",
+      "classification": "NORMATIVE_SUMMARY",
+      "local_disposition": "Summary replaces generic lower-rank engulf/same-verdict star behavior with mirrored position entry and Basic-run ordinal, immediate predecessor T and same-base F transfer. The prior rule remains historical.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            35,
+            55
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            98,
+            162
+          ]
+        },
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            3707,
+            3743
+          ]
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+          "span": [
+            146,
+            209
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 4,
+      "old_start": 128,
+      "new_start": 128,
+      "deleted": 0,
+      "added": 2,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 0,
+          "added": 2
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "dd629ea4aedf29038735bd2d386dedb9e1a836d60b8c69d4ec3aa4a000158379",
+      "classification": "NORMATIVE_REFERENCE_LINK",
+      "local_disposition": "Adds Foundation liquidity and line-eligibility reference; liquidity is separate from T/F and from position setup; ordinary visibility, direct collection, group sweep and line cap have distinct horizons.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+          "span": [
+            308,
+            402
+          ]
+        },
+        {
+          "path": "engine/algorithms/TradingBot_Position_Algorithm_Reference.md",
+          "blob": "dbd2b86e5c31ae433b0a48d80f3f4b27148c9310",
+          "span": [
+            100,
+            117
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 5,
+      "old_start": 134,
+      "new_start": 136,
+      "deleted": 2,
+      "added": 2,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 2,
+          "added": 2
+        }
+      },
+      "old_changed_text_sha256": "6a6fea1554ce5395663bcbfacf33f25a0e5af5dc5f91c62b48d8ec241099c47f",
+      "new_changed_text_sha256": "748263282332cd87754ac92784ae8ede9560035a36ad85b53da37d09418f7cbf",
+      "classification": "SOURCE_MANIFEST",
+      "local_disposition": "Updates Live and Bridge declarations, sizes and digests; source identity is not behavioral proof.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/live_pipeline.py",
+          "blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+          "span": [
+            19,
+            19
+          ]
+        },
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            48,
+            50
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 6,
+      "old_start": 147,
+      "new_start": 149,
+      "deleted": 1,
+      "added": 4,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 1,
+          "added": 4
+        }
+      },
+      "old_changed_text_sha256": "9323c0aa789d140708af7e30f988b44b052e4b7198a203ac8c74de06181bd87e",
+      "new_changed_text_sha256": "189d8172c01089251352b2917d003963b4555cb9ce07817175a6240567b3c1d1",
+      "classification": "SOURCE_MANIFEST",
+      "local_disposition": "Updates T/F and adds Buy, Sell and shared Position modules; package-relative Position import is distinct from flat T/F imports.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            10,
+            17
+          ]
+        },
+        {
+          "path": "engine/buy_algorithm.py",
+          "blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de",
+          "span": [
+            3,
+            9
+          ]
+        },
+        {
+          "path": "engine/sell_algorithm.py",
+          "blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91",
+          "span": [
+            3,
+            9
+          ]
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+          "span": [
+            10,
+            15
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 7,
+      "old_start": 810,
+      "new_start": 815,
+      "deleted": 2,
+      "added": 3,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 2,
+          "added": 3
+        }
+      },
+      "old_changed_text_sha256": "b9ae043c56ff7dadd0fe390d009f1d2310d0133ca684aae82304e5e3de7c76a7",
+      "new_changed_text_sha256": "ee4db7fb142f0479d2bda7394efc4258d2fe557ad2a7395a9b8ea7d0c35953ac",
+      "classification": "SYMBOL_INVENTORY",
+      "local_disposition": "Live inventory adds sender helper and remaps worker progress and entry point. Symbol listing is not a runtime assertion.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/live_pipeline.py",
+          "blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+          "span": [
+            159,
+            232
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 8,
+      "old_start": 816,
+      "new_start": 822,
+      "deleted": 200,
+      "added": 196,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 200,
+          "added": 196
+        }
+      },
+      "old_changed_text_sha256": "5c68f58322b32f66a00c170a35cbbadf5400ec1d93007c40fbffdc75342733c3",
+      "new_changed_text_sha256": "126fc82bd19e84e1f52022f9bed9d468e8b2b54942a431952586ee2be29125ee",
+      "classification": "SYMBOL_INVENTORY",
+      "local_disposition": "Bridge declaration inventory is regenerated for import bootstrap, shifted declarations, and post-formation orchestration; this is trace metadata, not a normative rule set. Individual declaration signature equivalence not asserted.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            26,
+            50
+          ]
+        },
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            3694,
+            3849
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 9,
+      "old_start": 1981,
+      "new_start": 1983,
+      "deleted": 13,
+      "added": 17,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 13,
+          "added": 17
+        }
+      },
+      "old_changed_text_sha256": "8acb1809f6df28918166fc95bb0f268e2b3c849cdbcc9903f7dc4531a05571be",
+      "new_changed_text_sha256": "498c1b43d582f4091d10a19471adbb856f513542f020aa4095b989e2938b3bcd",
+      "classification": "SYMBOL_INVENTORY",
+      "local_disposition": "T/F inventory replaces BasicRepeat with BasicRun, adds repeat fields and predecessor helper, remaps functions. It is not a second implementation.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            13,
+            224
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 10,
+      "old_start": 1995,
+      "new_start": 2001,
+      "deleted": 0,
+      "added": 51,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 0,
+          "added": 51
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "dbded41ff9333b808015be172ab88d9701a0735bdd8985746315e755c26a7bc5",
+      "classification": "SYMBOL_INVENTORY",
+      "local_disposition": "New Buy/Sell entry and Position symbol listings identify shared owner, fields and helpers; no independent mirrored implementation introduced. Signature-level coverage remains a separate inventory gate.",
+      "source_anchors": [
+        {
+          "path": "engine/buy_algorithm.py",
+          "blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de",
+          "span": [
+            3,
+            9
+          ]
+        },
+        {
+          "path": "engine/sell_algorithm.py",
+          "blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91",
+          "span": [
+            3,
+            9
+          ]
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+          "span": [
+            1,
+            402
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 11,
+      "old_start": 2107,
+      "new_start": 2164,
+      "deleted": 2,
+      "added": 3,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 2,
+          "added": 3
+        }
+      },
+      "old_changed_text_sha256": "b35c3c35b218a56f6f555206804ae3496917cf2dfe6cc305f84cfdbc0fc802d3",
+      "new_changed_text_sha256": "3a33ff5284de360ebac521f9825dfafb626c562187dc1e03db0533b9df44e32e",
+      "classification": "NORMATIVE_RULE",
+      "local_disposition": "Only same-family direct predecessor run of two or more in current history grants E=T; smaller intervening ranks preserve higher runs; larger pops lower. S always T. Other E uses largest strictly smaller crossed rank, latest eligible reference, otherwise odd F/even T. Price negation is geometry normalization, not formation parent choice.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            44,
+            66
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            84,
+            142
+          ]
+        },
+        {
+          "path": "engine/pipeline/lifecycle_engine.py",
+          "blob": "2885dcbd3af108baadde7510ffd7968ad735c57e",
+          "span": [
+            29,
+            39
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 12,
+      "old_start": 2112,
+      "new_start": 2170,
+      "deleted": 2,
+      "added": 2,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 2,
+          "added": 2
+        }
+      },
+      "old_changed_text_sha256": "dca46b99b14a34ddd744f78e0beffe91d022fa7a6b3ec3f1e5d000b0ff322eb3",
+      "new_changed_text_sha256": "ccc66eaf6f83b8a0de4f9ee8b3b9fada8da2dcc6361a30ab245134d951a6af01",
+      "classification": "NORMATIVE_RULE_AND_PRESENTATION",
+      "local_disposition": "Same-rank T preserves latest F for later matching F, clears singleton eligibility; second F marks both, retains crossing strictly before replacement and transfers later/equal crossing; horizon for T/F is global. Ordinal stars/X and StopAll N/A are presentation; custom font size bypasses automatic size formula. Positions run afterward and have segment limit.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            20,
+            32
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            127,
+            162
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            196,
+            224
+          ]
+        },
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            3694,
+            3743
+          ]
+        },
+        {
+          "path": "apps/chart/src/chart/true-false-label.js",
+          "blob": "9149b6bab7a7723b97a21d3eb5eb6638b10bf444",
+          "span": [
+            14,
+            53
+          ]
+        },
+        {
+          "path": "apps/chart/src/chart/true-false-label.js",
+          "blob": "9149b6bab7a7723b97a21d3eb5eb6638b10bf444",
+          "span": [
+            91,
+            101
+          ]
+        },
+        {
+          "path": "apps/chart/src/chart/primary-structure.js",
+          "blob": "28956fec319198b262cf8c87e235055ce9d6b8b3",
+          "span": [
+            246,
+            263
+          ]
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+          "span": [
+            292,
+            305
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 13,
+      "old_start": 2347,
+      "new_start": 2405,
+      "deleted": 1,
+      "added": 1,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 1,
+          "added": 1
+        }
+      },
+      "old_changed_text_sha256": "844d1d9714d71decb5c7586e9e1672745be5bdc85d350d5d890afd5f3147165a",
+      "new_changed_text_sha256": "42c493e7b4b75e74164b7e5db307cf434d2a13cfa457f1775e7411fc5e56f461",
+      "classification": "RECONSTRUCTION_SCOPE",
+      "local_disposition": "Root, Bridge and Pipeline are described as embedded source inventory; no executable reconstruction performed or copied into algorithm.",
+      "source_anchors": [],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 14,
+      "old_start": 2374,
+      "new_start": 2432,
+      "deleted": 3,
+      "added": 3,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 3,
+          "added": 3
+        }
+      },
+      "old_changed_text_sha256": "bc125a02b487fdfea7534665632851609ba0472cb47dd91c4e0caec90dfeb2d0",
+      "new_changed_text_sha256": "e80a5c744f496ea0189dabd49fe7a41741f2e98c5ca3f716d5e4fe15538d8128",
+      "classification": "EMBEDDED_MANIFEST",
+      "local_disposition": "Live appendix digest, byte and LF metadata updated; both embedded versions compared directly with pinned source.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/live_pipeline.py",
+          "blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+          "span": [
+            1,
+            232
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 15,
+      "old_start": 2542,
+      "new_start": 2600,
+      "deleted": 0,
+      "added": 4,
+      "regions": {
+        "embedded:bridge/live_pipeline.py": {
+          "deleted": 0,
+          "added": 4
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "e9f2b5ef3b44e3087ba0c74b3ca0e01d2e23971aaff41f85c8c5d314c2d2bb8c",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Introduces dedicated progress sender forwarding an event as a worker progress message.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/live_pipeline.py",
+          "blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+          "span": [
+            159,
+            164
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 16,
+      "old_start": 2544,
+      "new_start": 2606,
+      "deleted": 1,
+      "added": 1,
+      "regions": {
+        "embedded:bridge/live_pipeline.py": {
+          "deleted": 1,
+          "added": 1
+        }
+      },
+      "old_changed_text_sha256": "181d6c15e3593d681484808555cc88d5cbc9b2fd24380f29ce8c89c606bc567d",
+      "new_changed_text_sha256": "a49ad8116a76e75c76bed0792613b8f4791b2d139b290fea29f3698cd7d07854",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Update progress filtering remains started-or-completedStages; sender call extracted without widening update filter.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/live_pipeline.py",
+          "blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+          "span": [
+            163,
+            169
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 17,
+      "old_start": 2558,
+      "new_start": 2620,
+      "deleted": 3,
+      "added": 6,
+      "regions": {
+        "embedded:bridge/live_pipeline.py": {
+          "deleted": 3,
+          "added": 6
+        }
+      },
+      "old_changed_text_sha256": "742215f23b05a7102bc5769b8c8cc8c64a9376c0547d8994b58b502683059a9f",
+      "new_changed_text_sha256": "a9b7f0fb877c6b6f301c352280b5e689b1eb0d945f63d9106a05d445f476ddd4",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Seed progress is opt-in via environment and uses unfiltered sender during engine load/initial append, then sends seed payload; update continues using separate filtered sink.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/live_pipeline.py",
+          "blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+          "span": [
+            172,
+            204
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 18,
+      "old_start": 2610,
+      "new_start": 2675,
+      "deleted": 3,
+      "added": 3,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 3,
+          "added": 3
+        }
+      },
+      "old_changed_text_sha256": "df1167adb7436af4084e8e4dc9634322ee75d39c165a1375da302aa50636c89d",
+      "new_changed_text_sha256": "d30cbf65b103948c3a5fd9cb9470cb67bda56b55ceb5bd1cb75457b692372570",
+      "classification": "EMBEDDED_MANIFEST",
+      "local_disposition": "Bridge appendix digest and byte/LF metadata changed; no new rule follows from metadata alone.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            48,
+            50
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 19,
+      "old_start": 2649,
+      "new_start": 2714,
+      "deleted": 3,
+      "added": 3,
+      "regions": {
+        "embedded:bridge/trading_pipeline.py": {
+          "deleted": 3,
+          "added": 3
+        }
+      },
+      "old_changed_text_sha256": "a2a65bc70c4c36080cadbcdcd6be41837cd127eac7e603e6b337e4516de79bd8",
+      "new_changed_text_sha256": "af3deaac7de142da81293409a4fc23cbe89912a86ddc669cd1f4010e0622147b",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Adds engine-parent and flat pipeline import roots if absent, using front insertion. Package and flat identity are not presumed interchangeable.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            26,
+            43
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 20,
+      "old_start": 2653,
+      "new_start": 2718,
+      "deleted": 0,
+      "added": 3,
+      "regions": {
+        "embedded:bridge/trading_pipeline.py": {
+          "deleted": 0,
+          "added": 3
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "8a5dca9ded77404e0a9da66693165f7eb7f68c1f950e1d21935ee41045ba8b96",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Adds package Buy/Sell and position/liquidity imports before existing flat helpers; direction dispatch is explicit.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            38,
+            43
+          ]
+        },
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            3707,
+            3709
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 21,
+      "old_start": 2661,
+      "new_start": 2729,
+      "deleted": 2,
+      "added": 2,
+      "regions": {
+        "embedded:bridge/trading_pipeline.py": {
+          "deleted": 2,
+          "added": 2
+        }
+      },
+      "old_changed_text_sha256": "e86f9dacff2a151baf860954377ddc452c15019012c217051c5c35d1d53f8912",
+      "new_changed_text_sha256": "b275aff3d62ba0c5999a3b12e78555f1b241e40ae57237c26f288f6b846d1c7a",
+      "classification": "EMBEDDED_SOURCE_METADATA",
+      "local_disposition": "Bridge implementation version and last-modified update while interface version remains unchanged.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            48,
+            50
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 22,
+      "old_start": 6315,
+      "new_start": 6383,
+      "deleted": 0,
+      "added": 4,
+      "regions": {
+        "embedded:bridge/trading_pipeline.py": {
+          "deleted": 0,
+          "added": 4
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "fa62b1e2a0e8bfa185370e98fac304e1e446ed03e05f9d671f17f53aedd4d523",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Adds source formation lookup, visible-range main closes mapping and ordered candle times. Source lookup uses Decimal exact level and first matching RAW inside source bucket.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            3703,
+            3706
+          ]
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+          "span": [
+            18,
+            31
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 23,
+      "old_start": 6316,
+      "new_start": 6388,
+      "deleted": 3,
+      "added": 36,
+      "regions": {
+        "embedded:bridge/trading_pipeline.py": {
+          "deleted": 3,
+          "added": 36
+        }
+      },
+      "old_changed_text_sha256": "1c28d6eda58a1c950de0f456a1f3f06dbe26963cbce7ef95cff39685dfc246fc",
+      "new_changed_text_sha256": "3e119b0e65ce4487b35ac4b27874f0f22c13f61dade0514b63eaa968634dd571",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Apply T/F before per-segment positions and liquidity; optional nonempty lists, remove stale empty keys; recurring direction aggregates concatenate segment outputs. T/F repair callback global, Position stop/confirmation segment-limited; liquidity direct collection uses global bound while favorable move/eligibility uses segment limit.",
+      "source_anchors": [
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+          "span": [
+            3694,
+            3743
+          ]
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+          "span": [
+            292,
+            305
+          ]
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+          "span": [
+            350,
+            402
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 24,
+      "old_start": 19532,
+      "new_start": 19637,
+      "deleted": 3,
+      "added": 3,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 3,
+          "added": 3
+        }
+      },
+      "old_changed_text_sha256": "58195c73dc061a2f94dd1c886fd514554ca4e7224e70582f98709dc24dd01702",
+      "new_changed_text_sha256": "a89f2099120a632e83575afdfdec41395fb75a21892d8b971d426af183e02f46",
+      "classification": "EMBEDDED_MANIFEST",
+      "local_disposition": "T/F source metadata changes; both old/new content directly checked.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            1,
+            224
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 25,
+      "old_start": 19553,
+      "new_start": 19658,
+      "deleted": 0,
+      "added": 2,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 0,
+          "added": 2
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "fdd4a5add56cb692705882e22c8519db1ca1a15f23e899075dbb83bd9a1feb0d",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "New ordinal and repeated-F field names distinct from existing boolean repeat and repair timestamp.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            13,
+            17
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 26,
+      "old_start": 19571,
+      "new_start": 19678,
+      "deleted": 5,
+      "added": 6,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 5,
+          "added": 6
+        }
+      },
+      "old_changed_text_sha256": "d8397419914ba6d067deaf71230ce2b35fa400eb677b370a3d69e0021baac15c",
+      "new_changed_text_sha256": "18f4714265b01916d53a1b3a277eb6f9b827fc6aa730c0f341e8cfab88b2b4ce",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "BasicRun stores first row, history identity, count, latest F and singleton F instead of previous latest/verdict/base counters.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            35,
+            41
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 27,
+      "old_start": 19584,
+      "new_start": 19692,
+      "deleted": 0,
+      "added": 8,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 0,
+          "added": 8
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "7af8514b5a42fb663109c9af164e959e492265afce0797533d5817015c212b2d",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Direct repeat predecessor: E1 maps to same-family S, later E to prior E number at same priority.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            44,
+            55
+          ]
+        },
+        {
+          "path": "engine/pipeline/lifecycle_engine.py",
+          "blob": "2885dcbd3af108baadde7510ffd7968ad735c57e",
+          "span": [
+            29,
+            39
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 28,
+      "old_start": 19596,
+      "new_start": 19712,
+      "deleted": 1,
+      "added": 3,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 1,
+          "added": 3
+        }
+      },
+      "old_changed_text_sha256": "2ace82a2050901bafd174e4d96872ee83e8f08fdd2758726cb5e2fac88f2ef4b",
+      "new_changed_text_sha256": "7ebfa4fee7b474b2af0fcd60ef2b901b90da3576bed8528616540b1f51eaff0c",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Replace rank dictionary with descending active-run stack; smaller runs pop on larger input.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            69,
+            76
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            100,
+            107
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 29,
+      "old_start": 19598,
+      "new_start": 19716,
+      "deleted": 0,
+      "added": 1,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 0,
+          "added": 1
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "ce3e99a4659975a0679b6727ef464fbf66d1d2736fa40aab921063892c0d4213",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "History identity begins at zero, distinct from rank and source candle identity.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            74,
+            75
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 30,
+      "old_start": 19609,
+      "new_start": 19728,
+      "deleted": 1,
+      "added": 2,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 1,
+          "added": 2
+        }
+      },
+      "old_changed_text_sha256": "2005f2f22484d2e5cd53827473fc556c6f0cbbdf192d4ac08683eec2e9aa2ee3",
+      "new_changed_text_sha256": "61bc7f1f6dcd7575d2d07d56f6bb2549a0f196bed70e67159a6215180f20666e",
+      "classification": "EMBEDDED_SOURCE_COMMENT",
+      "local_disposition": "Restart comment describes preserving displaced singleton repair eligibility despite ended verdict history.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            85,
+            91
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            102,
+            107
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 31,
+      "old_start": 19611,
+      "new_start": 19731,
+      "deleted": 0,
+      "added": 1,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 0,
+          "added": 1
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "581d82cc401185aaeacd1e8b1a0656ac870e8c6dea899791ef476c183119bf91",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Boundary advances history ID after clearing references; future direct predecessor eligibility cannot cross it.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            85,
+            91
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            104,
+            105
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 32,
+      "old_start": 19612,
+      "new_start": 19733,
+      "deleted": 3,
+      "added": 0,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 3,
+          "added": 0
+        }
+      },
+      "old_changed_text_sha256": "43897e08c8294e5f52951f04a26e831951a8ab443b24d2f89992e1ffc3d15a08",
+      "new_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Removes eager reset of previous repeat counts; history ID prevents old run from serving direct predecessor, but old singleton may still be repaired on displacement.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            85,
+            91
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            100,
+            107
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            127,
+            134
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 33,
+      "old_start": 19624,
+      "new_start": 19742,
+      "deleted": 1,
+      "added": 8,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 1,
+          "added": 8
+        }
+      },
+      "old_changed_text_sha256": "df6b559719694e59b70856d8bbdde42f3bbc3ae7a24c4f4b7bddcfb6e76c9310",
+      "new_changed_text_sha256": "71cda85b530c3616badeb3da05136404f92a8714cd65445b43cb231238c66d8f",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Compute exact predecessor and pop lower ranks; only same-history predecessor with count>=2 grants repeated-predecessor T. Displaced singleton F repair is independent.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            98,
+            107
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 34,
+      "old_start": 19628,
+      "new_start": 19753,
+      "deleted": 3,
+      "added": 1,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 3,
+          "added": 1
+        }
+      },
+      "old_changed_text_sha256": "c783dca6d513c8a91ef424037d49fd65597287d05f2ce415446ce58eeda6de0e",
+      "new_changed_text_sha256": "80cc96d37ae50333df5cd99da8b3180871e75077fda454903329df427724d2c7",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Replaces any-lower-repeat engulf and separate display restart with S or exact repeated predecessor T.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            108,
+            118
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 35,
+      "old_start": 19634,
+      "new_start": 19757,
+      "deleted": 3,
+      "added": 1,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 3,
+          "added": 1
+        }
+      },
+      "old_changed_text_sha256": "79fa1a6625da2079741cdca37f305687e3567a3d7ba1b6198551a9495cd48dee",
+      "new_changed_text_sha256": "5ae1f10b9d391797667464b5445c22e85d4d72819ac1fa3cdb40611eb1a4c468",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "When strict smaller-rank crossed reference exists, invert its verdict; reorganized conditional.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            58,
+            66
+          ]
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            113,
+            118
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 36,
+      "old_start": 19638,
+      "new_start": 19759,
+      "deleted": 0,
+      "added": 2,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 0,
+          "added": 2
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "51ecd2e5f705e4cfee8fd318724f77bf104af951f4c5a2400291807d7ac4209e",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "No crossed reference uses native E number parity: odd F/even T.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            114,
+            119
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 37,
+      "old_start": 19646,
+      "new_start": 19769,
+      "deleted": 4,
+      "added": 8,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 4,
+          "added": 8
+        }
+      },
+      "old_changed_text_sha256": "7467a10f7660938b293937e30aa149c1ce779fe91fec08e89ab16a83e70d2d0e",
+      "new_changed_text_sha256": "19ce3429e8eeb251c6eef5de1badb2cc9c1219abb22548b76245bce6e8f57768",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Create or reuse same-rank run, replace stale same-rank run when history ID differs, otherwise append rank.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            127,
+            134
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 38,
+      "old_start": 19651,
+      "new_start": 19778,
+      "deleted": 15,
+      "added": 7,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 15,
+          "added": 7
+        }
+      },
+      "old_changed_text_sha256": "5208550acbd8fc4bff0991dfa71d217c6208bb04f141a4717fb69df3a3dc7b10",
+      "new_changed_text_sha256": "21645c1560ab68eca8a6638264772b05c636be6432a886b032bd6b617739e981",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Count all base-run members across verdicts. On second occurrence set first ordinal=1; each subsequent member gets its own ordinal and repeated flag.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            136,
+            142
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 39,
+      "old_start": 19667,
+      "new_start": 19786,
+      "deleted": 0,
+      "added": 3,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 0,
+          "added": 3
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "21dde2a949f40dc733a1359ab63854bc103c44a94f2910f3cc4ed8f35e35b378",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "T clears singleton F repair eligibility but leaves latest F for matching-F transfer.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            144,
+            150
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 40,
+      "old_start": 19668,
+      "new_start": 19790,
+      "deleted": 0,
+      "added": 17,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 0,
+          "added": 17
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "e39dc833a1afce9156e0720cf52e537ddccffe971353452e339ec31572d8fa0d",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "F sets latest F; first is singleton; later F clears singleton, flags both, computes previous crossing if absent, removes crossing at/after current source and repairs newest row from current source.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            148,
+            162
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 41,
+      "old_start": 19710,
+      "new_start": 19849,
+      "deleted": 0,
+      "added": 2,
+      "regions": {
+        "embedded:pipeline/true_false.py": {
+          "deleted": 0,
+          "added": 2
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "a7039636baa21caab27bbc6124f60301247c1df66b5c8acc2ba89c66f21ae2af",
+      "classification": "EMBEDDED_SOURCE",
+      "local_disposition": "Remove ordinal and repeated-F flags on every input row before selecting one valid owner; prevents stale annotations, including losing donor rows.",
+      "source_anchors": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+          "span": [
+            196,
+            211
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    },
+    {
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c",
+      "review14_block_id": 42,
+      "old_start": 19729,
+      "new_start": 19870,
+      "deleted": 0,
+      "added": 453,
+      "regions": {
+        "outside_exact_source_blocks": {
+          "deleted": 0,
+          "added": 21
+        },
+        "embedded:buy_algorithm.py": {
+          "deleted": 0,
+          "added": 13
+        },
+        "embedded:pipeline/position_rules.py": {
+          "deleted": 0,
+          "added": 406
+        },
+        "embedded:sell_algorithm.py": {
+          "deleted": 0,
+          "added": 13
+        }
+      },
+      "old_changed_text_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "new_changed_text_sha256": "184f180caeda7c1667818731e129c3b9539e6dc98d7dcc233c23dd1cc201f43c",
+      "classification": "MIXED_APPENDIX_AND_EMBEDDED_SOURCE",
+      "local_disposition": "Adds new module appendix headers/digests and exact Buy/Sell entry wrappers plus shared Position/liquidity owner. Position eligibility differs from T/F, sources before min(global, regime end), valid non-null decision; seven type paths per side, strict adverse stop, inclusive/exclusive chronology as implemented, Decimal 4R visual target and source-time serialization. Liquidity uses separate runs, favorable and collection horizons, direct line cap. No production bodies reproduced in algorithm.",
+      "source_anchors": [
+        {
+          "path": "engine/buy_algorithm.py",
+          "blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de",
+          "span": [
+            1,
+            9
+          ]
+        },
+        {
+          "path": "engine/sell_algorithm.py",
+          "blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91",
+          "span": [
+            1,
+            9
+          ]
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+          "span": [
+            1,
+            402
+          ]
+        }
+      ],
+      "status": "BOUNDED_BLOCK_DISPOSITION_NOT_GLOBAL_ACCEPTANCE"
+    }
+  ],
+  "report_attribution": {
+    "id": "CP417-B02-REPORT-ATTRIBUTION",
+    "status": "OPEN_CONDITIONAL_DISCREPANCY_WITH_MANAGED_CHRONOLOGY_AND_NATIVE_SEGMENT_ALIGNMENT_PARTIALLY_PROVEN",
+    "prior_counterexample": "A valid higher-priority same-source row without decisionTime and lower-priority eligible row produce different selected owner between Position and report. Retained as conditional input-contract example, not native occurrence.",
+    "evidence": [
+      {
+        "path": "apps/chart/server/raw-resource-store.js",
+        "blob": "af8ca43957ac9ce69c3aea05eb7bca8c59426c79",
+        "spans": [
+          [
+            18,
+            30
+          ],
+          [
+            310,
+            326
+          ],
+          [
+            364,
+            385
+          ]
+        ],
+        "finding": "Managed store validates safe positive integral timestamp, strict increasing order, finite OHLC and geometry; digest-bound verification uses validated file identity. Append must strictly extend file time and grid. Correction/gap validation separate; full merge/write closure remains to review."
+      },
+      {
+        "path": "apps/chart/server/indicator-range-input.js",
+        "blob": "0b52551549024f6be30edffd8746815cfa2c088c",
+        "spans": [
+          [
+            4,
+            51
+          ]
+        ],
+        "finding": "Bucket binary search relies on store-validated ordered rows. Does not itself independently validate each timestamp."
+      },
+      {
+        "path": "engine/bridge/live_pipeline.py",
+        "blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0",
+        "spans": [
+          [
+            25,
+            70
+          ],
+          [
+            81,
+            98
+          ],
+          [
+            114,
+            155
+          ]
+        ],
+        "finding": "Live continuation accepts positive integer nondecreasing times (equal allowed); external new lineage rows require strictly later timestamps. Exact prefix and selected slice proof are different from source ownership."
+      },
+      {
+        "path": "engine/bridge/trading_pipeline.py",
+        "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+        "spans": [
+          [
+            107,
+            125
+          ],
+          [
+            143,
+            205
+          ],
+          [
+            219,
+            305
+          ],
+          [
+            309,
+            335
+          ],
+          [
+            350,
+            367
+          ],
+          [
+            2015,
+            2082
+          ]
+        ],
+        "finding": "Given ordered numeric epoch input, adjacent duplicate second times and same main bucket coalesce; monotonic bucket epochs yield unique positional enumeration. Live dirty suffix rebuild preserves index positions. Direct CLI parses exact Decimal but passes row order through without a local strict chronology guard; nonadjacent repeated timestamp can produce duplicate buckets if caller violates ordering. Tehran local-naive conversion drops timezone/fold distinction; epoch uniqueness additionally requires injective conversion on admitted time domain. No production collision or actual historical time-range reachability asserted."
+      },
+      {
+        "path": "engine/pipeline/reaction_engine.py",
+        "blob": "9adffb832ffa231ba0cb01de507a30fbe62be0b0",
+        "spans": [
+          [
+            893,
+            907
+          ],
+          [
+            1153,
+            1176
+          ]
+        ],
+        "finding": "Index/MarketChronology store timestamps in existing sequence without sorting or unique-time check in constructors; downstream bisection requires ordered input."
+      },
+      {
+        "path": "engine/bridge/trading_pipeline.py",
+        "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+        "spans": [
+          [
+            1829,
+            1874
+          ],
+          [
+            3010,
+            3042
+          ],
+          [
+            3116,
+            3254
+          ],
+          [
+            3303,
+            3329
+          ],
+          [
+            3470,
+            3530
+          ],
+          [
+            3555,
+            3629
+          ],
+          [
+            3694,
+            3743
+          ]
+        ],
+        "finding": "Closed regime prefix [0,boundary) and incoming suffix [boundary,end) are physically disjoint in main indexes; local indexes remapped by offset. Public S/E/StopAll source indices clipped to visibility; primary additionally decision index bounded. Direct and projected serialization share selected S/E/StopAll arrays. Aggregated recurring direction arrays concatenate the same published row references before segment T/F mutation; nested Bridge projection is separate, paired by segment-concatenated array order. Position/liquidity lists rebuilt after independent segment evaluation. Under timestamp/index producer consistency, aggregate same-time lookup cannot cross different regimes. Source/index consistency across every detector, closed-regime cache retention, projection payload normalization and alternative report producers remain open."
+      },
+      {
+        "path": "engine/bridge/trading_pipeline.py",
+        "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+        "spans": [
+          [
+            546,
+            553
+          ],
+          [
+            590,
+            608
+          ],
+          [
+            3303,
+            3329
+          ]
+        ],
+        "finding": "Native S/E/StopAll decision timestamps pass required epoch conversion without nullable fallback. Primary decision selected from main candle index; serialization does not independently prove source-time/index consistency. Native missing-decision counterexample not established."
+      },
+      {
+        "path": "engine/pipeline/position_rules.py",
+        "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+        "spans": [
+          [
+            60,
+            84
+          ],
+          [
+            211,
+            239
+          ],
+          [
+            292,
+            305
+          ]
+        ],
+        "finding": "Position selects eligible source owner within per-segment limit and serializes source timestamps but not selected collection/index/segment identifiers. Report reconstructs owner; this is a genuine dependency on admitted source identity."
+      }
+    ],
+    "remaining": "Complete every detector producer source_time/index and decision consistency including replacements, caches and post-visibility paths. Establish admitted timestamp domain across direct CLI/worker/managed providers and distinguish malformed conditional input from managed production. Review remaining alternate report/archive producers and historical schema guarantees. Preserve Review 14 passthrough observation. No global attribution PASS."
+  },
+  "ui_reference_trend_icon": "Review 14 confirmed scoped documentation/source discrepancy retained; no production edit.",
+  "preserved": {
+    "structural_union": 51900,
+    "local_unmatched": 748,
+    "bounded_w2": 245,
+    "named_changed_anchors": 18,
+    "b11_local_partition": 1446,
+    "previous_bounded_patch_reviews": 80,
+    "historical_acceptances": "UNCHANGED",
+    "CP417_E16_E17": "UNCHANGED",
+    "B06_exact_union": "UNCHANGED",
+    "open_findings": [
+      "CP351-F03",
+      "CP352-F03",
+      "CP353-F03",
+      "CP354-F03",
+      "CP355-F02",
+      "CP372-F02",
+      "CP417-B02"
+    ],
+    "RB02": "WAIVED_NON_BLOCKING historical only"
+  },
+  "remaining": {
+    "main_js_blocks": 223,
+    "primary_reference_blocks": 122,
+    "whole_file_transitive": 84,
+    "w2_global": 245,
+    "unmatched_global": 748,
+    "changed_anchor_global": 18,
+    "b11_active": 1446,
+    "active_contracts_completion_reconciliation_plan": "UNCHANGED",
+    "cp418": "BLOCKED"
+  },
+  "limitations": [
+    "Two directional references receive bounded block dispositions, not whole-file transitive acceptance. Symbol inventory rows were classified and owner-located, not exhaustive signature validation.",
+    "Native timestamp/index uniqueness proof is conditional on input order, timezone conversion domain and producer consistency; no claim of actual reachable report collision.",
+    "No RAW read, production runtime, ZIP, production edits or main edits."
+  ]
+}

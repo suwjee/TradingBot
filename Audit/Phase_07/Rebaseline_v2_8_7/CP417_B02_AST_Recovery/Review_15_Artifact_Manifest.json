@@ -1,0 +1,17 @@
+{
+  "checkpoint": "CP417-B02",
+  "status": "INCOMPLETE",
+  "expected_parent": "0b94ecc195cbe38e25b9f57614265e0fb1ea1fea",
+  "parent_tree": "3dc514f0d4c2cc5521423cc60ce9a0c7cac32132",
+  "main": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+  "main_tree": "0d76b3b551c30ee4798839cc84634d4712cbd965",
+  "artifact": {
+    "path": "Audit/Phase_07/Rebaseline_v2_8_7/CP417_B02_AST_Recovery/Directional_Reference_Block_And_Native_Chronology_Review_15.json",
+    "blob": "d8f460ee7c50476690f8203ebd7d5088288dd107",
+    "bytes": 129555,
+    "sha256": "1d25328e175fafc3258038332f157b51faa5544e3f5c5c5647dc2de2b205e1e4"
+  },
+  "scope": "84 individual bounded block dispositions across both directional References, complete direct embedded changed owner comparisons, and partial native chronology/segment attribution proof. No global semantic promotion; remaining 345 blocks, 84 whole-file reviews and all global record acceptance gates open.",
+  "publication": "Expected HEAD, non-forced fast-forward, complete candidate recursive tree diff, remote commit/tree/blob readback required.",
+  "cp418": "BLOCKED"
+}
