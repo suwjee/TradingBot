@@ -1,0 +1,1583 @@
+{
+  "checkpoint": "CP417-B02",
+  "status": "INCOMPLETE_BOUNDED_CHANGED_FILE_PATCH_REVIEW_AND_REPORT_ATTRIBUTION",
+  "entry_head": "daf7015d1bcf1b688e68ac445c13724c4a2a5a1c",
+  "entry_tree": "b9dc67f972cfe5e59722125c00fcb3d2457c02bf",
+  "previous_main": "c99b4c957e932d9ee70c492ca03ce80711447fc1",
+  "previous_tree": "9e1ede6672cd5daf2bf099361c17b4a723fd21cc",
+  "current_main": "eb43ea730e82f4002ab51b214a7775b8afd4d160",
+  "current_tree": "0d76b3b551c30ee4798839cc84634d4712cbd965",
+  "previous_review": "1f26e6110cdd980487203f8c212b27041f09566a",
+  "method": "Read changed hunks of 29 remaining paths, manually describe their source-level change and test/documentation scope, validate complete changed-line counts and old/current tree identities. Named provider paths are dependency locators, not an exhaustive provider proof. No source body or fixture data copied. No production execution.",
+  "counts": {
+    "new_patch_reviewed": 29,
+    "prior_patch_reviewed": 51,
+    "combined_patch_reviewed": 80,
+    "total_changed_files": 84,
+    "whole_file_transitive_acceptance": 0,
+    "w2_global_acceptance": 0,
+    "unmatched_global_acceptance": 0,
+    "changed_anchor_global_acceptance": 0,
+    "b11_active_promotion": 0
+  },
+  "rows": [
+    {
+      "index": 38,
+      "path": "apps/chart/tests/integration/drawing-interaction.test.mjs",
+      "previous_blob": "991c61f03cf893bf95ed210a6196a482324a813c",
+      "current_blob": "0d439f797aa178c98e52bd697b73d19c936fc8dc",
+      "domain": "UI_INTEGRATION_TEST",
+      "hunks": [
+        [
+          67,
+          6,
+          67,
+          8
+        ],
+        [
+          75,
+          6,
+          77,
+          7
+        ],
+        [
+          120,
+          7,
+          123,
+          434
+        ]
+      ],
+      "additions": 430,
+      "deletions": 0,
+      "source_patch_semantic_review": "Adds crosshair visibility during drawing/drag and Escape, Shift horizontal creation and resize; persisted unhandled rejection/cause and clear. New browser scenario supplies mock cached Apply/Live position, liquidity, E verdict and trend payload; independent decoration IDs and visibility, editable geometry, undo/redo, native position immutability, failed/cancelled Apply retaining prior results, repeated progress monotonicity, reconnect with unchanged checkpoint and fresh request ID, preference restore. Browser conditional skip and timeout are declarations, not execution.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        },
+        {
+          "path": "apps/chart/src/chart/indicator-renderer.js",
+          "current_blob": "9fa8fe485443f17c29e779529ce49b864bb64e57"
+        },
+        {
+          "path": "apps/chart/src/chart/indicator-positions.js",
+          "current_blob": "b86eec5f8cb403ef7fb76e8b18d06db2e7a68729"
+        },
+        {
+          "path": "apps/chart/src/chart/indicator-liquidity.js",
+          "current_blob": "a04035c26dec9a639e181b693b0d24a0228a9fcf"
+        },
+        {
+          "path": "apps/chart/src/features/indicator-lifecycle.js",
+          "current_blob": "2bd5ce19cbe2547540d381240a9969631001de51"
+        },
+        {
+          "path": "apps/chart/src/chart/progress.js",
+          "current_blob": "c93d14a2c6ab0c6c249aa0a52949bd3e6e4ba3e9"
+        },
+        {
+          "path": "apps/chart/server/error-journal.js",
+          "current_blob": "decb1f67b310b16acad363310ed3c003e81290aa"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 39,
+      "path": "apps/chart/tests/integration/live-indicator-recovery.test.mjs",
+      "previous_blob": "4900e50446187284228b340d99d61e1c05e26194",
+      "current_blob": "a0c32a372522ef0e7bf4e982e55b16aa11bd5ada",
+      "domain": "LIVE_INTEGRATION_TEST",
+      "hunks": [
+        [
+          15,
+          6,
+          15,
+          7
+        ],
+        [
+          29,
+          10,
+          30,
+          9
+        ],
+        [
+          45,
+          8,
+          45,
+          23
+        ],
+        [
+          64,
+          10,
+          79,
+          11
+        ],
+        [
+          235,
+          10,
+          251,
+          34
+        ],
+        [
+          279,
+          8,
+          319,
+          19
+        ],
+        [
+          456,
+          9,
+          507,
+          9
+        ],
+        [
+          719,
+          15,
+          770,
+          28
+        ],
+        [
+          766,
+          6,
+          830,
+          26
+        ]
+      ],
+      "additions": 102,
+      "deletions": 18,
+      "source_patch_semantic_review": "Read gate now supports async stream iteration or file read, cancellation; exercises superseded revision during continuation (409, no calculation ID, no warning journal), refreshed digest and equality with fresh calculation as intended assertion; Apply progress includes T/F, positions, RAW validation and response ready. Tests committed append while final verification is held, proof retains consumed digest; correction changes digest even with same ID and triggers explicit recovery. Configure groups expanded. No test execution.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/vite.config.js",
+          "current_blob": "c52578bb34d286b09c3c247e0254a1d0e1037c7e"
+        },
+        {
+          "path": "apps/chart/server/raw-input-identity.js",
+          "current_blob": "b9432bc13b15831be416212b4c45996277176b77"
+        },
+        {
+          "path": "apps/chart/server/live-engine-sessions.js",
+          "current_blob": "7199b80f82d5ce247bd648431f4267fadcb8e0bf"
+        },
+        {
+          "path": "engine/bridge/live_pipeline.py",
+          "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0"
+        },
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 40,
+      "path": "apps/chart/tests/integration/workspace-preferences.test.mjs",
+      "previous_blob": null,
+      "current_blob": "577c3be548cca031deb7b151f7b4357e442d952e",
+      "domain": "WORKSPACE_INTEGRATION_TEST",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          272
+        ]
+      ],
+      "additions": 272,
+      "deletions": 0,
+      "source_patch_semantic_review": "New browser/server restart test defines stable chart bookmarks, global defaults and chart-specific form persistence, drawing ordering/style, error journal redaction, exact unknown API JSON 404, market clock/session/DST/holiday, report lookup and failure sanitization, history navigation and responsive bounds. Mock report supplies StopAll without decisionTime yet expects anchor disclosure: confirms partial payload contract, not native reachability of attribution discrepancy.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/server/workspace-preferences.js",
+          "current_blob": "92058937c180d6d7c10fae21541602ba8fc56d62"
+        },
+        {
+          "path": "apps/chart/src/features/workspace-preferences.js",
+          "current_blob": "83c69b21949e7e7bac92348c81085e67afd92845"
+        },
+        {
+          "path": "apps/chart/src/features/market-sessions.js",
+          "current_blob": "fe71b1d2a68de971ec35c9412253627a4b67d403"
+        },
+        {
+          "path": "apps/chart/src/features/manual-review/render.js",
+          "current_blob": "312eaad6c4ec5ff41c53be5394060f63c0917f17"
+        },
+        {
+          "path": "apps/chart/src/features/manual-review/entry.js",
+          "current_blob": "d26842e62842bfbf3cd96edc06bfd45a052d213d"
+        },
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 41,
+      "path": "apps/chart/tests/unit/calculation-report-export.test.mjs",
+      "previous_blob": null,
+      "current_blob": "c688ad1e5742a8460ba732dec451e36b0514b807",
+      "domain": "REPORT_EXPORT_TEST",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          125
+        ]
+      ],
+      "additions": 125,
+      "deletions": 0,
+      "source_patch_semantic_review": "Adds complete snapshot and metadata/event-index expectations; precision strings, JSON pointer escaping, NDJSON records, script-safe offline HTML. Bridge omission recursively removes projections/details from machine files but retains legacy payload fields and HTML disclosures; selection validates formats. This is inspection of source test only, not archive creation.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/features/manual-review/archive.js",
+          "current_blob": "7f7f68352234adef495993b1fb16bd4816f060b3"
+        },
+        {
+          "path": "apps/chart/src/features/manual-review/render.js",
+          "current_blob": "312eaad6c4ec5ff41c53be5394060f63c0917f17"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 42,
+      "path": "apps/chart/tests/unit/chart-update-contract.test.mjs",
+      "previous_blob": "d2c877fa33dac1e3b59d30ef3471c31d625ce080",
+      "current_blob": "59a45c3a4665220497f29e8393759a7090e94b52",
+      "domain": "ROUTING_TEST",
+      "hunks": [
+        [
+          46,
+          8,
+          46,
+          8
+        ],
+        [
+          64,
+          8,
+          64,
+          8
+        ]
+      ],
+      "additions": 4,
+      "deletions": 4,
+      "source_patch_semantic_review": "Changes static route extraction delimiters from prefix middleware calls to exact API wrapper; retains assertions of single RAW resource resolution and deletion of durable chart artifacts.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/vite.config.js",
+          "current_blob": "c52578bb34d286b09c3c247e0254a1d0e1037c7e"
+        },
+        {
+          "path": "apps/chart/server/api-routing.js",
+          "current_blob": "ee451b5f8b01ca7554ca4d0d4f77ff1d771f47c5"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 43,
+      "path": "apps/chart/tests/unit/faraz-candle-api.test.mjs",
+      "previous_blob": "26faeca219bcd6734ea42edbb7d3c4210f853406",
+      "current_blob": "1e5a3d24c4bd259e05267d8b91918c2a08a0731d",
+      "domain": "ACQUISITION_TEST",
+      "hunks": [
+        [
+          490,
+          7,
+          490,
+          7
+        ]
+      ],
+      "additions": 1,
+      "deletions": 1,
+      "source_patch_semantic_review": "Changes history verification assertion from all requests in exact order to sorted suffix after first two requests; asserts the second set of ranges, no longer asserts original prefix or second-set dispatch order. This is test-contract relaxation, not proof of equivalent ordering.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/server/faraz-candle-api.js",
+          "current_blob": "36fc06f23c40cd85a49ab2546ac4145a2fb816af"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 44,
+      "path": "apps/chart/tests/unit/indicator-lifecycle.test.mjs",
+      "previous_blob": "31d3744a9f0749d3ae94d032cee8c79c5c72cf38",
+      "current_blob": "45c77fe11798d635112483a69470a084056171f6",
+      "domain": "PRESENTATION_MIGRATION_TEST",
+      "hunks": [
+        [
+          35,
+          3,
+          35,
+          12
+        ]
+      ],
+      "additions": 9,
+      "deletions": 0,
+      "source_patch_semantic_review": "Adds legacy default grey migration to #808080 only; custom grey remains unchanged.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/features/indicator-lifecycle.js",
+          "current_blob": "2bd5ce19cbe2547540d381240a9969631001de51"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 45,
+      "path": "apps/chart/tests/unit/indicator-liquidity.test.mjs",
+      "previous_blob": null,
+      "current_blob": "35b1e97f4cb1f7cf2e68f58d8745ecce57f8b0ff",
+      "domain": "LIQUIDITY_RENDER_TEST",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          40
+        ]
+      ],
+      "additions": 40,
+      "deletions": 0,
+      "source_patch_semantic_review": "Adds canvas fixture: half-pixel grey line with centered label and gap, separate active/collected/repeated switches; unpublished visibility-null row not painted. Does not calculate liquidity.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/chart/indicator-liquidity.js",
+          "current_blob": "a04035c26dec9a639e181b693b0d24a0228a9fcf"
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 46,
+      "path": "apps/chart/tests/unit/indicator-probe-ownership.test.mjs",
+      "previous_blob": "5d6be1192ccc2be6a5a83d9a5486d2a4d15caf02",
+      "current_blob": "c4cad0d732d95c7258a40b582d65d5809404cd29",
+      "domain": "PROBE_TEST",
+      "hunks": [
+        [
+          34,
+          7,
+          34,
+          8
+        ],
+        [
+          57,
+          7,
+          58,
+          7
+        ]
+      ],
+      "additions": 3,
+      "deletions": 2,
+      "source_patch_semantic_review": "Harness gains cancellation-lock, wait-for-server and close callbacks and uses real Headers interface instead of get-only mock. Ownership test intent remains; no request execution.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        },
+        {
+          "path": "apps/chart/src/chart/progress.js",
+          "current_blob": "c93d14a2c6ab0c6c249aa0a52949bd3e6e4ba3e9"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 47,
+      "path": "apps/chart/tests/unit/indicator-renderer.test.mjs",
+      "previous_blob": "a68a48b7606c6981e89ce7ad4a003041984eb7a1",
+      "current_blob": "7c97849507a0112147981664e696d9985c8c78fb",
+      "domain": "RENDER_TEST",
+      "hunks": [
+        [
+          1,
+          6,
+          1,
+          52
+        ],
+        [
+          49,
+          14,
+          95,
+          21
+        ],
+        [
+          70,
+          12,
+          123,
+          14
+        ],
+        [
+          89,
+          6,
+          144,
+          12
+        ],
+        [
+          119,
+          7,
+          180,
+          7
+        ],
+        [
+          129,
+          7,
+          190,
+          7
+        ],
+        [
+          163,
+          7,
+          224,
+          8
+        ],
+        [
+          173,
+          3,
+          235,
+          130
+        ]
+      ],
+      "additions": 194,
+      "deletions": 5,
+      "source_patch_semantic_review": "New separate reaction-number, verdict/star/X identities and hit/paint, hidden native independent of decoration. Liquidity label size inherits source settings/override. Repetition placement outward by direction and grey migration. Mirrored Position 4R, type label location, regime clip versus full position hit extent, visibility, pre-entry stop and UI override geometry without mutating native price; Basic ordinal/stars/X separate from verdict.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/chart/indicator-renderer.js",
+          "current_blob": "9fa8fe485443f17c29e779529ce49b864bb64e57"
+        },
+        {
+          "path": "apps/chart/src/chart/indicator-positions.js",
+          "current_blob": "b86eec5f8cb403ef7fb76e8b18d06db2e7a68729"
+        },
+        {
+          "path": "apps/chart/src/chart/indicator-liquidity.js",
+          "current_blob": "a04035c26dec9a639e181b693b0d24a0228a9fcf"
+        },
+        {
+          "path": "apps/chart/src/chart/true-false-label.js",
+          "current_blob": "9149b6bab7a7723b97a21d3eb5eb6638b10bf444"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 48,
+      "path": "apps/chart/tests/unit/live-engine-sessions.test.mjs",
+      "previous_blob": "55f0333defadf176bed4fc8d939453e54c5975ae",
+      "current_blob": "e920232a8c72b29c09715fc1143b3f7a23c0bcad",
+      "domain": "WORKER_TEST",
+      "hunks": [
+        [
+          273,
+          9,
+          273,
+          11
+        ],
+        [
+          293,
+          9,
+          295,
+          15
+        ]
+      ],
+      "additions": 10,
+      "deletions": 2,
+      "source_patch_semantic_review": "Adds seed progress emission before ready message and onProgress capture; abort after completed seed belongs no longer to Apply. Existing exact byte/digest and invalid path update assertions retained. Seed/update progress remain distinct.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/server/live-engine-sessions.js",
+          "current_blob": "7199b80f82d5ce247bd648431f4267fadcb8e0bf"
+        },
+        {
+          "path": "engine/bridge/live_pipeline.py",
+          "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 49,
+      "path": "apps/chart/tests/unit/manual-position-state.test.mjs",
+      "previous_blob": "5b6b71b839d7e1c5b44dcfa8c51c93fd42ba1d39",
+      "current_blob": "f8f444ffacebdecae7c0be4950f1d61354875c93",
+      "domain": "HISTORY_TEST",
+      "hunks": [
+        [
+          12,
+          12,
+          12,
+          14
+        ]
+      ],
+      "additions": 4,
+      "deletions": 2,
+      "source_patch_semantic_review": "Undo retains current generated position with stable type/edit while excluding obsolete auto-position and setup status; manual long and measurement drawings retained.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        },
+        {
+          "path": "apps/chart/src/chart/state.js",
+          "current_blob": "eb820becdbc65aa69a9268a4198b79ee6395c55f"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 50,
+      "path": "apps/chart/tests/unit/manual-review.test.mjs",
+      "previous_blob": "5d0232caeab1f65abd582eedc3c0b392cc956909",
+      "current_blob": "ed6753cc5c33776b5ac80f66f8ca4864b2d6c4ff",
+      "domain": "REPORT_TEST",
+      "hunks": [
+        [
+          100,
+          21,
+          100,
+          24
+        ],
+        [
+          128,
+          12,
+          131,
+          47
+        ],
+        [
+          223,
+          7,
+          261,
+          7
+        ]
+      ],
+      "additions": 43,
+      "deletions": 5,
+      "source_patch_semantic_review": "Expands default hidden families, E numbering without hyphen, supplied T/F chip and color-qualified clipboard text, measured engine duration, export action and unchanged Bridge projection. Narrowed label assertion distinguishes rendered chip from other text. No Position same-source competing candidate coverage in this patch.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/features/manual-review/render.js",
+          "current_blob": "312eaad6c4ec5ff41c53be5394060f63c0917f17"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 51,
+      "path": "apps/chart/tests/unit/market-sessions.test.mjs",
+      "previous_blob": null,
+      "current_blob": "8e7b2b51a2a8ddc00a1e384fc59eb10809f159f2",
+      "domain": "MARKET_SESSION_TEST",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          88
+        ]
+      ],
+      "additions": 88,
+      "deletions": 0,
+      "source_patch_semantic_review": "Adds broker/symbol-specific Friday and weekend boundaries, New York DST, supplied holidays, unknown schedules without invented next transition, spot versus CFD distinction, countdown rounding. These are source fixture expectations, not independent exchange-calendar verification.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/features/market-sessions.js",
+          "current_blob": "fe71b1d2a68de971ec35c9412253627a4b67d403"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 52,
+      "path": "apps/chart/tests/unit/primary-structure.test.mjs",
+      "previous_blob": "3613e2006ca428dc3821e94d61d3740a171f73d8",
+      "current_blob": "ec260d072e35159952d2fa1f48b4a34367aebaac",
+      "domain": "TREND_PRESENTATION_TEST",
+      "hunks": [
+        [
+          3,
+          33,
+          3,
+          22
+        ],
+        [
+          115,
+          15,
+          104,
+          9
+        ],
+        [
+          134,
+          9,
+          117,
+          9
+        ],
+        [
+          155,
+          10,
+          138,
+          10
+        ],
+        [
+          169,
+          6,
+          152,
+          27
+        ]
+      ],
+      "additions": 32,
+      "deletions": 28,
+      "source_patch_semantic_review": "Removes legacy arrow geometry assertions, asserts source-time line only and no icon even with target metadata; line and timestamp independently selectable/customizable and shared visibility switch. No change asserted to native trend calculation.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/chart/primary-structure.js",
+          "current_blob": "28956fec319198b262cf8c87e235055ce9d6b8b3"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 53,
+      "path": "apps/chart/tests/unit/realtime-chart.test.mjs",
+      "previous_blob": "a381f7bf8112e6db588aa735d6ccae591faa7201",
+      "current_blob": "cdfa4f635e9efb34a3136f4852ca2bde8059fb8a",
+      "domain": "POLLING_TEST",
+      "hunks": [
+        [
+          22,
+          6,
+          22,
+          24
+        ],
+        [
+          60,
+          6,
+          78,
+          7
+        ],
+        [
+          116,
+          6,
+          135,
+          7
+        ]
+      ],
+      "additions": 20,
+      "deletions": 0,
+      "source_patch_semantic_review": "Restore polling pause, indicator choice and interval clamped to native interval; manual Verify All marked true versus scheduled false. No calculation or market-data execution.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/features/realtime-chart.js",
+          "current_blob": "4d062a7df80e232247da4b358a507b9af55ccdee"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 54,
+      "path": "apps/chart/tests/unit/realtime-indicator-ownership.test.mjs",
+      "previous_blob": "741e5d7cbadba8caf96fa46252889349a2fb6d73",
+      "current_blob": "11cab5cc3a3821d59438f430d9e5c9d050f90d6a",
+      "domain": "REALTIME_OWNERSHIP_TEST",
+      "hunks": [
+        [
+          3,
+          6,
+          3,
+          7
+        ],
+        [
+          11,
+          12,
+          12,
+          13
+        ],
+        [
+          47,
+          10,
+          49,
+          13
+        ],
+        [
+          66,
+          8,
+          71,
+          11
+        ],
+        [
+          76,
+          9,
+          84,
+          11
+        ],
+        [
+          175,
+          6,
+          185,
+          38
+        ],
+        [
+          186,
+          7,
+          228,
+          7
+        ],
+        [
+          203,
+          6,
+          245,
+          100
+        ],
+        [
+          412,
+          7,
+          548,
+          7
+        ],
+        [
+          425,
+          7,
+          561,
+          7
+        ]
+      ],
+      "additions": 144,
+      "deletions": 8,
+      "source_patch_semantic_review": "Harness records request IDs and source readiness, digest on continuation and simulated conflict. New tests: grace period and once-only warning, 409 synchronization preserves applied result, dropped request/body retry same checkpoint/new IDs, readiness probe after short retries, prolonged disconnect once then recovery, competing automatic candle checks quiet. Distinguishes live continuation from acquisition and alert publication.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        },
+        {
+          "path": "apps/chart/src/features/realtime-chart.js",
+          "current_blob": "4d062a7df80e232247da4b358a507b9af55ccdee"
+        },
+        {
+          "path": "apps/chart/src/features/diagnostic-details.js",
+          "current_blob": "115835331c4951d4ae30f69dce19c74f7cad67c4"
+        },
+        {
+          "path": "apps/chart/server/live-engine-sessions.js",
+          "current_blob": "7199b80f82d5ce247bd648431f4267fadcb8e0bf"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 55,
+      "path": "apps/chart/tests/unit/true-false-label.test.mjs",
+      "previous_blob": "1d64c91f9db319fb9c5ef8fb4c2b13a30731e185",
+      "current_blob": "b1b0fce3d4b68fd3b9232bd21221f9255798c594",
+      "domain": "TF_PRESENTATION_TEST",
+      "hunks": [
+        [
+          1,
+          6,
+          1,
+          6
+        ],
+        [
+          25,
+          7,
+          25,
+          7
+        ],
+        [
+          35,
+          7,
+          35,
+          21
+        ]
+      ],
+      "additions": 18,
+      "deletions": 4,
+      "source_patch_semantic_review": "Imports appearance resolver; #808080 default, verdict precedes N/A outward on either side; independent stars, X and N/A visibility. No modification to published T/F verdict logic.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/chart/true-false-label.js",
+          "current_blob": "9149b6bab7a7723b97a21d3eb5eb6638b10bf444"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 56,
+      "path": "apps/chart/tests/unit/workspace-preferences.test.mjs",
+      "previous_blob": null,
+      "current_blob": "cb7a1cd3e8cb0289809ce0abf61c1b3010d36c96",
+      "domain": "PREFERENCES_TEST",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          78
+        ]
+      ],
+      "additions": 78,
+      "deletions": 0,
+      "source_patch_semantic_review": "Tests independent PATCH merge and persistence, invalid key/interval 400, offline pending write replay wins stale server, bookmarked order and acquisition time rather than saved/append time; array remains unmutated.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/server/workspace-preferences.js",
+          "current_blob": "92058937c180d6d7c10fae21541602ba8fc56d62"
+        },
+        {
+          "path": "apps/chart/src/features/workspace-preferences.js",
+          "current_blob": "83c69b21949e7e7bac92348c81085e67afd92845"
+        },
+        {
+          "path": "apps/chart/src/features/symbol-inventory.js",
+          "current_blob": "c13c4c07ec9bcc537f8d0ac9790054f372bb0d8b"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 57,
+      "path": "apps/chart/tests/unit/workspace-session.test.mjs",
+      "previous_blob": "13c6a8056987f71b0539426014756d0877c2bc18",
+      "current_blob": "0bfa102006dc9d73303f81d679024a27399a493a",
+      "domain": "WORKSPACE_URL_TEST",
+      "hunks": [
+        [
+          5,
+          6,
+          5,
+          8
+        ],
+        [
+          72,
+          3,
+          74,
+          16
+        ]
+      ],
+      "additions": 15,
+      "deletions": 0,
+      "source_patch_semantic_review": "Adds workspace paths and chart query retention; legacy algorithm fragment resolution/removal when navigating away, unrelated fragment preserved, non-workspace routes null.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/features/workspace-session.js",
+          "current_blob": "a10888826a0e2fca362dca86397232e050a80662"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 61,
+      "path": "engine/algorithms/TradingBot_Buy_Position_Algorithm_Reference.md",
+      "previous_blob": null,
+      "current_blob": "8ca5b729da5a7369ed258d5d4df22b805514a840",
+      "domain": "HISTORICAL_REFERENCE",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          29
+        ]
+      ],
+      "additions": 29,
+      "deletions": 0,
+      "source_patch_semantic_review": "New explicitly historical Buy-only four-type document superseded by combined maintained reference; older type names and chart-derived 4R/pre-entry omission must not become active. Source authority current PositionRules, not historical prose.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/buy_algorithm.py",
+          "current_blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de"
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c"
+        },
+        {
+          "path": "engine/algorithms/TradingBot_Position_Algorithm_Reference.md",
+          "current_blob": "dbd2b86e5c31ae433b0a48d80f3f4b27148c9310"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 62,
+      "path": "engine/algorithms/TradingBot_Position_Algorithm_Reference.md",
+      "previous_blob": null,
+      "current_blob": "dbd2b86e5c31ae433b0a48d80f3f4b27148c9310",
+      "domain": "MAINTAINED_REFERENCE",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          129
+        ]
+      ],
+      "additions": 129,
+      "deletions": 0,
+      "source_patch_semantic_review": "New combined 14 types; independent family progress, source formation vs confirmation vs strict stop, type 1 rank and type 2 ownership windows, type 3 sequence, Decimal-string prices and native 4R, pre-entry stop, liquidity run/visibility/sweep/cap. Source comparison to PositionRules 18–402 supports main contracts; same T/F ownership wording must be qualified by Position decisionTime and regime eligibility (TF only validity). Examples are documentary, not empirical verification. Named dependencies and global acceptance remain open.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c"
+        },
+        {
+          "path": "engine/pipeline/true_false.py",
+          "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019"
+        },
+        {
+          "path": "engine/buy_algorithm.py",
+          "current_blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de"
+        },
+        {
+          "path": "engine/sell_algorithm.py",
+          "current_blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91"
+        },
+        {
+          "path": "apps/chart/src/chart/indicator-positions.js",
+          "current_blob": "b86eec5f8cb403ef7fb76e8b18d06db2e7a68729"
+        },
+        {
+          "path": "apps/chart/src/chart/indicator-liquidity.js",
+          "current_blob": "a04035c26dec9a639e181b693b0d24a0228a9fcf"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 64,
+      "path": "engine/algorithms/TradingBot_Sell_Position_Algorithm_Reference.md",
+      "previous_blob": null,
+      "current_blob": "7a39bc99f7292ca05467f06f119f204a60b22e6b",
+      "domain": "HISTORICAL_REFERENCE",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          29
+        ]
+      ],
+      "additions": 29,
+      "deletions": 0,
+      "source_patch_semantic_review": "New explicitly historical Sell-only four-type document mirrors old Buy aliases; historical 4R and pre-entry behavior not promoted. Current combined 7 per side reference and current implementation govern.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/sell_algorithm.py",
+          "current_blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91"
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c"
+        },
+        {
+          "path": "engine/algorithms/TradingBot_Position_Algorithm_Reference.md",
+          "current_blob": "dbd2b86e5c31ae433b0a48d80f3f4b27148c9310"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 71,
+      "path": "engine/tests/unit/test_position_algorithms.py",
+      "previous_blob": null,
+      "current_blob": "61b6c8785d3505f0df9aa9cb9c1c6297bfd68d93",
+      "domain": "POSITION_TEST",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          176
+        ]
+      ],
+      "additions": 176,
+      "deletions": 0,
+      "source_patch_semantic_review": "Adds both mirrored sides, strict Decimal fixture, Foundation record-rank and stop gating, StopAll pre-entry stop retention, equality not strict stop, source formation at prerequisite stop, independent families, nearest owner, confirmation ordering, primary sequence and regime cutoff. Assertions cover intended samples, not full source/market proof. Fixture price reflection uses Decimal.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/buy_algorithm.py",
+          "current_blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de"
+        },
+        {
+          "path": "engine/sell_algorithm.py",
+          "current_blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91"
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 72,
+      "path": "engine/tests/unit/test_position_liquidity.py",
+      "previous_blob": null,
+      "current_blob": "d4c9ed6cb51b60acc1d25bba4b153972b62aacf1",
+      "domain": "LIQUIDITY_TEST",
+      "hunks": [
+        [
+          0,
+          0,
+          1,
+          98
+        ]
+      ],
+      "additions": 98,
+      "deletions": 0,
+      "source_patch_semantic_review": "Adds mirror fixtures for favorable movement versus chart trigger, strict direct sweep, visibility confirmation after collection, same-rank repetition shared sweep, larger-rank/StopAll/primary boundaries, 1500 actual candle cap distinct from later collection. Fixture crossing not native lower-index provider verification.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 73,
+      "path": "engine/tests/unit/test_true_false.py",
+      "previous_blob": "e3e3a44bac08c025ea1dac4128109d35d4cdc681",
+      "current_blob": "d401d624a0db5fc6e659bacc353b0bd6ca9c3c44",
+      "domain": "TF_TEST",
+      "hunks": [
+        [
+          22,
+          7,
+          22,
+          7
+        ],
+        [
+          43,
+          7,
+          43,
+          8
+        ],
+        [
+          58,
+          6,
+          59,
+          8
+        ],
+        [
+          105,
+          14,
+          108,
+          14
+        ],
+        [
+          124,
+          7,
+          127,
+          7
+        ],
+        [
+          140,
+          17,
+          143,
+          73
+        ],
+        [
+          159,
+          10,
+          218,
+          7
+        ],
+        [
+          182,
+          7,
+          238,
+          7
+        ],
+        [
+          322,
+          6,
+          378,
+          100
+        ],
+        [
+          330,
+          8,
+          480,
+          10
+        ]
+      ],
+      "additions": 174,
+      "deletions": 22,
+      "source_patch_semantic_review": "Reworks Basic repeat expectations: mixed ordinals, exact immediate successor, larger strictly crossed reference outranks smaller repetition, rank boundaries. Adds mixed-run prefixes, pending repair transfer versus historical completed repair and boundary reset. Hidden donor clears all trueFalse-prefixed fields. Distinguish BasicRun ordinals from BasicRepeat verdict rule; no runtime claim.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/pipeline/true_false.py",
+          "current_blob": "dc229bf59bddb9aad699e166ff69c38afac2a019"
+        },
+        {
+          "path": "engine/pipeline/direction_policy.py",
+          "current_blob": "f7d047abde0eb884905f86c1d2beeaaec3f6e07a"
+        },
+        {
+          "path": "engine/pipeline/lifecycle_engine.py",
+          "current_blob": "2885dcbd3af108baadde7510ffd7968ad735c57e"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 74,
+      "path": "engine/tests/verification/verify_order_references.py",
+      "previous_blob": "b012719ec85883c8a9f88b025ed3f57cb9da499f",
+      "current_blob": "16dc692f78efc93579d39eab92dfa8f4110dd7b2",
+      "domain": "REFERENCE_VERIFICATION_TEST",
+      "hunks": [
+        [
+          12,
+          8,
+          12,
+          13
+        ]
+      ],
+      "additions": 6,
+      "deletions": 1,
+      "source_patch_semantic_review": "Changes embedded-source inventory from explicit __init__ plus sorted bridge/pipeline to all top-level Python plus bridge/pipeline recursive, excluding __pycache__. New Buy/Sell owners included in expected set; this is static inspection of verifier, not execution or copying embedded implementations.",
+      "direct_dependency_paths": [
+        {
+          "path": "engine/buy_algorithm.py",
+          "current_blob": "3d0d288a7d64242550aac12ccc82cfc7b7ec22de"
+        },
+        {
+          "path": "engine/sell_algorithm.py",
+          "current_blob": "36126d0e6469e8ce8114d04f99fccbf47334ab91"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 76,
+      "path": "engineering/docs/architecture/technical-architecture.md",
+      "previous_blob": "075a5f9caf44c1f28a209a7ab99c01eb465e43e3",
+      "current_blob": "9c52638b09c55386e57e97d9b4811e3074251ace",
+      "domain": "ARCHITECTURE_REFERENCE",
+      "hunks": [
+        [
+          10,
+          7,
+          10,
+          7
+        ],
+        [
+          82,
+          6,
+          82,
+          8
+        ],
+        [
+          90,
+          13,
+          92,
+          15
+        ],
+        [
+          120,
+          7,
+          124,
+          7
+        ],
+        [
+          193,
+          7,
+          197,
+          7
+        ],
+        [
+          316,
+          7,
+          320,
+          7
+        ],
+        [
+          377,
+          7,
+          381,
+          7
+        ]
+      ],
+      "additions": 11,
+      "deletions": 7,
+      "source_patch_semantic_review": "Documents exact API routing and workspace preferences, standalone stderr versus Live ordered stdout progress, new position/liquidity ownership, current snapshot append lineage and digest, retry/readiness and diagnostics, browser-stage progress. Descriptive claims need full providers/consumers; not runtime evidence.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/vite.config.js",
+          "current_blob": "c52578bb34d286b09c3c247e0254a1d0e1037c7e"
+        },
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        },
+        {
+          "path": "engine/bridge/trading_pipeline.py",
+          "current_blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986"
+        },
+        {
+          "path": "engine/bridge/live_pipeline.py",
+          "current_blob": "a69a09fce8f6e059b7b6542ce9e3151bcfc4f6f0"
+        },
+        {
+          "path": "engine/pipeline/position_rules.py",
+          "current_blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    },
+    {
+      "index": 77,
+      "path": "engineering/docs/architecture/ui-ux-reference.md",
+      "previous_blob": "c1caaf5f39ac227bafad0149577df3f6a209ec0c",
+      "current_blob": "2e321462727e1835dad66db716e53e9a85142722",
+      "domain": "UI_REFERENCE",
+      "hunks": [
+        [
+          12,
+          7,
+          12,
+          7
+        ],
+        [
+          121,
+          7,
+          121,
+          7
+        ],
+        [
+          201,
+          7,
+          201,
+          7
+        ],
+        [
+          211,
+          7,
+          211,
+          9
+        ],
+        [
+          248,
+          16,
+          250,
+          15
+        ],
+        [
+          271,
+          10,
+          272,
+          16
+        ],
+        [
+          283,
+          7,
+          290,
+          7
+        ],
+        [
+          307,
+          7,
+          314,
+          7
+        ],
+        [
+          329,
+          23,
+          336,
+          25
+        ],
+        [
+          359,
+          6,
+          368,
+          24
+        ],
+        [
+          370,
+          7,
+          397,
+          7
+        ],
+        [
+          429,
+          7,
+          456,
+          7
+        ],
+        [
+          453,
+          15,
+          480,
+          15
+        ],
+        [
+          541,
+          7,
+          568,
+          9
+        ]
+      ],
+      "additions": 52,
+      "deletions": 23,
+      "source_patch_semantic_review": "Documents persisted workspace and bookmark sorting, applied versus draft direction, progress/cancel, per-type Position and liquidity switches, override geometry versus native values, report filtering/export, clock and state. Inconsistency: Configure says line and timestamp only while Object Tree sentence still includes icon; current primary-structure.js 60–95 returns line and optional timestamp only. Mark documentation observation open, no production defect asserted.",
+      "direct_dependency_paths": [
+        {
+          "path": "apps/chart/src/chart/primary-structure.js",
+          "current_blob": "28956fec319198b262cf8c87e235055ce9d6b8b3"
+        },
+        {
+          "path": "apps/chart/src/main.js",
+          "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+        },
+        {
+          "path": "apps/chart/src/features/manual-review/render.js",
+          "current_blob": "312eaad6c4ec5ff41c53be5394060f63c0917f17"
+        },
+        {
+          "path": "apps/chart/src/features/manual-review/archive.js",
+          "current_blob": "7f7f68352234adef495993b1fb16bd4816f060b3"
+        },
+        {
+          "path": "apps/chart/src/features/workspace-preferences.js",
+          "current_blob": "83c69b21949e7e7bac92348c81085e67afd92845"
+        },
+        {
+          "path": "apps/chart/src/features/market-sessions.js",
+          "current_blob": "fe71b1d2a68de971ec35c9412253627a4b67d403"
+        }
+      ],
+      "status": "BOUNDED_CHANGED_PATCH_REVIEW_GLOBAL_CONTEXT_OPEN"
+    }
+  ],
+  "remaining": [
+    {
+      "index": 33,
+      "path": "apps/chart/src/main.js",
+      "previous_blob": "867e4afc1e7f0a223fdfb434459503136d43794e",
+      "current_blob": "405f9bce21ef13b2e60c1ace3656e2812fc6f9dc"
+    },
+    {
+      "index": 59,
+      "path": "engine/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "5821ffee1e448b0ee9c79b01b826e73b379722d5",
+      "current_blob": "2e533476415af537f45a339f2c8c59b818c4dec8"
+    },
+    {
+      "index": 60,
+      "path": "engine/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md",
+      "previous_blob": "3c81b8909c2503b2adac1de23a5d0389986ce675",
+      "current_blob": "76f027f75b7ce957e8a66cfe280d1cd4f365882c"
+    },
+    {
+      "index": 63,
+      "path": "engine/algorithms/TradingBot_Primary_Structures_and_True_False_Algorithm_Reference.md",
+      "previous_blob": "d6a6e19001a9c09af908a04d22994eceb07a5328",
+      "current_blob": "b6ccb336a655dbad33eed4a81417b04120882054"
+    }
+  ],
+  "report_attribution": {
+    "id": "CP417-B02-REPORT-ATTRIBUTION",
+    "status": "OPEN_CONDITIONAL_REPORT_INPUT_CONTRACT_DISCREPANCY_NATIVE_REACHABILITY_NOT_ESTABLISHED",
+    "source_evidence": [
+      {
+        "path": "engine/pipeline/position_rules.py",
+        "blob": "bd7f3967f63eea8102be9ab7af9009bcf4b6456c",
+        "spans": [
+          [
+            60,
+            84
+          ],
+          [
+            211,
+            239
+          ],
+          [
+            292,
+            305
+          ]
+        ],
+        "finding": "Position selects first eligible row per source, with primary/StopAll/E/S order; skips explicit invalid, null decisionTime, sources at or after min(global closed-through, segment end). Serializes source timestamps, type, algorithm and exact prices, not selected collection/index/segment IDs."
+      },
+      {
+        "path": "engine/bridge/trading_pipeline.py",
+        "blob": "3e6da13e76e98781fa8def8a1d8a5eebfcd53986",
+        "spans": [
+          [
+            119,
+            125
+          ],
+          [
+            491,
+            674
+          ],
+          [
+            1829,
+            1875
+          ],
+          [
+            2942,
+            3115
+          ],
+          [
+            3116,
+            3256
+          ],
+          [
+            3286,
+            3331
+          ],
+          [
+            3470,
+            3504
+          ],
+          [
+            3505,
+            3529
+          ],
+          [
+            3555,
+            3629
+          ],
+          [
+            3694,
+            3743
+          ]
+        ],
+        "finding": "Native source timestamp conversion calls datetime.replace, not null fallback. S/E/StopAll serialization requires decision timestamp; primary selection obtains it from existing main candle. Native public source index clipping and disjoint [start,stop) regime contexts constrain duplicates; aggregate arrays concatenate same-direction segment rows, and segment positions are calculated independently then concatenated. For a selected native source before cutoff, any same-time row in that segment also satisfies the source cutoff. Under valid unique candle timestamp/source mapping and these provider invariants, the absent decision and regime-bound differences do not by themselves establish a native wrong owner."
+      },
+      {
+        "path": "engine/pipeline/PL_PH_detector.py",
+        "blob": "33ecb3671c7808c7f92b494d39ac5b156a8cd67e",
+        "spans": [
+          [
+            198,
+            208
+          ]
+        ],
+        "finding": "Confirmed promoted primary removes same source-index/time StopAll from public ownership without mutating historical collection."
+      },
+      {
+        "path": "engine/pipeline/true_false.py",
+        "blob": "dc229bf59bddb9aad699e166ff69c38afac2a019",
+        "spans": [
+          [
+            196,
+            224
+          ]
+        ],
+        "finding": "T/F source ownership uses first valid row by priority without Position's null-decision or regime-limit filter."
+      },
+      {
+        "path": "apps/chart/src/features/manual-review/render.js",
+        "blob": "312eaad6c4ec5ff41c53be5394060f63c0917f17",
+        "spans": [
+          [
+            148,
+            184
+          ],
+          [
+            269,
+            291
+          ],
+          [
+            833,
+            855
+          ]
+        ],
+        "finding": "Native direction payload reportRecords iterates aggregate groups and excludes calculationSegments, manualInfoObject uses sourceTime and validity only, returns first candidate and paired Bridge projection by aggregate index. Prebuilt report details bypass reconstruction. Display/export does not change native setup."
+      },
+      {
+        "path": "apps/chart/tests/integration/workspace-preferences.test.mjs",
+        "blob": "577c3be548cca031deb7b151f7b4357e442d952e",
+        "spans": [
+          [
+            186,
+            210
+          ]
+        ],
+        "finding": "Mock report fixture provides StopAll source without decisionTime and expects disclosure, proving a test-level partial payload is deliberately accepted; does not prove native reachable collision."
+      },
+      {
+        "path": "apps/chart/src/features/manual-review/archive.js",
+        "blob": "7f7f68352234adef495993b1fb16bd4816f060b3",
+        "spans": [
+          [
+            17,
+            64
+          ]
+        ],
+        "finding": "Export metadata preserves regime summaries but does not restore selected owner identity to position detail."
+      }
+    ],
+    "conditional_case": "For a supplied direction group containing a valid same-source higher-priority candidate with absent decisionTime and an eligible lower-priority candidate, Engine selects lower-priority while report selects higher-priority. This is a symbolic input-contract counterexample, not an executed test or evidence of reachability from native serialization. With distinct segment sources and all native decisions present, priority and validity are aligned.",
+    "remaining": "Trace all producer/cached/recovered/legacy/prebuilt report normalization, accepted source timestamp/index identity and post-visibility mutations; verify that no alternate consumer path, duplicate source chronology or stale projection violates native invariants. Preserve observation open until this proof is complete. Do not patch production or claim runtime defect."
+  },
+  "other_observation": {
+    "id": "CP417-B02-UI-REFERENCE-TREND-ICON",
+    "status": "OPEN_DOCUMENTATION_SOURCE_INCONSISTENCY",
+    "doc_path": "engineering/docs/architecture/ui-ux-reference.md",
+    "doc_blob": "2e321462727e1835dad66db716e53e9a85142722",
+    "source_path": "apps/chart/src/chart/primary-structure.js",
+    "source_blob": "28956fec319198b262cf8c87e235055ce9d6b8b3",
+    "source_span": [
+      60,
+      95
+    ],
+    "description": "Object Tree prose still includes a transition icon, although new Configure prose and native trend visual object factory define line and optional timestamp only. Test patch explicitly asserts absence of icon. Preserve as scoped documentation observation, not an eighth formal historical finding or production defect."
+  },
+  "preserved": {
+    "ast_union": 51900,
+    "unmatched_local": 748,
+    "w2_bounded": 245,
+    "changed_anchor_named_dependencies": 18,
+    "b11_local_partition": 1446,
+    "open_findings": [
+      "CP351-F03",
+      "CP352-F03",
+      "CP353-F03",
+      "CP354-F03",
+      "CP355-F02",
+      "CP372-F02",
+      "CP417-B02"
+    ],
+    "rb02": "WAIVED_NON_BLOCKING historical scope only",
+    "cp417_e16_e17": "UNCHANGED",
+    "b06_exact_union": "UNCHANGED",
+    "historical_acceptances": "UNCHANGED"
+  },
+  "verification": {
+    "main_tree_diff": {
+      "total": 84,
+      "added": 27,
+      "deleted": 0,
+      "modified": 57
+    },
+    "patch_line_counts_verified": 29,
+    "old_current_blob_identity_verified": 29,
+    "prior_51_immutable": true,
+    "runtime": "NOT RUN — prohibited",
+    "raw": "NOT READ",
+    "zip": "NOT CREATED",
+    "global_semantic_gates": "OPEN",
+    "cp418": "BLOCKED"
+  },
+  "limitations": [
+    "Four remaining patch reviews: main.js and three algorithm reference documents. Compare omits main.js and primary/T-F reference patch bodies; recover direct pinned text diff. Bullish/Bearish synchronized reference changes require explicit embedded-source and prose separation.",
+    "All 84 whole-file and transitive contexts still require closure. No global semantic acceptance, active promotion or plan/completion change.",
+    "Readback and atomic publication checked separately after creating artifact."
+  ]
+}
