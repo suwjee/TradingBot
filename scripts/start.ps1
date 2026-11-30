@@ -1762,8 +1762,8 @@ function Invoke-LauncherGit([string]$Directory, [string[]]$Arguments, [int]$Time
   }
 }
 
-function Get-ProductionCandidate([string]$Directory) {
-  $remote = Invoke-LauncherGit $Directory @('ls-remote', '--exit-code', '--sort=-version:refname', 'origin', 'refs/heads/production', 'refs/tags/*')
+function Get-ProductionCandidate([string]$Directory, [string]$Remote = 'origin') {
+  $remote = Invoke-LauncherGit $Directory @('ls-remote', '--exit-code', '--sort=-version:refname', $Remote, 'refs/heads/production', 'refs/tags/*')
   if ($remote.ExitCode -ne 0) { throw "GitHub production is unavailable (Git exit $($remote.ExitCode)). $($remote.Error.Trim())" }
   $tip = [regex]::Match($remote.Output, '(?m)^([0-9a-f]{40,64})\trefs/heads/production\r?$')
   if (-not $tip.Success) { throw 'GitHub did not advertise a production branch.' }
@@ -1773,23 +1773,80 @@ function Get-ProductionCandidate([string]$Directory) {
   return [pscustomobject]@{ Commit = $commit; Version = $version }
 }
 
+function Get-LauncherBundleVersion([string]$Directory) {
+  # GitHub source archives do not include .git. The folder name is a hint, not proof.
+  $leaf = Split-Path -Leaf $Directory
+  if ($leaf -match '^TradingBot-(v?\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?)$') {
+    $label = $Matches[1]
+    if (-not $label.StartsWith('v')) { $label = 'v' + $label }
+    return "$label (folder)"
+  }
+  return 'Unknown'
+}
+
+function Get-GitHubProductionApi {
+  $api = 'https://api.github.com/repos/suwjee/TradingBot'
+  $headers = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'TradingBot-Launcher'; 'X-GitHub-Api-Version' = '2022-11-28' }
+  $tip = Invoke-RestMethod -Uri "$api/git/ref/heads/production" -Headers $headers -UseBasicParsing -TimeoutSec 10
+  $commit = [string]$tip.object.sha
+  if ($tip.ref -cne 'refs/heads/production' -or $tip.object.type -ne 'commit' -or $commit -notmatch '^[0-9a-f]{40,64}$') {
+    throw 'GitHub API did not return a valid production commit.'
+  }
+  $version = 'Revision ' + $commit.Substring(0, 8)
+  try {
+    $release = Invoke-RestMethod -Uri "$api/releases/latest" -Headers $headers -UseBasicParsing -TimeoutSec 10
+    $tag = [string]$release.tag_name
+    if ($tag -match '^v?[0-9][A-Za-z0-9.+-]*$') {
+      $encoded = [uri]::EscapeDataString($tag)
+      $ref = Invoke-RestMethod -Uri "$api/git/ref/tags/$encoded" -Headers $headers -UseBasicParsing -TimeoutSec 10
+      $object = $ref.object
+      if ($ref.ref -ceq "refs/tags/$tag") {
+        # Dereference annotated tags; never use target_commitish or a release title as proof.
+        for ($depth = 0; $object.type -eq 'tag' -and $depth -lt 4; $depth++) {
+          if ($object.sha -notmatch '^[0-9a-f]{40,64}$') { break }
+          $object = (Invoke-RestMethod -Uri "$api/git/tags/$($object.sha)" -Headers $headers -UseBasicParsing -TimeoutSec 10).object
+        }
+        if ($object.type -eq 'commit' -and $object.sha -eq $commit) { $version = $tag }
+      }
+    }
+  } catch {
+    Write-Step 'Production commit was verified, but its release tag could not be verified.' Yellow
+  }
+  return [pscustomobject]@{ Commit = $commit; Version = $version }
+}
+
+function Get-PublicProductionCandidate([string]$Directory) {
+  try { return Get-ProductionCandidate $Directory 'https://github.com/suwjee/TradingBot.git' }
+  catch {
+    Write-Step 'Public Git transport failed; checking GitHub API.' Yellow
+    return Get-GitHubProductionApi
+  }
+}
+
 function Get-LauncherCheckout([string]$Directory) {
   try {
     $top = Invoke-LauncherGit $Directory @('rev-parse', '--show-toplevel')
-    if ($top.ExitCode -ne 0 -or [IO.Path]::GetFullPath($top.Output.Trim()) -ne $Directory) { return }
+    if ($top.ExitCode -ne 0) { throw 'Git checkout metadata is unavailable.' }
+    $actualRoot = [IO.Path]::GetFullPath($top.Output.Trim()).TrimEnd([char[]]@('\', '/'))
+    $expectedRoot = [IO.Path]::GetFullPath($Directory).TrimEnd([char[]]@('\', '/'))
+    $comparison = if ($script:OnWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
+    if (-not [string]::Equals($actualRoot, $expectedRoot, $comparison)) { throw 'Git root differs from the launcher project root.' }
 
     $head = (Invoke-LauncherGit $Directory @('rev-parse', '--verify', 'HEAD')).Output.Trim()
-    if ($head -notmatch '^[0-9a-f]{40,64}$') { return }
+    if ($head -notmatch '^[0-9a-f]{40,64}$') { throw 'Git HEAD could not be resolved.' }
     $branch = (Invoke-LauncherGit $Directory @('symbolic-ref', '--quiet', '--short', 'HEAD')).Output.Trim()
     $remote = (Invoke-LauncherGit $Directory @('remote', 'get-url', 'origin')).Output.Trim()
-    $isGitHub = $remote -match '^(?:https://(?:[^/@]+@)?github\.com/|ssh://git@github\.com(?::22)?/|git@github\.com:)[\w.-]+/[\w.-]+/?$'
+    $isGitHub = $remote -match '^(?:https://(?:[^/@]+@)?github\.com/|ssh://git@github\.com(?::22)?/|git@github\.com:)suwjee/TradingBot(?:\.git)?/?$'
     $version = 'Revision ' + $head.Substring(0, 8)
     $tag = (Invoke-LauncherGit $Directory @('describe', '--tags', '--exact-match', '--match', 'v[0-9]*', '--match', '[0-9]*', 'HEAD')).Output.Trim()
     $subject = (Invoke-LauncherGit $Directory @('log', '-1', '--format=%s', 'HEAD')).Output.Trim()
     if ($tag -match '^v?[0-9][A-Za-z0-9.+-]*$') { $version = $tag }
     elseif ($subject -match '^Release (v?[0-9][A-Za-z0-9.+-]*)(?:\s|:|$)') { $version = $Matches[1] }
     return [pscustomobject]@{ Head = $head; Branch = $branch; GitHub = $isGitHub; Version = $version }
-  } catch { return }
+  } catch {
+    Write-Step "Installed release metadata unavailable: $($_.Exception.Message)" Yellow
+    return
+  }
 }
 
 function Assert-ProductionCheckout([string]$Directory, [string]$Installed) {
@@ -1867,7 +1924,9 @@ function Install-ProductionUpdate([string]$Directory, [string]$Installed, [strin
 function Invoke-LauncherUpdate([switch]$Manual) {
   $script:pendingUpdate = $null
   if ($script:runner.UpdateNotice) { Write-LauncherEvent 'UpdateNotice' '' }
-  $connected = Test-LauncherConnection
+  $connected = $false
+  try { $connected = Test-LauncherConnection }
+  catch { Write-Step 'Internet probe failed; checking the production endpoint directly.' Yellow }
   Write-LauncherEvent 'Internet' $(if ($connected) { 'Online' } else { 'Disconnected' })
   if ($Manual -and $connected) { Ensure-LauncherGit }
   $checkout = Get-LauncherCheckout $Root
@@ -1877,7 +1936,7 @@ function Invoke-LauncherUpdate([switch]$Manual) {
   catch { $chartVersion = 'Unknown' }
   $script:runner.ChartVersion = $chartVersion
   $script:runner.Branch = if ($checkout.Branch) { $checkout.Branch } elseif ($checkout) { 'detached' } else { 'source bundle' }
-  $installedVersion = if ($checkout) { $checkout.Version } else { "Chart $chartVersion" }
+  $installedVersion = if ($checkout) { $checkout.Version } else { Get-LauncherBundleVersion $Root }
   Write-LauncherEvent 'Version' $installedVersion
 
   if ($SkipUpdateCheck -and -not $Manual) {
@@ -1885,29 +1944,43 @@ function Invoke-LauncherUpdate([switch]$Manual) {
     Write-LauncherEvent 'Update' 'Check skipped'
     return
   }
-  if (-not $connected) {
+  # A generic connectivity probe is advisory; the production endpoint is authoritative.
+  $trustedCheckout = $checkout -and $checkout.GitHub
+  $originVerified = $false
+  try {
+    if ($trustedCheckout) {
+      try {
+        $candidate = Get-ProductionCandidate $Root
+        $originVerified = $true
+      } catch {
+        Write-Step 'Configured origin could not be checked; public version lookup is read-only.' Yellow
+        $candidate = Get-PublicProductionCandidate $Root
+      }
+    } else {
+      $candidate = Get-PublicProductionCandidate $Root
+    }
+  } catch {
     Write-LauncherEvent 'Latest' 'Unavailable'
     Write-LauncherEvent 'Update' 'Check deferred' Yellow
-    if ($Manual) { Write-Step 'Internet is disconnected. The update was not started.' Red }
-    return
-  }
-  if (-not $checkout -or -not $checkout.GitHub) {
-    Write-LauncherEvent 'Latest' 'Unavailable'
-    Write-LauncherEvent 'Update' 'GitHub checkout required'
-    if ($Manual) { Write-Step 'A GitHub production checkout is required to update TradingBot.' Red }
-    return
-  }
-
-  try { $candidate = Get-ProductionCandidate $Root }
-  catch {
-    Write-LauncherEvent 'Latest' 'Unavailable'
-    Write-LauncherEvent 'Update' 'Check deferred' Yellow
-    Write-Step $_.Exception.Message $(if ($Manual) { 'Red' } else { 'Yellow' })
+    $reason = if ($connected) { 'GitHub production lookup failed.' } else { 'Internet is disconnected or GitHub is unreachable.' }
+    Write-Step "$reason $($_.Exception.Message)" $(if ($Manual) { 'Red' } else { 'Yellow' })
     return
   }
   Write-LauncherEvent 'Internet' 'Online'
   $script:runner.ProductionCommit = $candidate.Commit
   Write-LauncherEvent 'Latest' $candidate.Version
+  if ($checkout -and $checkout.Head -eq $candidate.Commit -and $checkout.Version -like 'Revision *') {
+    Write-LauncherEvent 'Version' $candidate.Version
+  }
+  if (-not $trustedCheckout) {
+    Write-LauncherEvent 'Update' 'GitHub checkout required'
+    if ($Manual) { Write-Step 'Version information is available; install updates from the official production checkout.' Yellow }
+    return
+  }
+  if (-not $originVerified) {
+    Write-LauncherEvent 'Update' 'Check deferred' Yellow
+    return
+  }
   if ($checkout.Branch -ne 'production') {
     if ($checkout.Version -notlike 'Revision *' -and $checkout.Version.TrimStart('v') -ne $candidate.Version.TrimStart('v')) {
       Write-LauncherEvent 'UpdateNotice' 'PRODUCTION VERSION DIFFERS' Yellow

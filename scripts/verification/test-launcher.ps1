@@ -156,6 +156,7 @@ function Test-UnavailableProduction {
   function Test-LauncherConnection { $true }
   function Get-LauncherCheckout { [pscustomobject]@{ Branch = 'production'; GitHub = $true; Version = 'v1.0.0' } }
   function Get-ProductionCandidate { throw 'Fixture GitHub unavailable.' }
+  function Get-PublicProductionCandidate { throw 'Fixture public GitHub unavailable.' }
   $script:pendingUpdate = @{ Candidate = 'stale' }
   $script:runner.UpdateNotice = 'UPDATE AVAILABLE'
   Invoke-LauncherUpdate -Manual
@@ -166,12 +167,58 @@ function Test-UnavailableProduction {
 function Test-LauncherOfflineUpdate {
   function Test-LauncherConnection { $false }
   function Get-LauncherCheckout { [pscustomobject]@{ Branch = 'production'; GitHub = $true; Version = 'v1.0.0' } }
-  function Get-ProductionCandidate { throw 'An offline launcher must not query production.' }
+  function Get-ProductionCandidate { throw 'Fixture production unreachable.' }
+  function Get-PublicProductionCandidate { throw 'Fixture public production unreachable.' }
   function Write-Step([string]$Text, [ConsoleColor]$Color = 'Gray') { [void]$messages.Add(@{ Text = $Text; Color = $Color }) }
   $messages = [Collections.Generic.List[object]]::new()
   Invoke-LauncherUpdate -Manual
   Assert-Launcher ($script:runner.Internet -eq 'Disconnected' -and !$script:pendingUpdate -and
-    @($messages | Where-Object { $_.Text -match 'disconnected' -and $_.Color -eq 'Red' }).Count -eq 1) 'Offline U must report one red error without contacting production.'
+    @($messages | Where-Object { $_.Text -match 'disconnected' -and $_.Color -eq 'Red' }).Count -eq 1) 'Offline U must report one red error after the authoritative endpoint fails.'
+}
+
+function Test-LauncherIndependentVersionLookup {
+  function Test-LauncherConnection { $false }
+  function Get-LauncherCheckout { return }
+  function Get-ProductionCandidate { throw 'No checkout origin should be queried.' }
+  function Get-PublicProductionCandidate { [pscustomobject]@{ Commit = ('a' * 40); Version = 'v9.8.7' } }
+  $Root = Join-Path $fixture 'TradingBot-9.8.6'
+  $script:pendingUpdate = @{ Candidate = 'stale' }
+  Invoke-LauncherUpdate
+  Assert-Launcher ($script:runner.Version -eq 'v9.8.6 (folder)' -and $script:runner.Latest -eq 'v9.8.7' -and
+    $script:runner.Internet -eq 'Online' -and $script:runner.Update -eq 'GitHub checkout required' -and !$script:pendingUpdate) 'Source archive lookup must be independent of Git and must never authorize an update.'
+  $Root = Join-Path $fixture 'renamed-source'
+  Invoke-LauncherUpdate
+  Assert-Launcher ($script:runner.Version -eq 'Unknown' -and $script:runner.Latest -eq 'v9.8.7' -and !$script:pendingUpdate) 'A renamed archive must never pretend the Chart version is the TradingBot release.'
+}
+
+function Test-LauncherPublicFallbackReadOnly {
+  function Test-LauncherConnection { $true }
+  function Get-LauncherCheckout { [pscustomobject]@{ Head = ('b' * 40); Branch = 'production'; GitHub = $true; Version = 'v9.8.6' } }
+  function Get-ProductionCandidate { throw 'Origin unreachable.' }
+  function Get-PublicProductionCandidate { [pscustomobject]@{ Commit = ('a' * 40); Version = 'v9.8.7' } }
+  Invoke-LauncherUpdate
+  Assert-Launcher ($script:runner.Latest -eq 'v9.8.7' -and $script:runner.Update -eq 'Check deferred' -and !$script:pendingUpdate) 'A public fallback must display the verified version without authorizing an origin update.'
+}
+
+function Test-LauncherProductionApiTag {
+  $commit = 'a' * 40
+  $tagObject = 'b' * 40
+  $tagTarget = $commit
+  function Invoke-RestMethod {
+    param($Uri, $Headers, [switch]$UseBasicParsing, $TimeoutSec)
+    switch -Wildcard ($Uri) {
+      '*/git/ref/heads/production' { return @{ ref = 'refs/heads/production'; object = @{ sha = $commit; type = 'commit' } } }
+      '*/releases/latest' { return @{ tag_name = 'v9.8.7'; target_commitish = 'production' } }
+      '*/git/ref/tags/v9.8.7' { return @{ ref = 'refs/tags/v9.8.7'; object = @{ sha = $tagObject; type = 'tag' } } }
+      "*/git/tags/$tagObject" { return @{ object = @{ sha = $tagTarget; type = 'commit' } } }
+      default { throw 'Unexpected API request.' }
+    }
+  }
+  $candidate = Get-GitHubProductionApi
+  Assert-Launcher ($candidate.Commit -eq $commit -and $candidate.Version -eq 'v9.8.7') 'The API must dereference an annotated tag to the exact production commit.'
+  $tagTarget = 'c' * 40
+  $candidate = Get-GitHubProductionApi
+  Assert-Launcher ($candidate.Version -eq 'Revision aaaaaaaa') 'A release tag on another commit must never label the production tip.'
 }
 
 function Test-LauncherHealthUpdateShortcut([string]$Node) {
@@ -318,7 +365,7 @@ foreach ($name in @('Get-LauncherLayout', 'Get-LauncherShortcutRows', 'Format-La
     'Get-LauncherProgressRows', 'Get-LauncherWingetCandidates', 'Set-LauncherHealth', 'Test-LauncherWindowStartup',
     'Get-LauncherAddresses', 'Copy-LauncherLocalUrl', 'Get-LauncherHttpHealth', 'Get-LauncherKeyName', 'Read-LauncherKey', 'Set-LauncherViewKey', 'Ignore-LauncherUpdate', 'Write-NativeLog',
     'New-LauncherProcessInfo', 'Stop-LauncherProcess', 'Ensure-NpmDependencies', 'Ensure-LauncherGit', 'Ensure-Runtimes', 'Start-DevServer',
-    'Find-SupportedPython', 'ConvertTo-LauncherProcessArguments', 'Invoke-LauncherGit', 'Get-ProductionCandidate', 'Get-LauncherCheckout',
+    'Find-SupportedPython', 'ConvertTo-LauncherProcessArguments', 'Invoke-LauncherGit', 'Get-ProductionCandidate', 'Get-LauncherCheckout', 'Get-LauncherBundleVersion', 'Get-GitHubProductionApi', 'Get-PublicProductionCandidate',
     'Assert-ProductionCheckout', 'Get-ProductionUpdatePlan', 'Install-ProductionUpdate', 'Invoke-LauncherUpdate')) {
   $functionDefinition = $ast.Find({
     param($node)
@@ -548,6 +595,9 @@ console.log('TRADINGBOT_VITE_READY 5188');
     Test-LauncherUpdateShortcut $nodePath
     Test-UnavailableProduction
     Test-LauncherOfflineUpdate
+    Test-LauncherIndependentVersionLookup
+    Test-LauncherPublicFallbackReadOnly
+    Test-LauncherProductionApiTag
     Test-LauncherHealthUpdateShortcut $nodePath
     Test-LauncherHealthPackages
     Test-LauncherWindowPolicy
