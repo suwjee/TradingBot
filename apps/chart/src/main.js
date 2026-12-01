@@ -3266,8 +3266,8 @@ function drawOne(d, selected, width, height) {
     ctx.fill();
   } else if (d.type === "rr") {
     ctx.setLineDash([]);
-    ctx.lineWidth = 2;
-    ctx.font = '500 13px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.lineWidth = 0.75;
+    ctx.font = '500 11px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
     ctx.textAlign = "right";
     ctx.textBaseline = "bottom";
     for (const { price, label, color } of riskRewardLevels(d)) {

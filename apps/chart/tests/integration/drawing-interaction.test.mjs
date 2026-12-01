@@ -41,6 +41,16 @@ test("Ctrl-drag copies an unlocked drawing on drop with one undo step", {
     const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
     browser = await chromium.launch({ executablePath, headless: true });
     const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
+    await page.addInitScript(() => {
+      const { fillText } = CanvasRenderingContext2D.prototype;
+      window.riskRewardStyles = {};
+      CanvasRenderingContext2D.prototype.fillText = function (label, ...args) {
+        if (this.canvas.id === "draw" && (label === "EP" || label === "SL")) {
+          window.riskRewardStyles[label] = { width: this.lineWidth, font: this.font };
+        }
+        return fillText.call(this, label, ...args);
+      };
+    });
     const startupErrors = [];
     page.on("pageerror", error => startupErrors.push(error.message));
     page.on("response", response => {
@@ -152,6 +162,11 @@ test("Ctrl-drag copies an unlocked drawing on drop with one undo step", {
     await Promise.all([waitForSave(), page.mouse.click(start.x - 25, start.y + 45)]);
     const rr = (await readDrawings()).find(item => item.type === "rr");
     assert.ok(rr.a.price > rr.b.price);
+    await page.waitForFunction(() => window.riskRewardStyles.EP && window.riskRewardStyles.SL);
+    for (const { width, font } of Object.values(await page.evaluate(() => window.riskRewardStyles))) {
+      assert.equal(width, 0.75);
+      assert.match(font, /\b11px\b/);
+    }
     assert.match(await page.locator("#rrAddLevels").textContent(), /40/);
     await Promise.all([waitForSave(), page.locator("#rrAddLevels").click()]);
     assert.equal((await readDrawings()).find(item => item.id === rr.id).rrLevels, 40);

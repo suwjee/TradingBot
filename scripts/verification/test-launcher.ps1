@@ -502,9 +502,20 @@ try {
   $parts = @($rows | ForEach-Object { $_.Parts })
   $warningParts = @($parts | Where-Object { $_.Tone -eq 'Danger' })
   Assert-Launcher (($rows.Text -match 'Installed\s+v1\.0\.0') -and
-    ($warningParts.Text -contains '[!] ') -and ($rows.Text -match 'GitHub production\s+\[!\] v1\.1\.0') -and
+    ($warningParts.Text -contains 'GitHub production  ') -and
+    ($warningParts.Text -contains '[!] ') -and ($warningParts.Text -contains 'v1.1.0') -and
+    ($rows.Text -match 'GitHub production\s+\[!\] v1\.1\.0') -and
     (($narrowRows.Text -join ' ') -match '\[U\] Update\s+\[Esc\] Ignore')) 'The warning must distinguish the available production version and show both shortcuts.'
-  foreach ($value in @('v1.0.0', 'v1.1.0', 'production', 'ACTIVITY')) {
+  $narrowWarningParts = @($narrowRows | ForEach-Object { $_.Parts } | Where-Object { $_.Tone -eq 'Danger' })
+  Assert-Launcher (($narrowWarningParts.Text -contains 'Production  ') -and
+    ($narrowWarningParts.Text -contains 'v1.1.0')) 'Compact warnings must color the production label and version red.'
+  $previousNotice = $script:runner.UpdateNotice
+  $script:runner.UpdateNotice = ''
+  $quietParts = @(Get-LauncherLayout 23 $addresses @() 'Server' | ForEach-Object { $_.Parts })
+  $script:runner.UpdateNotice = $previousNotice
+  Assert-Launcher (($quietParts | Where-Object { $_.Text -ceq 'GitHub production  ' }).Tone -eq 'AddressLabel' -and
+    ($quietParts | Where-Object { $_.Text -ceq 'v1.1.0' }).Tone -eq 'Accent') 'The production label and version keep their standard colors without an update warning.'
+  foreach ($value in @('v1.0.0', 'production', 'ACTIVITY')) {
     Assert-Launcher ([bool]($parts | Where-Object { $_.Text.Trim() -ceq $value -and $_.Tone -eq 'Accent' })) "Release values and Activity use regular cyan: $value"
   }
   Assert-Launcher (($rows.Text -match 'Checkout\s+production') -and !($rows.Text -match 'Checkout\s+main')) 'Checkout must show the production update source independently of the local branch.'
