@@ -1,8 +1,8 @@
 # TradingBot production release
 
 <!--
-Release-Tag: v2.12.2
-Source-Main-Tree: 2e8c4856164a4187f8777e9c0ee89e5b3e70ead5
+Release-Tag: v2.12.3
+Source-Main-Tree: 327825b9ef44ca02605b2c40842e0ea887d4bdf2
 -->
 
 ## Release summary
@@ -10,8 +10,8 @@ Source-Main-Tree: 2e8c4856164a4187f8777e9c0ee89e5b3e70ead5
 | Field | Value |
 | --- | --- |
 | Update branch | `production` |
-| Release tag | [v2.12.2](https://github.com/suwjee/TradingBot/releases/tag/v2.12.2) |
-| Snapshot prepared | `2026-12-01T06:14:51+03:30` |
+| Release tag | [v2.12.3](https://github.com/suwjee/TradingBot/releases/tag/v2.12.3) |
+| Snapshot prepared | `2026-12-01T06:23:10+03:30` |
 | Chart package | `3.4.1` |
 | Runtime files | 124 |
 
@@ -19,8 +19,8 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
 
 ## Source and verification
 
-- Source main tree `2e8c4856164a4187f8777e9c0ee89e5b3e70ead5`. The production commit trailer `TradingBot-Main-Source` records the exact source commit.
-- Previous production commit [`9c3907876e3bf351b249803c90f6790158634c26`](https://github.com/suwjee/TradingBot/commit/9c3907876e3bf351b249803c90f6790158634c26) created at `2026-12-01T05:54:35+03:30`.
+- Source main tree `327825b9ef44ca02605b2c40842e0ea887d4bdf2`. The production commit trailer `TradingBot-Main-Source` records the exact source commit.
+- Previous production commit [`92fac5381d0f5824a0af7572e48a0f31e2673f4b`](https://github.com/suwjee/TradingBot/commit/92fac5381d0f5824a0af7572e48a0f31e2673f4b) created at `2026-12-01T06:15:32+03:30`.
 - Run `git rev-parse HEAD` and `git log -1 --format=%cI` to identify this checkout. GitHub records publication time on the release page.
 
 <details>
@@ -30,13 +30,13 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
 {
     "schemaVersion":  1,
     "branch":  "production",
-    "releaseTag":  "v2.12.2",
-    "preparedAt":  "2026-12-01T06:14:51+03:30",
+    "releaseTag":  "v2.12.3",
+    "preparedAt":  "2026-12-01T06:23:10+03:30",
     "chartVersion":  "3.4.1",
-    "sourceMainTree":  "2e8c4856164a4187f8777e9c0ee89e5b3e70ead5",
+    "sourceMainTree":  "327825b9ef44ca02605b2c40842e0ea887d4bdf2",
     "previousProduction":  {
-                               "commit":  "9c3907876e3bf351b249803c90f6790158634c26",
-                               "committedAt":  "2026-12-01T05:54:35+03:30"
+                               "commit":  "92fac5381d0f5824a0af7572e48a0f31e2673f4b",
+                               "committedAt":  "2026-12-01T06:15:32+03:30"
                            },
     "runtimeFileCount":  124,
     "sha256":  {
