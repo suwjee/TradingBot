@@ -139,6 +139,7 @@
     MaximumScanBytes = 1048576
   }
   Production = @{
+    GeneratedMetadataPath = 'readme.md'
     MandatoryPaths = @(
       '.gitattributes',
       'scripts/launch.bat',

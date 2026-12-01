@@ -240,7 +240,8 @@ test("indicator positions draw mirrored 4R and mark their type beyond the stop",
   const rectangles = [], labels = [], clips = [], entryLines = [];
   const ctx = {
     save() {}, restore() {}, beginPath() {}, clip() {}, setLineDash() {},
-    fillRect(...rect) { rectangles.push(rect); },
+    fillRect(...rect) { if (this.fillStyle !== "rgba(255, 255, 255, 0.96)") rectangles.push(rect); },
+    measureText(text) { return { width: text.length * 5 }; },
     strokeRect() {},
     rect(...rect) { clips.push(rect); },
     moveTo(...point) { entryLines.push(point); },
@@ -248,7 +249,7 @@ test("indicator positions draw mirrored 4R and mark their type beyond the stop",
     stroke() {},
     fillText(text, x, y) { labels.push({ text, x, y, baseline: this.textBaseline }); },
   };
-  const coordinates = new Map([[100, 20], [900, 40], [1680, 280], [2340, 520], [2400, 540]]);
+  const coordinates = new Map([[100, 20], [900, 40], [1680, 280], [6840, 520], [6900, 540]]);
   const draw = (position) => ({ reactions: [], positions: [position] });
   const buy = draw({ id: "buy-1", type: "1.3B", side: "buy", entryTime: 100,
     entryPrice: "100.00", stopPrice: "97.50", targetPrice: "110" });
@@ -275,11 +276,13 @@ test("indicator positions draw mirrored 4R and mark their type beyond the stop",
   assert.deepEqual(entryLines, [[20, 50], [520, 50], [40, 48.75], [540, 48.75]]);
   assert.deepEqual(clips, [[0, 0, 280, 200]]);
   assert.deepEqual(labels.map(({ text, x, baseline }) => ({ text, x, baseline })), [
+    { text: "R:R 4", x: 270, baseline: "middle" },
     { text: "1.3B", x: 270, baseline: "top" },
+    { text: "R:R 4", x: 290, baseline: "middle" },
     { text: "2.3S", x: 290, baseline: "bottom" },
   ]);
-  assert.ok(labels[0].y > 52.5);
-  assert.ok(labels[1].y < 45.75);
+  assert.ok(labels[1].y > 52.5);
+  assert.ok(labels[3].y < 45.75);
   assert.deepEqual(state.indicator.hitBoxes.map(hit => ({
     id: hit.objectId, left: hit.left, right: hit.right, top: hit.top, bottom: hit.bottom,
   })), [
@@ -292,6 +295,7 @@ test("position visibility, retained pre-entry stops and edited geometry drive pa
   const labels = [];
   const ctx = {
     save() {}, restore() {}, beginPath() {}, clip() {}, rect() {}, setLineDash() {},
+    measureText(text) { return { width: text.length * 5 }; },
     fillRect() {}, strokeRect() {}, moveTo() {}, lineTo() {}, stroke() {},
     fillText(text, x, y) { labels.push({ text, x, y }); },
   };
@@ -310,7 +314,10 @@ test("position visibility, retained pre-entry stops and edited geometry drive pa
       positionEdit: { time: 80, entry: 90, target: 112, stop: 83, bars: 15 },
     } : undefined,
   });
-  assert.deepEqual(labels, [{ text: "2.2B", x: 35, y: 53 }, { text: "2.2B", x: 87.5, y: 70 }]);
+  assert.deepEqual(labels, [
+    { text: "R:R 4", x: 110, y: 37.5 }, { text: "2.2B", x: 110, y: 53 },
+    { text: "R:R 3.14", x: 87.5, y: 52.5 }, { text: "2.2B", x: 87.5, y: 70 },
+  ]);
   const [earlyHit, editedHit] = state.indicator.hitBoxes;
   assert.equal(state.indicator.hitBoxes.length, 2);
   assert.equal(earlyHit.bottom, 50);

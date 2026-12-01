@@ -17,6 +17,9 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
 .hidden, [hidden] { display: none !important; }
 
 .app {
+  --ui-topbar-height: 41px;
+  --ui-statusbar-height: 29px;
+  --ui-rail-width: 40px;
   width: 100%; height: 100dvh; display: grid;
   grid-template-rows: var(--ui-topbar-height) minmax(0, 1fr) var(--ui-statusbar-height);
   gap: var(--ui-shell-gap); overflow: hidden; background: var(--ui-shell-separator-bg);
@@ -86,6 +89,11 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
   scrollbar-width: none; overscroll-behavior-inline: contain;
 }
 .top-drawing-tools::-webkit-scrollbar { display: none; }
+.top-drawing-tools .tool, .leftbar .tool {
+  width: 30px; min-width: 30px; height: 30px;
+}
+.top-drawing-tools .tool svg,
+.top-actions .ui-icon, .leftbar .ui-icon { width: 16px; height: 16px; }
 .top-drawing-tools.hidden { display: flex; visibility: hidden; pointer-events: none; }
 .top-actions { position: static; justify-self: end; gap: 1px; overflow: hidden; }
 .workspace-header-slot { grid-column: 1 / -1; min-width: max-content; width: 100%; height: 100%; }
@@ -329,7 +337,7 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
 .status-state[data-state="cache"] { --status-color: #ad7800; }
 .status-state[data-state="error"] { --status-color: var(--ui-danger); }
 .status-state .dot {
-  flex: 0 0 12px; height: 12px; display: grid; place-items: center;
+  flex: 0 0 11px; height: 11px; display: grid; place-items: center;
   border: 1px solid color-mix(in srgb, var(--status-color) 72%, transparent); border-radius: 50%;
 }
 .status-state .dot::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--status-color); }

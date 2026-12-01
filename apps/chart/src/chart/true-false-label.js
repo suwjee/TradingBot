@@ -100,3 +100,9 @@ export function drawTrueFalseLabel(ctx, verdict, visible, parentSize, x, edgeY, 
     if (size != null) y += (size + 2) * direction;
   }
 }
+export function stopAllHasNA(item, group) {
+  return item.trueFalse === null || item.trueFalse === "N/A" || item.trueFalseRepeated === true ||
+    group?.positionBreakout?.ineligibleStopAllSourceTimes?.includes(item.sourceTime) === true ||
+    group?.calculationSegments?.some(segment =>
+      segment.positionBreakout?.ineligibleStopAllSourceTimes?.includes(item.sourceTime)) === true;
+}

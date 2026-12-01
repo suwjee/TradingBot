@@ -3,7 +3,7 @@ title: TradingBot Release Operations
 document_role: procedure
 lifecycle: maintained
 owner: release-tooling
-last_modified_at: 2026-12-01T01:56:15+03:30
+last_modified_at: 2026-12-01T05:39:00+03:30
 ---
 
 # TradingBot release operations
@@ -61,6 +61,10 @@ A new `engine/pipeline/xyz.py`, a new configuration file, or a renamed runtime f
 Check release coverage whenever project files change. The release-inventory check on `main` verifies the committed tree and tests discovery of newly added runtime modules and main-only tests. The local `git.bat` dry run also exercises uncommitted changes before publication. The production coverage fixture verifies newly added Chart modules, styles, API handlers, and Engine modules alongside main-only tests and Algorithm References.
 
 Both branch inventories are passed to Git as UTF-8, NUL-delimited files of literal paths. Their size is independent of Windows' native command-line length limit, and filenames containing spaces, Unicode, or brackets retain their exact identities.
+
+A tagged production snapshot generates root `readme.md` from the exact selected runtime tree. The file records the release tag, source tree, previous production commit and its commit time, preparation time, and SHA-256 of the Engine and selected launch and Chart files. Subsequent production snapshots refresh that metadata using the prior release tag until a new production tag is supplied. The release tag resolves the published commit, the production commit trailer identifies the main source commit, and GitHub records the publication time. The maintained `README.md` on main remains separate.
+
+The launcher reads the installed tag from this metadata when available. It compares the advertised tag and the checked-out commit with GitHub production and updates a clean production checkout to the verified production tip. A second launcher for the same checkout shows the running launcher's PID. Press `Y` to replace it or Enter to keep it. Use `K` to inspect and stop selected launcher instances and Esc to return to Activity.
 
 ## Branch and authentication safety
 

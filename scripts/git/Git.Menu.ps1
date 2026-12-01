@@ -426,6 +426,8 @@ function New-ProductionPreview {
     [Parameter(Mandatory)] [string] $SourceMainSha,
     [Parameter(Mandatory)] [string] $ProductionBaseSha,
     [Parameter(Mandatory)] [string] $CommitMessage,
+    [string] $ReleaseTag,
+    [DateTimeOffset] $ReleasePreparedAt = [DateTimeOffset]::Now,
     [switch] $RuntimeValidation
   )
   Write-SubRun 'Resolving production runtime dependency closure'
@@ -437,7 +439,7 @@ function New-ProductionPreview {
   }
   Write-Ok ("Production closure: {0} files" -f @($fileSet.Paths).Count)
   Write-SubRun 'Creating isolated production candidate worktree'
-  $snapshot = New-ProductionSnapshot -Root $script:Root -SourceMainSha $SourceMainSha -ProductionBaseSha $ProductionBaseSha -FileSet $fileSet -CommitMessage $CommitMessage -DryRun
+  $snapshot = New-ProductionSnapshot -Root $script:Root -SourceMainSha $SourceMainSha -ProductionBaseSha $ProductionBaseSha -FileSet $fileSet -CommitMessage $CommitMessage -DryRun -ReleaseTag $ReleaseTag -ReleasePreparedAt $ReleasePreparedAt
   try {
     Write-Ok 'Production candidate created'
     Write-SubRun $(if ($RuntimeValidation) { 'Running full production validation' } else { 'Running structural production validation' })
@@ -765,9 +767,10 @@ function Invoke-InteractiveOperation {
     $ctx.MainEntries = @($ctx.MainPreview.Entries)
     $ctx.PreviewMainTree = $ctx.MainPreview.TreeSha
     $sourceMainPreview = $ctx.MainPreview.TargetSha
+    $productionMetadata = @{ ReleaseTag = $(if ($ctx.TagTarget -eq 'production') { $ctx.Tag }); ReleasePreparedAt = [DateTimeOffset]::Now }
 
     if ($Target -in @('production','both')) {
-      $previewProd = New-ProductionPreview -SourceMainSha $sourceMainPreview -ProductionBaseSha $ctx.State.RemoteProduction -CommitMessage $(if ($includeNewCommit) { $ctx.CommitMessage } else { 'TradingBot production validation preview' })
+      $previewProd = New-ProductionPreview -SourceMainSha $sourceMainPreview -ProductionBaseSha $ctx.State.RemoteProduction -CommitMessage $(if ($includeNewCommit) { $ctx.CommitMessage } else { 'TradingBot production validation preview' }) @productionMetadata
       $ctx.ProductionPreview = $previewProd
       $ctx.ProductionFileSet = $previewProd.FileSet
       $ctx.PreviewProductionTree = $previewProd.TreeSha
@@ -869,7 +872,7 @@ function Invoke-InteractiveOperation {
         $actualFileValidation = Test-ProductionFileSet -FileSet $actualFileSet -Policy $policy
         if (@($actualFileSet.Errors + $actualFileValidation.Errors).Count -gt 0) { throw (@($actualFileSet.Errors + $actualFileValidation.Errors) -join '; ') }
         $result.ProductionCommit = 'FAIL'
-        $actualProd = New-ProductionSnapshot -Root $script:Root -SourceMainSha $actualMainSha -ProductionBaseSha $ctx.State.RemoteProduction -FileSet $actualFileSet -CommitMessage $ctx.CommitMessage
+        $actualProd = New-ProductionSnapshot -Root $script:Root -SourceMainSha $actualMainSha -ProductionBaseSha $ctx.State.RemoteProduction -FileSet $actualFileSet -CommitMessage $ctx.CommitMessage @productionMetadata
         if ($null -ne $ctx.PreviewProductionTree -and -not (Test-OidEqual (Get-TreeOid $actualProd.ProductionSha) $ctx.PreviewProductionTree)) {
           throw 'Production candidate changed after preview. Re-run the operation.'
         }

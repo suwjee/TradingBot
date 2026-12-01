@@ -172,15 +172,41 @@ test("the timeline shows supplied verdicts and copies a color-qualified event la
   assert.equal(clipboard, "2026-11-04 16:47:00 |  bullish | S Red (F)");
 });
 
-test("serialized live report exports numbered labels as tab-separated fields", () => {
+test("StopAll keeps its N/A next to the verdict in the report and clipboard label", async () => {
+  const sourceTime = Date.parse("2026-11-30T14:31:00+03:30") / 1000;
+  const { body } = await buildReviewBody({ directions: { bearish: {
+    stopAlls: [{ sourceTime, number: 1, trueFalse: "T", trueFalseRepeated: true },
+      { sourceTime: sourceTime + 30, number: 2, trueFalse: "F" }],
+  } } });
+  assert.match(body, /data-time="2026-11-30 14:31:00"[^>]+data-direction="bearish"[^>]+data-copy-label="StopAll-1 \(T\) N\/A"/);
+  assert.match(body, /\(T\)<\/span> <span class="event-verdict" data-verdict="na">N\/A<\/span>/);
+  assert.match(body, /data-copy-label="StopAll-2 \(F\)"/);
+});
+
+test("clipboard labels omit ordinal counters while preserving behavior identifiers", async () => {
+  const { body } = await buildReviewBody({ directions: { bearish: {
+    reactions: [{ firstTime: 100, number: 202 }],
+    aZones: [{ sourceTime: 120, number: 25 }],
+    blueLines: [{ sourceTime: 130, number: 2 }],
+    stopAlls: [{ sourceTime: 140, number: 1 }],
+  } } });
+  assert.match(body, /data-copy-label="Bearish Reaction"/);
+  assert.match(body, /data-copy-label="A"/);
+  assert.match(body, /data-copy-label="Blue Line"/);
+  assert.match(body, /data-copy-label="StopAll-1"/);
+});
+
+test("serialized live report exports clipboard labels as tab-separated fields", () => {
   for (const [label, expected] of [
     ["bearish | PH-1", "PH-1"], ["bullish | PL-2", "PL-2"],
     ["bearish | StopAll-9", "StopAll-9"], ["E-3", "E-3"],
     ["bearish | E-3 | detail", "E-3 | detail"],
+    ["bearish | Bearish Reaction-202", "Bearish Reaction"],
+    ["bearish | A-25", "A"],
   ]) {
     const output = { value: "" };
     const event = {
-      dataset: { id: "point", time: "2026-01-01 10:00:00", label, filter: "primary" },
+      dataset: { id: "point", time: "2026-01-01 10:00:00", label, copyLabel: expected, filter: "primary" },
       querySelector: selector => selector === ".copy-line" ? {} : null,
       querySelectorAll: () => [],
     };

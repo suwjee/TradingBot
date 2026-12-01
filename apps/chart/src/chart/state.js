@@ -36,6 +36,6 @@ export function drawingToolOrder(definitions, saved) {
   const available = new Set(defaults);
   const order = [...new Set([...(Array.isArray(saved) ? saved : []), ...defaults])]
     .filter((id) => available.has(id));
-  const tail = ["measure", "long", "short"].filter((id) => available.has(id));
+  const tail = ["measure", "long", "short", "rr"].filter((id) => available.has(id));
   return [...order.filter((id) => !tail.includes(id)), ...tail];
 }

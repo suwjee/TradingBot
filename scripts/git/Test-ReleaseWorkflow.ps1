@@ -416,8 +416,12 @@ function Invoke-SnapshotTests {
     $activeIndexBefore = (& git -C $fixture.Root write-tree).Trim()
     $refsBefore = @(& git -C $fixture.Root show-ref)
     $remoteBefore = @(& git -C $fixture.Root ls-remote origin)
-    $snapshot = New-ProductionSnapshot -Root $fixture.Root -SourceMainSha $sourceSha -ProductionBaseSha $preflight.ProductionBaseSha -FileSet $fileSet -CommitMessage 'fixture release' -DryRun
+    $snapshot = New-ProductionSnapshot -Root $fixture.Root -SourceMainSha $sourceSha -ProductionBaseSha $preflight.ProductionBaseSha -FileSet $fileSet -CommitMessage 'fixture release' -ReleaseTag 'v1.2.3' -DryRun
     Assert-True $snapshot.ProductionChanged 'dry run creates a candidate production commit when source differs'
+    $releaseMetadata = Get-GitBlobText -Root $fixture.Root -Commitish $snapshot.ProductionSha -RelativePath 'readme.md'
+    Assert-True ($releaseMetadata -match '(?m)^Release-Tag: v1\.2\.3\r?$' -and
+      $releaseMetadata -match '(?m)^\| engine/bridge/trading_pipeline\.py \| [a-f0-9]{64} \|') 'production metadata contains the release tag and an Engine SHA-256'
+    Assert-True (-not (@(Get-GitTreePaths -Root $fixture.Root -Commitish $sourceSha) -ccontains 'readme.md')) 'generated release metadata is absent from main'
     $snapshotStatePaths = @(Get-GitTreePaths -Root $fixture.Root -Commitish $snapshot.ProductionSha | Where-Object { $_ -like 'apps/chart/state/**' })
     Assert-True ($snapshotStatePaths.Count -eq 0) ("snapshot excludes local state: " + ($snapshotStatePaths -join ', '))
     $validation = Test-ProductionSnapshot -Snapshot $snapshot

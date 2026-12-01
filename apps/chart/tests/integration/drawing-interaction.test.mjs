@@ -145,6 +145,17 @@ test("Ctrl-drag copies an unlocked drawing on drop with one undo step", {
     assert.notEqual(resized.b.time, line.b.time);
     assert.equal(resized.a.price, resized.b.price);
 
+    const rrTool = page.locator('[data-drawing-tool="rr"]');
+    assert.equal(await rrTool.evaluate(button => button.previousElementSibling.dataset.drawingTool), "short");
+    await rrTool.click();
+    await page.mouse.click(start.x - 100, start.y);
+    await Promise.all([waitForSave(), page.mouse.click(start.x - 25, start.y + 45)]);
+    const rr = (await readDrawings()).find(item => item.type === "rr");
+    assert.ok(rr.a.price > rr.b.price);
+    assert.match(await page.locator("#rrAddLevels").textContent(), /40/);
+    await Promise.all([waitForSave(), page.locator("#rrAddLevels").click()]);
+    assert.equal((await readDrawings()).find(item => item.id === rr.id).rrLevels, 40);
+
     await page.evaluate(() => { void Promise.reject(new Error("Journal fixture error", { cause: new Error("Fixture cause") })); });
     await page.locator("#healthStatus").click();
     await page.locator("#errorLogList").getByText("Journal fixture error", { exact: true }).waitFor();
@@ -176,7 +187,7 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
   let server, browser;
   try {
     const candles = Array.from({ length: 240 }, (_, index) => {
-      const close = 100 + (index * 13 % 41);
+      const close = index >= 170 ? 120 + (index % 4) : 100 + (index * 13 % 41);
       return { time: 1_795_000_020 + index * 5, open: close, high: close + 1, low: close - 1, close };
     });
     const store = createRawResourceStore({ rootDir: path.join(stateRoot, "data", "raw") });
@@ -194,6 +205,8 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
     const position = { id: "stable:buy", type: "1.1B", side: "buy", entryTime: candles[170].time,
       entryPrice: "119", stopPrice: "115", targetPrice: "135" };
     const group = { reactions: [], positions: [position],
+      aZones: [{ sourceIndex: 190, sourceTime: candles[190].time, price: "110",
+        triggerEventTime: candles[190].time, reactionFirstTime: candles[189].time }],
       liquidity: [
         { sourceTime: candles[160].time, visibleFrom: candles[175].time,
           lineEndTime: candles[235].time, price: "105" },
@@ -274,10 +287,11 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
       CanvasRenderingContext2D.prototype.fillText = function (label, x, y, ...args) {
         if (this.canvas.id === "draw") {
           if (label === "1.1B") window.positionPaint.label = { x, y };
+          if (label.startsWith("R:R ")) window.positionPaint.ratio = label;
           if (label === "$$$") window.positionPaint.liquidity.push({
             color: this.fillStyle, font: this.font, width: this.lineWidth, x, y,
           });
-          if (["F", "T", "**", "X", "N/A", "edited"].includes(label)) {
+          if (["A", "F", "T", "**", "X", "N/A", "edited"].includes(label)) {
             window.positionPaint.marks[label] = { x, y, color: this.fillStyle };
           }
         }
@@ -340,14 +354,18 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
     await row.locator(".object-name").click();
     assert.equal(await page.locator("#positionTarget").inputValue(), "135");
     assert.equal(await page.locator("#positionStop").inputValue(), "115");
-    assert.equal(await page.locator("#positionBars").inputValue(), "50");
+    assert.equal(await page.locator("#positionBars").inputValue(), "200");
+    assert.equal(await page.evaluate(() => window.positionPaint.ratio), "R:R 4");
     await page.locator("#lockDrawing").click();
+    await page.locator("#positionBars").fill("40");
+    await page.locator("#positionBars").press("Tab");
     await page.locator("#positionTarget").fill("133");
     await page.locator("#positionTarget").press("Tab");
     assert.equal((await readOverride()).positionEdit.target, 133);
     await page.locator("#positionStop").fill("114");
     await page.locator("#positionStop").press("Tab");
     assert.equal((await readOverride()).positionEdit.stop, 114);
+    await page.waitForFunction(() => window.positionPaint.ratio === "R:R 2.8");
     await page.locator("#objectTreeBtn").click();
 
     const bounds = await page.locator("#chart").boundingBox();
@@ -366,6 +384,10 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin });
     await page.mouse.dblclick(bounds.x + marks.F.x, bounds.y + marks.F.y + 4);
     await page.waitForFunction(async () => (await navigator.clipboard.readText()).endsWith("|  bullish | E5 Red (F)"));
+    await page.mouse.dblclick(bounds.x + marks["N/A"].x, bounds.y + marks["N/A"].y + 3);
+    await page.waitForFunction(async () => (await navigator.clipboard.readText()).endsWith("|  bullish | StopAll-1 (T) N/A"));
+    await page.mouse.dblclick(bounds.x + marks.A.x, bounds.y + marks.A.y + 3);
+    await page.waitForFunction(async () => (await navigator.clipboard.readText()).endsWith("|  bullish | A"));
     assert.ok(await page.locator("#indicatorModal").isHidden());
     const liquidity = (await paint()).liquidity[0];
     await page.mouse.click(bounds.x + liquidity.x, bounds.y + liquidity.y);
@@ -399,7 +421,7 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
     const moved = (await readOverride()).positionEdit;
     assert.ok(moved.time > position.entryTime, JSON.stringify({ moved, label }));
     assert.ok(moved.entry < Number(position.entryPrice));
-    assert.equal(moved.bars, 50);
+    assert.equal(moved.bars, 40);
 
     const handles = (await paint()).handles;
     assert.equal(handles.length, 6);

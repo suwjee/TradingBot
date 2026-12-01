@@ -4,6 +4,36 @@ import assert from "node:assert/strict";
 import { calculateMeasureStats, calculatePositionLevels } from "../../src/drawings/drawing-math.js";
 import * as drawingMath from "../../src/drawings/drawing-math.js";
 import * as chartState from "../../src/chart/state.js";
+import { indicatorPositionDrawing } from "../../src/chart/indicator-positions.js";
+
+test("the R:R drawing projects thirty levels away from the stop and accepts ten more", () => {
+  for (const sign of [-1, 1]) {
+    const drawing = { a: { price: 100 }, b: { price: 100 - sign * 2 } };
+    const levels = drawingMath.riskRewardLevels(drawing);
+    assert.deepEqual(levels.slice(0, 3).map(({ label, price }) => [label, price]),
+      [["EP", 100], ["SL", 100 - sign * 2], ["1", 100 + sign * 2]]);
+    assert.equal(levels.at(-1).price, 100 + sign * 60);
+    assert.equal(drawingMath.riskRewardLevels({ ...drawing, rrLevels: 40 }).at(-1).price, 100 + sign * 80);
+  }
+});
+
+test("indicator positions stop at the first qualifying candle or at 200 bars", () => {
+  for (const side of ["buy", "sell"]) {
+    const sign = side === "buy" ? 1 : -1;
+    const item = { side, time: 100, price: 100, targetPrice: 100 + sign * 20, stopPrice: 100 - sign * 5 };
+    const candles = Array.from({ length: 205 }, (_, i) => ({ time: 100 + i * 5 + (i > 3 ? 3600 : 0), low: 98, high: 102 }));
+    assert.equal(indicatorPositionDrawing(item, candles, 5).b.time, candles[200].time);
+    const hit = side === "buy" ? ["low", 95] : ["high", 105];
+    candles[0][hit[0]] = hit[1];
+    candles[12][hit[0]] = hit[1];
+    assert.equal(indicatorPositionDrawing(item, candles, 5).b.time, candles[12].time);
+    const edited = { ...item, positionEdit: { stop: 100 - sign * 8, bars: 204 } };
+    assert.equal(indicatorPositionDrawing(edited, candles, 5).b.time, candles[200].time);
+    const target = side === "buy" ? ["high", 120] : ["low", 80];
+    candles[8][target[0]] = target[1];
+    assert.equal(indicatorPositionDrawing(item, candles, 5).b.time, candles[8].time);
+  }
+});
 
 test("measure stats include duration, candle count, price delta, and percentage", () => {
   assert.deepEqual(calculateMeasureStats({ time: 100, price: 100 }, { time: 220, price: 110 }, 60), {

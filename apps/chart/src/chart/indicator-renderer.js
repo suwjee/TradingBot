@@ -1,5 +1,5 @@
 import { clipHistoricalHitBoxes, drawPrimaryStructures, drawTrendTransitions, indicatorCalculationSegments } from "./primary-structure.js";
-import { drawIndicatorText, drawTrueFalseLabel, trueFalseAppearance, trueFalseVisualObjects, TRUE_FALSE_STOPALL_PRIMARY_WEIGHT } from "./true-false-label.js";
+import { drawIndicatorText, drawTrueFalseLabel, stopAllHasNA, trueFalseAppearance, trueFalseVisualObjects, TRUE_FALSE_STOPALL_PRIMARY_WEIGHT } from "./true-false-label.js";
 import { drawIndicatorPositions, drawPositionBreakout, positionVisibilityKey } from "./indicator-positions.js";
 import { drawLiquidityLines } from "./indicator-liquidity.js";
 
@@ -45,6 +45,12 @@ function reactionNumbers(group, mode) {
   });
 }
 
+export function stopAllReportLabel(item, group) {
+  const verdict = item.trueFalse;
+  const suffix = verdict === "T" || verdict === "F" ? ` (${verdict})` : "";
+  return `StopAll-${item.number}${suffix}${stopAllHasNA(item, group) ? " N/A" : ""}`;
+}
+
 export function indicatorDecorationObjects(group, direction, settings, offsets) {
   const foundation = trueFalseAppearance(settings, "foundation");
   const secondary = trueFalseAppearance(settings, "secondary");
@@ -56,7 +62,7 @@ export function indicatorDecorationObjects(group, direction, settings, offsets) 
     const ordinal = index + offsets.reactions;
     return {
       id: `indicator:${direction}:reaction:${ordinal}:number`, type: "indicator-label",
-      name: `Reaction ${ordinal + 1} number`, text: number,
+      name: `Reaction ${ordinal + 1} number`, copyLabel: `${direction} Reaction`, text: number,
       time: item.firstTime, price: direction === "bullish" ? item.boxBottom : item.boxTop,
       size: settings.numberSize, weight: settings.numberWeight, color: settings.numberColor,
     };

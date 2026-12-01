@@ -134,10 +134,12 @@ function Get-MainPolicyReport {
   $eligible = [System.Collections.Generic.List[string]]::new()
   $excluded = [System.Collections.Generic.List[string]]::new()
   $drift = [System.Collections.Generic.List[string]]::new()
+  $generatedMetadata = $policy.Production['GeneratedMetadataPath']
   foreach ($path in $allPaths | Sort-Object) {
     $included = Test-ReleasePathPattern -Path $path -Patterns $policy.Main.IncludedPathPatterns
     $isForbiddenArtifact = Test-ReleasePathPattern -Path $path -Patterns $policy.Main.ForbiddenArtifactPatterns
-    $isExcluded = $isForbiddenArtifact -or ((-not $included) -and (Test-ReleasePathPattern -Path $path -Patterns $policy.Main.ExcludedPathPatterns))
+    $isExcluded = ($generatedMetadata -and $path -ceq $generatedMetadata) -or $isForbiddenArtifact -or
+      ((-not $included) -and (Test-ReleasePathPattern -Path $path -Patterns $policy.Main.ExcludedPathPatterns))
     if ($isExcluded) {
       $excluded.Add($path)
       if ($trackedPaths.Contains($path) -and -not $stagedDeletions.Contains($path)) {
@@ -559,6 +561,34 @@ function New-TemporaryReleaseContext {
   }
 }
 
+function Write-ProductionReleaseMetadata {
+  param($Context, $FileSet, [string]$Path, [string]$MainTree, [string]$BaseCommit, [string]$BaseCommittedAt,
+    [string]$ReleaseTag, [DateTimeOffset]$PreparedAt)
+
+  $lines = [Collections.Generic.List[string]]::new()
+  $lines.AddRange([string[]]@(
+    '# TradingBot production release', '', 'Branch: production', "Release-Tag: $ReleaseTag",
+    "Prepared-At: $($PreparedAt.ToString('yyyy-MM-ddTHH:mm:sszzz'))",
+    "Source-Main-Tree: $MainTree", "Previous-Production-Commit: $BaseCommit",
+    "Previous-Production-Commit-Time: $BaseCommittedAt", '',
+    'The release tag identifies the published production commit. In a checkout, use `git rev-parse HEAD` and `git log -1 --format=%cI` for the installed commit and its commit time. The commit trailer `TradingBot-Main-Source` identifies the exact main commit. GitHub records the release publication time.', '',
+    '## SHA-256 of runtime files as checked out for release', '', '| File | SHA-256 |', '| --- | --- |'
+  ))
+  $keyPaths = @('.gitattributes', 'scripts/start.ps1', 'scripts/launch.bat', 'apps/chart/package.json',
+    'apps/chart/package-lock.json', 'apps/chart/vite.config.js', 'apps/chart/src/main.js')
+  $sha256 = [Security.Cryptography.SHA256]::Create()
+  try {
+    foreach ($runtimePath in $FileSet.Paths | Where-Object { $_ -like 'engine/*' -or $_ -cin $keyPaths } | Sort-Object) {
+      $file = [IO.File]::OpenRead((Join-Path $Context.WorktreePath $runtimePath))
+      try { $hash = [BitConverter]::ToString($sha256.ComputeHash($file)).Replace('-', '').ToLowerInvariant() }
+      finally { $file.Dispose() }
+      $escapedPath = $runtimePath.Replace('|', '\|')
+      $lines.Add("| $escapedPath | $hash |")
+    }
+  } finally { $sha256.Dispose() }
+  [IO.File]::WriteAllText((Join-Path $Context.WorktreePath $Path), ($lines -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
+}
+
 function New-ProductionSnapshot {
   [CmdletBinding()]
   param(
@@ -567,6 +597,8 @@ function New-ProductionSnapshot {
     [Parameter(Mandatory)] [string] $ProductionBaseSha,
     [Parameter(Mandatory)] $FileSet,
     [Parameter(Mandatory)] [string] $CommitMessage,
+    [string] $ReleaseTag,
+    [DateTimeOffset] $ReleasePreparedAt = [DateTimeOffset]::Now,
     [switch] $DryRun
   )
 
@@ -609,10 +641,35 @@ function New-ProductionSnapshot {
     $restore = Invoke-ReleaseGit -Root $Root -WorkingDirectory $context.WorktreePath -Arguments $checkoutArgs
     Assert-ReleaseCondition ($restore.ExitCode -eq 0) 'Could not synchronize the production file set from source main.'
 
+    $generatedPaths = @()
+    $releasePolicy = Import-ReleasePolicy -Root $Root
+    $metadataPath = $releasePolicy.Production['GeneratedMetadataPath']
+    if ($metadataPath) {
+      $priorMetadata = Invoke-ReleaseGit -Root $Root -Arguments @('show', "${fetchedProductionSha}:$metadataPath")
+      if (-not $ReleaseTag -and $priorMetadata.ExitCode -eq 0 -and
+          $priorMetadata.StdOut -cmatch '(?m)^Release-Tag: ([^\r\n]+)\r?$') { $ReleaseTag = $Matches[1] }
+      if ($ReleaseTag) {
+        Assert-ReleaseCondition ($ReleaseTag -cmatch '^[A-Za-z0-9][A-Za-z0-9.+-]*$') 'The production release tag must be a single version identifier.'
+        $keepMetadata = $priorMetadata.ExitCode -eq 0 -and
+          $priorMetadata.StdOut -cmatch "(?m)^Release-Tag: $([regex]::Escape($ReleaseTag))\r?$" -and
+          $priorMetadata.StdOut -cmatch "(?m)^Source-Main-Tree: $candidateMainTreeSha\r?$"
+        if ($keepMetadata) {
+          $metadataAdd = Invoke-ReleaseGit -Root $Root -WorkingDirectory $context.WorktreePath -Arguments @('checkout', $fetchedProductionSha, '--', $metadataPath)
+        } else {
+          $baseDate = Invoke-ReleaseGit -Root $Root -Arguments @('show', '-s', '--format=%cI', $fetchedProductionSha)
+          Assert-ReleaseCondition ($baseDate.ExitCode -eq 0) 'Could not read the previous production commit time.'
+          Write-ProductionReleaseMetadata $context $FileSet $metadataPath $candidateMainTreeSha $fetchedProductionSha $baseDate.StdOut $ReleaseTag $ReleasePreparedAt
+          $metadataAdd = Invoke-ReleaseGit -Root $Root -WorkingDirectory $context.WorktreePath -Arguments @('add', '--', $metadataPath)
+        }
+        Assert-ReleaseCondition ($metadataAdd.ExitCode -eq 0) 'Could not stage production release metadata.'
+        $generatedPaths = @($metadataPath)
+      }
+    }
+
     $candidateTree = Invoke-ReleaseGit -Root $Root -WorkingDirectory $context.WorktreePath -Arguments @('write-tree')
     Assert-ReleaseCondition ($candidateTree.ExitCode -eq 0) 'Could not write the candidate production tree.'
     $candidatePaths = @(Get-GitTreePaths -Root $Root -Commitish $candidateTree.StdOut.Trim())
-    $expectedPaths = @($FileSet.Paths | Sort-Object)
+    $expectedPaths = @((@($FileSet.Paths) + $generatedPaths) | Sort-Object)
     Assert-ReleaseCondition (@(Compare-Object -ReferenceObject $expectedPaths -DifferenceObject $candidatePaths).Count -eq 0) 'Candidate production tree differs from the resolved source-main file set.'
 
     $diff = Invoke-ReleaseGit -Root $Root -WorkingDirectory $context.WorktreePath -Arguments @('diff', '--cached', '--quiet')
@@ -649,6 +706,7 @@ function New-ProductionSnapshot {
       ProductionSha = $productionSha
       ProductionChanged = $productionChanged
       FileSet = $FileSet
+      GeneratedPaths = $generatedPaths
       DryRun = [bool] $DryRun
     }
   } catch {
@@ -696,7 +754,8 @@ function Test-ProductionSnapshot {
   $errors = [System.Collections.Generic.List[string]]::new()
   $checks = [System.Collections.Generic.List[object]]::new()
   $treePaths = @(Get-GitTreePaths -Root $Snapshot.Root -Commitish $Snapshot.ProductionSha)
-  $treeDifference = Compare-Object -ReferenceObject @($Snapshot.FileSet.Paths | Sort-Object) -DifferenceObject $treePaths
+  $expectedPaths = @((@($Snapshot.FileSet.Paths) + @($Snapshot.GeneratedPaths)) | Where-Object { $_ } | Sort-Object)
+  $treeDifference = Compare-Object -ReferenceObject $expectedPaths -DifferenceObject $treePaths
   if (@($treeDifference).Count -eq 0) { $checks.Add([pscustomobject]@{ Name = 'snapshot-tree'; Status = 'PASS'; Detail = 'exact resolved file set' }) }
   else { $errors.Add('Production snapshot tree does not equal the resolved file set.'); $checks.Add([pscustomobject]@{ Name = 'snapshot-tree'; Status = 'FAIL'; Detail = 'tree mismatch' }) }
   if (@($treePaths | Where-Object { $_ -like 'apps/chart/state/**' }).Count -eq 0) { $checks.Add([pscustomobject]@{ Name = 'state-exclusion'; Status = 'PASS'; Detail = 'no local state content' }) }
@@ -1068,8 +1127,10 @@ function Invoke-TradingBotRelease {
   Assert-ReleaseCondition ($fileSet.Errors.Count -eq 0 -and $fileSetValidation.Errors.Count -eq 0) (($fileSet.Errors + $fileSetValidation.Errors) -join '; ')
   $snapshot = $null
   $outcome = $null
+  $releasePreparedAt = [DateTimeOffset]::Now
+  $productionMetadata = @{ ReleaseTag = $inputs.ReleaseTag; ReleasePreparedAt = $releasePreparedAt }
   try {
-    $snapshot = New-ProductionSnapshot -Root $root -SourceMainSha $main.MainSha -ProductionBaseSha $preflight.ProductionBaseSha -FileSet $fileSet -CommitMessage $inputs.CommitMessage -DryRun
+    $snapshot = New-ProductionSnapshot -Root $root -SourceMainSha $main.MainSha -ProductionBaseSha $preflight.ProductionBaseSha -FileSet $fileSet -CommitMessage $inputs.CommitMessage -DryRun @productionMetadata
     $validation = Test-ProductionSnapshot -Snapshot $snapshot -RunRuntimeValidation
     Assert-ReleaseValidationComplete -Validation $validation
     if ($Parameters.DryRun) {
@@ -1083,7 +1144,7 @@ function Invoke-TradingBotRelease {
     $main = New-MainReleaseSource -Root $root -CommitMessage $inputs.CommitMessage -ExpectedTreeSha $validatedMainTree -ExpectedHead $mainHead
     Assert-ReleaseCondition ((Get-ReleaseObjectOid -Root $root -Ref "$($main.MainSha)^{tree}") -eq $validatedMainTree) 'The committed main tree differs from the validated candidate.'
     $fileSet.MainSha = $main.MainSha
-    $snapshot = New-ProductionSnapshot -Root $root -SourceMainSha $main.MainSha -ProductionBaseSha $preflight.ProductionBaseSha -FileSet $fileSet -CommitMessage $inputs.CommitMessage
+    $snapshot = New-ProductionSnapshot -Root $root -SourceMainSha $main.MainSha -ProductionBaseSha $preflight.ProductionBaseSha -FileSet $fileSet -CommitMessage $inputs.CommitMessage @productionMetadata
     Assert-ReleaseCondition ((Get-ReleaseObjectOid -Root $root -Ref "$($snapshot.ProductionSha)^{tree}") -eq $validatedProductionTree) 'The production release tree differs from the validated candidate.'
     $branch = Finalize-ProductionBranch -Root $root -Snapshot $snapshot
     $tag = New-ReleaseTag -Root $root -Tag $inputs.ReleaseTag -ProductionSha $branch.ProductionSha -MainSha $main.MainSha

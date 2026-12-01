@@ -295,6 +295,7 @@ function Test-ProductionUpdate {
   $before = Invoke-FixtureGit $installed @('rev-parse', 'HEAD')
   [IO.File]::WriteAllText($original, 'after')
   [IO.File]::WriteAllText((Join-Path $source 'new.js'), 'new')
+  [IO.File]::WriteAllText((Join-Path $upstream 'readme.md'), "# TradingBot production release`n`nRelease-Tag: v1.1.0`n")
   Remove-Item -LiteralPath (Join-Path $source 'obsolete.js')
   [void](Invoke-FixtureGit $upstream @('add', '-A'))
   [void](Invoke-FixtureGit $upstream @('-c', 'user.name=Launcher Test', '-c', 'user.email=test@invalid', 'commit', '-m', 'Release v1.1.0'))
@@ -326,9 +327,10 @@ function Test-ProductionUpdate {
   Remove-Item -LiteralPath $collision
 
   $plan = Get-ProductionUpdatePlan $installed $before $candidate.Commit
-  Assert-Launcher ($plan.Count -eq 3) 'The plan must cover additions, modifications, and deletions.'
+  Assert-Launcher ($plan.Count -eq 4 -and $plan -ccontains 'readme.md') 'The plan must cover additions, modifications, deletions, and generated release metadata.'
   Install-ProductionUpdate $installed $before $candidate.Commit
   Assert-Launcher ((Invoke-FixtureGit $installed @('rev-parse', 'HEAD')) -eq $candidate.Commit) 'An accepted update must advance production to the reviewed commit.'
+  Assert-Launcher ((Get-LauncherCheckout $installed).Version -eq 'v1.1.0') 'Installed release metadata identifies the tag even when the update skips tag downloads.'
   Assert-Launcher ([IO.File]::ReadAllText($localOld) -eq 'after' -and [IO.File]::ReadAllText($collision) -eq 'new' -and
     -not (Test-Path -LiteralPath (Join-Path $localSource 'obsolete.js'))) 'The installed source files must match the updated release.'
   foreach ($relative in @('data\raw\fixture.csv', 'secret\session.json', 'cache\saved.json', 'logs\launcher.log')) {
@@ -336,11 +338,12 @@ function Test-ProductionUpdate {
   }
 
   [IO.File]::WriteAllText($original, 'after untagged update')
+  Remove-Item -LiteralPath (Join-Path $upstream 'readme.md')
   [void](Invoke-FixtureGit $upstream @('add', '.'))
   [void](Invoke-FixtureGit $upstream @('-c', 'user.name=Launcher Test', '-c', 'user.email=test@invalid', 'commit', '-m', 'Update production without a tag'))
   $untagged = Get-ProductionCandidate $installed
   $untaggedPlan = @(Get-ProductionUpdatePlan $installed $candidate.Commit $untagged.Commit)
-  Assert-Launcher ($untaggedPlan.Count -eq 1 -and $untagged.Version -like 'Revision *') 'The production tip must be available before it receives a release tag.'
+  Assert-Launcher ($untaggedPlan.Count -eq 2 -and $untagged.Version -like 'Revision *') 'The production tip must be available before it receives a release tag.'
   Install-ProductionUpdate $installed $candidate.Commit $untagged.Commit
   Assert-Launcher ((Get-LauncherCheckout $installed).Version -eq $untagged.Version) 'The installed version must identify the untagged HEAD instead of its previous release.'
 
@@ -360,6 +363,7 @@ $errors = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $repoRoot 'scripts\start.ps1'), [ref]$tokens, [ref]$errors)
 Assert-Launcher ($errors.Count -eq 0) 'The launcher must parse in Windows PowerShell.'
 foreach ($name in @('Get-LauncherLayout', 'Get-LauncherShortcutRows', 'Format-LauncherProgress', 'New-LauncherRow',
+    'Get-LauncherBanner', 'Get-LauncherClockText', 'New-LauncherFooterRow', 'Set-LauncherConnectionState', 'Read-LauncherReleaseTag',
     'New-LauncherPanelRow', 'New-LauncherPanelTop', 'New-LauncherPanelBottom', 'Get-LauncherActivityLines', 'Get-LauncherDetailsLines', 'Get-LauncherUptime',
     'Get-LauncherResourceUsage', 'Get-LauncherResourceRows', 'Get-LauncherNetworkRows', 'Join-LauncherPanels',
     'Get-LauncherProgressRows', 'Get-LauncherWingetCandidates', 'Set-LauncherHealth', 'Test-LauncherWindowStartup',
@@ -384,6 +388,7 @@ try {
   )
   $script:runner.ServerPid = 1924
   $script:runner.ServerSince = [DateTime]::UtcNow.AddSeconds(-74)
+  $script:launcherStarted = [DateTime]::UtcNow.AddSeconds(-74)
   $rows = @(Get-LauncherLayout 23 $addresses @('test activity') 'Server')
   Assert-Launcher ($rows.Count -le 23 -and ($rows.Text -match 'RELEASE') -and ($rows.Text -match 'ACTIVITY') -and
     ($rows.Text -match 'NETWORK') -and ($rows.Text -match '\[R\] Restart') -and
@@ -418,7 +423,7 @@ try {
   Assert-Launcher (($shortRows.Text -match '\+\d+ in Details') -and ($shortRows.Text -match 'ACTIVITY') -and
      ($shortRows.Text -match 'test activity')) 'A short dashboard must indicate hidden addresses and preserve live activity.'
   foreach ($rendered in @(@{ Rows = $rows }, @{ Rows = $narrowRows })) {
-    Assert-Launcher ([bool]($rendered.Rows.Text -match 'PID 1924.*Uptime 00:01:\d\d')) 'PID and uptime must be visible in both wide and compact dashboards.'
+    Assert-Launcher ([bool]($rendered.Rows.Text -match "PID $PID.*Uptime 00:01:\d\d")) 'The launcher PID and uptime must be visible in both wide and compact dashboards.'
   }
   $started = [DateTime]::UtcNow
   $frequency = [Diagnostics.Stopwatch]::Frequency
@@ -437,7 +442,8 @@ try {
     Assert-Launcher ($resourceRows.Count -le $height -and
       $view -match '(?s)ACTIVITY.*CPU\s+31[.,\d]*%.*RAM\s+0[.,]\d+.*6[.,\d]*%') 'Resource usage belongs below activity and must remain usable in a compact terminal.'
     if ($width -ge 120) {
-      Assert-Launcher ([bool]($resourceRows.Text -match 'NETWORK.*RESOURCES.*\d{2}:\d{2}:\d{2}')) 'Wide terminals must align both footer titles and show the last sample time.'
+      Assert-Launcher ([bool]($resourceRows.Text -match 'NETWORK.*RESOURCES') -and
+        ($resourceRows[-1].Text -match '\[H\] Health.*\d{4}/\d{2}/\d{2} {3}\d{2}:\d{2}:\d{2}  $')) 'Wide terminals must align both panel titles and put the compact clock at the far right of the shortcut row.'
       $percentParts = @($resourceRows | ForEach-Object { $_.Parts } | Where-Object { $_.Text -match '^(31[.,\d]*%| \(6[.,\d]*%\))$' })
       Assert-Launcher ($percentParts.Count -eq 2 -and !($percentParts | Where-Object { $_.Tone -ne 'Network' })) 'CPU and RAM percentages must share the violet tone.'
     } elseif ($width -eq 80) {
@@ -464,7 +470,7 @@ try {
     $httpHealth.Detail -match '^HTTP 200 in \d+ ms$') 'Health must probe the actual Chart port and report the response.'
   $warningParts = @($rows | ForEach-Object { $_.Parts } | Where-Object { $_.Tone -eq 'Danger' })
   Assert-Launcher (($rows.Text -match 'Installed\s+v1\.0\.0') -and
-    ($warningParts.Text -contains '[!] v1.1.0') -and ($warningParts.Text -contains 'GitHub production  ') -and
+    ($warningParts.Text -contains '[!] v1.1.0') -and ($rows.Text -match 'GitHub production') -and
     (($narrowRows.Text -join ' ') -match '\[U\] Update\s+\[Esc\] Ignore')) 'The warning must distinguish the available production version and show both shortcuts.'
   $script:updateProgress = @{ Stage = 'Downloading production'; Complete = 0; Download = 45 }
   $transferRows = @(Get-LauncherLayout 23 @('Local http://localhost:5188/') @() 'U  Update')
@@ -495,7 +501,8 @@ try {
   }
   Assert-Launcher (($healthRows.Text -match 'HEALTH') -and ($healthRows.Text -match '\[U\] Update dependencies')) 'H must show the health view with its own update action.'
   Assert-Launcher ([bool]($healthRows.Text -match 'lightweight-charts\s{2,}5\.2\.1')) 'Long dependency names must leave a gutter before their versions.'
-  Set-LauncherViewKey 'H'
+  Set-LauncherViewKey 'Escape'
+  Assert-Launcher ($script:screenView.Mode -eq 'Activity') 'Escape takes a Health visitor back to Activity.'
   $candidates = @(Get-LauncherWingetCandidates "Git  Git.Git  2.53.0  2.54.0  winget`nOther  Other.Sample  1.0  2.0  winget")
   Assert-Launcher ($candidates.Count -eq 1 -and $candidates[0].Id -eq 'Git.Git') 'Health must exclude unrelated system applications from the upgrade plan.'
   $events = @(
@@ -508,7 +515,7 @@ try {
   Set-LauncherViewKey 'D'
   $detailRows = @(Get-LauncherLayout 18 $addresses $events 'Server')
   Assert-Launcher (($detailRows.Text -match 'DETAILS') -and ($detailRows.Text -match 'Chart service') -and
-    ($detailRows.Text -match '\[D\] Back')) 'Details must open at the service section and show its return shortcut.'
+    ($detailRows.Text -match '\[Esc\] Back')) 'Details must open at the service section and show its return shortcut.'
   $allDetails = @(Get-LauncherDetailsLines 80 $addresses | ForEach-Object { $_.Cells -join ' ' })
   foreach ($value in @('Project and release', 'Production commit', 'VMware Network Adapter VMnet8', 'Resource usage', 'Operating system', 'Python executable')) {
     Assert-Launcher ([bool]($allDetails -match [regex]::Escape($value))) "Details must include $value."
@@ -522,7 +529,15 @@ try {
   Set-LauncherViewKey 'Home'
   $firstDetails = @(Get-LauncherLayout 18 $addresses $events 'Server')
   Assert-Launcher ([bool]($firstDetails.Text -match 'Chart service')) 'Home must return to the top of Details.'
-  Set-LauncherViewKey 'D'
+  Set-LauncherViewKey 'Escape'
+  Assert-Launcher ($script:screenView.Mode -eq 'Activity') 'Escape takes a Details visitor back to Activity.'
+  $logLayout = @(Get-LauncherActivityLines @(
+    @{ Text = 'activity'; Time = '10:14:59'; Level = 'INFO' }
+    @{ Text = 'Internet disconnected'; Time = '10:15:00'; Level = 'WARN' }
+  ) 100 'Activity' @())
+  Assert-Launcher ($logLayout.Count -eq 3 -and $logLayout[1].Cells.Count -eq 0 -and
+    @($logLayout[0].Cells[0,2,4] | Where-Object { $_ -eq 'LogInfo' }).Count -eq 3 -and
+    @($logLayout[2].Cells[0,2,4] | Where-Object { $_ -eq 'LogWarn' }).Count -eq 3) 'Activity must separate five-minute blocks and color each whole row by severity.'
   $history = @(1..30 | ForEach-Object { @{ Text = "event $_"; Time = '10:10:00'; Level = 'INFO'; IsIssue = $false } })
   $null = @(Get-LauncherLayout 18 $addresses $history 'Server' 80)
   Set-LauncherViewKey 'PageUp'

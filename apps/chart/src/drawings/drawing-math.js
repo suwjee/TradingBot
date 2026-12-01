@@ -125,3 +125,20 @@ export function positionEndTime(candles, time, timeframe, bars = 20) {
   return Number(candles[left].time) + (end - left) *
     (Number(candles[left + 1].time) - Number(candles[left].time));
 }
+export const DEFAULT_RISK_REWARD_LEVELS = 30;
+
+export function riskRewardLevels(drawing) {
+  const entry = Number(drawing.a.price);
+  const stop = Number(drawing.b.price);
+  const risk = entry - stop;
+  const levels = [
+    { label: "EP", price: entry, color: "#000000" },
+    { label: "SL", price: stop, color: "#d00020" },
+  ];
+  if (!Number.isFinite(risk) || risk === 0) return levels.slice(0, 1);
+  const count = drawing.rrLevels ?? DEFAULT_RISK_REWARD_LEVELS;
+  for (let multiple = 1; multiple <= count; multiple++) {
+    levels.push({ label: String(multiple), price: entry + risk * multiple, color: "#008238" });
+  }
+  return levels;
+}
