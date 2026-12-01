@@ -10,10 +10,10 @@ import "./platform/browser-compat.js";
 import { icon } from "./ui/icons.js";
 import { drawingArray, normalizeHistorySnapshot, CHART_TIMEFRAME_KEY, restoredTimeframe, indicatorControlId, drawingToolOrder } from "./chart/state.js";
 import { PRIMARY_VISUAL_DEFAULTS, TREND_VISUAL_DEFAULTS, indicatorCalculationSegments, primaryVisualObjects as initialPrimaryVisualObjects, trendVisualObjects } from "./chart/primary-structure.js";
-import { drawIndicator as initialPaintIndicator, indicatorDecorationObjects, INDICATOR_MARKER_DEFAULTS } from "./chart/indicator-renderer.js";
+import { drawIndicator as initialPaintIndicator, indicatorDecorationObjects, INDICATOR_MARKER_DEFAULTS, stopAllReportLabel } from "./chart/indicator-renderer.js";
 import {
   indicatorPositionDrawing, indicatorPositionObjects, isIndicatorPosition, isPositionOverrideId,
-  paintPositionBoxes, positionGeometry as calculatePositionGeometry, POSITION_VISIBILITY_GROUPS,
+  paintPositionBoxes, paintPositionRatio, positionGeometry as calculatePositionGeometry, POSITION_VISIBILITY_GROUPS,
   positionVisibilityKey, saveIndicatorPositionEdit,
 } from "./chart/indicator-positions.js";
 import { startLiveIndicatorProgress } from "./features/indicator-live-progress.js";
@@ -58,6 +58,7 @@ import { orderSymbolFiles } from "./features/symbol-inventory.js";
 import { parseTehranMetadataTime } from "./features/raw-file-contract.js";
 import { moveIndicatorRange, normalizeIndicatorRange } from "./chart/indicator-range.js";
 import { calculateMeasureStats, positionLevels, initialPositionLevels, editPositionLevel, editPositionTime, positionEndTime, positionRightTime, positionWidthBars, translatePosition } from "./drawings/drawing-math.js";
+import { DEFAULT_RISK_REWARD_LEVELS, riskRewardLevels } from "./drawings/drawing-math.js";
 import { fullChartId, shortChartId } from "./ui/chart-identity.js";
 import "./styles/tokens.css";
 import "./styles/app.css";
@@ -232,6 +233,7 @@ const drawingToolDefinitions = [
   ["measure", "Measure"],
   ["long", "Long position"],
   ["short", "Short position"],
+  ["rr", "R:R"],
 ];
 const drawingToolById = new Map(drawingToolDefinitions);
 const legacyDrawingToolOrder = (() => {
@@ -283,6 +285,7 @@ const materialIcon = (name) => {
 };
 const stitchDrawingIcon = (name) => {
   const paths = {
+    rr: '<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 4v20M9 9l5-5 5 5M9 19l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     line: '<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M7.354 21.354l14-14-.707-.707-14 14zM22.5 8c-1.381 0-2.5-1.119-2.5-2.5S21.119 3 22.5 3 25 4.119 25 5.5 23.881 8 22.5 8zm-17 17C4.119 25 3 23.881 3 22.5S4.119 20 5.5 20 8 21.119 8 22.5 6.881 25 5.5 25z"/></svg>',
     vline: '<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M15 12.5V4h-1v8.5zm-1 4V25h1v-8.5zM14.5 16A2.5 2.5 0 1 1 14.5 11a2.5 2.5 0 0 1 0 5z"/></svg>',
     hline: '<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M8.5 15H25v-1H8.5zM6.5 17A2.5 2.5 0 1 1 6.5 12a2.5 2.5 0 0 1 0 5z"/></svg>',
@@ -805,7 +808,7 @@ function marketTransitionAppearance() {
 }
 document.body.insertAdjacentHTML(
   "beforeend",
-  `<div id="drawingToolbar" class="drawing-toolbar hidden"><span class="toolbar-grip">⋮⋮</span><input id="objectText" class="object-text hidden" type="text" maxlength="24" aria-label="Object text"><select id="objectSize" class="object-size hidden" aria-label="Text size"><option>9</option><option>11</option><option>13</option><option>14</option><option>16</option></select><input id="strokeColor" type="color" value="#2962ff" title="Line color" aria-label="Line color and opacity"><input id="fillColor" type="color" value="#2962ff" title="Fill color" aria-label="Fill color and opacity"><select id="lineWidth" title="Line width"><option value="0.5">0.5</option><option value="0.75">0.75</option><option value="1">1</option><option value="2">2</option></select><select id="lineStyle" title="Line style"><option value="solid">Solid</option><option value="dash">Dashed</option><option value="dot">Dotted</option></select><label class="opacity-control hidden"><span>Opacity</span><input id="fillOpacity" type="range" min="0" max="1" step="0.01" value="0.1"></label><button id="lockDrawing" title="Lock" aria-label="Lock drawing">${icon("lock", 18)}</button><button id="copyDrawing" title="Duplicate" aria-label="Duplicate drawing">${icon("copy", 18)}</button><button id="deleteDrawing" class="danger" title="Delete" aria-label="Delete drawing">${icon("trash", 18)}</button></div>`,
+  `<div id="drawingToolbar" class="drawing-toolbar hidden"><span class="toolbar-grip">⋮⋮</span><input id="objectText" class="object-text hidden" type="text" maxlength="24" aria-label="Object text"><select id="objectSize" class="object-size hidden" aria-label="Text size"><option>9</option><option>11</option><option>13</option><option>14</option><option>16</option></select><input id="strokeColor" type="color" value="#2962ff" title="Line color" aria-label="Line color and opacity"><input id="fillColor" type="color" value="#2962ff" title="Fill color" aria-label="Fill color and opacity"><select id="lineWidth" title="Line width"><option value="0.5">0.5</option><option value="0.75">0.75</option><option value="1">1</option><option value="2">2</option></select><select id="lineStyle" title="Line style"><option value="solid">Solid</option><option value="dash">Dashed</option><option value="dot">Dotted</option></select><label class="opacity-control hidden"><span>Opacity</span><input id="fillOpacity" type="range" min="0" max="1" step="0.01" value="0.1"></label><button id="rrAddLevels" class="hidden" type="button" title="Add 10 risk-reward levels">+10 R</button><button id="lockDrawing" title="Lock" aria-label="Lock drawing">${icon("lock", 18)}</button><button id="copyDrawing" title="Duplicate" aria-label="Duplicate drawing">${icon("copy", 18)}</button><button id="deleteDrawing" class="danger" title="Delete" aria-label="Delete drawing">${icon("trash", 18)}</button></div>`,
 );
 $("#lockDrawing").insertAdjacentHTML("beforebegin", `<span id="positionLevels" class="position-levels hidden"><label>Target<input id="positionTarget" type="number" step="any" aria-label="Position target price"></label><label>Stop<input id="positionStop" type="number" step="any" aria-label="Position stop price"></label><label>Bars<input id="positionBars" type="number" min="0.001" step="any" aria-label="Position width in candles"></label></span>`);
 const chart = createChart($("#chart"), {
@@ -3161,20 +3164,7 @@ function drawPosition(d, selected, geometry = positionGeometry(d)) {
   if (overlayFrame && (Math.max(left, right) < -padding || Math.min(left, right) > overlayFrame.width + padding)) return;
   ctx.save();
   paintPositionBoxes(ctx, geometry, s);
-  ctx.setLineDash([]);
-  ctx.font = '500 10px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  const labelWidth = ctx.measureText(label).width + 4;
-  const labelX = (left + right - labelWidth) / 2;
-  const labelY = (target + stop) / 2 - 5;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
-  ctx.fillRect(labelX, labelY, labelWidth, 10);
-  ctx.strokeStyle = s.stroke;
-  ctx.lineWidth = 1;
-  ctx.strokeRect(labelX, labelY, labelWidth, 10);
-  ctx.fillStyle = "#171a21";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(label, (left + right) / 2, labelY + 5);
+  paintPositionRatio(ctx, label, (left + right) / 2, (target + stop) / 2, s.stroke);
   ctx.restore();
   if (selected && !d.locked) handles.forEach(handle);
 }
@@ -3235,7 +3225,7 @@ function drawOne(d, selected, width, height) {
   const entirelyLeft = rightAnchor < -pad, entirelyRight = leftAnchor > width + pad;
   let measurement;
   if (entirelyLeft || entirelyRight) {
-    if (["line", "arrow", "rect", "circle", "channel"].includes(d.type)) return;
+    if (["line", "arrow", "rect", "circle", "channel", "rr"].includes(d.type)) return;
     // Leave room for labels that extend past the object's time anchors.
     if (d.type === "fib" && (entirelyRight ||
         rightAnchor + 7 + Math.max(...fibLevels.map((level) => fibLabel(d, level).length)) * 11 < -pad)) return;
@@ -3274,6 +3264,23 @@ function drawOne(d, selected, width, height) {
       Math.PI * 2,
     );
     ctx.fill();
+  } else if (d.type === "rr") {
+    ctx.setLineDash([]);
+    ctx.lineWidth = 2;
+    ctx.font = '500 13px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    ctx.textAlign = "right";
+    ctx.textBaseline = "bottom";
+    for (const { price, label, color } of riskRewardLevels(d)) {
+      const y = overlayPriceCoordinate(price);
+      if (!Number.isFinite(y) || y < 0 || y > height) continue;
+      ctx.beginPath();
+      ctx.moveTo(leftAnchor, y);
+      ctx.lineTo(rightAnchor, y);
+      ctx.strokeStyle = ctx.fillStyle = color;
+      ctx.stroke();
+      ctx.fillText(label, Math.min(rightAnchor - 2, width - 2), y - 2);
+    }
+    ctx.beginPath();
   } else if (d.type === "fib") {
     const left = leftAnchor, right = rightAnchor;
     ctx.textAlign = "left";
@@ -3447,13 +3454,13 @@ function rebuildIndicatorObjects({ preserveOverrides = false } = {}) {
         .filter((item) => item.orderFirstIndex != null && item.orderBreakIndex != null)
         .map((item) => `${item.orderFirstIndex}:${item.orderBreakIndex}`),
     );
-    (group.reactions || []).forEach((item, index) => add({ id: `indicator:${direction}:reaction:${index}`, type: "indicator-reaction", name: `${direction} Reaction ${index + 1}`, time: item.firstTime, price: item.boxTop, color: direction === "bullish" ? state.indicator.settings.bullBorder : state.indicator.settings.bearBorder }));
-    (group.blueLines || []).forEach((item, index) => add({ id: `indicator:${direction}:blue:${index}`, type: "indicator-blue", name: `Blue Line ${index + 1}`, time: item.sourceTime, price: item.linePrice, color: state.indicator.settings.blueColor }));
-    (group.aZones || []).forEach((item, index) => add({ id: `indicator:${direction}:a:${index}`, type: "indicator-label", name: `A ${index + 1}`, text: "A", size: state.indicator.settings.aSize ?? INDICATOR_MARKER_DEFAULTS.aSize, weight: 500, time: item.sourceTime, price: item.price, color: state.indicator.settings.aColor || "#7c3aed" }));
+    (group.reactions || []).forEach((item, index) => add({ id: `indicator:${direction}:reaction:${index}`, type: "indicator-reaction", name: `${direction} Reaction ${index + 1}`, copyLabel: `${direction} Reaction`, time: item.firstTime, price: item.boxTop, color: direction === "bullish" ? state.indicator.settings.bullBorder : state.indicator.settings.bearBorder }));
+    (group.blueLines || []).forEach((item, index) => add({ id: `indicator:${direction}:blue:${index}`, type: "indicator-blue", name: `Blue Line ${index + 1}`, copyLabel: "Blue Line", time: item.sourceTime, price: item.linePrice, color: state.indicator.settings.blueColor }));
+    (group.aZones || []).forEach((item, index) => add({ id: `indicator:${direction}:a:${index}`, type: "indicator-label", name: `A ${index + 1}`, copyLabel: "A", text: "A", size: state.indicator.settings.aSize ?? INDICATOR_MARKER_DEFAULTS.aSize, weight: 500, time: item.sourceTime, price: item.price, color: state.indicator.settings.aColor || "#7c3aed" }));
     (group.sZones || []).forEach((item, index) => {
       add({ id: `indicator:${direction}:s:${index}`, type: "indicator-label", name: `S ${index + 1}`, copyLabel: behaviorCopyLabel("S", item.color, item.trueFalse), text: "S", size: INDICATOR_MARKER_DEFAULTS.sSize, weight: 500, time: item.sourceTime, price: item.price, color: item.color === "red" ? "#f23645" : "#2563eb" });
       if (item.calculationValid !== false && item.orderFirstTime != null)
-        add({ id: `indicator:${direction}:s-order:${index}`, type: "indicator-order", name: `S order ${index + 1}`, time: item.orderFirstTime, price: item.orderStopLevel, color: state.indicator.settings.orderColor });
+        add({ id: `indicator:${direction}:s-order:${index}`, type: "indicator-order", name: `S order ${index + 1}`, copyLabel: "S order", time: item.orderFirstTime, price: item.orderStopLevel, color: state.indicator.settings.orderColor });
     });
     (group.eZones || []).forEach((item, index) => {
       const family = item.family === "red" ? "red" : "blue";
@@ -3471,7 +3478,7 @@ function rebuildIndicatorObjects({ preserveOverrides = false } = {}) {
     });
     (group.stopAlls || []).forEach((item, index) => {
       const name = `StopAll${item.number}`;
-      add({ id: `indicator:${direction}:stopall:${index}`, type: "indicator-label", name, copyLabel: behaviorCopyLabel(name, null, item.trueFalse), text: String(item.number), size: INDICATOR_MARKER_DEFAULTS.stopAllSize, weight: 600, time: item.sourceTime, price: item.price, color: "#ff9800" });
+      add({ id: `indicator:${direction}:stopall:${index}`, type: "indicator-label", name, copyLabel: stopAllReportLabel(item, group), text: String(item.number), size: INDICATOR_MARKER_DEFAULTS.stopAllSize, weight: 600, time: item.sourceTime, price: item.price, color: "#ff9800" });
       if (item.orderFirstTime != null) {
         add({ id: `indicator:${direction}:stopall-order:${index}`, type: "indicator-order", name: `${name} order`, time: item.orderFirstTime, price: item.orderStopLevel, color: state.indicator.settings.orderColor });
       }
@@ -3480,7 +3487,7 @@ function rebuildIndicatorObjects({ preserveOverrides = false } = {}) {
       const key = `${item.firstIndex}:${item.breakIndex}`;
       if (representedOrderKeys.has(key)) return;
       if (item.boxTop == null || item.boxBottom == null || item.boxTopSourceTime == null || item.boxBottomSourceTime == null) return;
-      add({ id: `indicator:${direction}:audit-order:${item.firstIndex}:${item.breakIndex}`, type: "indicator-order", name: `Order audit ${index + 1}`, time: item.firstTime, price: item.stopLevel, color: state.indicator.settings.orderColor });
+      add({ id: `indicator:${direction}:audit-order:${item.firstIndex}:${item.breakIndex}`, type: "indicator-order", name: `Order audit ${index + 1}`, copyLabel: "Order audit", time: item.firstTime, price: item.stopLevel, color: state.indicator.settings.orderColor });
     });
     const seenStops = new Set();
     behaviorOrders.forEach((item) => {
@@ -3488,7 +3495,7 @@ function rebuildIndicatorObjects({ preserveOverrides = false } = {}) {
       const key = [item.orderDirection, item.orderFirstIndex, item.orderStopSourceIndex].join(":");
       if (seenStops.has(key)) return;
       seenStops.add(key);
-      add({ id: `indicator:${direction}:stop:${key}`, type: "indicator-stop", name: `Order stop ${seenStops.size}`, time: item.orderStopSourceTime, price: item.orderStopLevel, color: state.indicator.settings.orderStopColor });
+      add({ id: `indicator:${direction}:stop:${key}`, type: "indicator-stop", name: `Order stop ${seenStops.size}`, copyLabel: "Order stop", time: item.orderStopSourceTime, price: item.orderStopLevel, color: state.indicator.settings.orderStopColor });
     });
   }
   for (const { direction, group, objectOffsets } of indicatorCalculationSegments(state.indicator.results)) {
@@ -3937,6 +3944,12 @@ function hitTest(p) {
         Math.hypot(p.x - q.x, p.y - q.y) < 9 ||
         (j && distSeg(p, pts[j - 1], q) < 8),
       );
+    } else if (d.type === "rr") {
+      hit = p.x >= Math.min(a.x, b.x) - 6 && p.x <= Math.max(a.x, b.x) + 6 &&
+        riskRewardLevels(d).some(({ price }) => {
+          const y = overlayPriceCoordinate(price);
+          return Number.isFinite(y) && Math.abs(p.y - y) < 7;
+        });
     } else if (["rect", "measure", "long", "short"].includes(d.type))
       hit =
         p.x >= Math.min(a.x, b.x) - 7 &&
@@ -4094,6 +4107,10 @@ function updateToolbar() {
   const visible = Boolean(target && chartWorkspaceActive());
   bar.classList.toggle("hidden", !visible);
   if (!visible) return;
+  const riskReward = d?.type === "rr";
+  $("#rrAddLevels").classList.toggle("hidden", !riskReward);
+  $("#rrAddLevels").disabled = Boolean(d?.locked);
+  if (riskReward) $("#rrAddLevels").textContent = `+10 R (to ${(d.rrLevels ?? DEFAULT_RISK_REWARD_LEVELS) + 10})`;
   const s = d ? styleOf(d) : null;
   const positionDrawing = positionDrawingFor(selectedPositionItem());
   const position = positionDrawing ? positionLevels(positionDrawing) : null;
@@ -4135,8 +4152,9 @@ function updateToolbar() {
   $("#copyDrawing").classList.toggle("hidden", Boolean(indicatorItem));
   $("#fillColor").classList.toggle("hidden", indicatorItem ? !isBox : !drawingHasFill);
   $("#fillOpacity").closest(".opacity-control").classList.add("hidden");
-  $("#lineWidth").classList.toggle("hidden", isLabel || isIcon || drawingText);
-  $("#lineStyle").classList.toggle("hidden", isLabel || isIcon || drawingText);
+  $("#strokeColor").classList.toggle("hidden", riskReward);
+  $("#lineWidth").classList.toggle("hidden", isLabel || isIcon || drawingText || riskReward);
+  $("#lineStyle").classList.toggle("hidden", isLabel || isIcon || drawingText || riskReward);
   for (const id of ["strokeColor", "fillColor", "lineWidth", "lineStyle", "fillOpacity", "objectText", "objectSize"])
     $("#" + id).disabled = Boolean(indicatorItem?.locked);
   $("#lockDrawing").classList.toggle("active", !!target.locked);
@@ -4163,6 +4181,7 @@ function renderObjectTree() {
     measure: "Measure",
     long: "Long Position",
     short: "Short Position",
+    rr: "R:R",
   };
   const total = state.drawings.length + state.indicator.objects.length;
   $("#objectCount").textContent = `${total} object${total === 1 ? "" : "s"}`;
@@ -4255,6 +4274,7 @@ const twoClickTools = new Set([
   "fib",
   "long",
   "short",
+  "rr",
   "measure",
 ]);
 function constrainLinePoint(anchor, next, shiftKey) {
@@ -5011,6 +5031,15 @@ $("#lockDrawing").onclick = () => {
   const d = selected();
   if (!d) return;
   d.locked = !d.locked;
+  saveDrawings();
+  updateToolbar();
+  drawAll();
+};
+$("#rrAddLevels").onclick = () => {
+  const d = selected();
+  if (d?.type !== "rr" || d.locked) return;
+  checkpoint();
+  d.rrLevels = (d.rrLevels ?? DEFAULT_RISK_REWARD_LEVELS) + 10;
   saveDrawings();
   updateToolbar();
   drawAll();
@@ -5800,7 +5829,7 @@ function eventDetails(direction, group, type) {
       if (type === "eZones")
         return `<li><b>${index + 1}. E${event.number} ${formatTehran(event.sourceTime, false)} • ${event.price}</b><span>${event.parentType} stopped ${formatTehran(event.parentStopEventTime, false)} • ${event.orderDirection} order reaction ${event.orderReactionNumber} • cause ${(event.orderCauses || ["legacy-unknown"]).join(" + ")} • stop ${event.orderStopLevel}</span></li>`;
       if (type === "stopAlls")
-        return `<li><b>${index + 1}. StopAll${event.number} ${formatTehran(event.sourceTime, false)} • ${event.price}</b><span>${event.stoppedBehaviorType} group ${event.stoppedBehaviorKey} × ${event.stoppedBehaviorCount} • gate ${formatTehran(event.gateEventTime, false)} • ${event.orderDirection} order reaction ${event.orderReactionNumber} • stop ${event.orderStopLevel}</span></li>`;
+        return `<li><b>${index + 1}. ${stopAllReportLabel(event, group)} ${formatTehran(event.sourceTime, false)} • ${event.price}</b><span>${event.stoppedBehaviorType} group ${event.stoppedBehaviorKey} × ${event.stoppedBehaviorCount} • gate ${formatTehran(event.gateEventTime, false)} • ${event.orderDirection} order reaction ${event.orderReactionNumber} • stop ${event.orderStopLevel}</span></li>`;
       if (type === "resets")
         return `<li><b>${index + 1}. ${formatTehran(event.time, false)}</b><span>Index ${event.index} • broken ${event.brokenLevel}${event.secondTime ? ` • exact ${event.secondTime}` : ""}</span></li>`;
       return `<li><b>${index + 1}. ${direction === "bullish" ? "FirstRed" : "FirstGreen"} ${formatTehran(event.firstTime, false)}</b><span>${direction === "bullish" ? "Breakout" : "Breakdown"} ${formatTehran(event.breakTime, false)} • Top ${event.boxTop} • Bottom ${event.boxBottom} • ${event.mode === "A" ? "Leg-Start" : "Normal Search"}</span></li>`;

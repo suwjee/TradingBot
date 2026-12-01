@@ -2,6 +2,7 @@
 // identities, prices and orders come exclusively from the supplied bridge
 // payload, never chart inference.
 import { PRIMARY_VISUAL_DEFAULTS, primaryMarkerLayout, primaryObjectId } from "../../chart/primary-structure.js";
+import { stopAllHasNA } from "../../chart/true-false-label.js";
 import { engineCalculationDuration } from "../indicator-lifecycle.js";
 
 const collections = {
@@ -529,21 +530,25 @@ function reportFilterChildLabel(family, label) {
 
 export function reviewEventLabels(record) {
   const label = reportDisplayLabel(record).replace(/^E-(\d+)$/, "E$1");
+  const family = record.category.family;
   const value = record.row?.trueFalse;
   const verdict = value === "T" || value === "F" ? value : null;
-  const variant = record.category.family.match(/^[SE] (.+)$/)?.[1];
-  const copyLabel = [label, variant, verdict && `(${verdict})`].filter(Boolean).join(" ");
-  return { label, verdict, copyLabel };
+  const variant = family.match(/^[SE] (.+)$/)?.[1];
+  const unavailable = family === "StopAll" && record.row && stopAllHasNA(record.row, record.groups);
+  const copyName = family === "Reaction" ? label.replace(/-\d+$/, "")
+    : ["A", "Blue Line", "Reset"].includes(family) ? family : label;
+  const copyLabel = [copyName, variant, verdict && `(${verdict})`, unavailable && "N/A"].filter(Boolean).join(" ");
+  return { label, verdict, copyLabel, ...(unavailable && { unavailable }) };
 }
 
 function reportEventCard(record) {
   const { id, direction, time, category } = record;
   const safeTime = time || "Undated";
-  const { label, verdict, copyLabel } = reviewEventLabels(record);
+  const { label, verdict, copyLabel, unavailable } = reviewEventLabels(record);
   const color = primaryFamilies.has(category.family) ? record.color : reportCategoryColor(reportRecordColorKey(record), category.family);
   return `<article class="event"${defaultHiddenFamilies.has(category.family) ? " hidden" : ""} style="--event-color:${escapeHtml(color)}" data-id="${escapeHtml(id)}" data-filter="${escapeHtml(category.key)}" data-filter-family="${escapeHtml(category.family)}" data-report-family="${escapeHtml(category.family)}" data-time="${escapeHtml(safeTime)}" data-time-group="${escapeHtml(reviewTimeGroup(safeTime))}" data-label="${escapeHtml(`${direction} | ${reportDisplayLabel(record)}`)}" data-direction="${escapeHtml(direction)}" data-copy-label="${escapeHtml(copyLabel)}" data-lookup-label="${escapeHtml(record.label)}">
     <button class="event-time copy-line" type="button" title="Copy timestamp and event label"><time datetime="${escapeHtml(safeTime === "Undated" ? "" : safeTime.replace(" ", "T"))}">${escapeHtml(safeTime)}</time></button>
-    <div class="event-label"><span class="chip" style="--chip-color:${escapeHtml(color)};--event-color:${escapeHtml(color)}">${escapeHtml(label)}${verdict ? ` <span class="event-verdict" data-verdict="${verdict}">(${verdict})</span>` : ""}</span><small>${escapeHtml(direction)}</small></div>
+    <div class="event-label"><span class="chip" style="--chip-color:${escapeHtml(color)};--event-color:${escapeHtml(color)}">${escapeHtml(label)}${verdict ? ` <span class="event-verdict" data-verdict="${verdict}">(${verdict})</span>` : ""}${unavailable ? ' <span class="event-verdict" data-verdict="na">N/A</span>' : ""}</span><small>${escapeHtml(direction)}</small></div>
     <details class="bridge-output" data-bridge-id="${escapeHtml(id)}"><summary>Bridge output</summary><div class="bridge-placeholder"></div></details>
   </article>`;
 }
@@ -620,7 +625,7 @@ export function reviewRuntime(initialBridgeData = null, { signal, escapeHtml, co
       ...metadata.map(([label, value]) => `${label}: ${value}`),
       `Visible events in current view: ${visible.length}`,
       "",
-      ...visible.map((event) => `${event.dataset.time}\t${event.dataset.label.replace(/^\w+\s*\|\s*/, "")}`),
+      ...visible.map((event) => `${event.dataset.time}\t${event.dataset.copyLabel}`),
     ];
     const output = q("#report-text");
     if (output) output.value = lines.join("\n");

@@ -406,6 +406,7 @@ button { font-weight: 550; }
 .event-verdict { font: 400 calc(9px * var(--report-font-scale))/1.4 var(--ui-font-mono); white-space: nowrap; }
 .event-verdict[data-verdict="T"] { color: #047857; }
 .event-verdict[data-verdict="F"] { color: #be123c; }
+.event-verdict[data-verdict="na"] { color: var(--ui-text-secondary); }
 @media (min-width: 591px) {
   .calculation-meta { grid-template-columns: minmax(0, .75fr) minmax(0, 2fr) minmax(0, .8fr) minmax(0, .8fr) minmax(0, 1.8fr) minmax(0, 1fr); }
 }

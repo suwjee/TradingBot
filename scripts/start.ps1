@@ -13,6 +13,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $script:OnWindows = [Environment]::OSVersion.Platform -eq 'Win32NT'
+$script:launcherStarted = [DateTime]::UtcNow
 $script:initialColumns = 132
 $script:initialRows = 36
 $script:screenActive = $false
@@ -310,14 +311,20 @@ function Get-LauncherActivityLines([object[]]$Events, [int]$Width, [string]$Mode
   if ($Mode -eq 'Issues') {
     $Events = @($Events | Where-Object { $_ -is [hashtable] -and $_.IsIssue })
   }
-  $prefix = if ($Mode -eq 'Plain') { 0 } elseif ($Width -ge 47) { 16 } else { 6 }
+  $prefix = if ($Mode -eq 'Plain') { 0 } elseif ($Width -ge 47) { 17 } else { 7 }
   $messageWidth = $Width - 4 - $prefix
+  $lastBucket = ''
   foreach ($event in $Events) {
     $message = if ($event -is [string]) { $event } else { [string]$event.Text }
     if (-not $message) { continue }
     $level = if ($event -is [hashtable] -and $event.Level) { $event.Level } else { 'INFO' }
-    $tone = switch ($level) { 'OK' { 'Success' } 'WARN' { 'Warning' } 'ERROR' { 'Danger' } default { 'Muted' } }
+    $tone = switch ($level) { 'OK' { 'LogOk' } 'WARN' { 'LogWarn' } 'ERROR' { 'LogError' } default { 'LogInfo' } }
     $time = if ($event -is [hashtable]) { [string]$event.Time } else { '' }
+    if ($prefix -and $time -match '^([0-9]{2}):([0-9]{2}):[0-9]{2}$') {
+      $bucket = "$($Matches[1]):$([Math]::Floor([int]$Matches[2] / 5))"
+      if ($lastBucket -and $bucket -ne $lastBucket) { @{ Cells = @() } }
+      $lastBucket = $bucket
+    }
     $first = $true
     while ($message.Length) {
       $length = [Math]::Min($messageWidth, $message.Length)
@@ -326,11 +333,10 @@ function Get-LauncherActivityLines([object[]]$Events, [int]$Width, [string]$Mode
         if ($space -ge ($messageWidth / 2)) { $length = $space }
       }
       $cells = @()
-      if ($prefix -eq 16 -and $first) { $cells += @('Muted', ('{0,-10}' -f $time)) }
-      if ($prefix -and $first) { $cells += @($tone, ('{0,-6}' -f $level)) }
-      if ($prefix -and -not $first) { $cells += @('Muted', (' ' * $prefix)) }
-      $messageTone = if ($level -in @('WARN','ERROR')) { $tone } else { 'Text' }
-      $cells += @($messageTone, $message.Substring(0, $length))
+      if ($prefix -eq 17 -and $first) { $cells += @($tone, ('{0,-10}' -f $time)) }
+      if ($prefix -and $first) { $cells += @($tone, ('{0,-7}' -f $level)) }
+      if ($prefix -and -not $first) { $cells += @($tone, (' ' * $prefix)) }
+      $cells += @($tone, $message.Substring(0, $length))
       @{ Cells = $cells }
       $message = $message.Substring($length).TrimStart()
       $first = $false
@@ -338,9 +344,10 @@ function Get-LauncherActivityLines([object[]]$Events, [int]$Width, [string]$Mode
   }
 }
 
-function Get-LauncherUptime {
-  if (-not $script:runner.ServerSince) { return }
-  $elapsed = [DateTime]::UtcNow - $script:runner.ServerSince
+function Get-LauncherUptime([switch]$Launcher) {
+  $start = if ($Launcher) { $script:launcherStarted } else { $script:runner.ServerSince }
+  if (-not $start) { return }
+  $elapsed = [DateTime]::UtcNow - $start
   return '{0:00}:{1:00}:{2:00}' -f [Math]::Floor($elapsed.TotalHours), $elapsed.Minutes, $elapsed.Seconds
 }
 
@@ -431,14 +438,13 @@ function Get-LauncherResourceRows([int]$Width, [switch]$Compact) {
       $ramText = '{0:0.0}G' -f $usage.Ram
       if ($null -ne $usage.RamPercent) { $fraction = ' ({0:0}%)' -f $usage.RamPercent }
     }
-    New-LauncherRow $Width @('Muted','  CPU ', 'Network',$cpuText, 'Muted','  RAM ', 'Network',"$ramText$fraction")
+    New-LauncherRow $Width @('AddressLabel','  CPU ', 'Network',$cpuText, 'AddressLabel','  RAM ', 'Network',"$ramText$fraction")
     return
   }
-  $stamp = if ($Width -ge 35) { $usage.SampleTime } else { '' }
-  New-LauncherPanelTop $Width 'RESOURCES' $stamp
-  New-LauncherPanelRow $Width @('Muted','CPU   ', 'Network',$cpuText)
+  New-LauncherPanelTop $Width 'RESOURCES'
+  New-LauncherPanelRow $Width @('AddressLabel','CPU   ', 'Network',$cpuText)
   if ($usage.Total -gt 0 -and $Width -ge 38) { $ramText = '{0:0.00} / {1:0.0} GiB' -f $usage.Ram, $usage.Total }
-  New-LauncherPanelRow $Width @('Muted','RAM   ', 'Network',$ramText, 'Network',$fraction)
+  New-LauncherPanelRow $Width @('AddressLabel','RAM   ', 'Network',$ramText, 'Network',$fraction)
   New-LauncherPanelBottom $Width
 }
 
@@ -452,9 +458,17 @@ function Get-LauncherNetworkRows([int]$Width, [string[]]$Endpoints, [int]$Shown)
     $label = if ($Matches[1] -eq 'Local') { 'Local' } else { 'IPv4' }
     $endpointColumn = if ($adapter -and $Width -ge 60) { $endpoint.PadRight(27) } else { $endpoint }
     $adapterColumn = if ($adapter) { "  $adapter" } else { '' }
-    New-LauncherPanelRow $Width @('AddressLabel',('{0,-6}' -f $label), 'Address',$endpointColumn, 'AddressLabel',$adapterColumn)
+    New-LauncherPanelRow $Width @('AddressLabel',('{0,-6}' -f $label), 'Address',$endpointColumn, 'Address',$adapterColumn)
   }
   New-LauncherPanelBottom $Width
+}
+
+function Get-LauncherClockText {
+  $now = [DateTime]::Now
+  $invariant = [Globalization.CultureInfo]::InvariantCulture
+  $date = $now.ToString('yyyy/MM/dd', $invariant)
+  $time = $now.ToString('HH:mm:ss', $invariant)
+  return "$date   $time"
 }
 
 function Join-LauncherPanels([int]$LeftWidth, [int]$RightWidth, [object[]]$Left, [object[]]$Right) {
@@ -469,6 +483,20 @@ function Join-LauncherPanels([int]$LeftWidth, [int]$RightWidth, [object[]]$Left,
       Parts = [object[]]$leftRow.Parts + @(@{ Tone = 'Muted'; Text = ' ' }) + [object[]]$rightRow.Parts
     }
   }
+}
+
+function New-LauncherFooterRow([int]$Width, [string]$Shortcut, [switch]$ShowClock) {
+  $cells = @('Muted', '  ')
+  foreach ($part in [regex]::Split($Shortcut, '(\[[^\]]+\])')) {
+    $tone = if ($part.StartsWith('[')) { 'Controls' } else { 'Muted' }
+    $cells += @($tone, $part)
+  }
+  if ($ShowClock) {
+    $clock = Get-LauncherClockText
+    $padding = $Width - $Shortcut.Length - $clock.Length - 4
+    if ($padding -ge 2) { $cells += @('Muted', (' ' * $padding), 'Clock', "$clock  ") }
+  }
+  New-LauncherRow $Width $cells
 }
 
 function Get-LauncherProgressRows([int]$Width) {
@@ -490,12 +518,35 @@ function Get-LauncherProgressRows([int]$Width) {
   }
 }
 
+function Get-LauncherBanner([int]$Width, [string]$Page) {
+  $brand = if ($Page) { "  TradingBot > $Page  " } else { '  TradingBot  ' }
+  $state = [string]$script:runner.Server
+  $tone = switch ($state) { 'Ready' { 'Success' } 'Failed' { 'Danger' } default { 'Warning' } }
+  $status = "CHART [$($state.ToUpperInvariant())]"
+  $runtime = "PID $PID  |  Uptime $(Get-LauncherUptime -Launcher)"
+  $cells = @('Brand', $brand)
+  $room = $Width - $brand.Length
+  if ($room -ge ($status.Length + $runtime.Length + 6)) {
+    $padding = ' ' * ($room - $status.Length - $runtime.Length - 5)
+    $cells += @('Bar', $padding, "Bar$tone", $status, 'BarMuted', "   $runtime  ")
+  } elseif ($room -ge $runtime.Length + 2) {
+    $cells += @('Bar', (' ' * ($room - $runtime.Length - 1)), 'BarMuted', "$runtime ")
+  } elseif ($room -gt 0) {
+    $cells += @('Bar', (' ' * $room))
+  }
+  New-LauncherRow $Width $cells
+  if ($Width -ge $runtime.Length + 2 -and $room -lt $runtime.Length + 2) {
+    $padding = ' ' * ($Width - $runtime.Length - 2)
+    New-LauncherRow $Width @('BarMuted', "  $runtime", 'Bar', $padding)
+  }
+}
+
 function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events, [string]$Controls, [int]$Width = 80) {
   $width = $Width - 1
   if ($script:screenView.Mode -eq 'Processes' -and $script:processView) {
     if ($width -ge 28 -and $Rows -ge 8) { Get-LauncherProcessLayout $width $Rows }
     else {
-      New-LauncherRow $width @('Heading', 'KILL ALL')
+      Get-LauncherBanner $width 'Kill All'
       New-LauncherRow $width @('Text', 'Resize for list')
       New-LauncherRow $width @('Muted', '[Esc] Back')
     }
@@ -503,15 +554,11 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
   }
   $state = [string]$script:runner.Server
   $stateTone = switch ($state) { 'Ready' { 'Success' } 'Failed' { 'Danger' } default { 'Warning' } }
-  $uptime = Get-LauncherUptime
-  $runtime = if ($script:runner.ServerPid -and $uptime) { "PID $($script:runner.ServerPid)  |  Uptime $uptime" }
   if ($width -lt 28 -or $Rows -lt 12) {
-    New-LauncherRow $width @('Heading', 'TradingBot')
+    Get-LauncherBanner $width
     New-LauncherRow $width @($stateTone, "Chart  $state")
-    if ($runtime) {
-      New-LauncherRow $width @('Muted', "PID $($script:runner.ServerPid)")
-      New-LauncherRow $width @('Muted', "Uptime $uptime")
-    }
+    New-LauncherRow $width @('Muted', "PID $PID")
+    New-LauncherRow $width @('Muted', "Uptime $(Get-LauncherUptime -Launcher)")
     New-LauncherRow $width @('Muted', 'Resize for dashboard')
     if ($state -eq 'Monitor') { New-LauncherRow $width @('Text', '[K] Kill All') }
     else { New-LauncherRow $width @('Text', '[U] Update') }
@@ -519,18 +566,8 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
   }
 
   $header = [Collections.Generic.List[object]]::new()
-  $liveLabel = "CHART [$($state.ToUpperInvariant())]"
-  $inlineRuntime = $runtime -and $width -ge (21 + $liveLabel.Length + $runtime.Length)
-  $statusWidth = $liveLabel.Length + $(if ($inlineRuntime) { 4 + $runtime.Length } else { 0 })
-  $brand = if ($width -ge 36) { '  TradingBot    ' } else { ' TradingBot ' }
-  $bannerSpace = ' ' * [Math]::Max(1, $width - $brand.Length - $statusWidth - 2)
-  $banner = @('Brand', $brand, 'Bar', $bannerSpace, "Bar$stateTone", $liveLabel)
-  if ($inlineRuntime) { $banner += @('BarMuted', "    $runtime") }
-  $banner += @('Bar', '  ')
-  $header.Add((New-LauncherRow $width $banner))
-  if ($runtime -and -not $inlineRuntime) {
-    $header.Add((New-LauncherRow $width @('Muted', "  $runtime")))
-  }
+  $page = if ($script:screenView.Mode -ne 'Activity') { $script:screenView.Mode }
+  $header.AddRange([object[]]@(Get-LauncherBanner $width $page))
   if ($Rows -ge 18) { $header.Add((New-LauncherRow $width @())) }
   if (-not $script:preparing) {
   $connectionTone = switch ($script:runner.Internet) {
@@ -540,8 +577,8 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
   }
   $connection = if ($width -ge 60) { "Connection: $($script:runner.Internet)" } else { $script:runner.Internet }
   $header.Add((New-LauncherPanelTop $width 'RELEASE' $connection $connectionTone))
-  $productionLabelTone = if ($script:runner.UpdateNotice) { 'Danger' } else { 'Muted' }
-  $productionTone = if ($script:runner.UpdateNotice) { 'Danger' } else { 'Text' }
+  $productionLabelTone = 'AddressLabel'
+  $productionTone = if ($script:runner.UpdateNotice) { 'Danger' } else { 'LogInfo' }
   $production = [string]$script:runner.Latest
   if ($script:runner.UpdateNotice) { $production = "[!] $production" }
   $readyChecks = @($script:checks | Where-Object { $script:runner[$_] -match '^(Ready|Node |Python )' }).Count
@@ -553,23 +590,17 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
     $leftWidth = [int][Math]::Floor(($width - 5) / 2)
     $installed = [string]$script:runner.Version
     if ($installed.Length -gt ($leftWidth - 12)) { $installed = $installed.Substring(0, ($leftWidth - 12)) }
-    $runtimeChecks = $checks
-    if ($script:runner.Node -match '^Node v([\d.]+)') {
-      $runtimes = '  |  Node ' + $Matches[1]
-      if ($script:runner.Python -match '^Python ([\d.]+)') { $runtimes += ' / Python ' + $Matches[1] }
-      if ($runtimeChecks.Length + $runtimes.Length -le $width - $leftWidth - 23) { $runtimeChecks += $runtimes }
-    }
-    $header.Add((New-LauncherPanelRow $width @('Muted','Installed   ', 'Text',$installed.PadRight($leftWidth - 12),
+    $header.Add((New-LauncherPanelRow $width @('AddressLabel','Installed   ', 'Text',$installed.PadRight($leftWidth - 12),
       $productionLabelTone,'GitHub production  ', $productionTone,$production)))
     $status = $checkoutLabel
     if ($status.Length -gt ($leftWidth - 12)) { $status = $status.Substring(0, ($leftWidth - 12)) }
-    $header.Add((New-LauncherPanelRow $width @('Muted','Checkout    ', 'Muted',$status.PadRight($leftWidth - 12),
-      'Muted','Preflight          ', $checksTone,$runtimeChecks)))
+    $header.Add((New-LauncherPanelRow $width @('AddressLabel','Checkout    ', 'Muted',$status.PadRight($leftWidth - 12),
+      'AddressLabel','Preflight          ', $checksTone,$checks)))
   } else {
-    $header.Add((New-LauncherPanelRow $width @('Muted','Installed   ', 'Text',$script:runner.Version)))
+    $header.Add((New-LauncherPanelRow $width @('AddressLabel','Installed   ', 'Text',$script:runner.Version)))
     $header.Add((New-LauncherPanelRow $width @($productionLabelTone,'Production  ', $productionTone,$production)))
     if ($Rows -ge 16) {
-      $header.Add((New-LauncherPanelRow $width @('Muted','Preflight   ', $checksTone,$checks)))
+      $header.Add((New-LauncherPanelRow $width @('AddressLabel','Preflight   ', $checksTone,$checks)))
     }
   }
   $header.Add((New-LauncherPanelBottom $width))
@@ -582,10 +613,15 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
   $progress = @(if ($mode -eq 'Activity') { Get-LauncherProgressRows $width })
   $footer = [Collections.Generic.List[object]]::new()
   $shortcutBudget = [Math]::Max(1, $Rows - $header.Count - 4 - $progress.Count)
-  $shortcuts = @(Get-LauncherShortcutRows $Controls ($width - 2) | Select-Object -First $shortcutBudget)
+  $viewControls = if ($mode -eq 'Activity') { $Controls } else {
+    $update = if ($mode -eq 'Health') { '  [U] Update dependencies' }
+    "[Esc] Back  [Up/Down] Scroll$update"
+  }
+  $shortcutWidth = if ($width -ge 60) { $width - 27 } else { $width - 2 }
+  $shortcuts = @(Get-LauncherShortcutRows $viewControls $shortcutWidth | Select-Object -First $shortcutBudget)
   $footerBudget = $Rows - $header.Count - $shortcuts.Count - 3 - $progress.Count
   $sideBySide = $width -ge 107
-  if (-not $script:preparing -and $mode -notin @('Details', 'Health')) {
+  if (-not $script:preparing) {
   if (($Rows -ge 25 -or $sideBySide -and $Rows -ge 22) -and $footerBudget -ge 10) {
     $footer.Add((New-LauncherRow $width @()))
     $footerBudget--
@@ -593,7 +629,7 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
   $endpoints = @($Addresses | Where-Object { $_ -match '^(Local|LAN)\s+' })
   $showResources = $state -eq 'Ready'
   $minimumFooter = if ($sideBySide) { 6 } elseif ($Rows -ge 24 -and $endpoints.Count -ge 4) { 10 } else { 9 }
-  if ($mode -eq 'Activity' -and $footerBudget -gt $minimumFooter) {
+  if ($footerBudget -gt $minimumFooter) {
     $activityReserve = [Math]::Max(0, [int][Math]::Floor($Rows / 3) - 3)
     $footerBudget -= [Math]::Min($activityReserve, $footerBudget - $minimumFooter)
   }
@@ -619,13 +655,8 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
     $footer.Add((New-LauncherRow $width @()))
   }
   }
-  foreach ($shortcut in $shortcuts) {
-    $cells = @('Muted', '  ')
-    foreach ($part in [regex]::Split($shortcut, '(\[[^\]]+\])')) {
-      $tone = if ($part.StartsWith('[')) { 'Controls' } else { 'Muted' }
-      $cells += @($tone, $part)
-    }
-    $footer.Add((New-LauncherRow $width $cells))
+  for ($index = 0; $index -lt $shortcuts.Count; $index++) {
+    $footer.Add((New-LauncherFooterRow $width $shortcuts[$index] -ShowClock:($index -eq $shortcuts.Count - 1)))
   }
 
   $activityTitle = switch ($mode) { 'Details' { 'DETAILS' } 'Health' { 'HEALTH' } 'Issues' { 'ISSUES' } default { 'ACTIVITY' } }
@@ -667,17 +698,14 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
   if ($mode -in @('Details', 'Health')) { New-LauncherPanelTop $width $activityTitle $rowRange }
   else { New-LauncherPanelTop $width $activityTitle "$indicator  $rowRange" $indicatorTone }
   $progress
-  if ($tableHeader) { New-LauncherPanelRow $width @('Muted','TIME      LEVEL MESSAGE') }
+  if ($tableHeader) { New-LauncherPanelRow $width @('AddressLabel','TIME      LEVEL  MESSAGE') }
   for ($index = $start; $index -lt $end; $index++) { New-LauncherPanelRow $width $lines[$index].Cells }
   if ($end -eq $start) {
     $message = if ($mode -eq 'Issues') { 'No warnings or errors.' } else { 'Waiting for activity.' }
     New-LauncherPanelRow $width @('Muted',$message)
   }
-  if ($mode -eq 'Activity') {
-    $minimumLogRows = [Math]::Min($visibleCount, [int][Math]::Floor($Rows / 2))
-    for ($blank = [Math]::Max(1, $end - $start); $blank -lt $minimumLogRows; $blank++) {
-      New-LauncherPanelRow $width @()
-    }
+  for ($blank = [Math]::Max(1, $end - $start); $blank -lt $visibleCount; $blank++) {
+    New-LauncherPanelRow $width @()
   }
   New-LauncherPanelBottom $width
   $footer
@@ -702,6 +730,8 @@ function Show-LauncherFrame {
     Heading='1;38;2;84;230;255'; Accent='38;2;79;229;255'
     Network='38;2;197;164;255'; Controls='1;38;2;148;202;255'
     Address='22;38;2;151;196;214'; AddressLabel='22;38;2;246;249;255'
+    Clock='22;38;2;105;170;252'; LogInfo='22;38;2;168;177;192'
+    LogOk='22;38;2;63;255;140'; LogWarn='22;38;2;255;164;77'; LogError='22;38;2;255;67;91'
     Success='1;38;2;63;255;140'; Warning='1;38;2;255;205;79'; Danger='1;38;2;255;67;91'
     Brand='1;38;2;249;252;255;48;2;20;31;47'; Bar='48;2;20;31;47'
     BarMuted='38;2;181;198;222;48;2;20;31;47'
@@ -743,6 +773,16 @@ function Show-LauncherFrame {
 }
 
 function Set-LauncherViewKey([string]$Key) {
+  if ($Key -eq 'Escape') {
+    if ($script:screenView.Mode -eq 'Activity') { Ignore-LauncherUpdate }
+    else {
+      $script:screenView.Mode = 'Activity'
+      $script:screenView.Offset = 0
+      $script:screenView.History = $null
+      $script:screenView.JumpToStart = $false
+    }
+    return
+  }
   if ($Key -in @('D', 'E', 'H')) {
     $view = switch ($Key) { 'D' { 'Details' } 'H' { 'Health' } default { 'Issues' } }
     $script:screenView.Mode = if ($script:screenView.Mode -eq $view) { 'Activity' } else { $view }
@@ -786,7 +826,7 @@ function Read-LauncherKey {
 }
 
 function Ignore-LauncherUpdate {
-  if ($script:runner.UpdateNotice -ne 'UPDATE AVAILABLE') { return }
+  if (-not $script:runner.UpdateNotice) { return }
   Write-LauncherEvent 'UpdateNotice' ''
   Write-LauncherEvent 'Update' 'Update ignored'
 }
@@ -875,7 +915,7 @@ function Write-LauncherConsoleEvent([string]$Kind, [string]$Value, [ConsoleColor
       $arrow = if ($script:styledConsole) { [string][char]0x279C } else { '>' }
       Write-Host ''
       Write-LauncherText '  Chart ready' Green -Bold
-      Write-LauncherText "  PID $($script:runner.ServerPid)  |  Uptime $(Get-LauncherUptime)" Gray
+      Write-LauncherText "  PID $PID  |  Uptime $(Get-LauncherUptime -Launcher)" Gray
       foreach ($address in $script:addresses) {
         if ($address -match '^(Local|LAN)\s+(\S+)(.*)$') {
           $label = if ($Matches[1] -eq 'Local') { 'Local:' } else { 'Network:' }
@@ -939,6 +979,14 @@ function Write-Step([string]$Text, [ConsoleColor]$Color = 'Gray') {
     default { '' }
   }
   Write-LauncherEvent 'Log' ("[{0}] {1}{2}" -f (Get-Date -Format 'HH:mm:ss'), $prefix, $Text) $Color
+}
+
+function Set-LauncherConnectionState([string]$Status) {
+  $previous = $script:runner.Internet
+  if ($previous -eq $Status) { return }
+  Write-LauncherEvent 'Internet' $Status
+  if ($Status -eq 'Disconnected') { Write-Step 'Internet connection lost.' Yellow }
+  elseif ($previous -eq 'Disconnected') { Write-Step 'Internet connection restored.' Green }
 }
 
 function Write-UpdateProgress([string]$Stage, [int]$Completed, [int]$Download = -1) {
@@ -1585,7 +1633,7 @@ function Start-DevServer([string]$Node, [string]$Python) {
         if ($healthUpdate) {
           try {
             $connected = Test-LauncherConnection
-            Write-LauncherEvent 'Internet' $(if ($connected) { 'Online' } else { 'Disconnected' })
+            Set-LauncherConnectionState $(if ($connected) { 'Online' } else { 'Disconnected' })
             if ($connected) { Set-LauncherHealth -Online }
             else { $script:healthUpgrades = @() }
           } catch {
@@ -1613,7 +1661,7 @@ function Start-DevServer([string]$Node, [string]$Python) {
           }
         }
       }
-      if ($key -eq 'Escape') { Ignore-LauncherUpdate }
+      if ($key -eq 'Escape' -and -not $script:screenActive) { Set-LauncherViewKey $key }
       if ($key -eq 'C') { Copy-LauncherLocalUrl }
       if ($key -in @('Q', 'Ctrl+C')) { return 'Stopped' }
       if ($script:screenActive) {
@@ -1624,7 +1672,7 @@ function Start-DevServer([string]$Node, [string]$Python) {
           $connectionTasks = @()
           $status = if ($online) { 'Online' } else { 'Disconnected' }
           if ($script:runner.Internet -ne $status) {
-            $script:runner.Internet = $status
+            Set-LauncherConnectionState $status
             $connectionChanged = $true
           }
         }
@@ -1632,7 +1680,7 @@ function Start-DevServer([string]$Node, [string]$Python) {
           $connectionTasks = @(Start-LauncherInternetProbe)
           $nextConnectionProbe = $now.AddSeconds(3)
           if (-not $connectionTasks.Count -and $script:runner.Internet -ne 'Disconnected') {
-            $script:runner.Internet = 'Disconnected'
+            Set-LauncherConnectionState 'Disconnected'
             $connectionChanged = $true
           }
         }
@@ -1816,22 +1864,26 @@ function Set-LauncherProcessEntries($View, [object[]]$Entries) {
 function Get-LauncherProcessLayout([int]$Width, [int]$Rows) {
   $view = $script:processView
   $entries = @($view.Entries.Values | Sort-Object { $_.Number })
-  $pageSize = [Math]::Max(1, $Rows - 7)
+  $banner = @(Get-LauncherBanner $Width 'Kill All')
+  $pageSize = [Math]::Max(1, $Rows - $banner.Count - 7)
   $view.Skip = [Math]::Min($view.Skip, [Math]::Max(0, $entries.Count - $pageSize))
   $status = if ($view.ScanFailed) { 'scan unavailable' } elseif ($view.Task) { "$($entries.Count) live / scanning" } else { "$($entries.Count) live" }
-  New-LauncherRow $Width @('Brand', '  TradingBot  ')
+  $banner
+  New-LauncherRow $Width @()
   New-LauncherPanelTop $Width 'KILL ALL' $status $(if ($view.ScanFailed) { 'Warning' } else { 'Success' })
-  New-LauncherPanelRow $Width @('Muted', 'NO.  PID      CHECKOUT')
-  foreach ($entry in $entries | Select-Object -Skip $view.Skip -First $pageSize) {
+  New-LauncherPanelRow $Width @('AddressLabel', 'NO.  PID      CHECKOUT')
+  $shown = @($entries | Select-Object -Skip $view.Skip -First $pageSize)
+  foreach ($entry in $shown) {
     $tone = if ($entry.Current) { 'Accent' } else { 'Text' }
     $label = if ($entry.Current) { '(current) ' } else { '' }
     New-LauncherPanelRow $Width @($tone, ('{0,-5}{1,-9}{2}{3}' -f $entry.Number, $entry.Id, $label, $entry.Path))
   }
   if (-not $entries.Count) { New-LauncherPanelRow $Width @('Muted', 'Discovering launchers...') }
+  for ($blank = [Math]::Max(1, $shown.Count); $blank -lt $pageSize; $blank++) { New-LauncherPanelRow $Width @() }
   New-LauncherPanelBottom $Width
   New-LauncherRow $Width @('Heading', '  Number: ', 'Text', $view.Input)
   New-LauncherRow $Width @('Text', $view.Note)
-  New-LauncherRow $Width @('Muted', '  [Enter] Stop selected  [Esc] Back  [Up/Down] Scroll')
+  New-LauncherFooterRow $Width '[Enter] Stop selected  [Esc] Back  [Up/Down] Scroll' -ShowClock
 }
 
 function Open-LauncherProcessView {
@@ -1958,28 +2010,43 @@ function Update-LauncherProcessView([string]$Key) {
   return $false
 }
 
-function Wait-LauncherMonitor {
+function Confirm-LauncherReplacement([string]$CheckoutId) {
   $script:preparing = $false
-  $script:runner.Server = 'Monitor'
-  $script:controls = '[K] Kill All  [Q] Exit'
-  Write-Step 'Chart is already owned by another launcher from this checkout. This instance is a process monitor.' Yellow
-  if ([Console]::IsInputRedirected) { return 1 }
+  $script:runner.Server = 'Waiting'
+  $ours = @(Get-LauncherInstances (Join-Path $Root 'scripts/start.ps1') $PID)
+  $started = ($ours | Where-Object Current).Started
+  $others = @($ours | Where-Object { -not $_.Current -and $_.Path -eq $Root })
+  $owners = @(foreach ($entry in $others) {
+    try {
+      $signal = [Threading.EventWaitHandle]::OpenExisting("TradingBot-owner-$CheckoutId-$($entry.Id)-$($entry.Started)")
+      $signal.Dispose()
+      $entry
+    } catch [Threading.WaitHandleCannotBeOpenedException] {}
+  })
+  if ($owners.Count -eq 1) { $owner = $owners[0] }
+  else {
+    $older = @($others | Where-Object { $_.Started -lt $started })
+    if ($older.Count -ne 1) { throw 'Another launcher owns this checkout, but its process could not be identified unambiguously.' }
+    $owner = $older[0]
+  }
+  $script:controls = '[Y] Replace launcher  [Enter] Exit'
+  Write-Step "TradingBot is already running here (launcher PID $($owner.Id)). Press Y to replace it or Enter to exit." Yellow
+  if ([Console]::IsInputRedirected) { return $false }
   $oldControl = [Console]::TreatControlCAsInput
   try {
     [Console]::TreatControlCAsInput = $true
-    if (-not $script:screenActive) { Write-LauncherText '  [K] Kill All  [Q] Exit' Cyan }
     while (-not $script:stopSignal -or -not $script:stopSignal.WaitOne(0)) {
       $key = Read-LauncherKey
-      if ($script:processView) {
-        if (Update-LauncherProcessView $key) { break }
-      } elseif ($key -eq 'K') { Open-LauncherProcessView }
-      elseif ($key -in @('Q', 'Escape', 'Ctrl+C')) { break }
-      if ($script:screenActive) { Show-LauncherFrame }
+      if ($key -eq 'Y') {
+        $result = Request-LauncherStop $owner
+        Write-Step "Launcher PID $($owner.Id): $result." Green
+        return $true
+      }
+      if ($key -in @('Enter', 'Escape', 'Ctrl+C')) { break }
       Start-Sleep -Milliseconds 80
     }
-    return 0
+    return $false
   } finally {
-    if ($script:processView) { Close-LauncherProcessView -Quiet }
     [Console]::TreatControlCAsInput = $oldControl
   }
 }
@@ -2044,7 +2111,9 @@ function Get-ProductionCandidate([string]$Directory, [string]$RemoteName = 'orig
 }
 
 function Get-LauncherBundleVersion([string]$Directory) {
-  # GitHub source archives do not include .git. The folder name is a hint, not proof.
+  $version = Read-LauncherReleaseTag $Directory
+  if ($version) { return $version }
+  # Older GitHub source archives did not carry release metadata.
   $leaf = Split-Path -Leaf $Directory
   if ($leaf -match '^TradingBot-(v?\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?)$') {
     $label = $Matches[1]
@@ -2054,6 +2123,14 @@ function Get-LauncherBundleVersion([string]$Directory) {
   return 'Unknown'
 }
 
+function Read-LauncherReleaseTag([string]$Directory) {
+  $file = Join-Path $Directory 'readme.md'
+  if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { return }
+  $content = Get-Content -LiteralPath $file -Raw -Encoding UTF8
+  if ($content -cnotmatch '^# TradingBot production release\r?\n') { return }
+  $tags = [regex]::Matches($content, '(?m)^Release-Tag: (v?[0-9][A-Za-z0-9.+-]*)[ \t]*\r?$')
+  if ($tags.Count -eq 1) { return $tags[0].Groups[1].Value }
+}
 function Get-GitHubProductionApi {
   $api = 'https://api.github.com/repos/suwjee/TradingBot'
   $headers = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'TradingBot-Launcher'; 'X-GitHub-Api-Version' = '2022-11-28' }
@@ -2112,6 +2189,8 @@ function Get-LauncherCheckout([string]$Directory) {
     $subject = (Invoke-LauncherGit $Directory @('log', '-1', '--format=%s', 'HEAD')).Output.Trim()
     if ($tag -match '^v?[0-9][A-Za-z0-9.+-]*$') { $version = $tag }
     elseif ($subject -match '^Release (v?[0-9][A-Za-z0-9.+-]*)(?:\s|:|$)') { $version = $Matches[1] }
+    $metadataTag = if ($branch -ceq 'production' -or -not $branch) { Read-LauncherReleaseTag $Directory }
+    if ($metadataTag) { $version = $metadataTag }
     return [pscustomobject]@{ Head = $head; Branch = $branch; GitHub = $isGitHub; Version = $version }
   } catch {
     Write-Step "Installed release metadata unavailable: $($_.Exception.Message)" Yellow
@@ -2159,7 +2238,7 @@ function Get-ProductionUpdatePlan([string]$Directory, [string]$Installed, [strin
     $isAddition = $Matches[1] -eq 'A'
     # The release publishes a runtime-only tree. Apply an independent, conservative
     # protection check before Git can touch anything under the workstation root.
-    if (($relative -ne '.gitattributes' -and $relative -notmatch '^(apps/chart|engine|scripts)/') -or
+    if (($relative -cnotin @('.gitattributes', 'readme.md') -and $relative -notmatch '^(apps/chart|engine|scripts)/') -or
       $relative -match '^(apps/chart/state|scripts/git|scripts/verification)/' -or
       $relative -match '(?:^|/)(?:\.git|\.env(?:\..*)?|node_modules|\.venv|venv|__pycache__|dist|build|\.vite|\.?cache|caches|tmp|temp|temporary|logs?|secrets?|sessions?)(?:/|$)|\.(?:log|pem|key|har|pid|bak|tmp)$' -or
       $parts -match '[\x00-\x1f<>:"\\|?*]|[ .]$|^$') {
@@ -2197,7 +2276,7 @@ function Invoke-LauncherUpdate([switch]$Manual) {
   $connected = $false
   try { $connected = Test-LauncherConnection }
   catch { Write-Step 'Internet probe failed; checking the production endpoint directly.' Yellow }
-  Write-LauncherEvent 'Internet' $(if ($connected) { 'Online' } else { 'Disconnected' })
+  Set-LauncherConnectionState $(if ($connected) { 'Online' } else { 'Disconnected' })
   if ($Manual -and $connected) { Ensure-LauncherGit }
   $checkout = Get-LauncherCheckout $Root
   $script:runner.SourceCommit = $checkout.Head
@@ -2212,6 +2291,12 @@ function Invoke-LauncherUpdate([switch]$Manual) {
   if ($SkipUpdateCheck -and -not $Manual) {
     Write-LauncherEvent 'Latest' 'Not checked'
     Write-LauncherEvent 'Update' 'Check skipped'
+    return
+  }
+  if ($Manual -and -not $connected) {
+    Write-LauncherEvent 'Latest' 'Unavailable'
+    Write-LauncherEvent 'Update' 'Check deferred'
+    Write-Step 'Internet is disconnected. The production update was not started.' Red
     return
   }
   # A generic connectivity probe is advisory; the production endpoint is authoritative.
@@ -2236,7 +2321,7 @@ function Invoke-LauncherUpdate([switch]$Manual) {
     Write-Step "$reason $($_.Exception.Message)" $(if ($Manual) { 'Red' } else { 'Yellow' })
     return
   }
-  Write-LauncherEvent 'Internet' 'Online'
+  Set-LauncherConnectionState 'Online'
   $script:runner.ProductionCommit = $candidate.Commit
   Write-LauncherEvent 'Latest' $candidate.Version
   if ($checkout -and $checkout.Head -eq $candidate.Commit -and $checkout.Version -like 'Revision *') {
@@ -2260,6 +2345,13 @@ function Invoke-LauncherUpdate([switch]$Manual) {
     return
   }
   if ($checkout.Head -eq $candidate.Commit) {
+    if ($candidate.Version -notlike 'Revision *' -and $checkout.Version -notlike 'Revision *' -and
+        $checkout.Version.TrimStart('v') -cne $candidate.Version.TrimStart('v')) {
+      Write-LauncherEvent 'UpdateNotice' 'PRODUCTION VERSION DIFFERS' Yellow
+      Write-LauncherEvent 'Update' 'Release metadata differs'
+      Write-Step "Release tag differs: installed $($checkout.Version), GitHub $($candidate.Version). The production commit matches." Yellow
+      return
+    }
     Write-LauncherEvent 'Update' 'Up to date'
     if ($Manual) { Write-Step "Production $($candidate.Version) is already installed." Green }
     return
@@ -2408,6 +2500,7 @@ function Confirm-LauncherWindow([string]$Name) {
 $interactive = $false
 $mutex = $null
 $ownsMutex = $false
+$ownerSignal = $null
 $originalOutputEncoding = $null
 $exitCode = 1
 try {
@@ -2482,7 +2575,17 @@ try {
     Write-LauncherText '  TradingBot' Cyan -Bold
     Write-Host ''
   }
-  $exitCode = if ($ownsMutex) { Invoke-LauncherStartup } elseif ($script:OnWindows) { Wait-LauncherMonitor } else { throw 'TradingBot is already running from this checkout.' }
+  if (-not $ownsMutex) {
+    if (-not $script:OnWindows) { throw 'TradingBot is already running from this checkout.' }
+    if (-not (Confirm-LauncherReplacement $checkoutId)) { exit 0 }
+    try { $ownsMutex = $mutex.WaitOne(5000) } catch [Threading.AbandonedMutexException] { $ownsMutex = $true }
+    if (-not $ownsMutex) { throw 'Another launcher took ownership of this checkout. Reopen the launcher to try again.' }
+    $script:runner.Server = 'Starting'
+  }
+  if ($script:OnWindows) {
+    $ownerSignal = [Threading.EventWaitHandle]::new($false, 'ManualReset', "TradingBot-owner-$checkoutId-$PID-$started")
+  }
+  $exitCode = Invoke-LauncherStartup
   if ($exitCode -eq 1 -and -not [Console]::IsInputRedirected) {
     if ($script:screenActive) {
       $script:controls = '[Q] Exit  [Up/Down] Review errors'
@@ -2516,6 +2619,7 @@ try {
   }
 } finally {
   if ($script:processView) { Close-LauncherProcessView -Quiet }
+  if ($ownerSignal) { $ownerSignal.Dispose() }
   if ($script:stopSignal) { $script:stopSignal.Dispose(); $script:stopSignal = $null }
   if ($script:internetClient) { $script:internetClient.Dispose() }
   if ($script:screenActive) {

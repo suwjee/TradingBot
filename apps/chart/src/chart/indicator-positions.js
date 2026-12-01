@@ -1,8 +1,9 @@
 import {
   positionEndTime, positionLevels, positionRightTime, positionWidthBars,
 } from "../drawings/drawing-math.js";
+import { lowerBoundTime } from "./lod.js";
 
-const POSITION_WIDTH_BARS = 50;
+const POSITION_WIDTH_BARS = 200;
 const POSITION_TYPES = ["1.1", "1.2", "1.3", "2.1", "2.2", "2.3", "3.1", "3.2", "3.3"];
 export const POSITION_VISIBILITY_GROUPS = [
   ["Buy", POSITION_TYPES.map(type => `${type}B`)],
@@ -57,17 +58,33 @@ export function indicatorPositionObjects(group, direction) {
 export function indicatorPositionDrawing(item, candles, timeframe) {
   const edit = item.positionEdit;
   const time = edit?.time ?? item.time;
-  return {
+  const drawing = {
     type: item.side === "buy" ? "long" : "short",
     finalizedPosition: true,
     locked: item.locked,
     a: { time, price: edit?.entry ?? item.price },
     b: {
-      time: positionEndTime(candles, time, timeframe, edit?.bars ?? POSITION_WIDTH_BARS),
+      time: positionEndTime(candles, time, timeframe, Math.min(edit?.bars ?? POSITION_WIDTH_BARS, POSITION_WIDTH_BARS)),
       price: edit?.target ?? item.targetPrice,
     },
     stopPrice: edit?.stop ?? item.stopPrice,
   };
+  const levels = positionLevels(drawing);
+  if (!levels) return drawing;
+  const buy = item.side === "buy";
+  // The entry candle's OHLC cannot identify extremes that occurred after entry.
+  for (let index = lowerBoundTime(candles, time); index < candles.length; index++) {
+    const candle = candles[index];
+    if (candle.time <= time) continue;
+    if (candle.time >= drawing.b.time) break;
+    const hit = buy ? candle.low <= levels.stop || candle.high >= levels.target
+      : candle.high >= levels.stop || candle.low <= levels.target;
+    if (hit) {
+      drawing.b.time = Number(candle.time);
+      break;
+    }
+  }
+  return drawing;
 }
 
 export function saveIndicatorPositionEdit(item, previous, edited, candles, timeframe) {
@@ -77,7 +94,9 @@ export function saveIndicatorPositionEdit(item, previous, edited, candles, timef
   if (previous.b.price !== edited.b.price) edit.target = edited.b.price;
   if (previous.stopPrice !== edited.stopPrice) edit.stop = edited.stopPrice;
   if (previous.a.time !== edited.a.time || previous.b.time !== edited.b.time) {
-    edit.bars = positionWidthBars(candles, edited.a.time, edited.b.time, timeframe);
+    const oldBars = positionWidthBars(candles, previous.a.time, previous.b.time, timeframe);
+    const newBars = positionWidthBars(candles, edited.a.time, edited.b.time, timeframe);
+    if (Math.abs(oldBars - newBars) > 1e-6) edit.bars = Math.min(newBars, POSITION_WIDTH_BARS);
   }
   item.positionEdit = edit;
 }
@@ -120,6 +139,21 @@ export function paintPositionBoxes(ctx, { left, right, entry, target, stop }, { 
   ctx.stroke();
 }
 
+export function paintPositionRatio(ctx, label, x, y, stroke) {
+  ctx.setLineDash([]);
+  ctx.font = POSITION_FONT;
+  const labelWidth = ctx.measureText(label).width + 4;
+  ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+  ctx.fillRect(x - labelWidth / 2, y - 5, labelWidth, 10);
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x - labelWidth / 2, y - 5, labelWidth, 10);
+  ctx.fillStyle = "#171a21";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, x, y);
+}
+
 export function drawIndicatorPositions(ctx, rows, {
   direction, candles, timeframe, timeToX, priceToY, rightBoundary, settings, objectFor, hits, dash,
 }) {
@@ -148,6 +182,8 @@ export function drawIndicatorPositions(ctx, rows, {
       width: item.width ?? 0.5,
       entryDash: item.lineStyle ? dash(item.lineStyle) : undefined,
     });
+    paintPositionRatio(ctx, `R:R ${Number(geometry.levels.riskReward.toFixed(2))}`,
+      labelX, (target + stop) / 2, item.color ?? base.color);
     ctx.fillStyle = "#171a21";
     ctx.font = POSITION_FONT;
     ctx.textAlign = "center";
