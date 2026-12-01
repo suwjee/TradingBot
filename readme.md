@@ -1,8 +1,8 @@
 # TradingBot production release
 
 <!--
-Release-Tag: v2.12.3
-Source-Main-Tree: 327825b9ef44ca02605b2c40842e0ea887d4bdf2
+Release-Tag: v2.12.4
+Source-Main-Tree: d388f26def40305ce4ef7d5a3f218cdf758affe7
 -->
 
 ## Release summary
@@ -10,8 +10,8 @@ Source-Main-Tree: 327825b9ef44ca02605b2c40842e0ea887d4bdf2
 | Field | Value |
 | --- | --- |
 | Update branch | `production` |
-| Release tag | [v2.12.3](https://github.com/suwjee/TradingBot/releases/tag/v2.12.3) |
-| Snapshot prepared | `2026-12-01T06:23:10+03:30` |
+| Release tag | [v2.12.4](https://github.com/suwjee/TradingBot/releases/tag/v2.12.4) |
+| Snapshot prepared | `2026-12-01T18:49:17+03:30` |
 | Chart package | `3.4.1` |
 | Runtime files | 124 |
 
@@ -19,8 +19,8 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
 
 ## Source and verification
 
-- Source main tree `327825b9ef44ca02605b2c40842e0ea887d4bdf2`. The production commit trailer `TradingBot-Main-Source` records the exact source commit.
-- Previous production commit [`92fac5381d0f5824a0af7572e48a0f31e2673f4b`](https://github.com/suwjee/TradingBot/commit/92fac5381d0f5824a0af7572e48a0f31e2673f4b) created at `2026-12-01T06:15:32+03:30`.
+- Source main tree `d388f26def40305ce4ef7d5a3f218cdf758affe7`. The production commit trailer `TradingBot-Main-Source` records the exact source commit.
+- Previous production commit [`891b83575d2854b1d26f4d958a51a6fdd4b15726`](https://github.com/suwjee/TradingBot/commit/891b83575d2854b1d26f4d958a51a6fdd4b15726) created at `2026-12-01T06:23:45+03:30`.
 - Run `git rev-parse HEAD` and `git log -1 --format=%cI` to identify this checkout. GitHub records publication time on the release page.
 
 <details>
@@ -30,20 +30,20 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
 {
     "schemaVersion":  1,
     "branch":  "production",
-    "releaseTag":  "v2.12.3",
-    "preparedAt":  "2026-12-01T06:23:10+03:30",
+    "releaseTag":  "v2.12.4",
+    "preparedAt":  "2026-12-01T18:49:17+03:30",
     "chartVersion":  "3.4.1",
-    "sourceMainTree":  "327825b9ef44ca02605b2c40842e0ea887d4bdf2",
+    "sourceMainTree":  "d388f26def40305ce4ef7d5a3f218cdf758affe7",
     "previousProduction":  {
-                               "commit":  "92fac5381d0f5824a0af7572e48a0f31e2673f4b",
-                               "committedAt":  "2026-12-01T06:15:32+03:30"
+                               "commit":  "891b83575d2854b1d26f4d958a51a6fdd4b15726",
+                               "committedAt":  "2026-12-01T06:23:45+03:30"
                            },
     "runtimeFileCount":  124,
     "sha256":  {
                    ".gitattributes":  "51fb2d6a51a9926cbeeaa6cbedb5ad529e4e76df4bf67ca41ebbda6414b74a73",
                    "apps/chart/package.json":  "1109691d82e5bd1a022a08329e58543b6467d36dce811ff449b32e325a4bdf03",
                    "apps/chart/package-lock.json":  "04adb55a455419915f860651c77eb6539d10cfab7a72a61f5b2eee9acf308335",
-                   "apps/chart/src/main.js":  "5ee39184d5df8b69cf1add1ad4d4b7a2b7a2537e9c5848ec1cd0667bf9dfa30f",
+                   "apps/chart/src/main.js":  "755052e8979501526e91e8e37c0bd4ba7646ffe2c141bbbe177d8393804be056",
                    "apps/chart/vite.config.js":  "c5a3e946ecbd4f8a550cf836e81bce22f26a63b30fd92f7f5aa677dde597a736",
                    "engine/__init__.py":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                    "engine/bridge/__init__.py":  "2bc59770b9d4313c0e6306287d074487b9e1672dbaf3ada9a8be381e7123f0b8",
@@ -66,7 +66,7 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
                    "engine/sell_algorithm.py":  "26c7869e5a9cb017d133c9c766944e03977baddba94ff1a1eec38febc466eb6a",
                    "engine/styles/reaction-detector.css":  "e222faa3b2c6313e497951cdd631a0df09983a12e0148186911d38cfbe873a2a",
                    "scripts/launch.bat":  "fd916309b69c6602f0c92781d27fd48e6c5e67e736b42dc214e12eaaee69b7b6",
-                   "scripts/start.ps1":  "6fe67ed469f98b0abc4457cf388c3d5309b7bdf06d0dc4ff4b3b79b50864e31d"
+                   "scripts/start.ps1":  "207ec2fec45db0a3c102df6661281fc59cf94d94a630b0d90572c6e5f0ffdf43"
                }
 }
 ```

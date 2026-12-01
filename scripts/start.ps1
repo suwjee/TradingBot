@@ -582,8 +582,10 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
   }
   $connection = if ($width -ge 60) { "Connection: $($script:runner.Internet)" } else { $script:runner.Internet }
   $header.Add((New-LauncherPanelTop $width 'RELEASE' $connection $connectionTone))
+  $productionLabelTone = if ($script:runner.UpdateNotice) { 'Danger' } else { 'AddressLabel' }
+  $productionVersionTone = if ($script:runner.UpdateNotice) { 'Danger' } else { 'Accent' }
   $production = @(if ($script:runner.UpdateNotice) { 'Danger'; '[!] ' })
-  $production += @('Accent', [string]$script:runner.Latest)
+  $production += @($productionVersionTone, [string]$script:runner.Latest)
   $readyChecks = @($script:checks | Where-Object { $script:runner[$_] -match '^(Ready|Node |Python )' }).Count
   $checks = "$readyChecks/$($script:checks.Count) ready"
   $checksTone = if ($readyChecks -eq $script:checks.Count) { 'Success' } else { 'Muted' }
@@ -594,12 +596,12 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
     $installed = [string]$script:runner.Version
     if ($installed.Length -gt ($leftWidth - 12)) { $installed = $installed.Substring(0, ($leftWidth - 12)) }
     $header.Add((New-LauncherPanelRow $width (@('AddressLabel','Installed   ', 'Accent',$installed.PadRight($leftWidth - 12),
-      'AddressLabel','GitHub production  ') + $production)))
+      $productionLabelTone,'GitHub production  ') + $production)))
     $header.Add((New-LauncherPanelRow $width @('AddressLabel','Checkout    ', 'Accent',$checkoutLabel.PadRight($leftWidth - 12),
       'AddressLabel','Preflight          ', $checksTone,$checks)))
   } else {
     $header.Add((New-LauncherPanelRow $width @('AddressLabel','Installed   ', 'Accent',$script:runner.Version)))
-    $header.Add((New-LauncherPanelRow $width (@('AddressLabel','Production  ') + $production)))
+    $header.Add((New-LauncherPanelRow $width (@($productionLabelTone,'Production  ') + $production)))
     if ($Rows -ge 18) { $header.Add((New-LauncherPanelRow $width @('AddressLabel','Checkout    ', 'Accent',$checkoutLabel))) }
     if ($Rows -ge 16) {
       $header.Add((New-LauncherPanelRow $width @('AddressLabel','Preflight   ', $checksTone,$checks)))
