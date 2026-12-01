@@ -1,11 +1,11 @@
 # TradingBot production release
 
 Branch: production
-Release-Tag: v2.12.0
-Prepared-At: 2026-12-01T05:49:37+03:30
-Source-Main-Tree: 61283bf7322a7f5b94953352be5a7e6e445aae7b
-Previous-Production-Commit: 4d9c6a4ea2268602f420ca49e5113b0543e18afc
-Previous-Production-Commit-Time: 2026-12-01T03:03:38+03:30
+Release-Tag: v2.12.1
+Prepared-At: 2026-12-01T05:54:00+03:30
+Source-Main-Tree: 8b88971ee3cd878436fef13d9c2d9db6f03406c6
+Previous-Production-Commit: d7784d5d0a45e141dee11e87442f1be474d11bd4
+Previous-Production-Commit-Time: 2026-12-01T05:50:13+03:30
 
 The release tag identifies the published production commit. In a checkout, use `git rev-parse HEAD` and `git log -1 --format=%cI` for the installed commit and its commit time. The commit trailer `TradingBot-Main-Source` identifies the exact main commit. GitHub records the release publication time.
 
@@ -39,4 +39,4 @@ The release tag identifies the published production commit. In a checkout, use `
 | engine/sell_algorithm.py | 26c7869e5a9cb017d133c9c766944e03977baddba94ff1a1eec38febc466eb6a |
 | engine/styles/reaction-detector.css | e222faa3b2c6313e497951cdd631a0df09983a12e0148186911d38cfbe873a2a |
 | scripts/launch.bat | fd916309b69c6602f0c92781d27fd48e6c5e67e736b42dc214e12eaaee69b7b6 |
-| scripts/start.ps1 | f28840ab00326d77eea30a571388b5797045a6e95afcda32a9467095cc699ace |
+| scripts/start.ps1 | dd3ebf69fe4f5cab817a889fe11ef1fc8986ca0d84f9f1ae3065f317ea7a3c86 |
