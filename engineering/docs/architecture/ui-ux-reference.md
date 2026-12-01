@@ -12,7 +12,7 @@ scope:
   - faraz-ui
   - algorithm-reference-ui
   - responsive-accessibility
-last_modified_at: 2026-11-30T19:32:07+03:30
+last_modified_at: 2026-12-01T06:04:17+03:30
 ---
 
 # TradingBot UI/UX Reference
@@ -758,7 +758,7 @@ This reference remains valid under these ordinary evolutions:
 - System/process boundaries: [Technical Architecture](technical-architecture.md)
 - Local persistence/storage: [Local State](../operations/local-state.md)
 - AI engineering procedure: [AI Engineering Workflow](../ai/engineering-workflow.md)
-- Repository overview: [root README](../../../README.md)
+- Repository overview: [project README](../../../.github/README.md)
 
 Detailed trading rules belong to the current canonical trading knowledge and accepted Algorithm References discovered according to root AGENTS.
 

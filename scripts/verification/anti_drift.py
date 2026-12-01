@@ -37,7 +37,7 @@ ROADMAP_REQUIRED_ANCHORS = (
     ".github/workflows",
     ".gitignore",
     "AGENTS.md",
-    "README.md",
+    ".github/README.md",
     "apps/chart",
     "apps/chart/package.json",
     "apps/chart/package-lock.json",
@@ -285,7 +285,7 @@ def timestamp_valid(value: object) -> bool:
 def iter_governed_documents(root: Path) -> list[Path]:
     docs_root = root / "engineering" / "docs"
     documents = sorted((path for path in docs_root.rglob("*.md") if path.is_file()), key=lambda p: p.as_posix().casefold())
-    root_readme = root / "README.md"
+    root_readme = root / ".github" / "README.md"
     if root_readme.is_file():
         root_meta = parse_front_matter(read_text(root_readme))
         if root_meta and root_meta.values.get("lifecycle") == "maintained":
@@ -882,7 +882,7 @@ def verify_repository(root: Path, mode: str = "full") -> Report:
     diagnostics.extend(authority_link_checks(root, resolver, superseded))
     diagnostics.extend(roadmap_checks(root, resolver))
     diagnostics.extend(validate_links(root, root / "AGENTS.md", read_text(root / "AGENTS.md"), resolver, anchor_cache))
-    root_readme = root / "README.md"
+    root_readme = root / ".github" / "README.md"
     if root_readme.is_file():
         diagnostics.extend(validate_links(root, root_readme, read_text(root_readme), resolver, anchor_cache))
     diagnostics.extend(repository_integrity_checks(root))

@@ -237,8 +237,11 @@ function Get-LauncherDetailsLines([int]$Width, [string[]]$Addresses) {
       'Checkout' = $script:runner.Branch
       'Installed release' = $script:runner.Version
       'Installed commit' = $script:runner.SourceCommit
+      'Installed snapshot prepared' = $script:runner.InstalledPreparedAt
       'GitHub production' = $script:runner.Latest
       'Production commit' = $script:runner.ProductionCommit
+      'Production snapshot prepared' = $script:runner.ProductionPreparedAt
+      'Production Chart version' = $script:runner.ProductionChartVersion
     }
     'Network' = [ordered]@{ 'Internet' = $script:runner.Internet }
     'Resource usage' = [ordered]@{ 'CPU' = $cpu; 'Resident RAM' = $ram; 'Last sample' = $usage.SampleTime }
@@ -443,6 +446,7 @@ function Get-LauncherResourceRows([int]$Width, [switch]$Compact) {
     return
   }
   New-LauncherPanelTop $Width 'RESOURCES'
+  New-LauncherPanelRow $Width @()
   New-LauncherPanelRow $Width @('AddressLabel','CPU   ', 'Network',$cpuText)
   if ($usage.Total -gt 0 -and $Width -ge 38) { $ramText = '{0:0.00} / {1:0.0} GiB' -f $usage.Ram, $usage.Total }
   New-LauncherPanelRow $Width @('AddressLabel','RAM   ', 'Network',$ramText, 'Network',$fraction)
@@ -626,7 +630,7 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
   }
   $endpoints = @($Addresses | Where-Object { $_ -match '^(Local|LAN)\s+' })
   $showResources = $state -eq 'Ready'
-  $minimumFooter = if ($sideBySide) { 6 } elseif ($Rows -ge 24 -and $endpoints.Count -ge 4) { 10 } else { 9 }
+  $minimumFooter = if ($sideBySide) { 6 } elseif ($Rows -ge 24 -and $endpoints.Count -ge 4) { 11 } else { 10 }
   if ($footerBudget -gt $minimumFooter) {
     $activityReserve = [Math]::Max(0, [int][Math]::Floor($Rows / 3) - 3)
     $footerBudget -= [Math]::Min($activityReserve, $footerBudget - $minimumFooter)
@@ -638,10 +642,10 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
     $network = @(Get-LauncherNetworkRows $networkWidth $endpoints $shown)
     $resourcePanel = @(Get-LauncherResourceRows $resourceWidth)
     $footer.AddRange([object[]]@(Join-LauncherPanels $networkWidth $resourceWidth $network $resourcePanel))
-  } elseif ($showResources -and $endpoints.Count -and $footerBudget -ge 9) {
-    $shown = [Math]::Min($endpoints.Count, $footerBudget - 6)
+  } elseif ($showResources -and $endpoints.Count -and $footerBudget -ge 10) {
+    $shown = [Math]::Min($endpoints.Count, $footerBudget - 7)
     $footer.AddRange([object[]]@(Get-LauncherNetworkRows $width $endpoints $shown))
-    if ($footerBudget -gt $shown + 6) { $footer.Add((New-LauncherRow $width @())) }
+    if ($footerBudget -gt $shown + 7) { $footer.Add((New-LauncherRow $width @())) }
     $footer.AddRange([object[]]@(Get-LauncherResourceRows $width))
   } elseif ($footerBudget -ge 1) {
     $endpoint = if ($endpoints.Count) { $endpoints[0] -replace '^Local\s+', '' } else { 'Waiting for Chart' }
@@ -2109,7 +2113,7 @@ function Get-ProductionCandidate([string]$Directory, [string]$RemoteName = 'orig
 }
 
 function Get-LauncherBundleVersion([string]$Directory) {
-  $version = Read-LauncherReleaseTag $Directory
+  $version = (Read-LauncherReleaseMetadata $Directory).ReleaseTag
   if ($version) { return $version }
   # Older GitHub source archives did not carry release metadata.
   $leaf = Split-Path -Leaf $Directory
@@ -2121,13 +2125,37 @@ function Get-LauncherBundleVersion([string]$Directory) {
   return 'Unknown'
 }
 
-function Read-LauncherReleaseTag([string]$Directory) {
+function ConvertFrom-LauncherReleaseReadme([string]$Content) {
+  if ($Content -cnotmatch '^# TradingBot production release\r?\n') { return }
+  $blocks = [regex]::Matches($Content, '(?ms)^```json[ \t]*\r?\n(.*?)^```[ \t]*\r?$')
+  if ($blocks.Count) {
+    if ($blocks.Count -ne 1) { return }
+    try { $metadata = ConvertFrom-Json -InputObject $blocks[0].Groups[1].Value -ErrorAction Stop }
+    catch { return }
+    if ($metadata.schemaVersion -ne 1 -or $metadata.branch -cne 'production' -or
+        $metadata.releaseTag -notmatch '^v?[0-9][A-Za-z0-9.+-]*$') { return }
+    return $metadata
+  }
+  $tags = [regex]::Matches($Content, '(?m)^Release-Tag: (v?[0-9][A-Za-z0-9.+-]*)[ \t]*\r?$')
+  if ($tags.Count -eq 1) { return [pscustomobject]@{ releaseTag = $tags[0].Groups[1].Value } }
+}
+
+function Read-LauncherReleaseMetadata([string]$Directory) {
   $file = Join-Path $Directory 'readme.md'
-  if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { return }
-  $content = Get-Content -LiteralPath $file -Raw -Encoding UTF8
-  if ($content -cnotmatch '^# TradingBot production release\r?\n') { return }
-  $tags = [regex]::Matches($content, '(?m)^Release-Tag: (v?[0-9][A-Za-z0-9.+-]*)[ \t]*\r?$')
-  if ($tags.Count -eq 1) { return $tags[0].Groups[1].Value }
+  if (Test-Path -LiteralPath $file -PathType Leaf) {
+    ConvertFrom-LauncherReleaseReadme (Get-Content -LiteralPath $file -Raw -Encoding UTF8)
+  }
+}
+
+function Get-PublishedReleaseMetadata([string]$Commit) {
+  if ($Commit -cnotmatch '^[0-9a-f]{40,64}$') { return }
+  try {
+    $readme = Invoke-WebRequest -Uri "https://raw.githubusercontent.com/suwjee/TradingBot/$Commit/readme.md" -UseBasicParsing -TimeoutSec 5
+    ConvertFrom-LauncherReleaseReadme $readme.Content
+  } catch {
+    # Git still provides the verified revision when README cannot be reached.
+    return
+  }
 }
 function Get-GitHubProductionApi {
   $api = 'https://api.github.com/repos/suwjee/TradingBot'
@@ -2187,9 +2215,9 @@ function Get-LauncherCheckout([string]$Directory) {
     $subject = (Invoke-LauncherGit $Directory @('log', '-1', '--format=%s', 'HEAD')).Output.Trim()
     if ($tag -match '^v?[0-9][A-Za-z0-9.+-]*$') { $version = $tag }
     elseif ($subject -match '^Release (v?[0-9][A-Za-z0-9.+-]*)(?:\s|:|$)') { $version = $Matches[1] }
-    $metadataTag = if ($branch -ceq 'production' -or -not $branch) { Read-LauncherReleaseTag $Directory }
-    if ($metadataTag) { $version = $metadataTag }
-    return [pscustomobject]@{ Head = $head; Branch = $branch; GitHub = $isGitHub; Version = $version }
+    $metadata = if ($branch -ceq 'production' -or -not $branch) { Read-LauncherReleaseMetadata $Directory }
+    if ($metadata.releaseTag) { $version = $metadata.releaseTag }
+    return [pscustomobject]@{ Head = $head; Branch = $branch; GitHub = $isGitHub; Version = $version; Metadata = $metadata }
   } catch {
     Write-Step "Installed release metadata unavailable: $($_.Exception.Message)" Yellow
     return
@@ -2279,6 +2307,10 @@ function Invoke-LauncherUpdate([switch]$Manual) {
   $checkout = Get-LauncherCheckout $Root
   $script:runner.SourceCommit = $checkout.Head
   $script:runner.ProductionCommit = ''
+  $installedMetadata = if ($checkout) { $checkout.Metadata } else { Read-LauncherReleaseMetadata $Root }
+  $script:runner.InstalledPreparedAt = $installedMetadata.preparedAt
+  $script:runner.ProductionPreparedAt = ''
+  $script:runner.ProductionChartVersion = ''
   try { $chartVersion = (Get-Content -LiteralPath (Join-Path $ChartRoot 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version }
   catch { $chartVersion = 'Unknown' }
   $script:runner.ChartVersion = $chartVersion
@@ -2321,6 +2353,14 @@ function Invoke-LauncherUpdate([switch]$Manual) {
   }
   Set-LauncherConnectionState 'Online'
   $script:runner.ProductionCommit = $candidate.Commit
+  $publishedMetadata = Get-PublishedReleaseMetadata $candidate.Commit
+  if ($publishedMetadata -and ($candidate.Version -like 'Revision *' -or $publishedMetadata.releaseTag -ceq $candidate.Version)) {
+    $script:runner.ProductionPreparedAt = $publishedMetadata.preparedAt
+    $script:runner.ProductionChartVersion = $publishedMetadata.chartVersion
+    if ($candidate.Version -notlike 'Revision *') { $candidate.Version = $publishedMetadata.releaseTag }
+  } elseif ($publishedMetadata) {
+    Write-Step 'Production README release tag differs from the verified Git tag.' Yellow
+  }
   Write-LauncherEvent 'Latest' $candidate.Version
   if ($checkout -and $checkout.Head -eq $candidate.Commit -and $checkout.Version -like 'Revision *') {
     Write-LauncherEvent 'Version' $candidate.Version

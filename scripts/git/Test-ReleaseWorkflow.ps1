@@ -366,7 +366,7 @@ function Invoke-RepositoryCoverageTests {
   foreach ($path in @('scripts/start.ps1','scripts/launch.bat')) {
     Assert-True ($mainPaths -contains $path -and $runtime.Paths -contains $path) "supported launcher entry point enters main and production: $path"
   }
-  foreach ($path in @('README.md', 'scripts/git/production-policy.psd1', 'scripts/git/Test-ReleaseWorkflow.ps1',
+  foreach ($path in @('.github/README.md', 'scripts/git/production-policy.psd1', 'scripts/git/Test-ReleaseWorkflow.ps1',
       'scripts/git/README.md', '.gitignore', 'scripts/verification/test-launcher.ps1')) {
     Assert-True ($mainPaths -contains $path -and $runtime.Paths -notcontains $path) "launcher documentation, policy or verification enters main only: $path"
   }
@@ -419,8 +419,10 @@ function Invoke-SnapshotTests {
     $snapshot = New-ProductionSnapshot -Root $fixture.Root -SourceMainSha $sourceSha -ProductionBaseSha $preflight.ProductionBaseSha -FileSet $fileSet -CommitMessage 'fixture release' -ReleaseTag 'v1.2.3' -DryRun
     Assert-True $snapshot.ProductionChanged 'dry run creates a candidate production commit when source differs'
     $releaseMetadata = Get-GitBlobText -Root $fixture.Root -Commitish $snapshot.ProductionSha -RelativePath 'readme.md'
-    Assert-True ($releaseMetadata -match '(?m)^Release-Tag: v1\.2\.3\r?$' -and
-      $releaseMetadata -match '(?m)^\| engine/bridge/trading_pipeline\.py \| [a-f0-9]{64} \|') 'production metadata contains the release tag and an Engine SHA-256'
+    $json = [regex]::Match($releaseMetadata, '(?ms)^```json\r?\n(.*?)^```\r?$').Groups[1].Value | ConvertFrom-Json
+    Assert-True ($releaseMetadata -match '(?m)^Release-Tag: v1\.2\.3\r?$' -and $json.schemaVersion -eq 1 -and
+      $json.releaseTag -eq 'v1.2.3' -and $json.branch -eq 'production' -and
+      $json.sha256.'engine/bridge/trading_pipeline.py' -match '^[a-f0-9]{64}$') 'production metadata exposes a stable JSON schema, release tag and Engine SHA-256'
     Assert-True (-not (@(Get-GitTreePaths -Root $fixture.Root -Commitish $sourceSha) -ccontains 'readme.md')) 'generated release metadata is absent from main'
     $snapshotStatePaths = @(Get-GitTreePaths -Root $fixture.Root -Commitish $snapshot.ProductionSha | Where-Object { $_ -like 'apps/chart/state/**' })
     Assert-True ($snapshotStatePaths.Count -eq 0) ("snapshot excludes local state: " + ($snapshotStatePaths -join ', '))
@@ -437,6 +439,11 @@ function Invoke-SnapshotTests {
     Assert-True ((& git -C $fixture.Root write-tree).Trim() -eq $activeIndexBefore) 'dry-run preserves the active index'
     Assert-True ((@(& git -C $fixture.Root show-ref) -join "`n") -eq ($refsBefore -join "`n")) 'dry-run preserves permanent refs and tags'
     Assert-True ((@(& git -C $fixture.Root ls-remote origin) -join "`n") -eq ($remoteBefore -join "`n")) 'dry-run leaves the remote unchanged'
+
+    Write-FixtureFile $fixture.Root 'README.md' '# Old project README'
+    $caseCollisionMain = Commit-Fixture $fixture.Root
+    $prCheck = Test-ProductionPullRequestTree $fixture.Root $caseCollisionMain $snapshot.ProductionSha
+    Assert-True ($prCheck.Status -eq 'FAIL' -and $prCheck.Detail -match 'PATH004.*README\.md.*readme\.md') 'GitHub merge candidate detects the cross-branch case collision before publication'
 
     $normalSnapshot = New-ProductionSnapshot -Root $fixture.Root -SourceMainSha $sourceSha -ProductionBaseSha $preflight.ProductionBaseSha -FileSet $fileSet -CommitMessage 'fixture release' -DryRun:$false
     & git -C $fixture.Root show-ref --verify --quiet refs/heads/production

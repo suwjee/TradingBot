@@ -3,7 +3,7 @@ title: TradingBot
 document_role: reference
 lifecycle: maintained
 owner: project-navigation
-last_modified_at: 2026-12-01T01:56:15+03:30
+last_modified_at: 2026-12-01T06:04:17+03:30
 ---
 
 # TradingBot
@@ -21,7 +21,7 @@ TradingBot is a Windows candlestick workstation for inspecting market history, d
 
 ## Install and start
 
-Double-click [`scripts/launch.bat`](scripts/launch.bat) on Windows, or run the PowerShell launcher directly. On Windows, the launcher opens Chart in the default browser after the HTTP readiness check passes. The dashboard header shows the Chart PID and uptime. Below activity, Network shows the local URL and active IPv4 adapters. Resources samples CPU and resident RAM for the launcher, Chart server, and its workers every three seconds. The panels sit side by side in wide terminals and use a stacked or compact layout in smaller windows. Press **D** for service status, releases and commit IDs, project paths, network endpoints, resource readings, and environment checks. Details supports **Up / Down**, **Page Up / Page Down**, and **Home / End**. Outside Details, **End** follows live activity and **E** filters warnings and errors.
+Double-click [`scripts/launch.bat`](../scripts/launch.bat) on Windows, or run the PowerShell launcher directly. On Windows, the launcher opens Chart in the default browser after the HTTP readiness check passes. The dashboard header shows the Chart PID and uptime. Below activity, Network shows the local URL and active IPv4 adapters. Resources samples CPU and resident RAM for the launcher, Chart server, and its workers every three seconds. The panels sit side by side in wide terminals and use a stacked or compact layout in smaller windows. Press **D** for service status, releases and commit IDs, project paths, network endpoints, resource readings, and environment checks. Details supports **Up / Down**, **Page Up / Page Down**, and **Home / End**. Outside Details, **End** follows live activity and **E** filters warnings and errors.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
@@ -53,7 +53,7 @@ Build with `npm.cmd run build` from `apps/chart`. These commands keep generated 
 - Open a RAW file in Chart, choose a display timeframe, and add drawings or apply an indicator to the full chart or a selected range.
 - Use Real-time Chart to acquire confirmed candles and continue the applied indicator. The chart restores its latest saved result for the selected timeframe. Use Project cache to load another saved calculation, continue it under the same ID, or delete selected caches. Apply and Live calculate from RAW and share three active calculation slots by default. Set `TRADINGBOT_MAX_ENGINE_CONCURRENCY` to an integer from `1` to `8` before launch to change that limit.
 - Open Manual Review from a completed calculation to inspect or export the saved report separately from the active Chart.
-- Use FARAZ for acquisition and coverage decisions, Algorithm for the searchable reference, and Alerts to monitor configured rules against published live events. [Workstation controls and behavior](engineering/docs/architecture/ui-ux-reference.md)
+- Use FARAZ for acquisition and coverage decisions, Algorithm for the searchable reference, and Alerts to monitor configured rules against published live events. [Workstation controls and behavior](../engineering/docs/architecture/ui-ux-reference.md)
 
 In dev mode, saving a stylesheet or an indicator-renderer module updates the open chart. Saving a watched Python calculation file refreshes an already-applied indicator for its selected chart and range. The tab stays open when a change requires loading a new interface shell. The chart displays a notification for such changes. Dev mode polls the UI and active Python sources every 1,500 ms by default. Set `TRADINGBOT_VITE_POLLING=false` before starting Vite to disable this check, or set `TRADINGBOT_VITE_POLL_INTERVAL_MS` to adjust it with a 500 ms minimum.
 
@@ -61,14 +61,14 @@ In dev mode, saving a stylesheet or an indicator-renderer module updates the ope
 
 The default Chart state root is `apps/chart/state`. RAW and sidecars use `data/raw/`, drawings and saved reports and templates use `cache/`, FARAZ authentication uses `secret/`, and temporary files use `tmp/`. Set `TRADINGBOT_LOCAL_STATE_ROOT` to a descendant of this state root to isolate a workstation run or test. The launcher and server both enforce that boundary.
 
-Git and release rules exclude machine-local state, credentials, installed dependencies, and fresh build output. Curated baseline data and classified engineering evidence can be tracked by the main branch. [Local State](engineering/docs/operations/local-state.md)
+Git and release rules exclude machine-local state, credentials, installed dependencies, and fresh build output. Curated baseline data and classified engineering evidence can be tracked by the main branch. [Local State](../engineering/docs/operations/local-state.md)
 
 ## Verify and publish
 
-Run `npm.cmd test` from `apps/chart` for Chart unit checks. Discover the appropriate integration, browser, Engine and repository checks in [Testing](engineering/docs/development/testing.md).
+Run `npm.cmd test` from `apps/chart` for Chart unit checks. Discover the appropriate integration, browser, Engine and repository checks in [Testing](../engineering/docs/development/testing.md).
 
-The Git Manager entry point is `scripts\git\git.bat`. The maintained workflow validates candidates for `main` and the runtime-only `production` branch before publishing a tag and GitHub Release. [Release Operations](scripts/git/README.md)
+The Git Manager entry point is `scripts\git\git.bat`. The maintained workflow validates candidates for `main` and the runtime-only `production` branch before publishing a tag and GitHub Release. [Release Operations](../scripts/git/README.md)
 
 ## Documentation
 
-Start with the [Engineering Documentation index](engineering/docs/README.md) and [root operating contract](AGENTS.md). Trading semantics are maintained through the Intelligence Plugin, canonical Knowledge Vault, and accepted Algorithm References. The [historical migration record](engineering/verification/history/single-root-migration.md) preserves the transition to the present directory layout.
+Start with the [Engineering Documentation index](../engineering/docs/README.md) and [root operating contract](../AGENTS.md). Trading semantics are maintained through the Intelligence Plugin, canonical Knowledge Vault, and accepted Algorithm References. The [historical migration record](../engineering/verification/history/single-root-migration.md) preserves the transition to the present directory layout.

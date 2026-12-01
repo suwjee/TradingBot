@@ -3,7 +3,7 @@ title: TradingBot Release Operations
 document_role: procedure
 lifecycle: maintained
 owner: release-tooling
-last_modified_at: 2026-12-01T05:39:00+03:30
+last_modified_at: 2026-12-01T06:07:41+03:30
 ---
 
 # TradingBot release operations
@@ -62,9 +62,11 @@ Check release coverage whenever project files change. The release-inventory chec
 
 Both branch inventories are passed to Git as UTF-8, NUL-delimited files of literal paths. Their size is independent of Windows' native command-line length limit, and filenames containing spaces, Unicode, or brackets retain their exact identities.
 
-A tagged production snapshot generates root `readme.md` from the exact selected runtime tree. The file records the release tag, source tree, previous production commit and its commit time, preparation time, and SHA-256 of the Engine and selected launch and Chart files. Subsequent production snapshots refresh that metadata using the prior release tag until a new production tag is supplied. The release tag resolves the published commit, the production commit trailer identifies the main source commit, and GitHub records the publication time. The maintained `README.md` on main remains separate.
+A tagged production snapshot generates root `readme.md` from the exact selected runtime tree. The Markdown summary presents release, Chart, timestamp, and provenance information. Its fenced JSON block defines schema version 1 and includes the runtime count and SHA-256 hashes of the Engine and selected launch and Chart files. A hidden legacy marker keeps existing launchers compatible. Subsequent production snapshots refresh the metadata using the prior release tag until a new production tag is supplied.
 
-The launcher reads the installed tag from this metadata when available. It compares the advertised tag and the checked-out commit with GitHub production and updates a clean production checkout to the verified production tip. A second launcher for the same checkout shows the running launcher's PID. Press `Y` to replace it or Enter to keep it. Use `K` to inspect and stop selected launcher instances and Esc to return to Activity.
+The launcher reads the installed README and fetches the published README by the verified production commit. Details shows available metadata from both files. Git establishes branch and tag identity and authorizes fast-forward updates. A second launcher for the same checkout shows the running launcher's PID. Press `Y` to replace it or Enter to keep it. Use `K` to inspect and stop selected launcher instances and Esc to return to Activity.
+
+The maintained project README lives at [.github/README.md](../../.github/README.md) on main. Keeping it outside the root avoids a case-only collision with production's `readme.md` in the GitHub pull request merge tree. Before publishing, the Git workflow builds the proposed production-to-main merge tree with `git merge-tree` and checks it for case-insensitive collisions. Verify the GitHub pull request checks separately from the main push checks after publication.
 
 ## Branch and authentication safety
 

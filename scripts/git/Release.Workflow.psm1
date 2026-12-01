@@ -565,15 +565,10 @@ function Write-ProductionReleaseMetadata {
   param($Context, $FileSet, [string]$Path, [string]$MainTree, [string]$BaseCommit, [string]$BaseCommittedAt,
     [string]$ReleaseTag, [DateTimeOffset]$PreparedAt)
 
-  $lines = [Collections.Generic.List[string]]::new()
-  $lines.AddRange([string[]]@(
-    '# TradingBot production release', '', 'Branch: production', "Release-Tag: $ReleaseTag",
-    "Prepared-At: $($PreparedAt.ToString('yyyy-MM-ddTHH:mm:sszzz'))",
-    "Source-Main-Tree: $MainTree", "Previous-Production-Commit: $BaseCommit",
-    "Previous-Production-Commit-Time: $BaseCommittedAt", '',
-    'The release tag identifies the published production commit. In a checkout, use `git rev-parse HEAD` and `git log -1 --format=%cI` for the installed commit and its commit time. The commit trailer `TradingBot-Main-Source` identifies the exact main commit. GitHub records the release publication time.', '',
-    '## SHA-256 of runtime files as checked out for release', '', '| File | SHA-256 |', '| --- | --- |'
-  ))
+  $prepared = $PreparedAt.ToString('yyyy-MM-ddTHH:mm:sszzz')
+  $chart = Get-Content -LiteralPath (Join-Path $Context.WorktreePath 'apps/chart/package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+  $chartVersion = if ($chart.PSObject.Properties['version']) { [string]$chart.version }
+  $checksums = [ordered]@{}
   $keyPaths = @('.gitattributes', 'scripts/start.ps1', 'scripts/launch.bat', 'apps/chart/package.json',
     'apps/chart/package-lock.json', 'apps/chart/vite.config.js', 'apps/chart/src/main.js')
   $sha256 = [Security.Cryptography.SHA256]::Create()
@@ -582,10 +577,37 @@ function Write-ProductionReleaseMetadata {
       $file = [IO.File]::OpenRead((Join-Path $Context.WorktreePath $runtimePath))
       try { $hash = [BitConverter]::ToString($sha256.ComputeHash($file)).Replace('-', '').ToLowerInvariant() }
       finally { $file.Dispose() }
-      $escapedPath = $runtimePath.Replace('|', '\|')
-      $lines.Add("| $escapedPath | $hash |")
+      $checksums[$runtimePath] = $hash
     }
   } finally { $sha256.Dispose() }
+  $metadata = [ordered]@{
+    schemaVersion = 1
+    branch = 'production'
+    releaseTag = $ReleaseTag
+    preparedAt = $prepared
+    chartVersion = $chartVersion
+    sourceMainTree = $MainTree
+    previousProduction = [ordered]@{ commit = $BaseCommit; committedAt = $BaseCommittedAt }
+    runtimeFileCount = @($FileSet.Paths).Count
+    sha256 = $checksums
+  }
+  $lines = [Collections.Generic.List[string]]::new()
+  $lines.AddRange([string[]]@(
+    '# TradingBot production release', '',
+    '<!--', "Release-Tag: $ReleaseTag", "Source-Main-Tree: $MainTree", '-->', '',
+    '## Release summary', '', '| Field | Value |', '| --- | --- |',
+    '| Update branch | `production` |', ('| Release tag | [{0}](https://github.com/suwjee/TradingBot/releases/tag/{0}) |' -f $ReleaseTag),
+    ('| Snapshot prepared | `{0}` |' -f $prepared),
+    ('| Chart package | `{0}` |' -f $chartVersion),
+    "| Runtime files | $($metadata.runtimeFileCount) |", '',
+    'Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows or [scripts/start.ps1](scripts/start.ps1) with PowerShell.', '',
+    '## Source and verification', '',
+    ('- Source main tree `{0}`. The production commit trailer `TradingBot-Main-Source` records the exact source commit.' -f $MainTree),
+    ('- Previous production commit [`{0}`](https://github.com/suwjee/TradingBot/commit/{0}) created at `{1}`.' -f $BaseCommit, $BaseCommittedAt),
+    '- Run `git rev-parse HEAD` and `git log -1 --format=%cI` to identify this checkout. GitHub records publication time on the release page.', '',
+    '<details>', '<summary>Machine-readable metadata and runtime SHA-256</summary>', '',
+    '```json', ($metadata | ConvertTo-Json -Depth 6), '```', '', '</details>'
+  ))
   [IO.File]::WriteAllText((Join-Path $Context.WorktreePath $Path), ($lines -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
 }
 
@@ -650,7 +672,7 @@ function New-ProductionSnapshot {
           $priorMetadata.StdOut -cmatch '(?m)^Release-Tag: ([^\r\n]+)\r?$') { $ReleaseTag = $Matches[1] }
       if ($ReleaseTag) {
         Assert-ReleaseCondition ($ReleaseTag -cmatch '^[A-Za-z0-9][A-Za-z0-9.+-]*$') 'The production release tag must be a single version identifier.'
-        $keepMetadata = $priorMetadata.ExitCode -eq 0 -and
+        $keepMetadata = $priorMetadata.ExitCode -eq 0 -and $priorMetadata.StdOut -match '"schemaVersion":\s*1\b' -and
           $priorMetadata.StdOut -cmatch "(?m)^Release-Tag: $([regex]::Escape($ReleaseTag))\r?$" -and
           $priorMetadata.StdOut -cmatch "(?m)^Source-Main-Tree: $candidateMainTreeSha\r?$"
         if ($keepMetadata) {
@@ -748,9 +770,29 @@ function Invoke-ReleaseExecutable {
   } finally { $process.Dispose() }
 }
 
+function Test-ProductionPullRequestTree {
+  param([string]$Root, [string]$MainSha, [string]$ProductionSha)
+  $merge = Invoke-ReleaseGit -Root $Root -Arguments @('merge-tree', '--write-tree', $MainSha, $ProductionSha)
+  $mergeTree = ($merge.StdOut -split '\r?\n')[0]
+  $problems = @(if ($merge.ExitCode -ne 0 -or $mergeTree -notmatch '^[0-9a-f]{40,64}$') {
+    "Production-to-main PR merge could not be prepared. $($merge.StdOut) $($merge.StdErr)".Trim()
+  } else {
+    $paths = @(Get-GitTreePaths -Root $Root -Commitish $mergeTree)
+    foreach ($collision in $paths | Group-Object | Where-Object Count -gt 1) {
+      "PATH004 in production-to-main PR merge tree: $($collision.Group -join ', ')"
+    }
+  })
+  return [pscustomobject]@{
+    Name = 'production-pr-tree'
+    Status = if ($problems.Count) { 'FAIL' } else { 'PASS' }
+    Detail = if ($problems.Count) { $problems -join "`n" } else { 'clean merge without case-insensitive path collisions' }
+  }
+}
+
 function Test-ProductionSnapshot {
   [CmdletBinding()]
-  param([Parameter(Mandatory)] $Snapshot, [switch] $RunRuntimeValidation, [scriptblock] $ProgressCallback)
+  param([Parameter(Mandatory)] $Snapshot, [switch] $RunRuntimeValidation, [scriptblock] $ProgressCallback,
+    [string] $PullRequestMainSha)
   $errors = [System.Collections.Generic.List[string]]::new()
   $checks = [System.Collections.Generic.List[object]]::new()
   $treePaths = @(Get-GitTreePaths -Root $Snapshot.Root -Commitish $Snapshot.ProductionSha)
@@ -764,6 +806,10 @@ function Test-ProductionSnapshot {
   foreach ($error in $sensitive.Errors) { $errors.Add($error) }
   if ($sensitive.Errors.Count -eq 0) { $checks.Add([pscustomobject]@{ Name = 'sensitive-content'; Status = 'PASS'; Detail = 'no policy match' }) }
   else { $checks.Add([pscustomobject]@{ Name = 'sensitive-content'; Status = 'FAIL'; Detail = 'policy match' }) }
+  $prBase = if ($PullRequestMainSha) { $PullRequestMainSha } else { $Snapshot.SourceMainSha }
+  $prTree = Test-ProductionPullRequestTree $Snapshot.Root $prBase $Snapshot.ProductionSha
+  if ($prTree.Status -eq 'FAIL') { $errors.Add($prTree.Detail) }
+  $checks.Add($prTree)
   if (-not $RunRuntimeValidation) {
     $checks.Add([pscustomobject]@{ Name = 'runtime-validation'; Status = 'NOT_TESTED'; Detail = 'not requested for structural snapshot test' })
     return [pscustomobject]@{ Errors = $errors.ToArray(); Checks = $checks.ToArray() }
@@ -834,7 +880,7 @@ function Assert-ReleaseValidationComplete {
   [CmdletBinding()]
   param([Parameter(Mandatory)] $Validation)
   Assert-ReleaseCondition ($Validation.Errors.Count -eq 0) ($Validation.Errors -join '; ')
-  foreach ($name in @('snapshot-tree', 'state-exclusion', 'sensitive-content', 'powershell-parse', 'node-check', 'python-ast', 'bridge-help', 'npm-ci-build')) {
+  foreach ($name in @('snapshot-tree', 'state-exclusion', 'sensitive-content', 'production-pr-tree', 'powershell-parse', 'node-check', 'python-ast', 'bridge-help', 'npm-ci-build')) {
     $matching = @($Validation.Checks | Where-Object { $_.Name -eq $name })
     Assert-ReleaseCondition ($matching.Count -eq 1 -and $matching[0].Status -eq 'PASS') "Required release validation did not pass: $name"
   }
@@ -1194,4 +1240,4 @@ function Test-ProductionFileSet {
   return [pscustomobject]@{ Errors = @($errors) }
 }
 
-Export-ModuleMember -Function Assert-ReleaseCondition, Assert-ReleaseValidationComplete, Resolve-TradingBotProjectRoot, Invoke-ReleaseGit, Invoke-ReleaseGh, Import-ReleasePolicy, Get-MainPolicyReport, Test-SensitiveCandidate, Get-GitTreePaths, Get-GitBlobText, Get-ProductionFileSet, Test-ProductionFileSet, Test-ReleasePreflight, New-TemporaryReleaseContext, New-ProductionSnapshot, Test-ProductionSnapshot, Remove-TemporaryReleaseContext, Read-ReleaseInputs, New-MainReleaseSource, New-ReleaseTag, Finalize-ProductionBranch, Publish-ReleaseRefs, New-GitHubRelease, Invoke-TradingBotRelease
+Export-ModuleMember -Function Assert-ReleaseCondition, Assert-ReleaseValidationComplete, Resolve-TradingBotProjectRoot, Invoke-ReleaseGit, Invoke-ReleaseGh, Import-ReleasePolicy, Get-MainPolicyReport, Test-SensitiveCandidate, Get-GitTreePaths, Get-GitBlobText, Get-ProductionFileSet, Test-ProductionFileSet, Test-ReleasePreflight, New-TemporaryReleaseContext, New-ProductionSnapshot, Test-ProductionSnapshot, Test-ProductionPullRequestTree, Remove-TemporaryReleaseContext, Read-ReleaseInputs, New-MainReleaseSource, New-ReleaseTag, Finalize-ProductionBranch, Publish-ReleaseRefs, New-GitHubRelease, Invoke-TradingBotRelease

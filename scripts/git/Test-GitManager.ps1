@@ -273,7 +273,7 @@ function Test-ManagerRuntime {
     $snapshot = New-ProductionSnapshot -Root $fixture -SourceMainSha $source -ProductionBaseSha $source -FileSet $fileSet -CommitMessage fixture -DryRun
     $validation = Test-ProductionSnapshot -Snapshot $snapshot -RunRuntimeValidation
     Assert-ReleaseValidationComplete -Validation $validation
-    Assert-Manager ($validation.Checks.Count -eq 8) 'all eight production gates run with real Node, Python, and npm processes'
+    Assert-Manager (($validation.Checks | Where-Object Name -eq 'production-pr-tree').Status -eq 'PASS') 'the production gate includes the prospective pull request merge tree'
     $null = Finalize-ProductionBranch -Root $fixture -Snapshot $snapshot
     & git.exe -C $fixture push --quiet origin refs/heads/production:refs/heads/production
     Remove-TemporaryReleaseContext -Context $snapshot.Context
@@ -455,6 +455,9 @@ function Test-ManagerPublishWorkingTree {
     Import-Module (Join-Path $fixture 'scripts/git/Release.Workflow.psm1') -Force -DisableNameChecking
     Initialize-ManagerRuntimeFiles $fixture
     [IO.File]::WriteAllText((Join-Path $fixture 'engine/retired.py'), '# retired module')
+    # Match the runtime branch baseline: main introduces its own ignore policy
+    # after the two branches diverge.
+    Remove-Item -LiteralPath (Join-Path $fixture '.gitignore')
     & git.exe -C $fixture add --all
     & git.exe -C $fixture -c user.name=Fixture -c user.email=fixture@example.invalid commit --quiet -m runtime
     $remote = New-ManagerRemote -Root $fixture -Production

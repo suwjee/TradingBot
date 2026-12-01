@@ -3,7 +3,7 @@ title: TradingBot Engineering Documentation
 document_role: reference
 lifecycle: maintained
 owner: documentation
-last_modified_at: 2026-11-30T22:44:56+03:30
+last_modified_at: 2026-12-01T06:04:17+03:30
 ---
 
 # Engineering documentation
@@ -23,6 +23,6 @@ Historical documentation is preserved outside the maintained documentation surfa
 
 The [Graphify archive](../archive/repository-graphify/README.md) provides generated navigation evidence for the repository. [Repository Integrity](verification/repository-integrity.md) explains how to classify and validate that evidence against Current Source.
 
-Use the [project README](../../README.md) to install, launch, and navigate the workstation. For a behavioral question, choose the owning document above and verify implementation details in the current Source. Open a dated verification report to see the inputs, environment, and checks from that run.
+Use the [project README](../../.github/README.md) to install, launch, and navigate the workstation. For a behavioral question, choose the owning document above and verify implementation details in the current Source. Open a dated verification report to see the inputs, environment, and checks from that run.
 
 Current accepted directional Algorithm References are discovered under `engine/algorithms/` according to root AGENTS. The [position algorithm reference](../../engine/algorithms/TradingBot_Position_Algorithm_Reference.md) owns Buy and Sell entry rules and presentation for all supported position types. The [standalone primary-structure and T/F companion](../../engine/algorithms/TradingBot_Primary_Structures_and_True_False_Algorithm_Reference.md) covers PL, PH, MBL, alternating regimes and verdicts, including exact Source extraction.

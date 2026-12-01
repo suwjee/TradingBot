@@ -1,6 +1,6 @@
 # TradingBot Project Operating Contract
 
-**last_modified_at:** `2026-11-18T23:29:11+03:30`
+**last_modified_at:** `2026-12-01T06:04:17+03:30`
 
 This root `AGENTS.md` is the durable navigation and operating contract for AI-assisted work in TradingBot. It defines authority, discovery, ownership boundaries, safety rules, engineering workflow, and verification obligations. It is intentionally discovery-first: mutable repository facts must be re-discovered from the live project instead of being frozen here.
 
@@ -57,7 +57,7 @@ Before substantial work, discover the live project rather than relying on rememb
 4. Recursively inventory the current repository tree at the level needed for the task.
 5. Read this `AGENTS.md` completely and read any nearer applicable project instructions.
 6. Inspect the maintained engineering-documentation index and the current documentation relevant to the task.
-7. Inspect current `.gitignore`, `.gitattributes`, root `README.md`, manifests, configuration, startup files, and release/tooling documentation when they affect the task.
+7. Inspect current `.gitignore`, `.gitattributes`, project `.github/README.md`, manifests, configuration, startup files, and release/tooling documentation when they affect the task.
 8. Discover the current test layout and test configuration dynamically.
 9. For Engine work, recursively inventory the current live Engine tree and determine the production-owned Source dynamically.
 10. For trading semantics, query the TradingBot Intelligence Plugin and canonical Vault if available, then inspect current accepted Algorithm References as required.

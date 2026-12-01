@@ -20,6 +20,10 @@ function Set-Clipboard {
 function Invoke-WebRequest {
   [CmdletBinding()]
   param([string]$Uri, [switch]$UseBasicParsing, [int]$TimeoutSec, [int]$MaximumRedirection)
+  if ($Uri -like 'https://raw.githubusercontent.com/suwjee/TradingBot/*') {
+    $script:metadataProbeUrl = $Uri
+    return [pscustomobject]@{ Content = $script:publishedReadme }
+  }
   $script:healthProbeUrl = $Uri
   return [pscustomobject]@{ StatusCode = 200 }
 }
@@ -295,7 +299,18 @@ function Test-ProductionUpdate {
   $before = Invoke-FixtureGit $installed @('rev-parse', 'HEAD')
   [IO.File]::WriteAllText($original, 'after')
   [IO.File]::WriteAllText((Join-Path $source 'new.js'), 'new')
-  [IO.File]::WriteAllText((Join-Path $upstream 'readme.md'), "# TradingBot production release`n`nRelease-Tag: v1.1.0`n")
+  $releaseReadme = @'
+# TradingBot production release
+
+<!--
+Release-Tag: v1.1.0
+-->
+
+```json
+{"schemaVersion":1,"branch":"production","releaseTag":"v1.1.0","chartVersion":"3.4.1","preparedAt":"2026-12-01T05:30:00+03:30"}
+```
+'@
+  [IO.File]::WriteAllText((Join-Path $upstream 'readme.md'), $releaseReadme)
   Remove-Item -LiteralPath (Join-Path $source 'obsolete.js')
   [void](Invoke-FixtureGit $upstream @('add', '-A'))
   [void](Invoke-FixtureGit $upstream @('-c', 'user.name=Launcher Test', '-c', 'user.email=test@invalid', 'commit', '-m', 'Release v1.1.0'))
@@ -308,6 +323,12 @@ function Test-ProductionUpdate {
     [IO.File]::WriteAllText($file, $relative)
   }
   $candidate = Get-ProductionCandidate $installed
+  $script:publishedReadme = $releaseReadme
+  $remoteMetadata = Get-PublishedReleaseMetadata $candidate.Commit
+  Assert-Launcher ($remoteMetadata.chartVersion -eq '3.4.1' -and
+    $script:metadataProbeUrl -ceq "https://raw.githubusercontent.com/suwjee/TradingBot/$($candidate.Commit)/readme.md") 'The published README is fetched from the verified commit.'
+  Assert-Launcher (-not (ConvertFrom-LauncherReleaseReadme ($releaseReadme.Replace('"schemaVersion":1','"schemaVersion":2')))) 'Unsupported JSON cannot silently fall back to the legacy marker.'
+  Assert-Launcher ((ConvertFrom-LauncherReleaseReadme "# TradingBot production release`nRelease-Tag: v1.0.0`n").releaseTag -eq 'v1.0.0') 'Older production READMEs remain readable.'
   Assert-Launcher ($candidate.Version -eq 'v1.1.0' -and $candidate.Commit -ne $before) 'The candidate must come from the production tip and its exact tag.'
   Assert-Launcher ((Get-LauncherCheckout $installed).Version -eq 'v1.0.0') 'The installed release may be identified from its release commit before tags are downloaded.'
   Assert-Launcher ((Invoke-FixtureGit $installed @('rev-parse', 'HEAD')) -eq $before) 'Checking or declining an update must leave the installed version intact.'
@@ -330,7 +351,8 @@ function Test-ProductionUpdate {
   Assert-Launcher ($plan.Count -eq 4 -and $plan -ccontains 'readme.md') 'The plan must cover additions, modifications, deletions, and generated release metadata.'
   Install-ProductionUpdate $installed $before $candidate.Commit
   Assert-Launcher ((Invoke-FixtureGit $installed @('rev-parse', 'HEAD')) -eq $candidate.Commit) 'An accepted update must advance production to the reviewed commit.'
-  Assert-Launcher ((Get-LauncherCheckout $installed).Version -eq 'v1.1.0') 'Installed release metadata identifies the tag even when the update skips tag downloads.'
+  $updated = Get-LauncherCheckout $installed
+  Assert-Launcher ($updated.Version -eq 'v1.1.0' -and $updated.Metadata.chartVersion -eq '3.4.1') 'Installed release metadata identifies the tag and Chart version even when the update skips tag downloads.'
   Assert-Launcher ([IO.File]::ReadAllText($localOld) -eq 'after' -and [IO.File]::ReadAllText($collision) -eq 'new' -and
     -not (Test-Path -LiteralPath (Join-Path $localSource 'obsolete.js'))) 'The installed source files must match the updated release.'
   foreach ($relative in @('data\raw\fixture.csv', 'secret\session.json', 'cache\saved.json', 'logs\launcher.log')) {
@@ -363,7 +385,8 @@ $errors = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $repoRoot 'scripts\start.ps1'), [ref]$tokens, [ref]$errors)
 Assert-Launcher ($errors.Count -eq 0) 'The launcher must parse in Windows PowerShell.'
 foreach ($name in @('Get-LauncherLayout', 'Get-LauncherShortcutRows', 'Format-LauncherProgress', 'New-LauncherRow',
-    'Get-LauncherBanner', 'Get-LauncherClockText', 'New-LauncherFooterRow', 'Set-LauncherConnectionState', 'Read-LauncherReleaseTag',
+    'Get-LauncherBanner', 'Get-LauncherClockText', 'New-LauncherFooterRow', 'Set-LauncherConnectionState',
+    'ConvertFrom-LauncherReleaseReadme', 'Read-LauncherReleaseMetadata', 'Get-PublishedReleaseMetadata',
     'New-LauncherPanelRow', 'New-LauncherPanelTop', 'New-LauncherPanelBottom', 'Get-LauncherActivityLines', 'Get-LauncherDetailsLines', 'Get-LauncherUptime',
     'Get-LauncherResourceUsage', 'Get-LauncherResourceRows', 'Get-LauncherNetworkRows', 'Join-LauncherPanels',
     'Get-LauncherProgressRows', 'Get-LauncherWingetCandidates', 'Set-LauncherHealth', 'Test-LauncherWindowStartup',
@@ -442,6 +465,13 @@ try {
     $view = $resourceRows.Text -join "`n"
     Assert-Launcher ($resourceRows.Count -le $height -and
       $view -match '(?s)ACTIVITY.*CPU\s+31[.,\d]*%.*RAM\s+0[.,]\d+.*6[.,\d]*%') 'Resource usage belongs below activity and must remain usable in a compact terminal.'
+    $panelTitle = $resourceRows.Text -match '\bRESOURCES\b' | Select-Object -First 1
+    if ($panelTitle) {
+      $panelRow = [Array]::IndexOf($resourceRows.Text, $panelTitle)
+      Assert-Launcher ($resourceRows[$panelRow + 1].Text -notmatch '\b(?:CPU|RAM)\b' -and
+        $resourceRows[$panelRow + 2].Text -match '\bCPU\s+31' -and
+        $resourceRows[$panelRow + 3].Text -match '\bRAM\s+0') 'Boxed resources reserve one empty row above CPU and RAM.'
+    }
     if ($width -ge 120) {
       Assert-Launcher ([bool]($resourceRows.Text -match 'NETWORK.*RESOURCES') -and
         ($resourceRows[-1].Text -match '\[H\] Health.*\d{4}/\d{2}/\d{2} {3}\d{2}:\d{2}:\d{2}  $')) 'Wide terminals must align both panel titles and put the compact clock at the far right of the shortcut row.'

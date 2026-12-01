@@ -24,7 +24,7 @@ SPEC.loader.exec_module(anti_drift)
 
 VALID_TS = "2026-09-30T15:08:41+03:30"
 ROADMAP_FILE_ANCHORS = {
-    ".editorconfig", ".gitattributes", ".gitignore", "AGENTS.md", "README.md",
+    ".editorconfig", ".gitattributes", ".gitignore", "AGENTS.md", ".github/README.md",
     "apps/chart/package.json", "apps/chart/package-lock.json",
     "apps/chart/server/faraz-candle-api.js", "apps/chart/vite.config.js",
     "scripts/launch.bat", "scripts/start.ps1",
@@ -50,7 +50,7 @@ class RepoFixture:
         self.write("AGENTS.md", "# AGENTS\n\n[Documentation](engineering/docs/README.md)\n")
         self.write(".gitignore", "*.tmp\n")
         self.write(".gitattributes", "* text=auto\n")
-        self.write("README.md", frontmatter("Root", owner="project-navigation") + "# Root\n\n42 ordinary widgets.\n")
+        self.write(".github/README.md", frontmatter("Root", owner="project-navigation") + "# Root\n\n42 ordinary widgets.\n")
         self.write(
             "engineering/docs/documentation-governance.md",
             frontmatter("Governance", role="normative", owner="documentation") + "# Governance\n",

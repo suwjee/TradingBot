@@ -189,7 +189,7 @@ function Update-RemoteState {
   $productionRef = "refs/release-tmp/$id/production"
   try {
     $arguments = @('fetch', '--no-tags', '--quiet', 'origin', "+refs/heads/main:$mainRef")
-    if ($Target -in @('production','both')) { $arguments += "+refs/heads/production:$productionRef" }
+    if ($Target -in @('production','both') -or (Get-RemoteOid 'refs/heads/production')) { $arguments += "+refs/heads/production:$productionRef" }
     $fetch = Invoke-GitSafe $arguments
     Assert-GitOk $fetch 'Could not fetch the required origin branches.'
   } finally {
@@ -202,7 +202,7 @@ function Update-RemoteState {
 function Get-BranchState {
   param([ValidateSet('main','production','both')] [string] $Target = 'both')
   $remoteMain = Get-RemoteOid 'refs/heads/main'
-  $remoteProduction = if ($Target -in @('production','both')) { Get-RemoteOid 'refs/heads/production' } else { $null }
+  $remoteProduction = Get-RemoteOid 'refs/heads/production'
   if ([string]::IsNullOrWhiteSpace($remoteMain)) { throw 'origin/main is missing.' }
   if ($Target -in @('production','both') -and [string]::IsNullOrWhiteSpace($remoteProduction)) { throw 'origin/production is missing.' }
   $localMain = Get-LocalCommitOid 'refs/heads/main'
@@ -767,7 +767,8 @@ function Invoke-InteractiveOperation {
     $ctx.MainEntries = @($ctx.MainPreview.Entries)
     $ctx.PreviewMainTree = $ctx.MainPreview.TreeSha
     $sourceMainPreview = $ctx.MainPreview.TargetSha
-    $productionMetadata = @{ ReleaseTag = $(if ($ctx.TagTarget -eq 'production') { $ctx.Tag }); ReleasePreparedAt = [DateTimeOffset]::Now }
+    $previewPrBase = if ($Target -eq 'production') { $ctx.State.RemoteMain } else { $sourceMainPreview }
+    $productionMetadata = @{ ReleaseTag = $(if ($ctx.TagTarget -in @('production','both')) { $ctx.Tag }); ReleasePreparedAt = [DateTimeOffset]::Now }
 
     if ($Target -in @('production','both')) {
       $previewProd = New-ProductionPreview -SourceMainSha $sourceMainPreview -ProductionBaseSha $ctx.State.RemoteProduction -CommitMessage $(if ($includeNewCommit) { $ctx.CommitMessage } else { 'TradingBot production validation preview' }) @productionMetadata
@@ -804,9 +805,12 @@ function Invoke-InteractiveOperation {
     Show-FinalSummary $ctx
     if ($null -ne $previewProd) {
       Write-SubRun 'Validating the exact production candidate before confirmation'
-      $fullValidation = Test-ProductionSnapshot -Snapshot $previewProd.Snapshot -RunRuntimeValidation -ProgressCallback { param($message) Write-SubRun $message }
+      $fullValidation = Test-ProductionSnapshot -Snapshot $previewProd.Snapshot -RunRuntimeValidation -PullRequestMainSha $previewPrBase -ProgressCallback { param($message) Write-SubRun $message }
       Assert-ReleaseValidationComplete -Validation $fullValidation
       Write-Ok 'Production runtime/build validation passed'
+    } elseif ($ctx.State.RemoteProduction) {
+      $prTree = Test-ProductionPullRequestTree $script:Root $previewPrBase $ctx.State.RemoteProduction
+      Assert-ReleaseCondition ($prTree.Status -eq 'PASS') $prTree.Detail
     }
     if ($DryRun) {
       Write-Run 'Running full dry-run production validation'
@@ -832,7 +836,7 @@ function Invoke-InteractiveOperation {
 
     Write-Run 'Re-checking preview state and remote refs'
     $currentRemoteMain = Get-RemoteOid 'refs/heads/main'
-    $currentRemoteProduction = if ($Target -in @('production','both')) { Get-RemoteOid 'refs/heads/production' } else { $null }
+    $currentRemoteProduction = Get-RemoteOid 'refs/heads/production'
     if (-not (Test-OidEqual $currentRemoteMain $ctx.State.RemoteMain) -or -not (Test-OidEqual $currentRemoteProduction $ctx.State.RemoteProduction)) {
       throw 'Remote repository changed after preview. Re-run the operation.'
     }
@@ -877,7 +881,8 @@ function Invoke-InteractiveOperation {
           throw 'Production candidate changed after preview. Re-run the operation.'
         }
         Write-SubRun 'Running production runtime/build validation'
-        $prodValidation = Test-ProductionSnapshot -Snapshot $actualProd -RunRuntimeValidation -ProgressCallback { param($message) Write-SubRun $message }
+        $actualPrBase = if ($Target -eq 'production') { $ctx.State.RemoteMain } else { $actualMainSha }
+        $prodValidation = Test-ProductionSnapshot -Snapshot $actualProd -RunRuntimeValidation -PullRequestMainSha $actualPrBase -ProgressCallback { param($message) Write-SubRun $message }
         Assert-ReleaseValidationComplete -Validation $prodValidation
         Write-Ok 'Production validation passed'
         Write-SubRun 'Advancing local production after validation'
@@ -916,7 +921,7 @@ function Invoke-InteractiveOperation {
     } else { Write-Skip 'No tag requested.' }
 
     Write-Run 'Remote race protection'
-    $remoteProductionNow = if ($Target -in @('production','both')) { Get-RemoteOid 'refs/heads/production' } else { $null }
+    $remoteProductionNow = Get-RemoteOid 'refs/heads/production'
     if (-not (Test-OidEqual (Get-RemoteOid 'refs/heads/main') $ctx.State.RemoteMain) -or -not (Test-OidEqual $remoteProductionNow $ctx.State.RemoteProduction)) {
       throw 'Remote repository changed during local preparation. Nothing has been pushed; re-run the operation.'
     }
