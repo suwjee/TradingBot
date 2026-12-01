@@ -389,6 +389,7 @@ try {
   $script:runner.ServerPid = 1924
   $script:runner.ServerSince = [DateTime]::UtcNow.AddSeconds(-74)
   $script:launcherStarted = [DateTime]::UtcNow.AddSeconds(-74)
+  $script:runner.Branch = 'main'
   $rows = @(Get-LauncherLayout 23 $addresses @('test activity') 'Server')
   Assert-Launcher ($rows.Count -le 23 -and ($rows.Text -match 'RELEASE') -and ($rows.Text -match 'ACTIVITY') -and
     ($rows.Text -match 'NETWORK') -and ($rows.Text -match '\[R\] Restart') -and
@@ -468,10 +469,16 @@ try {
   $httpHealth = Get-LauncherHttpHealth
   Assert-Launcher ($script:healthProbeUrl -eq 'http://127.0.0.1:5188/' -and $httpHealth.Status -eq 'Ready' -and
     $httpHealth.Detail -match '^HTTP 200 in \d+ ms$') 'Health must probe the actual Chart port and report the response.'
-  $warningParts = @($rows | ForEach-Object { $_.Parts } | Where-Object { $_.Tone -eq 'Danger' })
+  $parts = @($rows | ForEach-Object { $_.Parts })
+  $warningParts = @($parts | Where-Object { $_.Tone -eq 'Danger' })
   Assert-Launcher (($rows.Text -match 'Installed\s+v1\.0\.0') -and
-    ($warningParts.Text -contains '[!] v1.1.0') -and ($rows.Text -match 'GitHub production') -and
+    ($warningParts.Text -contains '[!] ') -and ($rows.Text -match 'GitHub production\s+\[!\] v1\.1\.0') -and
     (($narrowRows.Text -join ' ') -match '\[U\] Update\s+\[Esc\] Ignore')) 'The warning must distinguish the available production version and show both shortcuts.'
+  foreach ($value in @('v1.0.0', 'v1.1.0', 'production', 'ACTIVITY')) {
+    Assert-Launcher ([bool]($parts | Where-Object { $_.Text.Trim() -ceq $value -and $_.Tone -eq 'Accent' })) "Release values and Activity use regular cyan: $value"
+  }
+  Assert-Launcher (($rows.Text -match 'Checkout\s+production') -and !($rows.Text -match 'Checkout\s+main')) 'Checkout must show the production update source independently of the local branch.'
+  Assert-Launcher (!($parts | Where-Object { $_.Text.Trim() -ceq 'IPv4' -and $_.Tone -ne 'AddressLabel' })) 'All visible IPv4 labels must use the white foreground.'
   $script:updateProgress = @{ Stage = 'Downloading production'; Complete = 0; Download = 45 }
   $transferRows = @(Get-LauncherLayout 23 @('Local http://localhost:5188/') @() 'U  Update')
   Assert-Launcher (($transferRows.Text -match 'Download\s+\[={9}-{11}\]\s+45%.*Git objects') -and
@@ -496,7 +503,7 @@ try {
   Set-LauncherViewKey 'H'
   $healthRows = @(Get-LauncherLayout 24 $addresses @() 'Server')
   $healthParts = @($healthRows | ForEach-Object { $_.Parts })
-  foreach ($test in @(@('Node.js', 'Success'), @('Python', 'Warning'), @('orjson', 'Danger'))) {
+  foreach ($test in @(@('Node.js', 'LogOk'), @('Python', 'Caution'), @('orjson', 'LogError'))) {
     Assert-Launcher ([bool]($healthParts | Where-Object { $_.Text -match [regex]::Escape($test[0]) -and $_.Tone -eq $test[1] })) "Health must color the $($test[0]) row by its status."
   }
   Assert-Launcher (($healthRows.Text -match 'HEALTH') -and ($healthRows.Text -match '\[U\] Update dependencies')) 'H must show the health view with its own update action.'

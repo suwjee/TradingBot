@@ -198,14 +198,15 @@ function New-LauncherPanelRow([int]$Width, [string[]]$Cells) {
   }
 }
 
-function New-LauncherPanelTop([int]$Width, [string]$Title, [string]$Status, [string]$StatusTone = 'Muted') {
+function New-LauncherPanelTop([int]$Width, [string]$Title, [string]$Status, [string]$StatusTone = 'Muted', [switch]$Regular) {
   $rule = [string][char]0x2500
   $left = " $Title "
   $right = if ($Status) { " $Status " } else { '' }
   $available = $Width - $left.Length - 6
   if ($right.Length -gt $available) { $right = '' }
   $fill = $rule * ($Width - 5 - $left.Length - $right.Length)
-  return New-LauncherRow $Width @('Border', "$([char]0x250C)$rule$rule", 'Heading', $left,
+  $titleTone = if ($Regular) { 'Accent' } else { 'Heading' }
+  return New-LauncherRow $Width @('Border', "$([char]0x250C)$rule$rule", $titleTone, $left,
     'Border', $fill, $StatusTone, $right, 'Border', "$rule$([char]0x2510)")
 }
 
@@ -264,7 +265,7 @@ function Get-LauncherDetailsLines([int]$Width, [string[]]$Addresses) {
   foreach ($section in $sections.GetEnumerator()) {
     if (-not $firstSection) { @{ Cells = @() } }
     $firstSection = $false
-    @{ Cells = @('Heading', $section.Key) }
+    @{ Cells = @('Accent', $section.Key) }
     foreach ($field in $section.Value.GetEnumerator()) {
       $value = if ($null -ne $field.Value -and [string]$field.Value) { [string]$field.Value } else { '-' }
       $label = [string]$field.Key
@@ -287,9 +288,9 @@ function Get-LauncherActivityLines([object[]]$Events, [int]$Width, [string]$Mode
   if ($Mode -eq 'Health') {
     foreach ($entry in $script:health) {
       $tone, $mark = switch ($entry.Status) {
-        'Ready' { 'Success'; [string][char]0x2713 }
-        'Update' { 'Warning'; [string][char]0x2191 }
-        'Failed' { 'Danger'; [string][char]0x2717 }
+        'Ready' { 'LogOk'; [string][char]0x2713 }
+        'Update' { 'Caution'; [string][char]0x2191 }
+        'Failed' { 'LogError'; [string][char]0x2717 }
         default { 'Muted'; '-' }
       }
       $name = $entry.Name.PadRight(19)
@@ -451,7 +452,7 @@ function Get-LauncherResourceRows([int]$Width, [switch]$Compact) {
 function Get-LauncherNetworkRows([int]$Width, [string[]]$Endpoints, [int]$Shown) {
   $remaining = $Endpoints.Count - $Shown
   $note = if ($remaining -gt 0) { "+$remaining in Details" } else { 'IPv4' }
-  New-LauncherPanelTop $Width 'NETWORK' $note
+  New-LauncherPanelTop $Width 'NETWORK' $note $(if ($remaining -gt 0) { 'Muted' } else { 'AddressLabel' })
   foreach ($address in $Endpoints | Select-Object -First $Shown) {
     if ($address -notmatch '^(Local|LAN)\s+(\S+)(?:\s+(.+))?$') { continue }
     $endpoint, $adapter = $Matches[2], $Matches[3]
@@ -512,7 +513,7 @@ function Get-LauncherProgressRows([int]$Width) {
   foreach ($bar in $bars) {
     $length = if ($Width -ge 68) { 20 } elseif ($Width -ge 44) { 10 } else { 5 }
     $filled = [int][Math]::Floor($bar.Percent * $length / 100)
-    $tone = if ($bar.Failed) { 'Danger' } elseif ($bar.Percent -eq 100) { 'Success' } else { 'Accent' }
+    $tone = if ($bar.Failed) { 'LogError' } elseif ($bar.Percent -eq 100) { 'LogOk' } else { 'Accent' }
     New-LauncherPanelRow $Width @('Muted', ('{0,-10}[' -f $bar.Label), $tone, ('=' * $filled),
       'Border', ('-' * ($length - $filled)), 'Muted', ']', $tone, ('{0,4}%  ' -f $bar.Percent), 'Text', $bar.Stage)
   }
@@ -577,28 +578,25 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
   }
   $connection = if ($width -ge 60) { "Connection: $($script:runner.Internet)" } else { $script:runner.Internet }
   $header.Add((New-LauncherPanelTop $width 'RELEASE' $connection $connectionTone))
-  $productionLabelTone = 'AddressLabel'
-  $productionTone = if ($script:runner.UpdateNotice) { 'Danger' } else { 'LogInfo' }
-  $production = [string]$script:runner.Latest
-  if ($script:runner.UpdateNotice) { $production = "[!] $production" }
+  $production = @(if ($script:runner.UpdateNotice) { 'Danger'; '[!] ' })
+  $production += @('Accent', [string]$script:runner.Latest)
   $readyChecks = @($script:checks | Where-Object { $script:runner[$_] -match '^(Ready|Node |Python )' }).Count
   $checks = "$readyChecks/$($script:checks.Count) ready"
   $checksTone = if ($readyChecks -eq $script:checks.Count) { 'Success' } else { 'Muted' }
-  $checkoutLabel = if ($script:runner.Branch) { $script:runner.Branch } else { 'Checking' }
+  $checkoutLabel = 'production'
 
   if ($width -ge 68) {
     $leftWidth = [int][Math]::Floor(($width - 5) / 2)
     $installed = [string]$script:runner.Version
     if ($installed.Length -gt ($leftWidth - 12)) { $installed = $installed.Substring(0, ($leftWidth - 12)) }
-    $header.Add((New-LauncherPanelRow $width @('AddressLabel','Installed   ', 'Text',$installed.PadRight($leftWidth - 12),
-      $productionLabelTone,'GitHub production  ', $productionTone,$production)))
-    $status = $checkoutLabel
-    if ($status.Length -gt ($leftWidth - 12)) { $status = $status.Substring(0, ($leftWidth - 12)) }
-    $header.Add((New-LauncherPanelRow $width @('AddressLabel','Checkout    ', 'Muted',$status.PadRight($leftWidth - 12),
+    $header.Add((New-LauncherPanelRow $width (@('AddressLabel','Installed   ', 'Accent',$installed.PadRight($leftWidth - 12),
+      'AddressLabel','GitHub production  ') + $production)))
+    $header.Add((New-LauncherPanelRow $width @('AddressLabel','Checkout    ', 'Accent',$checkoutLabel.PadRight($leftWidth - 12),
       'AddressLabel','Preflight          ', $checksTone,$checks)))
   } else {
-    $header.Add((New-LauncherPanelRow $width @('AddressLabel','Installed   ', 'Text',$script:runner.Version)))
-    $header.Add((New-LauncherPanelRow $width @($productionLabelTone,'Production  ', $productionTone,$production)))
+    $header.Add((New-LauncherPanelRow $width @('AddressLabel','Installed   ', 'Accent',$script:runner.Version)))
+    $header.Add((New-LauncherPanelRow $width (@('AddressLabel','Production  ') + $production)))
+    if ($Rows -ge 18) { $header.Add((New-LauncherPanelRow $width @('AddressLabel','Checkout    ', 'Accent',$checkoutLabel))) }
     if ($Rows -ge 16) {
       $header.Add((New-LauncherPanelRow $width @('AddressLabel','Preflight   ', $checksTone,$checks)))
     }
@@ -693,10 +691,10 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
   $start = [Math]::Max(0, $end - $visibleCount)
   $rowRange = if ($lines.Count) { "$($start + 1)-$end / $($lines.Count)" } else { '0 entries' }
   $indicator = if ($script:screenView.Offset) { 'HISTORY' } else { 'LIVE' }
-  $indicatorTone = if ($script:screenView.Offset) { 'Warning' } else { 'Success' }
+  $indicatorTone = if ($script:screenView.Offset) { 'Caution' } else { 'LogOk' }
   $header
-  if ($mode -in @('Details', 'Health')) { New-LauncherPanelTop $width $activityTitle $rowRange }
-  else { New-LauncherPanelTop $width $activityTitle "$indicator  $rowRange" $indicatorTone }
+  if ($mode -in @('Details', 'Health')) { New-LauncherPanelTop $width $activityTitle $rowRange -Regular }
+  else { New-LauncherPanelTop $width $activityTitle "$indicator  $rowRange" $indicatorTone -Regular }
   $progress
   if ($tableHeader) { New-LauncherPanelRow $width @('AddressLabel','TIME      LEVEL  MESSAGE') }
   for ($index = $start; $index -lt $end; $index++) { New-LauncherPanelRow $width $lines[$index].Cells }
@@ -727,11 +725,11 @@ function Show-LauncherFrame {
   $rows = @(Get-LauncherLayout $height $script:addresses $script:activitySnapshot $script:controls $width)
   $tones = @{
     Text='38;2;221;231;243'; Muted='38;2;159;177;201'; Border='38;2;80;103;134'
-    Heading='1;38;2;84;230;255'; Accent='38;2;79;229;255'
+    Heading='1;38;2;84;230;255'; Accent='22;38;2;84;230;255'
     Network='38;2;197;164;255'; Controls='1;38;2;148;202;255'
-    Address='22;38;2;151;196;214'; AddressLabel='22;38;2;246;249;255'
+    Address='22;38;2;151;196;214'; AddressLabel='22;38;2;255;255;255'
     Clock='22;38;2;105;170;252'; LogInfo='22;38;2;168;177;192'
-    LogOk='22;38;2;63;255;140'; LogWarn='22;38;2;255;164;77'; LogError='22;38;2;255;67;91'
+    LogOk='22;38;2;63;255;140'; LogWarn='22;38;2;255;164;77'; LogError='22;38;2;255;67;91'; Caution='22;38;2;255;205;79'
     Success='1;38;2;63;255;140'; Warning='1;38;2;255;205;79'; Danger='1;38;2;255;67;91'
     Brand='1;38;2;249;252;255;48;2;20;31;47'; Bar='48;2;20;31;47'
     BarMuted='38;2;181;198;222;48;2;20;31;47'
@@ -1870,7 +1868,7 @@ function Get-LauncherProcessLayout([int]$Width, [int]$Rows) {
   $status = if ($view.ScanFailed) { 'scan unavailable' } elseif ($view.Task) { "$($entries.Count) live / scanning" } else { "$($entries.Count) live" }
   $banner
   New-LauncherRow $Width @()
-  New-LauncherPanelTop $Width 'KILL ALL' $status $(if ($view.ScanFailed) { 'Warning' } else { 'Success' })
+  New-LauncherPanelTop $Width 'KILL ALL' $status $(if ($view.ScanFailed) { 'Caution' } else { 'LogOk' }) -Regular
   New-LauncherPanelRow $Width @('AddressLabel', 'NO.  PID      CHECKOUT')
   $shown = @($entries | Select-Object -Skip $view.Skip -First $pageSize)
   foreach ($entry in $shown) {
