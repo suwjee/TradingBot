@@ -7,25 +7,12 @@ const exporterSource = fs.readFileSync(new URL("../../src/features/candle-export
 const appCss = fs.readFileSync(new URL("../../src/styles/app.css", import.meta.url), "utf8");
 const viteSource = fs.readFileSync(new URL("../../vite.config.js", import.meta.url), "utf8");
 
-test("chart updates send the FARAZ request with the selected broker and symbol", () => {
-  assert.match(mainSource, /const symbol = formatSymbolWithBroker\(state\.file\);/);
-});
-
-test("symbol selection leaves Update Chart Data idle until its own FARAZ update", () => {
-  assert.match(mainSource, /renderTf\(\);\s*setUpdateButtonState\("idle"\);\s*log\.chart\.info\("SYMBOL_LOAD_COMPLETED"/);
-  assert.doesNotMatch(mainSource, /setRawGapWarning\(/);
-  assert.doesNotMatch(mainSource, /updateResolutionModal/);
-  assert.match(mainSource, /buildGapDetectionRanges\(state\.raw, rawTimeframeSeconds/);
-  assert.match(mainSource, /buildLatestCandleRange\(state\.raw, rawTimeframeSeconds, now\)/);
-});
-
-test("Update Chart Data opens a required single-choice operation dialog", () => {
-  assert.match(mainSource, /id="updateChoiceModal"/);
-  assert.match(mainSource, /type="radio" name="chartUpdateMode" value="gap-full"/);
-  assert.match(mainSource, /type="radio" name="chartUpdateMode" value="gap-since"/);
-  assert.match(mainSource, /type="radio" name="chartUpdateMode" value="latest"/);
-  assert.match(mainSource, /id="runChartUpdate"/);
-  assert.match(mainSource, /runChartUpdate\(selectedChartUpdateMode\(\)\)/);
+test("chart toolbar leaves RAW updates and whole-file verification to Real-Time", () => {
+  assert.doesNotMatch(mainSource, /updateDataBtn|updateChoiceModal|function runChartUpdate\(/);
+  assert.doesNotMatch(appCss, /updateDataBtn|update-choice-dialog/);
+  assert.match(mainSource, /runUpdate:\s*runRealtimeChartUpdate/);
+  assert.match(mainSource, /verifyAll \? \{ verifyAll: true \} : \{ phase \}/);
+  assert.match(mainSource, /applyRealtimeCandles\(updatedFile, candles, corrections, gapCandles\)/);
 });
 
 test("FARAZ session checks repair a persisted broker-free chart symbol", () => {

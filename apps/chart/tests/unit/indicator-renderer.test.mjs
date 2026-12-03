@@ -30,6 +30,7 @@ test("reaction numbers and verdict decorations have separate paint and hit regio
   const paint = [];
   const ctx = {
     save() {}, restore() {}, beginPath() {}, rect() {}, fill() {}, stroke() {}, setLineDash() {},
+    fillRect() {}, strokeRect() {},
     fillText(text, x, y) { paint.push([text, x, y, this.fillStyle]); },
   };
   const state = { tf: 30, indicator: { enabled: true, settings, results: { directions: { [direction]: group } } } };
@@ -54,6 +55,8 @@ test("moved and partially customized indicator objects inherit missing appearanc
     save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {},
     setLineDash(value) { this.lineDash = value; },
     rect(...value) { rects.push(value); },
+    fillRect(...value) { this.rect(...value); this.fill(); },
+    strokeRect() { this.stroke(); },
     fill() { fills.push(this.fillStyle); },
     stroke() { strokes.push([this.strokeStyle, this.lineWidth, this.lineDash]); },
   };

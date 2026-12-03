@@ -103,12 +103,12 @@ function snapshotData(candles, serialized) {
   };
 }
 
-function amendRawRows(contents, corrections, gapCandles) {
+function amendRawRows(contents, corrections, gapCandles, checkedRows) {
   if (!corrections.length && !gapCandles.length) return contents;
   const text = contents.toString("utf8");
   const replacements = new Map(corrections.map(row => [row.time, row]));
   const parts = [];
-  let depth = 0, start = 0, cursor = 0, gapIndex = 0;
+  let depth = 0, start = 0, cursor = 0, gapIndex = 0, rowIndex = 0;
   // The validated RAW root is an array of objects. Skip quoted tokens so
   // formatting and numeric lexemes of unaffected rows remain byte-identical.
   for (const token of text.matchAll(/"(?:\\.|[^"\\])*"|[{}\[\]]/gs)) {
@@ -118,7 +118,7 @@ function amendRawRows(contents, corrections, gapCandles) {
     if (value === "}" || value === "]") depth--;
     if (value !== "}" || depth !== 1) continue;
     const end = token.index + 1;
-    const time = Number(JSON.parse(text.slice(start, end)).time);
+    const time = Number(checkedRows ? checkedRows[rowIndex++].time : JSON.parse(text.slice(start, end)).time);
     const replacement = replacements.get(time);
     const firstGap = gapIndex;
     while (gapIndex < gapCandles.length && gapCandles[gapIndex].time < time) gapIndex++;
@@ -311,7 +311,7 @@ export function createRawResourceStore({ rootDir }) {
     return candles;
   }
 
-  async function readForVerification(file, expectedVersion, signal) {
+  async function prepareVerificationSnapshot(file, expectedVersion, signal) {
     if (inventoryCache.get(file.id)?.item !== file) return null;
     let contents;
     try { contents = await fs.promises.readFile(file.dataPath, { signal }); }
@@ -319,11 +319,31 @@ export function createRawResourceStore({ rootDir }) {
     signal.throwIfAborted();
     const digest = createHash("sha256").update(contents).digest("hex");
     if (digest !== file.metadata.dataSha256 || version(file.id) !== expectedVersion) return null;
-    // get() already validated the schema and chronology of this exact digest.
-    const rows = JSON.parse(contents);
     const snapshot = {};
-    verificationSnapshots.set(snapshot, { id: file.id, version: expectedVersion, digest });
-    return { rows, snapshot };
+    verificationSnapshots.set(snapshot, { id: file.id, version: expectedVersion, digest, contents });
+    return snapshot;
+  }
+
+  async function readForVerification(file, expectedVersion, signal, { tailCount = file.count } = {}) {
+    const snapshot = await prepareVerificationSnapshot(file, expectedVersion, signal);
+    if (!snapshot) return null;
+    const checked = verificationSnapshots.get(snapshot);
+    const contents = checked.contents;
+    // Keep only the rows and proof during network verification, which may take a long time.
+    delete checked.contents;
+    const firstIndex = Math.max(0, file.count - tailCount);
+    // get() validated the schema and chronology of this exact digest. Candle
+    // objects have only the five validated fields, whose values contain no braces.
+    let rows;
+    if (firstIndex === 0) {
+      rows = JSON.parse(contents);
+      checked.rows = rows;
+    } else {
+      let offset = contents.length;
+      for (let index = 0; index < tailCount; index++) offset = contents.lastIndexOf(0x7b, offset - 1);
+      rows = JSON.parse(`[${contents.toString("utf8", offset)}`);
+    }
+    return { rows, snapshot, firstIndex };
   }
 
   function appendKey(chartId, digest) {
@@ -390,12 +410,12 @@ export function createRawResourceStore({ rootDir }) {
     const previous = file.metadata;
     const dataChanged = Boolean(corrections.length || gapCandles.length || incoming.length);
     const checked = verificationSnapshots.get(verificationSnapshot);
-    // A metadata-only change can use the digest already verified while reading
-    // the historical comparison input. The filesystem revision must still match.
-    const canReuseDigest = !dataChanged && checked?.id === file.id && checked.version === expectedVersion
+    // A prepared snapshot already passed the digest check. Its filesystem
+    // revision must still match before publication.
+    const canReuseDigest = checked?.id === file.id && checked.version === expectedVersion
       && checked.digest === previous.dataSha256;
-    let originalContents;
-    if (!canReuseDigest) {
+    let originalContents = canReuseDigest ? checked.contents : undefined;
+    if (!originalContents && (dataChanged || !canReuseDigest)) {
       try { originalContents = await fs.promises.readFile(file.dataPath, { signal }); }
       catch (error) { if (error.code === "ENOENT") return null; throw error; }
       signal.throwIfAborted();
@@ -411,7 +431,7 @@ export function createRawResourceStore({ rootDir }) {
     };
     let prefix, suffix, trailing;
     if (dataChanged) {
-      const contents = amendRawRows(originalContents, corrections, gapCandles);
+      const contents = amendRawRows(originalContents, corrections, gapCandles, canReuseDigest ? checked.rows : undefined);
       // Replace only the closing array bracket and keep surrounding whitespace intact.
       const closingBracket = contents.lastIndexOf(0x5d);
       prefix = contents.subarray(0, closingBracket);
@@ -579,6 +599,6 @@ export function createRawResourceStore({ rootDir }) {
     inventoryCache.delete(item.id);
     return true;
   }
-  return { root, resolve, version, get, getListed, write, list, read, readForVerification, appendLatest, readAppendDelta,
+  return { root, resolve, version, get, getListed, write, list, read, prepareVerificationSnapshot, readForVerification, appendLatest, readAppendDelta,
     readCommittedCandleAppend, canServeAppendSnapshot, cut, recordFarazCoverage, remove };
 }

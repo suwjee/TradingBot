@@ -159,7 +159,7 @@ test("real-time catch-up publishes one renamed RAW pair with only closed native-
 });
 
 test("recent verification rechecks the union of append windows and excludes the newest candle", async (t) => {
-  const rows = Array.from({ length: 1_005 }, (_, index) => realtimeCandle(100 + index * 5));
+  const rows = Array.from({ length: 3_005 }, (_, index) => realtimeCandle(100 + index * 5));
   // The interval is selected by actual row count, even when a timeframe slot is missing.
   rows.splice(20, 1);
   const previousTail = rows.at(-1).time;
@@ -195,6 +195,20 @@ test("recent verification rechecks the union of append windows and excludes the 
   assert.deepEqual(result.corrections, [{ ...realtimeCandle(previousTail), high: 3 }]);
   assert.deepEqual(result.candles, []);
   assert.deepEqual(rawStore.read(result.file.id).at(-1), realtimeCandle(newest));
+});
+
+test("verification reads a bounded RAW tail and keeps its absolute row offset", async (t) => {
+  const rows = Array.from({ length: 80 }, (_, index) => realtimeCandle(100 + index * 5));
+  const { rawStore, old } = await realtimeFixture(t, async () => assert.fail("This is a local RAW read"), { rows });
+  const file = rawStore.get(old.id);
+  const version = rawStore.version(old.id);
+  const signal = new AbortController().signal;
+  const tail = await rawStore.readForVerification(file, version, signal, { tailCount: 6 });
+  assert.deepEqual(tail.rows, rows.slice(-6));
+  assert.equal(tail.firstIndex, 74);
+  const full = await rawStore.readForVerification(file, version, signal);
+  assert.deepEqual(full.rows, rows);
+  assert.equal(full.firstIndex, 0);
 });
 
 test("recent verification on a short file starts at its first candle and stops at the penultimate candle", async (t) => {

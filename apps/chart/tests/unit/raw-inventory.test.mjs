@@ -72,7 +72,7 @@ test("RAW table leads with its exact filename and receives live inventory change
   assert.match(exporterSource, /const cells = \[row\.filename, row\.symbol,/);
   assert.match(exporterSource, /syncRawInventory\(items\)/);
   assert.match(mainSource, /candleExportController\?\.syncRawInventory\(nextInventory\)/);
-  assert.match(mainSource, /function setUpdateButtonState\(state\)/);
+  assert.match(mainSource, /runUpdate:\s*runRealtimeChartUpdate/);
 });
 
 test("symbol rows display compact IDs with an accessible copy action and collapsible groups", () => {

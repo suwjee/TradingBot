@@ -759,8 +759,8 @@ test("latest applied and live results survive server restart and are isolated by
       assert.equal(styles[0][2], styles[0][3]);
       assert.equal(styles[0].at(-1), "none");
       const borders = await tab.locator(".statusbar .status-cluster").evaluateAll(groups =>
-        groups.map(group => getComputedStyle(group).borderTopWidth));
-      assert.deepEqual(borders, ["1px", "1px", "1px"]);
+        groups.map(group => Number((parseFloat(getComputedStyle(group).borderTopWidth) * group.currentCSSZoom).toFixed(3))));
+      assert.deepEqual(borders, [1, 1, 1]);
       assert.equal(await tab.locator(".statusbar .status-separator").count(), 2);
       await tab.setViewportSize({ width: 390, height: 720 });
       const clockInset = await tab.locator("#clock").evaluate(clock => {

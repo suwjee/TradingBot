@@ -3,10 +3,6 @@ const contracts = {
     headerGroups: ["chart-left", "drawing", "chart-actions"],
     footerGroups: ["runtime", "market", "clock"],
   },
-  algorithm: {
-    headerGroups: ["workspace"],
-    footerGroups: ["runtime", "clock"],
-  },
   faraz: {
     headerGroups: ["workspace"],
     footerGroups: ["runtime", "clock"],

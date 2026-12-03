@@ -10,7 +10,7 @@ scope:
   - engine
   - runtime-boundaries
   - state-and-transport
-last_modified_at: 2026-12-01T06:04:17+03:30
+last_modified_at: 2026-12-01T20:17:46+03:30
 ---
 
 # TradingBot Technical Architecture
@@ -146,8 +146,6 @@ Chart is the browser-side workstation and presentation owner. It owns:
 - Manual Review presentation.
 
 Current composition is rooted in the chart application entry point and supporting `src/` feature, chart, drawing, UI, and review modules. These paths are discovery anchors, not an exhaustive future inventory.
-
-Chart startup defers the Algorithm workspace markup, content, and styles until that workspace is requested by navigation or a deep link. The workspace mounts the requested article and maintains its full navigation search independently of the mounted article. Route scroll and disclosure state survive article switches. Full-reference export generates every article on demand.
 
 ### Inputs and outputs
 

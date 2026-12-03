@@ -14,6 +14,8 @@ const INTERVALS = new Map([
 ]);
 const DEFAULT_INTERVAL_MS = 60_000;
 const FULL_VERIFICATION_INTERVAL_MS = 600_000;
+const FULL_VERIFICATION_RETRY_MS = 3_000;
+const FULL_VERIFICATION_RETRIES = 3;
 const POLL_OFFSET_MS = 2_000;
 
 function formatInterval(ms) {
@@ -63,6 +65,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
   let active = null;
   let queued = false;
   let verifyAllQueued = false;
+  let verificationRetry = null;
   let nextDue = null;
   let nextFullVerification = null;
   let timer;
@@ -75,16 +78,18 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
   function notify() {
     const time = now();
     const currentCheck = active?.signal === scope.signal ? active : null;
-    const verifyAllRemainingMs = nextFullVerification === null ? null : Math.max(0, nextFullVerification - time);
+    const verificationDue = verificationRetry?.due ?? nextFullVerification;
+    const verifyAllRemainingMs = verificationDue === null ? null : Math.max(0, verificationDue - time);
     const verifyAllWaiting = verifyAllQueued || (Boolean(active) && verifyAllRemainingMs === 0);
-    const verifyAllState = currentCheck?.verifyAll ? "running" : verifyAllWaiting ? "queued" : verifyAllOutcome;
+    const verifyAllState = currentCheck?.verifyAll ? "running" : verificationRetry ? "retrying"
+      : verifyAllWaiting ? "queued" : verifyAllOutcome;
     render({
       hasChart: Boolean(chartId), enabled, intervalMs, intervals, minimumIntervalMs,
       indicatorCalculation, indicatorError, indicatorProgress, liveCalculationError, realtimeError,
       status: failed ? status : [status, indicatorStatus].filter(Boolean).join(" "), failed,
       verification, verificationPercent: candleCoverage(verification), progress,
       busy: enabled && Boolean(currentCheck && !currentCheck.verifyAll && !currentCheck.indicatorOnly),
-      verifyingAll: verifyAllWaiting || Boolean(currentCheck?.verifyAll),
+      verifyingAll: verifyAllWaiting || Boolean(currentCheck?.verifyAll || verificationRetry),
       remainingMs: nextDue === null ? null : Math.max(0, nextDue - time),
       verifyAllRemainingMs, verifyAllState,
       verifyAllProgress: verifyAllState === "queued" ? null : verifyAllProgress,
@@ -92,7 +97,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
   }
 
   function wake() {
-    if (!enabled) return;
+    if (!enabled && !verificationRetry) return;
     clearTimeout(timer);
     const time = now();
     // Re-align after a backward clock jump. An overdue timer makes one check,
@@ -106,19 +111,19 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
         timer = setTimeout(wake, Math.min(1000, nextFullVerification - time));
       return;
     }
-    if (nextDue === null) return;
-    const remainingMs = nextDue - time;
-    if (nextFullVerification !== null && time >= nextFullVerification) {
+    const verificationDue = verificationRetry?.due ?? nextFullVerification ?? Infinity;
+    const remainingMs = nextDue === null ? Infinity : nextDue - time;
+    if (remainingMs <= 0) {
+      nextDue = null;
+      void check(verificationDue <= time && !verificationRetry ? "verify" : "poll");
+      return;
+    }
+    if (time >= verificationDue) {
       void check("verify");
       return;
     }
-    if (remainingMs <= 0) {
-      nextDue = null;
-      void check("poll");
-      return;
-    }
     notify();
-    timer = setTimeout(wake, Math.min(remainingMs, nextFullVerification - time, 1000));
+    timer = setTimeout(wake, Math.min(remainingMs, verificationDue - time, 1000));
   }
 
   function scheduleNext() {
@@ -150,7 +155,8 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
   }
 
   async function check(kind) {
-    if (!chartId || (!enabled && !verifyAllQueued)) return;
+    const retry = kind === "verify" && verificationRetry?.due <= now() ? verificationRetry : null;
+    if (!chartId || (!enabled && !verifyAllQueued && !retry)) return;
     if (active) {
       if (kind === "indicator") queued = true;
       status = "Waiting for the previous check to finish…";
@@ -158,12 +164,14 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
       return;
     }
     clearTimeout(timer);
-    nextDue = null;
+    if (kind === "poll") nextDue = null;
     queued = false;
-    const manualVerification = verifyAllQueued;
-    const verifyAll = manualVerification || (enabled && nextFullVerification !== null && now() >= nextFullVerification);
+    const manualVerification = retry?.manual ?? verifyAllQueued;
+    const verifyAll = Boolean(retry || manualVerification ||
+      (enabled && !verificationRetry && nextFullVerification !== null && now() >= nextFullVerification));
     verifyAllQueued = false;
-    if (verifyAll && enabled) nextFullVerification = now() + FULL_VERIFICATION_INTERVAL_MS;
+    if (retry) verificationRetry = null;
+    if (verifyAll && !retry && enabled) nextFullVerification = now() + FULL_VERIFICATION_INTERVAL_MS;
     const { signal } = scope;
     const indicatorSignal = getIndicatorSignal();
     const indicatorOnly = kind === "indicator" && !verifyAll;
@@ -202,8 +210,9 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
       }
       notify();
     }
-    const request = { chartId, signal, indicatorCalculation: Boolean(indicatorSignal), indicatorSignal, pollIntervalMs: intervalMs, reportIndicatorProgress,
-      ...(verifyAll ? { verifyAll: true, manualVerification } : {}),
+    const request = { chartId, signal, indicatorCalculation: Boolean(indicatorSignal), indicatorSignal, pollIntervalMs: intervalMs,
+      pollDeadline: kind === "poll" ? nextBoundary(now()) : undefined, reportIndicatorProgress,
+      ...(verifyAll ? { verifyAll: true, manualVerification, finalVerificationAttempt: retry?.count === FULL_VERIFICATION_RETRIES } : {}),
       ...(indicatorOnly ? { indicatorOnly: true } : { reportProgress, reportVerification }) };
     active = checkRun;
     setCheckProgress(0);
@@ -213,8 +222,18 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     failed = false;
     notify();
     if (enabled) timer = setTimeout(wake, Math.min(1000, nextFullVerification - now()));
+    function scheduleVerificationRetry() {
+      const retries = retry?.count ?? 0;
+      if (verifyAll && retries < FULL_VERIFICATION_RETRIES) {
+        verificationRetry = { count: retries + 1, due: now() + FULL_VERIFICATION_RETRY_MS, manual: manualVerification };
+      }
+    }
     try {
       const result = await runUpdate(request);
+      if (!signal.aborted && verifyAll && result?.retryVerification) {
+        verifyAllOutcome = "failed";
+        scheduleVerificationRetry();
+      }
       if (!signal.aborted && !indicatorOnly) {
         realtimeError = result?.verification?.status === "unavailable" ? "Market data verification is unavailable." : "";
       }
@@ -223,7 +242,10 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
         if (!indicatorOnly) {
           const offline = verification.status === "unavailable";
           setCheckProgress(offline ? null : 100);
-          if (verifyAll && offline) verifyAllOutcome = "offline";
+          if (verifyAll && offline) {
+            verifyAllOutcome = "offline";
+            scheduleVerificationRetry();
+          }
           if (manualVerification && verification.status !== "unavailable") onVerificationComplete?.(verification);
         }
       } else if (!signal.aborted) setCheckProgress(null);
@@ -244,7 +266,10 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     } catch (error) {
       if (!signal.aborted) {
         setCheckProgress(null);
-        if (verifyAll) verifyAllOutcome = "failed";
+        if (verifyAll) {
+          verifyAllOutcome = "failed";
+          scheduleVerificationRetry();
+        }
       }
       if (!signal.aborted && (!indicatorOnly || !indicatorSignal?.aborted)) {
         status = error?.message || "Could not check for new candles.";
@@ -255,12 +280,14 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     } finally {
       active = null;
       if (verifyAllQueued) void check("verify");
-      else if (enabled && !verifyAll && now() >= nextFullVerification) void check("verify");
+      else if (enabled && !verifyAll && !verificationRetry && now() >= nextFullVerification) void check("verify");
       else if (queued && enabled) void check("indicator");
       else if (enabled) {
         if (verifyAll && now() >= nextFullVerification) nextFullVerification = now() + FULL_VERIFICATION_INTERVAL_MS;
-        scheduleNext();
+        if (nextDue === null || (!verifyAll && nextDue < now())) scheduleNext();
+        else wake();
       }
+      else if (verificationRetry) wake();
       else notify();
     }
   }
@@ -277,6 +304,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     enabled = false;
     queued = false;
     verifyAllQueued = false;
+    verificationRetry = null;
     nextDue = null;
     nextFullVerification = null;
     clearTimeout(timer);
@@ -319,7 +347,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
   }
 
   function verifyAll() {
-    if (!chartId || active?.verifyAll || verifyAllQueued) return;
+    if (!chartId || active?.verifyAll || verifyAllQueued || verificationRetry) return;
     verifyAllQueued = true;
     void check("verify");
   }
@@ -406,6 +434,43 @@ export async function readRealtimeUpdate(response, reportProgress) {
   } finally {
     await reader.cancel().catch(() => {});
     reader.releaseLock();
+  }
+}
+
+export function waitForRealtimeRetry(delay, signal) {
+  return new Promise(resolve => {
+    const resume = () => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", resume);
+      resolve();
+    };
+    const timer = setTimeout(resume, delay);
+    signal.addEventListener("abort", resume, { once: true });
+    if (signal.aborted) resume();
+  });
+}
+
+export async function requestRealtimeUpdate(payload, { signal, reportProgress, fetcher = globalThis.fetch }) {
+  const options = {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
+    body: JSON.stringify(payload),
+    signal,
+  };
+  for (let attempt = 1; ; attempt++) {
+    signal.throwIfAborted();
+    let transport = "request";
+    try {
+      const response = await fetcher("/api/candle-files/realtime", options);
+      transport = "response";
+      return await readRealtimeUpdate(response, reportProgress);
+    } catch (error) {
+      if (!(error instanceof TypeError) || signal.aborted) throw error;
+      if (attempt === 2 || payload.verifyAll) throw Object.assign(error, { transport, attempts: attempt });
+      // Repeat the same RAW identity so the server can reconcile a check that
+      // committed before its response disconnected.
+      await waitForRealtimeRetry(400, signal);
+    }
   }
 }
 
@@ -606,7 +671,8 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
       verifyAll.disabled = !view.hasChart || view.verifyingAll;
       const { verifyAllState, verifyAllProgress, verifyAllRemainingMs } = view;
       verifyPanel.dataset.state = verifyAllState;
-      updateText(verifyAll, verifyAllState === "queued" ? "Queued" : verifyAllState === "running" ? "Verifying…" : "Verify All");
+      updateText(verifyAll, verifyAllState === "queued" ? "Queued" : verifyAllState === "running" ? "Verifying…"
+        : verifyAllState === "retrying" ? "Retry scheduled" : "Verify All");
       const verificationTime = verifyAllState === "queued" ? "Queued" : verifyAllRemainingMs === null
         ? (view.hasChart ? "Paused" : "—") : verifyAllRemainingMs === 0 && verifyAllState === "running"
           ? "After this run" : formatCountdown(verifyAllRemainingMs);

@@ -20,9 +20,10 @@ import { startLiveIndicatorProgress } from "./features/indicator-live-progress.j
 import * as initialVerdictLabels from "./chart/true-false-label.js";
 import { buildCandleLod, chooseLodStride, lowerBoundTime } from "./chart/lod.js";
 import { aggregateCandles as aggregate, appendCandleBuckets } from "./chart/candle-buckets.js";
-import { mountRealtimeChart, readRealtimeUpdate } from "./features/realtime-chart.js";
+import { mountRealtimeChart, requestRealtimeUpdate, waitForRealtimeRetry } from "./features/realtime-chart.js";
 import { mountMarketClock } from "./features/market-clock.js";
 import { mountAlerts } from "./features/alerts/page.js";
+import { mountPriceAlerts } from "./features/alerts/price-alerts.js";
 import { coordinateToRawTime, createViewAnchorCache, rawIndexAtTime, rawIndexToCoordinate, remapCandleLogicalRange, selectDensityMode } from "./chart/view-transform.js";
 import { calculationStageKey, calculationStageProgress, plannedCalculationStages, updateStageAggregate } from "./chart/progress.js";
 import { clearAppCacheStorage, clearAppDatabases, clearAppStorage, clearDrawingStorage } from "./features/indicator-cache.js";
@@ -34,14 +35,6 @@ import { applyWorkspaceState } from "./ui/workspace-state.js";
 import { openManualReviewTab } from "./features/manual-review/tab.js";
 import { initCandleExport } from "./features/candle-export.js";
 import {
-  buildChartUpdatePackets,
-  buildChartUpdateRanges,
-  buildGapDetectionRanges,
-  buildLatestCandleRange,
-  classifyFarazCoverage,
-  chunkCandleUpdatesByBytes,
-  mapWithConcurrency,
-  mergeChartCandles,
   mergeChronologicalCandles,
   reconcilePublishedCandles,
 } from "./features/candle-update.js";
@@ -339,7 +332,7 @@ const navigationItems = [
   ["candlestick_chart", "Chart", "chartNavBtn"],
   ["tune", "Indicator settings", "indicatorBtn"],
   ["layers", "Object tree", "objectTreeBtn"],
-  ["account_tree", "Algorithm", "algorithmBtn"],
+  ["account_tree", "Algorithm", "algorithmBtn", true],
   ["notifications", "Alert", "alertBtn"],
   ["history", "Trading history", "historyBtn"],
   ["importExport", "Import / Export", "chartTransferBtn"],
@@ -477,8 +470,8 @@ document.querySelector("#app").innerHTML = `<main class="app">
  <div class="topbar-scroll" role="group" aria-label="Workspace controls">
  <div class="topbar-left" data-workspace-group="chart-left"><button class="control symbol-control" id="symbolBtn" aria-label="Select symbol" aria-haspopup="dialog" aria-expanded="false">FXCM:USOIL ${materialIcon("expand_more")}</button><div class="divider"></div><div class="timeframes" aria-label="Pinned timeframes"></div></div>
  <div class="top-drawing-tools" data-workspace-group="drawing" aria-label="Drawing tools. Drag to reorder, or use Alt plus Left or Right Arrow."></div>
- <div class="top-actions"><button class="icon-btn update-data-btn" id="updateDataBtn" title="Update chart data · Ready" aria-label="Update chart data · Ready" data-update-state="idle"><span class="ud-wrap"><svg class="ud-icon ud-idle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6v5h-5"/><path d="M4 18v-5h5"/><path d="M18.4 9A7 7 0 0 0 6.2 6.4L4 9"/><path d="M5.6 15A7 7 0 0 0 17.8 17.6L20 15"/></svg><svg class="ud-icon ud-load" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8" opacity="0.16"/><path d="M12 4a8 8 0 0 1 8 8" stroke-linecap="round"/></svg><svg class="ud-icon ud-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.3L9.6 16.3L18.5 7.5"/></svg><svg class="ud-icon ud-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.8 21 20.2H3L12 3.8Z"/><path d="M12 9v5.1"/><path d="M12 17.5h.01"/></svg><svg class="ud-icon ud-err" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 7L17 17"/><path d="M17 7L7 17"/></svg></span></button><button class="icon-btn" id="undoBtn" title="Undo" aria-label="Undo">${materialIcon("undo")}</button><button class="icon-btn" id="redoBtn" title="Redo" aria-label="Redo">${materialIcon("redo")}</button><button class="icon-btn" id="hideAllBtn" title="Hide drawings" aria-label="Hide drawings" aria-pressed="false">${materialIcon("visibility")}</button><div class="divider"></div><button class="icon-btn" id="screenshotBtn" title="Screenshot chart" aria-label="Screenshot chart"><span class="material-symbols-outlined">photo_camera</span></button><button class="icon-btn" id="reportBtn" title="Calculation report" aria-label="Calculation report">${icon("exportCandles", 17)}</button><button class="icon-btn" id="fullscreenBtn" title="Full screen" aria-label="Full screen">${materialIcon("fullscreen")}</button><button class="icon-btn" id="reloadIndicatorBtn" title="Project cache" aria-label="Project cache" aria-haspopup="dialog" aria-controls="indicatorCacheManager">${icon("database", 17)}</button><button class="icon-btn" id="gotoBtn" title="Go to date" aria-label="Go to date">${materialIcon("event")}</button></div></div></header>
- <section class="workspace"><aside class="leftbar" aria-label="Workspace navigation">${navigationItems.map(([name, label, id]) => `<button class="tool nav-item ${id === "chartNavBtn" ? "active" : ""}" id="${id}" data-label="${label}" title="${label}" aria-label="${label}">${id === "candleExportBtn" ? icon(name, 18) : materialIcon(name)}</button>`).join("")}</aside>
+ <div class="top-actions"><button class="icon-btn" id="undoBtn" title="Undo" aria-label="Undo">${materialIcon("undo")}</button><button class="icon-btn" id="redoBtn" title="Redo" aria-label="Redo">${materialIcon("redo")}</button><button class="icon-btn" id="hideAllBtn" title="Hide drawings" aria-label="Hide drawings" aria-pressed="false">${materialIcon("visibility")}</button><div class="divider"></div><button class="icon-btn" id="screenshotBtn" title="Screenshot chart" aria-label="Screenshot chart"><span class="material-symbols-outlined">photo_camera</span></button><button class="icon-btn" id="reportBtn" title="Calculation report" aria-label="Calculation report">${icon("exportCandles", 17)}</button><button class="icon-btn" id="fullscreenBtn" title="Full screen" aria-label="Full screen">${materialIcon("fullscreen")}</button><button class="icon-btn" id="reloadIndicatorBtn" title="Project cache" aria-label="Project cache" aria-haspopup="dialog" aria-controls="indicatorCacheManager">${icon("database", 17)}</button><button class="icon-btn" id="gotoBtn" title="Go to date" aria-label="Go to date">${materialIcon("event")}</button></div></div></header>
+ <section class="workspace"><aside class="leftbar" aria-label="Workspace navigation">${navigationItems.map(([name, label, id, disabled]) => `<button class="tool nav-item ${id === "chartNavBtn" ? "active" : ""}" id="${id}" data-label="${label}" title="${label}" aria-label="${label}"${disabled ? " disabled" : ""}>${id === "candleExportBtn" ? icon(name, 18) : materialIcon(name)}</button>`).join("")}</aside>
  <div class="chart-shell"><div id="chart" class="chart"></div><canvas id="draw" class="drawing-layer"></canvas><div class="chart-head"><div class="instrument"><span id="chartSymbol">—</span><span class="badge" id="chartTf">1m</span></div><div class="ohlc" aria-label="Open high low close"><span>O <b id="o">—</b></span><span>H <b id="h">—</b></span><span>L <b id="l">—</b></span><span>C <b id="c">—</b></span></div></div><div id="indicatorRangeHandles" class="indicator-range-handles hidden" aria-hidden="true"><div id="rangeFromGuide" class="range-guide from"></div><div id="rangeToGuide" class="range-guide to"></div><button id="rangeFromHandle" class="range-handle from" type="button" aria-label="Indicator range From"><span class="material-symbols-outlined range-handle-mark" aria-hidden="true">drag_handle</span><span class="range-handle-tip"></span></button><button id="rangeToHandle" class="range-handle to" type="button" aria-label="Indicator range To"><span class="material-symbols-outlined range-handle-mark" aria-hidden="true">drag_handle</span><span class="range-handle-tip"></span></button></div><div class="chart-nav-wrap"><button class="chart-nav-btn" id="navGoFirst" title="First candle" aria-label="First candle"><span class="material-symbols-outlined">keyboard_double_arrow_left</span></button><button class="chart-nav-btn" id="navGoLast" title="Last candle" aria-label="Last candle"><span class="material-symbols-outlined">keyboard_double_arrow_right</span></button></div><div id="loading" class="loading"><div class="loader-card"><div class="spinner"></div><div class="progress" id="progress">Loading market data...</div></div></div></div></section>
  <footer class="statusbar" aria-label="Workstation status">
   <div class="status-scroll">
@@ -497,11 +490,9 @@ document.querySelector("#app").innerHTML = `<main class="app">
    </div>
    <span class="status-separator" aria-hidden="true"></span>
   </div>
-   <button class="status-cluster status-clock" id="clock" type="button" aria-controls="marketClockPopup" aria-expanded="false"><time></time></button>
+   <button class="status-cluster status-clock" id="clock" type="button" aria-controls="marketClockPopup" aria-expanded="false"><time><span data-clock-date></span> <span data-clock-time></span></time></button>
  </footer></main>
  <div id="symbolMenu" class="popover symbol-menu hidden" role="dialog" aria-label="Local symbols"><div id="symbolList" role="list"></div></div>
- <div id="updateChoiceModal" class="modal-backdrop hidden"><section class="modal update-choice-dialog" role="dialog" aria-modal="true" aria-labelledby="updateChoiceTitle" aria-describedby="updateChoiceDescription"><header class="modal-title"><strong id="updateChoiceTitle">Update chart data</strong><button id="closeUpdateChoice" class="icon-btn modal-close" type="button" aria-label="Close update options">${icon("close", 18)}</button></header><p id="updateChoiceDescription">Choose exactly one operation. FARAZ requests always use this RAW file's source timeframe.</p><div class="update-choice-options" role="radiogroup" aria-label="Chart data operation"><label class="update-choice-option"><input type="radio" name="chartUpdateMode" value="gap-full" checked><span><strong>Gap Detector — Full File</strong><small>Scan every stored interval and request every missing source slot.</small></span></label><label class="update-choice-option"><input type="radio" name="chartUpdateMode" value="gap-since"><span><strong>Gap Detector — Since Last Check</strong><small>Scan from the last durable checkpoint; first use scans the full file.</small></span></label><label class="update-choice-option"><input type="radio" name="chartUpdateMode" value="latest"><span><strong>Update Candle</strong><small>Append new closed candles after the current final RAW candle.</small></span></label></div><footer class="modal-actions"><button id="cancelUpdateChoice" class="btn" type="button">Cancel</button><button id="runChartUpdate" class="btn primary" type="button">Run</button></footer></section></div>
- <div id="updateProgressModal" class="modal-backdrop hidden"><section class="modal update-dialog update-status-dialog" role="dialog" aria-modal="true" aria-labelledby="updateProgressTitle" aria-describedby="updateProgressFile" tabindex="-1"><header class="modal-title"><div><strong id="updateProgressTitle">Updating chart data</strong><small id="updateProgressFile">Selected RAW file</small></div><time id="updateProgressElapsed">0s</time></header><div class="update-progress"><div class="update-steps" aria-label="Update stages"><span data-update-step="fetch">Fetch from FARAZ</span><span data-update-step="compare">Check coverage</span><span data-update-step="save">Save RAW</span><span data-update-step="verify">Record verification</span></div><div class="update-current" aria-live="polite"><strong id="updateProgressStage">Preparing source packets</strong><small id="updateProgressDetail">Starting</small></div><div class="update-progress-track" role="progressbar" aria-label="Chart update progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="updateProgressFill"></i></div><div class="update-metrics"><span><small>FARAZ packets</small><b id="updateProgressPackets">0 / 0</b></span><span><small>Source candles</small><b id="updateProgressReceived">0</b></span><span><small>RAW gaps repaired</small><b id="updateProgressRepaired">0</b></span><span><small>Verified slots</small><b id="updateProgressVerified">0</b></span></div><p class="update-note">HTTP 200 with an empty valid response means FARAZ has no candle for that source interval. No candle is fabricated.</p></div></section></div>
  ${cacheManagerMarkup(icon)}
  <div id="gotoModal" class="modal-backdrop hidden"><div class="modal goto-dialog" role="dialog" aria-modal="true" aria-labelledby="gotoTitle"><div class="modal-title"><span id="gotoTitle">Go to date and time</span><button class="icon-btn modal-close" aria-label="Close">${icon("close")}</button></div><p>Jump to an exact candle in Tehran time.</p><div class="field"><label>Tehran date & time</label><button class="date-field" id="gotoPickerButton"><b id="gotoInputDisplay">Select date & time</b>${icon("calendar",16)}</button><input type="hidden" id="gotoInput"></div><div class="modal-actions"><button class="btn modal-close">Cancel</button><button class="btn primary" id="gotoApply">Go to candle</button></div></div></div>
  <div id="chartSettings" class="settings-backdrop hidden"><section class="settings-panel modern-chart-settings" role="dialog" aria-modal="true" aria-labelledby="chartSettingsTitle"><header><div class="settings-title-icon">${icon("chartSettings",20)}</div><div><strong id="chartSettingsTitle">Chart settings</strong><small>Display, scales and interaction</small></div><button id="closeSettings" aria-label="Close">${icon("close",18)}</button></header><div class="settings-body"><div class="settings-section"><h3>Canvas</h3><div class="color-grid"><label>Background<input id="backgroundColor" type="color" value="#ffffff"></label><label>Axis text<input id="axisTextColor" type="color" value="#5f636e"></label></div></div><div class="settings-section"><h3>Candles</h3><div class="color-grid"><label>Bullish<input id="upColor" type="color" value="#089981"></label><label>Bearish<input id="downColor" type="color" value="#f23645"></label><label>Wick up<input id="wickUpColor" type="color" value="#089981"></label><label>Wick down<input id="wickDownColor" type="color" value="#f23645"></label></div></div><div class="settings-section"><h3>Time and scales</h3><label class="settings-select"><span><b>Time format</b><small>Applied to the bottom chart axis</small></span><select id="timeFormat"><option value="compact">DD MMM HH:mm</option><option value="numeric">DD/MM HH:mm</option><option value="time">HH:mm:ss</option><option value="full">YYYY-MM-DD HH:mm:ss</option></select></label><label class="settings-toggle"><span><b>Price scale border</b><small>Right axis divider</small></span><input id="priceBorderEnabled" type="checkbox" checked></label><label class="settings-toggle"><span><b>Time scale border</b><small>Bottom axis divider</small></span><input id="timeBorderEnabled" type="checkbox" checked></label></div><div class="settings-section"><h3>Interaction</h3><label class="settings-toggle"><span><b>Crosshair</b><small>Show precise tracking guides</small></span><input id="crosshairEnabled" type="checkbox" checked></label><button id="resetChartSettings" class="settings-reset">Restore defaults</button></div></div></section></div><div id="toast" class="toast hidden" aria-atomic="true"><span id="toastIcon" class="toast-icon" aria-hidden="true"></span><span class="toast-copy"><strong id="toastTitle"></strong><span id="toastMessage"></span></span><button id="toastClose" type="button" aria-label="Close notification">${icon("close", 16)}</button><i class="toast-progress" aria-hidden="true"></i></div><div id="errorLogModal" class="modal-backdrop error-log-backdrop hidden"><section class="modal error-log-dialog" role="dialog" aria-modal="true" aria-labelledby="errorLogTitle"><header class="modal-title"><div><strong id="errorLogTitle">Error log</strong><small id="errorLogSummary">No errors recorded</small></div><button id="closeErrorLog" class="icon-btn" type="button" aria-label="Close error log">${icon("close", 18)}</button></header><div id="errorLogList" class="error-log-list"></div><footer class="modal-actions"><button id="clearErrorLogs" class="icon-btn" type="button" title="Clear all errors" aria-label="Clear all errors"><span class="material-symbols-outlined">delete_sweep</span></button><button id="copyErrorLogs" class="icon-btn" type="button" title="Copy all errors" aria-label="Copy all errors"><span class="material-symbols-outlined">content_copy</span></button></footer></section></div>`;
@@ -574,11 +565,13 @@ function persistChartTabUrl(item = state.file) {
   const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
   if (next !== current) window.history.replaceState(window.history.state, "", next);
 }
+let workspaceNavigated = false;
 function setWorkspaceState(name, { persist = true, history = "replace" } = {}) {
   const topbar = $(".topbar");
   const scrollLeft = topbar.scrollLeft;
   applyWorkspaceState(appRoot, name);
   if (persist && name !== "fullscreen-chart") {
+    workspaceNavigated = true;
     persistWorkspaceRefresh(name);
     const next = workspaceTabUrl(window.location.href, name);
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -596,7 +589,7 @@ $(".topbar").addEventListener("focusin", (event) => {
 });
 $(".top-actions")?.insertAdjacentHTML("afterbegin", `<button class="icon-btn" id="applyIndicatorRangeBtn" title="Calculate indicator for selected range" aria-label="Calculate indicator for selected range">${materialIcon("play_arrow")}</button>`);
 $(".top-actions")?.insertAdjacentHTML("afterbegin", `<button class="icon-btn" id="cutCandlesBtn" title="Cut candles" aria-label="Cut candles">${materialIcon("content_cut")}</button>`);
-$("#cutCandlesBtn")?.insertAdjacentHTML("beforebegin", '<button class="icon-btn" type="button" id="realtimeChartBtn"></button>');
+$("#cutCandlesBtn")?.insertAdjacentHTML("beforebegin", `<button class="icon-btn price-alert-status" type="button" id="priceAlertStatusBtn" aria-label="Price alerts" aria-haspopup="dialog" aria-controls="priceAlertList priceAlertSettings" aria-expanded="false">${icon("ringingBell", 21)}</button><button class="icon-btn" type="button" id="realtimeChartBtn"></button><span class="divider price-alert-divider" aria-hidden="true"></span>`);
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 })[character]);
@@ -811,6 +804,8 @@ document.body.insertAdjacentHTML(
   `<div id="drawingToolbar" class="drawing-toolbar hidden"><span class="toolbar-grip">⋮⋮</span><input id="objectText" class="object-text hidden" type="text" maxlength="24" aria-label="Object text"><select id="objectSize" class="object-size hidden" aria-label="Text size"><option>9</option><option>11</option><option>13</option><option>14</option><option>16</option></select><input id="strokeColor" type="color" value="#2962ff" title="Line color" aria-label="Line color and opacity"><input id="fillColor" type="color" value="#2962ff" title="Fill color" aria-label="Fill color and opacity"><select id="lineWidth" title="Line width"><option value="0.5">0.5</option><option value="0.75">0.75</option><option value="1">1</option><option value="2">2</option></select><select id="lineStyle" title="Line style"><option value="solid">Solid</option><option value="dash">Dashed</option><option value="dot">Dotted</option></select><label class="opacity-control hidden"><span>Opacity</span><input id="fillOpacity" type="range" min="0" max="1" step="0.01" value="0.1"></label><button id="rrAddLevels" class="hidden" type="button" title="Add 10 risk-reward levels">+10 R</button><button id="lockDrawing" title="Lock" aria-label="Lock drawing">${icon("lock", 18)}</button><button id="copyDrawing" title="Duplicate" aria-label="Duplicate drawing">${icon("copy", 18)}</button><button id="deleteDrawing" class="danger" title="Delete" aria-label="Delete drawing">${icon("trash", 18)}</button></div>`,
 );
 $("#lockDrawing").insertAdjacentHTML("beforebegin", `<span id="positionLevels" class="position-levels hidden"><label>Target<input id="positionTarget" type="number" step="any" aria-label="Position target price"></label><label>Stop<input id="positionStop" type="number" step="any" aria-label="Position stop price"></label><label>Bars<input id="positionBars" type="number" min="0.001" step="any" aria-label="Position width in candles"></label></span>`);
+$("#lockDrawing").insertAdjacentHTML("beforebegin", `<button id="extendLiquidity" class="hidden" type="button" title="Extend liquidity line by 200 candles" aria-label="Extend liquidity line by 200 candles">+200</button>`);
+const DEFAULT_CANDLE_SPACING = 8;
 const chart = createChart($("#chart"), {
   layout: {
     background: { color: "#ffffff" },
@@ -845,7 +840,7 @@ const chart = createChart($("#chart"), {
     timeVisible: true,
     secondsVisible: true,
     rightOffset: 8,
-    barSpacing: 8,
+    barSpacing: DEFAULT_CANDLE_SPACING,
     minBarSpacing: MIN_SAFE_BAR_SPACING,
     enableConflation: true,
     precomputeConflationOnInit: true,
@@ -986,10 +981,6 @@ $("#objectTree").setAttribute("aria-label", "Object tree");
 $("#objectTree").setAttribute("aria-modal", "true");
 $(".workspace").append($("#objectTree"), $("#indicatorModal"));
 let candleExportController = null;
-let algorithmController = null;
-let workspaceNavigationRevision = 0;
-const algorithmButton = $("#algorithmBtn");
-const isAlgorithmHash = () => /^#algorithm-(?:overview|[a-z0-9_-]+)$/i.test(window.location.hash);
 let symbolLoadController = null;
 let symbolLoadRevision = 0;
 let indicatorCalculationOwner = null;
@@ -1052,7 +1043,7 @@ function syncAlertMonitoring() {
         : `Monitoring ${formatSymbolWithBroker(state.file)} · ${state.indicator.resultContext.direction}`);
 }
 function selectWorkspaceNavigation(activeId) {
-  $$(".leftbar .nav-item").forEach((button) => {
+  $$(".leftbar .nav-item:enabled").forEach((button) => {
     const active = button.id === activeId;
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
@@ -1060,7 +1051,6 @@ function selectWorkspaceNavigation(activeId) {
 }
 function showChartWorkspace({ history = "push" } = {}) {
   candleExportController?.close();
-  closeAlgorithmWorkspace();
   alertController.close();
   setWorkspaceState("chart", { history });
   selectWorkspaceNavigation("chartNavBtn");
@@ -1069,7 +1059,6 @@ function showChartWorkspace({ history = "push" } = {}) {
 }
 function chartWorkspaceActive() {
   return !$(".chart-shell").classList.contains("candle-export-active")
-    && !$(".chart-shell").classList.contains("algorithm-active")
     && !$(".chart-shell").classList.contains("alert-workspace-active");
 }
 candleExportController = initCandleExport({
@@ -1088,49 +1077,7 @@ candleExportController = initCandleExport({
   },
   onInventoryChanged: () => { void refreshSymbolInventory(); },
 });
-function closeAlgorithmWorkspace() {
-  workspaceNavigationRevision++;
-  algorithmButton.removeAttribute("aria-busy");
-  algorithmController?.close();
-}
-async function showAlgorithmWorkspace({ history = "push" } = {}) {
-  const revision = ++workspaceNavigationRevision;
-  if (!algorithmController) {
-    const previousWorkspace = appRoot.dataset.workspace;
-    algorithmButton.setAttribute("aria-busy", "true");
-    try {
-      const { initAlgorithmPage } = await import("./algorithm/page.js");
-      if (revision !== workspaceNavigationRevision || appRoot.dataset.workspace !== previousWorkspace) return;
-      algorithmController = initAlgorithmPage({
-        root: $(".chart-shell"), headerRoot: $(".workspace-header-slot"), icon, showChart: showChartWorkspace,
-      });
-    } catch (error) {
-      if (revision === workspaceNavigationRevision) {
-        log.chart.error("ALGORITHM_WORKSPACE_LOAD_FAILED", error);
-        toast("Could not load the Algorithm workspace. Try opening it again.", "error");
-      }
-      return;
-    } finally {
-      if (revision === workspaceNavigationRevision) algorithmButton.removeAttribute("aria-busy");
-    }
-  }
-  candleExportController?.close();
-  alertController.close();
-  closeSidePanel($("#objectTree"));
-  closeSidePanel($("#indicatorModal"));
-  selectDrawing(null);
-  setWorkspaceState("algorithm", { history });
-  selectWorkspaceNavigation("algorithmBtn");
-  setDrawingToolsActive(false);
-  algorithmController.open();
-}
-algorithmButton.onclick = () => showAlgorithmWorkspace();
-if (isAlgorithmHash()) {
-  // Start restoring the deep link after all workspace bindings initialize.
-  queueMicrotask(() => showAlgorithmWorkspace({ history: "replace" }));
-}
 function showFarazWorkspace({ history = "push" } = {}) {
-  closeAlgorithmWorkspace();
   alertController.close();
   closeSidePanel($("#objectTree"));
   closeSidePanel($("#indicatorModal"));
@@ -1143,7 +1090,6 @@ $("#candleExportBtn").onclick = () => showFarazWorkspace();
 $("#farazStatusFooter").onclick = () => showFarazWorkspace();
 function showAlertWorkspace({ history = "push" } = {}) {
   candleExportController?.close();
-  closeAlgorithmWorkspace();
   closeSidePanel($("#objectTree"));
   closeSidePanel($("#indicatorModal"));
   selectDrawing(null);
@@ -1154,19 +1100,21 @@ function showAlertWorkspace({ history = "push" } = {}) {
 }
 $("#alertBtn").onclick = () => showAlertWorkspace();
 const workspaceNavigation = {
-  chart: showChartWorkspace, faraz: showFarazWorkspace, algorithm: showAlgorithmWorkspace, alert: showAlertWorkspace,
+  chart: showChartWorkspace, faraz: showFarazWorkspace, alert: showAlertWorkspace,
 };
 function restoreWorkspaceAfterRefresh() {
-  if (workspaceNavigationRevision || isAlgorithmHash()) return;
+  if (workspaceNavigated) return;
   const workspace = requestedWorkspace || resolveWorkspaceRefreshState(storedWorkspaceRefresh, {
     fileIds: state.inventory.map((item) => item.id), timeframes: TF.map((item) => item.s),
   }).workspace;
-  void workspaceNavigation[workspace]({ history: "replace" });
+  workspaceNavigation[workspace]({ history: "replace" });
 }
 window.addEventListener("popstate", () => {
-  const workspace = workspaceFromUrl(window.location.href) || "chart";
-  if (appRoot.dataset.workspace !== workspace || algorithmButton.hasAttribute("aria-busy")) {
-    void workspaceNavigation[workspace]({ history: "replace" });
+  const { href, pathname, search, hash } = window.location;
+  const requested = workspaceFromUrl(href);
+  const workspace = requested || "chart";
+  if (appRoot.dataset.workspace !== workspace || (requested && workspaceTabUrl(href, workspace) !== `${pathname}${search}${hash}`)) {
+    workspaceNavigation[workspace]({ history: "replace" });
   }
   const tabState = resolveChartTabState(window.location.search, {
     inventory: state.inventory, timeframes: TF.map((item) => item.s),
@@ -1805,6 +1753,7 @@ function setOHLC(d) {
     node.style.color = color;
   });
 }
+let resetPriceRangeOnFit = false;
 function renderTf(fit = true) {
   const started = performance.now();
   // The selected source timeframe already has canonical OHLC candles. Reusing
@@ -1823,7 +1772,11 @@ function renderTf(fit = true) {
     timeScale: { secondsVisible: state.tf < 60, timeVisible: state.tf < 86400 },
   });
   setOHLC(state.data.at(-1));
-  if (fit) chart.timeScale().fitContent();
+  if (fit) {
+    if (resetPriceRangeOnFit) series.priceScale().setAutoScale(true);
+    resetPriceRangeOnFit = false;
+    chart.timeScale().fitContent();
+  }
   drawAll();
   const renderTiming = {
     symbol: state.file?.symbol,
@@ -1960,6 +1913,7 @@ function refreshSymbolInventory({ initial = false, background = false } = {}) {
       if (!active) {
         state.file = null;
         state.raw = [];
+        priceAlerts.update(null, []);
         realtimeChart?.contextChanged();
         renderChartIdentity(null);
       } else {
@@ -2107,8 +2061,8 @@ async function loadFile(item, { reconcileLive = false, cachedCalculation, resume
     renderChartIdentity(item);
     renderSymbolList();
     $("#chartSymbol").textContent = parseName(item);
+    priceAlerts.update(item, state.raw, sourceTimeframeSeconds(item), { baseline: !preserve });
     renderTf();
-    setUpdateButtonState("idle");
     log.chart.info("SYMBOL_LOAD_COMPLETED", {
       id: item.id,
       symbol: item.symbol,
@@ -2586,6 +2540,39 @@ const chartElement = $("#chart"),
   canvas = $("#draw"),
   ctx = canvas.getContext("2d"),
   shell = $(".chart-shell");
+const findAlertChart = id => state.inventory.find(item => item.chartId === id)
+  || (state.file?.chartId === id ? state.file : null);
+const priceAlerts = mountPriceAlerts({
+  shell, chartElement, statusButton: $("#priceAlertStatusBtn"),
+  findChart: findAlertChart,
+  openChart: async id => {
+    const item = findAlertChart(id);
+    if (!item) return false;
+    await loadFile(item);
+    return state.file?.chartId === id;
+  },
+  getPlot: () => ({
+    width: chart.timeScale().width(),
+    height: chartElement.clientHeight - chart.timeScale().height(),
+    coordinateAt: price => series.priceToCoordinate(price),
+    formatPrice: price => series.priceFormatter().format(price),
+    priceStep: series.options().priceFormat.minMove ?? .01,
+    priceAt: y => {
+      const price = series.coordinateToPrice(y);
+      return price == null ? null : Number(price.toFixed(series.options().priceFormat.precision ?? 2));
+    },
+  }),
+  canPlace: () => chartWorkspaceActive() && state.tool === "cursor" && !state.interaction,
+  redraw: scheduleDraw,
+  formatDate: inputFromTehran,
+  parseDate: parseTehranInput,
+  openPicker: openDateTimePicker,
+  closePicker: closeDateTimePicker,
+  setDate: setDateTimeValue,
+  createId: createUniqueId,
+  toast,
+});
+const chartControl = target => target.closest?.(".price-alert-trigger, .price-alert-dialog, .price-alert-line-actions, .price-alert-stop, .price-alert-announcements, .chart-nav-wrap");
 const drawingStyleDefaults = Object.freeze({
   stroke: "#2962ff",
   fill: "#2962ff",
@@ -3087,12 +3074,10 @@ function point(e, positionCoordinates = false) {
   }
   return result;
 }
-const DRAWING_PRICE_SCALE_GUTTER = 64;
-const DRAWING_TIME_SCALE_GUTTER = 34;
 function isDrawingSurface(p) {
   return p && p.x >= 0 && p.y >= 0 &&
-    p.x < canvas.clientWidth - DRAWING_PRICE_SCALE_GUTTER &&
-    p.y < canvas.clientHeight - DRAWING_TIME_SCALE_GUTTER;
+    p.x < chart.timeScale().width() &&
+    p.y < canvas.clientHeight - chart.timeScale().height();
 }
 function xy(p) {
   if (!validDrawingPoint(p)) {
@@ -3178,6 +3163,7 @@ function measureLabel(d) {
   const sign = stats.priceDelta >= 0 ? "+" : "";
   return `${stats.durationLabel} • ${stats.bars} bars • ${sign}${stats.priceDelta.toFixed(3)} (${stats.percentage.toFixed(2)}%)`;
 }
+const verticalLineLabels = new WeakMap();
 function drawOne(d, selected, width, height) {
   if (isPosition(d)) {
     drawPosition(d, selected);
@@ -3345,8 +3331,12 @@ function drawOne(d, selected, width, height) {
   ctx.stroke();
   ctx.restore();
   if (d.type === "vline") {
-    const label = formatTehran(d.a.time, false),
-      labelY = height - 21;
+    let entry = verticalLineLabels.get(d);
+    if (entry?.time !== d.a.time) {
+      entry = { time: d.a.time, text: formatTehran(d.a.time, false) };
+      verticalLineLabels.set(d, entry);
+    }
+    const label = entry.text, labelY = height - 21;
     ctx.save();
     ctx.font =
       '500 10px "SF Mono", Consolas, ui-monospace, monospace';
@@ -3824,25 +3814,31 @@ function drawIndicatorSelection() {
 }
 function drawAll() {
   const width = canvas.clientWidth, height = canvas.clientHeight;
-  overlayFrame = { anchors: chartViewAnchors(), spacing: measureRawCandleSpacing(), prices: new Map(), width };
+  const plotWidth = chart.timeScale().width(), plotHeight = height - chart.timeScale().height();
+  syncIndicatorRangeHandles();
+  ctx.clearRect(0, 0, width, height);
+  overlayFrame = { anchors: chartViewAnchors(), spacing: measureRawCandleSpacing(), prices: new Map(), width: plotWidth };
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, plotWidth, plotHeight);
+  ctx.clip();
   try {
-    drawOverlay(width, height);
+    drawOverlay(width, height, plotWidth, plotHeight);
   } finally {
+    ctx.restore();
     overlayFrame = null;
   }
 }
-function drawOverlay(width, height) {
-  syncIndicatorRangeHandles();
-  ctx.clearRect(0, 0, width, height);
+function drawOverlay(width, height, plotWidth, plotHeight) {
   drawIndicator(width, height);
   for (const hitBox of state.indicator.hitBoxes) hitBox.viewRevision = state.chartViewRevision;
   drawIndicatorSelection();
   const selectedIds = state.selectedIds.length ? new Set(state.selectedIds) : null;
   for (const d of state.drawings)
-    if (!d.hidden) drawOne(d, d.id === state.selected || selectedIds?.has(d.id), width, height);
-  if (state.draft) drawOne(state.draft, false, width, height);
+    if (!d.hidden) drawOne(d, d.id === state.selected || selectedIds?.has(d.id), plotWidth, plotHeight);
+  if (state.draft) drawOne(state.draft, false, plotWidth, plotHeight);
   if (state.interaction?.preview && drawingCopyIsCurrent(state.interaction)) {
-    drawOne(state.interaction.preview, false, width, height);
+    drawOne(state.interaction.preview, false, plotWidth, plotHeight);
   }
   if (state.selectionBox) {
     const { a, b } = state.selectionBox;
@@ -3855,6 +3851,7 @@ function drawOverlay(width, height) {
     ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
     ctx.restore();
   }
+  priceAlerts.paint(ctx, plotWidth, plotHeight, overlayPriceCoordinate);
   if (state.selected || state.indicator.selectedObjectId)
     scheduleDrawingToolbarPosition();
 }
@@ -3884,7 +3881,7 @@ shell.addEventListener("pointermove", (event) => {
   if (event.buttons) scheduleDraw();
 }, { passive: true });
 shell.addEventListener("pointerdown", (event) => {
-  if (event.button === 0) state.pointerIsPanning = true;
+  if (event.button === 0 && !chartControl(event.target)) state.pointerIsPanning = true;
 }, { passive: true });
 shell.addEventListener("pointerup", () => {
   state.pointerIsPanning = false;
@@ -4111,6 +4108,7 @@ function updateToolbar() {
   $("#rrAddLevels").classList.toggle("hidden", !riskReward);
   $("#rrAddLevels").disabled = Boolean(d?.locked);
   if (riskReward) $("#rrAddLevels").textContent = `+10 R (to ${(d.rrLevels ?? DEFAULT_RISK_REWARD_LEVELS) + 10})`;
+  $("#extendLiquidity").classList.toggle("hidden", indicatorItem?.type !== "indicator-liquidity");
   const s = d ? styleOf(d) : null;
   const positionDrawing = positionDrawingFor(selectedPositionItem());
   const position = positionDrawing ? positionLevels(positionDrawing) : null;
@@ -4259,11 +4257,12 @@ function newDrawing(type, p) {
   if (isPosition(drawing)) updatePositionDraft(drawing, p);
   return drawing;
 }
+const DEFAULT_MANUAL_POSITION_BARS = 200;
 function updatePositionDraft(drawing, p) {
   if (p.price == null || !Number.isFinite(Number(p.price))) return;
   const levels = initialPositionLevels(drawing.type, drawing.a.price, p.price);
   if (!levels) return;
-  drawing.b = { time: positionEndTime(state.data, drawing.a.time, state.tf, 50), price: levels.target };
+  drawing.b = { time: positionEndTime(state.data, drawing.a.time, state.tf, DEFAULT_MANUAL_POSITION_BARS), price: levels.target };
   drawing.stopPrice = levels.stop;
 }
 const twoClickTools = new Set([
@@ -4615,7 +4614,7 @@ shell.addEventListener("pointercancel", concealDrawingCrosshair);
 shell.addEventListener(
   "pointerdown",
   (event) => {
-    if (!chartWorkspaceActive()) return;
+    if (!chartWorkspaceActive() || chartControl(event.target)) return;
     if (state.tool === "cursor") return;
     if (event.button === 2) {
       event.preventDefault();
@@ -4631,7 +4630,7 @@ shell.addEventListener(
 shell.addEventListener(
   "pointermove",
   (event) => {
-    if (!state.draft || state.tool === "cursor") return;
+    if (!state.draft || state.tool === "cursor" || chartControl(event.target)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     canvas.onpointermove(event);
@@ -4641,7 +4640,7 @@ shell.addEventListener(
 shell.addEventListener(
   "pointerup",
   (event) => {
-    if (!state.draft || state.tool === "cursor") return;
+    if (!state.draft || state.tool === "cursor" || chartControl(event.target)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     canvas.onpointerup(event);
@@ -4651,17 +4650,63 @@ shell.addEventListener(
 shell.addEventListener(
   "dblclick",
   (event) => {
-    if (state.draft?.type !== "path" || state.draft.points.length < 2) return;
+    if (state.draft?.type !== "path" || state.draft.points.length < 2 || chartControl(event.target)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     finishDraft();
   },
   true,
 );
+let lockedChartGesture;
+function beginLockedChartGesture(event, select) {
+  const scale = series.priceScale();
+  const origin = series.coordinateToPrice(0), next = series.coordinateToPrice(1);
+  lockedChartGesture = {
+    pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+    chartId: state.file?.chartId, timeframe: state.tf, select,
+    priceRange: scale.options().autoScale ? scale.getVisibleRange() : null,
+    pricePerPixel: Number.isFinite(origin) && Number.isFinite(next) ? origin - next : 0,
+    frame: 0, moved: false,
+  };
+}
+function applyLockedPricePan(gesture) {
+  gesture.frame = 0;
+  if (gesture.chartId !== state.file?.chartId || gesture.timeframe !== state.tf) return;
+  const shift = gesture.dy * gesture.pricePerPixel;
+  series.priceScale().setVisibleRange({ from: gesture.priceRange.from + shift, to: gesture.priceRange.to + shift });
+  resetPriceRangeOnFit = true;
+  scheduleDraw();
+}
+window.addEventListener("pointermove", event => {
+  const gesture = lockedChartGesture;
+  if (!gesture || event.pointerId !== gesture.pointerId) return;
+  gesture.dy = event.clientY - gesture.y;
+  gesture.moved ||= Math.hypot(event.clientX - gesture.x, gesture.dy) >= 3;
+  if (!gesture.priceRange || !gesture.pricePerPixel || (!gesture.pricePanned && Math.abs(gesture.dy) < 3)) return;
+  gesture.pricePanned = true;
+  // The native chart handles horizontal movement. Apply the price shift after its input handler.
+  if (!gesture.frame) gesture.frame = requestAnimationFrame(() => applyLockedPricePan(gesture));
+}, { passive: true });
+function endLockedChartGesture(event) {
+  const gesture = lockedChartGesture;
+  if (!gesture || event.pointerId !== gesture.pointerId) return;
+  lockedChartGesture = null;
+  if (gesture.frame) {
+    cancelAnimationFrame(gesture.frame);
+    if (event.type === "pointerup") applyLockedPricePan(gesture);
+  }
+  if (event.type === "pointerup" && !gesture.moved &&
+      Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 3 &&
+      gesture.chartId === state.file?.chartId && gesture.timeframe === state.tf) gesture.select();
+  state.pointerIsPanning = false;
+  scheduleChartViewport(90);
+}
+window.addEventListener("pointerup", endLockedChartGesture, true);
+window.addEventListener("pointercancel", endLockedChartGesture, true);
 shell.addEventListener(
   "pointerdown",
   (e) => {
-    if (state.tool !== "cursor" || e.target === canvas || e.button !== 0) return;
+    if (state.tool !== "cursor" || e.target === canvas || e.button !== 0 || chartControl(e.target)) return;
     // The floating editor lives above the chart but is still inside the shell.
     // Do not treat a click on one of its controls (including the drag grip) as
     // an empty-chart click that clears the selected drawing.
@@ -4680,6 +4725,10 @@ shell.addEventListener(
       : null;
     const indicatorItem = positionHandle || liquidityHandle ? selectedOverlay : d ? null : indicatorHitTest(p);
     if (indicatorItem) {
+      if (indicatorItem.locked && !duplicate) {
+        beginLockedChartGesture(e, () => selectIndicatorObject(indicatorItem.id));
+        return;
+      }
       e.preventDefault();
       e.stopPropagation();
       selectIndicatorObject(indicatorItem.id);
@@ -4700,6 +4749,10 @@ shell.addEventListener(
     if (!d) {
       if (state.selected || state.indicator.selectedObjectId || state.selectedIds.length || state.treeSelectedIds.length)
         selectDrawing(null);
+      return;
+    }
+    if (d.locked && !duplicate) {
+      beginLockedChartGesture(e, () => selectDrawing(d.id));
       return;
     }
     e.preventDefault();
@@ -5042,6 +5095,20 @@ $("#rrAddLevels").onclick = () => {
   d.rrLevels = (d.rrLevels ?? DEFAULT_RISK_REWARD_LEVELS) + 10;
   saveDrawings();
   updateToolbar();
+  drawAll();
+};
+$("#extendLiquidity").onclick = () => {
+  const item = selectedIndicatorObject();
+  if (item?.type !== "indicator-liquidity") return;
+  const ends = liquidityEndpoints(item);
+  const right = ends.a.time > ends.b.time ? "a" : "b";
+  const endpoint = ends[right];
+  const time = positionEndTime(state.data, endpoint.time, state.tf, 200);
+  if (!Number.isFinite(time) || time <= endpoint.time) return;
+  checkpoint();
+  item.liquidityEdit = { ...ends, [right]: { ...endpoint, time } };
+  item.customized = true;
+  saveIndicatorObjectOverrides();
   drawAll();
 };
 $("#copyDrawing").onclick = () => {
@@ -6087,7 +6154,7 @@ function renderPickerCalendar() {
   }
   $("#pickerDays").innerHTML = cells.join("");
 }
-function openDateTimePicker(target, applyAfterSave = false) {
+function openDateTimePicker(target, applyAfterSave = false, title) {
   pickerState.target = target;
   pickerState.trigger = $(
     target === "#gotoInput" ? "#gotoPickerButton" : `${target}Button`,
@@ -6112,16 +6179,19 @@ function openDateTimePicker(target, applyAfterSave = false) {
   $("#pickerHour").value = String(parts[3]).padStart(2, "0");
   $("#pickerMinute").value = String(parts[4]).padStart(2, "0");
   $("#pickerSecond").value = String(parts[5]).padStart(2, "0");
-  $("#pickerTitle").textContent =
+  $("#pickerTitle").textContent = title || (
     target === "#indicatorFrom" || target === "#candleRangeFrom"
       ? "Select start date & time"
       : target === "#gotoInput"
         ? "Go to date & time"
-        : "Select end date & time";
+        : "Select end date & time");
   $("#pickerSave").textContent = applyAfterSave ? "Go to" : "Apply";
   renderPickerCalendar();
   const picker = $("#dateTimePicker");
+  const modal = targetField.closest("dialog[open]");
+  if (modal) modal.append(picker);
   picker.classList.remove("hidden");
+  if (modal) $("#pickerClose").focus();
   requestAnimationFrame(positionDateTimePicker);
 }
 function positionDateTimePicker() {
@@ -6129,8 +6199,16 @@ function positionDateTimePicker() {
   picker.style.left = "";
   picker.style.top = "";
 }
-function closeDateTimePicker() {
-  $("#dateTimePicker").classList.add("hidden");
+function closeDateTimePicker(target) {
+  if (typeof target === "string" && target !== pickerState.target) return;
+  const picker = $("#dateTimePicker");
+  picker.classList.add("hidden");
+  const modal = picker.parentElement.closest("dialog");
+  if (modal) {
+    document.body.append(picker);
+    if (modal.open) pickerState.trigger?.focus();
+  }
+  pickerState.target = null;
   pickerState.trigger = null;
 }
 function movePickerMonth(delta) {
@@ -6513,8 +6591,6 @@ $("#indicatorBtn").onclick = openIndicator;
 $("#indicatorStatusFooter").onclick = openIndicator;
 
 // ---- Update Data Button ----
-const CHART_UPDATE_PACKET_SIZE = 1_000;
-const CHART_UPDATE_RATE_LIMIT_MS = 30;
 let chartUpdateRunning = false;
 let realtimeHistoryRevision = 0;
 let realtimeIndicatorRunning = false;
@@ -6556,24 +6632,11 @@ async function drainRealtimeIndicatorQueue() {
   }
 }
 
-function waitForLiveIndicatorReconnect(delay, signal) {
-  return new Promise(resolve => {
-    const resume = () => {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", resume);
-      resolve();
-    };
-    const timer = setTimeout(resume, delay);
-    signal.addEventListener("abort", resume, { once: true });
-    if (signal.aborted) resume();
-  });
-}
-
 async function waitForLiveIndicatorService(isCurrent, signal, deadline) {
   for (const delay of LIVE_INDICATOR_READINESS_DELAYS_MS) {
     const remaining = deadline - performance.now();
     if (remaining <= 0 || !isCurrent()) return false;
-    await waitForLiveIndicatorReconnect(Math.min(remaining, delay), signal);
+    await waitForRealtimeRetry(Math.min(remaining, delay), signal);
     if (!isCurrent()) return false;
     try {
       const response = await fetch("/api/reactions/source", {
@@ -6621,7 +6684,7 @@ async function continueRealtimeIndicator(context, file, signal, operationIsCurre
       progress?.finish(outcome);
     }
     if (attempt < LIVE_INDICATOR_RECONNECT_DELAYS_MS.length) {
-      await waitForLiveIndicatorReconnect(LIVE_INDICATOR_RECONNECT_DELAYS_MS[attempt], signal);
+      await waitForRealtimeRetry(LIVE_INDICATOR_RECONNECT_DELAYS_MS[attempt], signal);
     } else if (!(await waitForLiveIndicatorService(isCurrent, signal, reconnectDeadline))) {
       if (!isCurrent()) return false;
       throw connectionError;
@@ -6787,11 +6850,15 @@ function applyRealtimeCandles(file, candles, corrections = [], gapCandles = []) 
   renderSymbolList();
   candleExportController?.syncRawInventory(state.inventory);
   scheduleDraw();
+  priceAlerts.update(state.file, state.raw, sourceTimeframeSeconds());
 }
 
 async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, indicatorSignal, indicatorOnly, verifyAll, manualVerification,
-  reportProgress, reportVerification, reportIndicatorProgress, refreshIndicatorSource = false }) {
-  if (chartUpdateRunning || indicatorCalculationOwner) return "Chart is busy. Retrying at the next interval.";
+  finalVerificationAttempt, pollDeadline, reportProgress, reportVerification, reportIndicatorProgress, refreshIndicatorSource = false }) {
+  if (chartUpdateRunning || indicatorCalculationOwner) {
+    if (verifyAll) throw new Error("Chart is busy.");
+    return "Chart is busy. Retrying at the next interval.";
+  }
   const file = state.file;
   const lastCandleTime = state.raw.at(-1)?.time;
   if (!file || file.chartId !== chartId || !lastCandleTime || symbolLoadController)
@@ -6864,6 +6931,7 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
   let refreshRequired = false;
   let rawVerified = false;
   let earlyIndicator;
+  let checkPhase;
   function finishCheck(status, verification) {
     return earlyIndicator && autoContinue()
       ? { ...earlyIndicator, status, verification }
@@ -6883,20 +6951,31 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
       const base = state.file;
       const baseTail = state.raw.at(-1).time;
       rawVerified = false;
-      const response = await fetch("/api/candle-files/realtime", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
-        body: JSON.stringify({ id: base.id, chartId, lastCandleTime: baseTail, baseSha256: base.metadata?.dataSha256,
-          ...(verifyAll ? { verifyAll: true } : { phase }),
-          ...(phase === "recent" ? { previousTail: recentVerification.previousTail } : {}) }),
-        signal,
+      checkPhase = phase ?? "verify-all";
+      // Give the next closed-candle check priority over the optional history window.
+      const recentBudget = pollDeadline === undefined ? Infinity : pollDeadline - Date.now() - 150;
+      if (phase === "recent" && recentBudget <= 0) break;
+      const recentDeadline = phase === "recent" && Number.isFinite(recentBudget) ? AbortSignal.timeout(recentBudget) : null;
+      const requestSignal = recentDeadline ? AbortSignal.any([signal, recentDeadline]) : signal;
+      const response = await requestRealtimeUpdate({
+        id: base.id, chartId, lastCandleTime: baseTail, baseSha256: base.metadata?.dataSha256,
+        ...(verifyAll ? { verifyAll: true } : { phase }),
+        ...(phase === "recent" ? { previousTail: recentVerification.previousTail } : {}),
+      }, {
+        signal: requestSignal, reportProgress: value => reportProgress?.(
+          verifyAll ? value : phase === "latest" ? Math.floor(value * .7) : 70 + Math.floor(value * .29)),
+      }).catch(error => {
+        if (recentDeadline?.aborted && !signal.aborted) return null;
+        throw error;
       });
-      const { status, result } = await readRealtimeUpdate(response, value => reportProgress?.(
-        verifyAll ? value : phase === "latest" ? Math.floor(value * .7) : 70 + Math.floor(value * .29)));
+      if (!response) break;
+      const { status, result } = response;
       if (status !== 200) {
         refreshRequired = status === 404 || result.code === "RAW_CHANGED";
-        if (!manualVerification && result.code === "RAW_BUSY") return { ...earlyIndicator, status: "Another check is already running for this RAW." };
-        if (!manualVerification && result.code === "RAW_CHANGED") return { status: "Synchronizing with the latest RAW." };
+        if (!manualVerification && result.code === "RAW_BUSY") return { ...earlyIndicator,
+          status: "Another check is already running for this RAW.", retryVerification: verifyAll };
+        if (!manualVerification && result.code === "RAW_CHANGED") return {
+          status: "Synchronizing with the latest RAW.", retryVerification: verifyAll };
         throw Object.assign(new Error(result.error || "Could not update the RAW file."), { code: result.code, status });
       }
       if (signal.aborted || loadRevision !== symbolLoadRevision || state.file?.chartId !== chartId || state.file?.id !== base.id)
@@ -6950,7 +7029,10 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
   } catch (error) {
     if (!signal.aborted && !refreshRequired && !rawVerified && (error instanceof TypeError || error.code === "RAW_BUSY"
       || [401, 429, 502, 503, 504].includes(error.status))) {
-      log.chart.warn("REALTIME_CANDLE_CHECK_DEFERRED", { chartId, message: error.message });
+      if (!verifyAll || finalVerificationAttempt) {
+        log.chart.warn("REALTIME_CANDLE_CHECK_DEFERRED", { chartId, phase: checkPhase, transport: error.transport,
+          attempts: error.attempts, status: error.status, ...errorDetails(error) });
+      }
       return finishCheck("", { status: "unavailable" });
     }
     if (!signal.aborted) {
@@ -6967,324 +7049,11 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
   }
 }
 
-function setUpdateButtonState(state) {
-  const button = $("#updateDataBtn");
-  const detail = {
-    idle: "Ready",
-    loading: "Updating chart data",
-    ok: "Chart data updated",
-    warning: "Data gaps detected",
-    err: "Update failed",
-  }[state] || "Ready";
-  button.dataset.updateState = state;
-  button.title = `Update chart data · ${detail}`;
-  button.setAttribute("aria-label", button.title);
-}
-function showUpdateProgress({ file, timeframe, total }) {
-  const started = Date.now();
-  const modal = $("#updateProgressModal");
-  const progressbar = modal.querySelector('[role="progressbar"]');
-  const setPercent = (percent) => {
-    const value = Math.min(100, Math.max(0, Math.round(percent)));
-    $("#updateProgressFill").style.width = `${value}%`;
-    progressbar.setAttribute("aria-valuenow", String(value));
-  };
-  const sourceRange = Number.isSafeInteger(Number(file.from)) && Number.isSafeInteger(Number(file.to))
-    ? ` · FROM ${formatInventoryDateTime(file.from)} · TO ${formatInventoryDateTime(file.to)}`
-    : "";
-  $("#updateProgressFile").textContent = `${formatSymbolWithBroker(file)} · RAW ${timeframe}${sourceRange} · ${Number(file.count || 0).toLocaleString("en-US")} candles`;
-  $("#updateProgressFile").title = file.id.split("/").at(-1);
-  $("#updateProgressPackets").textContent = `0 / ${total.toLocaleString("en-US")}`;
-  $("#updateProgressReceived").textContent = "0";
-  $("#updateProgressRepaired").textContent = "0";
-  $("#updateProgressVerified").textContent = "0";
-  $("#updateProgressElapsed").textContent = "0s";
-  setPercent(0);
-  modal.classList.remove("hidden");
-  modal.querySelector(".update-status-dialog").focus();
-  const timer = setInterval(() => { $("#updateProgressElapsed").textContent = `${Math.floor((Date.now() - started) / 1000)}s`; }, 500);
-  const phases = ["fetch", "compare", "save", "verify"];
-  return {
-    stage(phase, title, detail) {
-      $("#updateProgressStage").textContent = title;
-      $("#updateProgressDetail").textContent = detail;
-      const current = phases.indexOf(phase);
-      modal.querySelectorAll("[data-update-step]").forEach((element) => {
-        const index = phases.indexOf(element.dataset.updateStep);
-        element.dataset.state = index < current ? "done" : index === current ? "active" : "waiting";
-      });
-      setPercent(({ fetch: 0, compare: 74, save: 81, verify: 94 })[phase] ?? 0);
-    },
-    step(index, received) {
-      $("#updateProgressPackets").textContent = `${index.toLocaleString("en-US")} / ${total.toLocaleString("en-US")}`;
-      $("#updateProgressReceived").textContent = received.toLocaleString("en-US");
-      $("#updateProgressDetail").textContent = `${index.toLocaleString("en-US")} of ${total.toLocaleString("en-US")} source packets checked`;
-      setPercent(total ? index / total * 72 : 72);
-    },
-    repaired(count) { $("#updateProgressRepaired").textContent = count.toLocaleString("en-US"); },
-    verified(count) { $("#updateProgressVerified").textContent = count.toLocaleString("en-US"); setPercent(100); },
-    close() { clearInterval(timer); modal.classList.add("hidden"); $("#updateDataBtn").focus(); },
-  };
-}
-function selectedChartUpdateMode() {
-  return document.querySelector('input[name="chartUpdateMode"]:checked')?.value || "gap-full";
-}
-function setUpdateChoiceOpen(open) {
-  const modal = $("#updateChoiceModal");
-  modal.classList.toggle("hidden", !open);
-  $("#updateDataBtn").setAttribute("aria-expanded", String(open));
-  if (open) modal.querySelector('input[name="chartUpdateMode"]:checked')?.focus();
-  else $("#updateDataBtn").focus();
-}
-async function runChartUpdate(mode) {
-  const btn = $("#updateDataBtn");
-  if (chartUpdateRunning) {
-    if (realtimeUpdateOwner) toast("A real-time update is in progress. Try again when it finishes.", "info");
-    return;
-  }
-  if (!state.file) { toast("No data file loaded", "error"); return; }
-  invalidateIndicatorCalculation();
-  realtimeHistoryRevision += 1;
-  chartUpdateRunning = true;
-  setUpdateButtonState("loading");
-  const persistedCandles = [];
-  let updateProgress = null;
-  try {
-    const symbol = formatSymbolWithBroker(state.file);
-    const tfMatch = String(state.file.timeframe || "").match(/^(\d+)([SMHD])$/i);
-    if (!tfMatch) throw new Error("The RAW file's source timeframe is missing or invalid.");
-    const rawTf = tfMatch[1] + tfMatch[2].toUpperCase();
-    const rawTimeframeSeconds = sourceTimeframeSeconds();
-    let retryCount = 4;
-    try {
-      const configured = JSON.parse(localStorage.getItem("qg:candle-export:v1") || "{}").retryCount;
-      if (configured !== undefined && Number.isFinite(Number(configured))) {
-        retryCount = Math.max(0, Math.min(5, Math.trunc(Number(configured))));
-      }
-    } catch {}
-    const originalLastTime = state.raw.at(-1).time;
-    const now = Math.floor(Date.now() / 1000);
-    const checkedThrough = state.file.metadata?.farazCoverage?.checkedThrough;
-    const updateRanges = mode === "latest"
-      ? [buildLatestCandleRange(state.raw, rawTimeframeSeconds, now)].filter(Boolean)
-      : buildGapDetectionRanges(state.raw, rawTimeframeSeconds, { mode: mode === "gap-since" ? "since" : "full", checkedThrough });
-    const updatePackets = buildChartUpdatePackets(updateRanges, rawTimeframeSeconds, CHART_UPDATE_PACKET_SIZE);
-    updateProgress = showUpdateProgress({ file: state.file, timeframe: rawTf, total: updatePackets.length });
-    updateProgress.stage("fetch", mode === "latest" ? "Fetching newest closed candles" : "Fetching missing RAW slots", `Connecting to FARAZ with the RAW ${rawTf} timeframe`);
-    if (!updatePackets.length) {
-      if (mode !== "latest") {
-        const response = await fetch("/api/candle-files/verification", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: state.file.id, timeframeSeconds: rawTimeframeSeconds, retryCount, ranges: [], checkedThrough: originalLastTime, mode }),
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.error || "Saving the gap checkpoint failed.");
-        state.file.metadata = { ...(state.file.metadata || {}), farazCoverage: result.farazCoverage };
-      }
-      updateProgress.close();
-      toast(mode === "latest" ? "No new closed candle is available" : "No gap exists in the selected scan range", "success");
-      setUpdateButtonState("idle");
-      return;
-    }
-    log.chart.info("CHART_DATA_COVERAGE_SCANNED", {
-      rawCandles: state.raw.length,
-      timeframe: rawTf,
-      uncheckedSlots: updateRanges.reduce((total, range) => total + range.missingCandles, 0),
-      packets: updatePackets.length,
-      packetSize: CHART_UPDATE_PACKET_SIZE,
-      rateLimitMs: CHART_UPDATE_RATE_LIMIT_MS,
-    });
-
-    let completedPackets = 0;
-    let receivedCandles = 0;
-    const packetResults = await mapWithConcurrency(updatePackets, async (packet, index) => {
-      const histResp = await fetch("/api/faraz/history", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          symbolName: symbol,
-          resolution: rawTf,
-          from: packet.from,
-          to: packet.to,
-          retryCount,
-          packetSize: CHART_UPDATE_PACKET_SIZE,
-          rateLimitMs: CHART_UPDATE_RATE_LIMIT_MS,
-        }),
-      });
-      if (!histResp.ok) {
-        const histErr = await histResp.json().catch(() => ({}));
-        const error = new Error(histErr.error || "FARAZ request failed: " + histResp.status);
-        error.status = histResp.status;
-        throw error;
-      }
-      const data = await histResp.json();
-      let packetCandles = [];
-      if (Array.isArray(data)) packetCandles = data;
-      else if (data && Array.isArray(data.c)) {
-        packetCandles = data.c.map((close, candleIndex) => ({
-          time: data.t ? data.t[candleIndex] : 0,
-          open: data.o ? data.o[candleIndex] : 0,
-          high: data.h ? data.h[candleIndex] : 0,
-          low: data.l ? data.l[candleIndex] : 0,
-          close,
-        }));
-      } else if (data && typeof data === "object" && Array.isArray(data.candles)) {
-        packetCandles = data.candles;
-      }
-      completedPackets++;
-      receivedCandles += packetCandles.length;
-      updateProgress.step(completedPackets, receivedCandles);
-      if (index < 2 || index === updatePackets.length - 1 || (index + 1) % Math.max(1, Math.ceil(updatePackets.length / 12)) === 0) {
-        log.chart.info("CHART_DATA_PACKET_RECEIVED", {
-          packet: index + 1,
-          totalPackets: updatePackets.length,
-          from: packet.from,
-          to: packet.to,
-          received: packetCandles.length,
-        });
-      }
-      return { packet, candles: packetCandles, coverage: classifyFarazCoverage(packetCandles, { from: packet.from, to: packet.to, timeframeSeconds: rawTimeframeSeconds }) };
-    }, 12);
-    const fetchedCandles = packetResults.flatMap((result) => result.candles);
-    const verifiedRanges = packetResults.flatMap((result) => result.coverage);
-    const verifiedSlots = verifiedRanges.reduce((total, range) => total + (range.to - range.from) / rawTimeframeSeconds + 1, 0);
-    const sourceAbsentSlots = verifiedRanges.filter((range) => range.status === "source_missing")
-      .reduce((total, range) => total + (range.to - range.from) / rawTimeframeSeconds + 1, 0);
-    updateProgress.stage("compare", "Comparing FARAZ with this RAW file", `${sourceAbsentSlots.toLocaleString("en-US")} source slots returned no candles and will be recorded as checked`);
-
-    const persistVerifiedRanges = async (fileId) => {
-      if (mode === "latest") return;
-      const response = await fetch("/api/candle-files/verification", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: fileId, timeframeSeconds: rawTimeframeSeconds, retryCount, ranges: verifiedRanges, checkedThrough: originalLastTime, mode }),
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || `Saving FARAZ coverage metadata failed with HTTP ${response.status}.`);
-      state.file.metadata = { ...(state.file.metadata || {}), farazCoverage: result.farazCoverage };
-      updateProgress.verified(verifiedSlots);
-    };
-
-    const sourceCandles = mergeChartCandles([], fetchedCandles)
-      .map((c) => ({ time: +c.time, open: +c.open, high: +c.high, low: +c.low, close: +c.close }));
-    if (sourceCandles.some((c) => !Number.isSafeInteger(c.time) || c.time <= 0
-      || (c.time - state.raw[0].time) % rawTimeframeSeconds !== 0
-      || ![c.open, c.high, c.low, c.close].every(Number.isFinite)
-      || c.high < Math.max(c.open, c.close, c.low) || c.low > Math.min(c.open, c.close, c.high))) {
-      throw new Error(`FARAZ returned candles that cannot be saved in this RAW ${rawTf} file.`);
-    }
-    const uniqueNew = sourceCandles.filter((c) => state.raw[lowerBoundTime(state.raw, c.time)]?.time !== c.time);
-    const recovered = uniqueNew.filter((candle) => candle.time <= originalLastTime).length;
-    updateProgress.repaired(recovered);
-    if (recovered) setUpdateButtonState("warning");
-    if (!uniqueNew.length) {
-      updateProgress.stage("verify", "Recording FARAZ coverage", "No source-backed RAW gaps need repair");
-      await persistVerifiedRanges(state.file.id);
-      toast(`FARAZ checked ${verifiedSlots.toLocaleString("en-US")} source slots; no repairable RAW gap was found`, "success");
-      setUpdateButtonState("idle");
-      log.chart.info("CHART_DATA_COVERAGE_UNCHANGED", { packets: updatePackets.length, verifiedSlots, sourceAbsentSlots });
-      return;
-    }
-
-    // This stays well below the 25 MB server limit even after the id and
-    // lastCandleTime envelope are serialized.  On typical FARAZ candles this
-    // replaces the former 5,000-row batches with 100k+ row atomic writes.
-    const writeBatches = chunkCandleUpdatesByBytes(uniqueNew, {
-      maximumPayloadBytes: 20_000_000,
-      requestOverheadBytes: 64_000,
-    });
-    log.chart.info("CHART_DATA_WRITE_PLAN", {
-      candles: uniqueNew.length,
-      batches: writeBatches.length,
-      maximumPayloadBytes: 20_000_000,
-    });
-
-    let fileId = state.file.id;
-    let persistedLastTime = originalLastTime;
-    updateProgress.stage("save", "Saving source-backed RAW candles", `${recovered.toLocaleString("en-US")} historical gaps and ${(uniqueNew.length - recovered).toLocaleString("en-US")} latest candles`);
-    for (const candleBatch of writeBatches) {
-      persistedLastTime = Math.max(persistedLastTime, candleBatch.at(-1).time);
-      const saveResp = await fetch("/api/candle-files/update", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: fileId,
-          newCandles: candleBatch,
-          lastCandleTime: persistedLastTime,
-        }),
-      });
-      const saveResult = await saveResp.json().catch(() => ({}));
-      if (!saveResp.ok) throw new Error(saveResult.error || `Saving updated candle file failed with HTTP ${saveResp.status}.`);
-      if (saveResult.newId) fileId = saveResult.newId;
-      // The file identity can change after every append. Keep it current so a
-      // later request always extends the last successfully persisted batch.
-      state.file.id = fileId;
-      for (const candle of candleBatch) persistedCandles.push(candle);
-    }
-    state.file.id = fileId;
-    state.raw = mergeChronologicalCandles(state.raw, uniqueNew);
-    updateProgress.stage("verify", "Recording FARAZ coverage", "Saving checked ranges in this RAW file's metadata");
-    await persistVerifiedRanges(fileId);
-    state.data = state.tf === sourceTimeframeSeconds() ? state.raw : aggregate(state.raw, state.tf);
-    state.chartRender = null;
-    renderChartViewport(null, { force: true });
-    await refreshSymbolInventory();
-    refreshCurrentFileMetadata();
-    renderSymbolList();
-    renderTf();
-    setOHLC(state.data.at(-1));
-    drawAll();
-    const appended = uniqueNew.length - recovered;
-    const remainingLocalIntervals = buildChartUpdateRanges(state.raw, rawTimeframeSeconds, now)
-      .filter((range) => range.kind === "gap");
-    toast(`Chart updated: ${recovered} gap candle${recovered === 1 ? "" : "s"} recovered, ${appended} newest candle${appended === 1 ? "" : "s"} added`, "success");
-    setUpdateButtonState("idle");
-    log.chart.info("CHART_DATA_UPDATED", {
-      added: uniqueNew.length,
-      recovered,
-      appended,
-      remainingLocalIntervals: remainingLocalIntervals.length,
-      verifiedSlots,
-      sourceAbsentSlots,
-      symbol,
-      timeframe: rawTf,
-      to: now,
-    });
-  } catch (e) {
-    if (persistedCandles.length) {
-      state.raw = mergeChronologicalCandles(state.raw, persistedCandles);
-      state.data = state.tf === sourceTimeframeSeconds() ? state.raw : aggregate(state.raw, state.tf);
-      state.chartRender = null;
-      renderChartViewport(null, { force: true });
-      refreshCurrentFileMetadata();
-      renderTf();
-      setOHLC(state.data.at(-1));
-      drawAll();
-      e = new Error(`${persistedCandles.length} candle(s) were saved before a later batch failed. ${e.message || ""}`.trim());
-    }
-    log.chart.error("UPDATE_DATA_FAILED", e);
-    toast(e.message || "Failed to update chart data", "error");
-    setUpdateButtonState("err");
-    setTimeout(() => { if (!chartUpdateRunning) setUpdateButtonState("idle"); }, 2000);
-  } finally {
-    updateProgress?.close();
-    chartUpdateRunning = false;
-    if (persistedCandles.length) realtimeChart?.requestIndicatorUpdate();
-  }
-}
-$("#updateDataBtn").setAttribute("aria-haspopup", "dialog");
-$("#updateDataBtn").setAttribute("aria-expanded", "false");
-$("#updateDataBtn").onclick = () => setUpdateChoiceOpen(true);
-$("#closeUpdateChoice").onclick = () => setUpdateChoiceOpen(false);
-$("#cancelUpdateChoice").onclick = () => setUpdateChoiceOpen(false);
-$("#updateChoiceModal").addEventListener("click", (event) => { if (event.target === $("#updateChoiceModal")) setUpdateChoiceOpen(false); });
-$("#runChartUpdate").onclick = () => {
-  setUpdateChoiceOpen(false);
-  void runChartUpdate(selectedChartUpdateMode());
-};
 // ---- Screenshot Button ----
 $("#screenshotBtn").onclick = async () => {
   try {
+    const capturedAt = new Date();
+    const chartId = state.file?.chartId;
     const w = chartElement.clientWidth;
     const h = chartElement.clientHeight;
     const ssDpr = Math.max(window.devicePixelRatio || 1, 2);
@@ -7302,51 +7071,94 @@ $("#screenshotBtn").onclick = async () => {
     drawScreenshotOverlay(offCtx, {
       symbol: parseName(state.file || {}),
       timeframe: TF.find((item) => item.s === state.tf)?.l || "—",
-      capturedAt: new Date(),
+      capturedAt,
     });
-    offscreen.toBlob(async (blob) => {
-      if (!blob) { toast("Failed to capture chart", "error"); return; }
-      try {
-        await navigator.clipboard.write([new ClipboardItem({"image/png": blob})]);
-        captureFeedback.flash($(".chart-shell"));
-        toast("Screenshot copied to clipboard", "success");
-      } catch (clipErr) {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = (state.file?.symbol || "chart") + "-" + (TF.find((x) => x.s === state.tf)?.l || "") + ".png";
-        a.click();
-        URL.revokeObjectURL(url);
-        captureFeedback.flash($(".chart-shell"));
-        toast("Screenshot downloaded", "success");
-      }
-    }, "image/png");
+    const png = new Promise((resolve, reject) => offscreen.toBlob(
+      blob => blob ? resolve(blob) : reject(new Error("Could not capture the chart.")), "image/png",
+    ));
+    // Reserve the clipboard write while the capture button still has user activation.
+    const copy = (async () => {
+      if (!navigator.clipboard?.write || !window.ClipboardItem) throw new Error("Clipboard access is unavailable.");
+      return navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+    })();
+    const query = new URLSearchParams({ at: String(capturedAt.getTime()) });
+    if (chartId) query.set("chartId", chartId);
+    const save = png.then(async blob => {
+      const response = await fetch(`/api/chart-screenshot?${query}`, { method: "POST", body: blob });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.filename) throw new Error(result.error || "Screenshot could not be saved.");
+      return result.filename;
+    });
+    const [copied, saved] = await Promise.allSettled([copy, save]);
+    if (copied.status === "fulfilled" || saved.status === "fulfilled") captureFeedback.flash(shell);
+    const copiedMessage = copied.status === "fulfilled" ? "Copied to clipboard" : "Clipboard copy failed";
+    const savedMessage = saved.status === "fulfilled" ? `Saved ${saved.value}` : `Save failed: ${saved.reason.message}`;
+    toast(`${copiedMessage}. ${savedMessage}`, saved.status === "fulfilled" && copied.status === "fulfilled" ? "success" : "error");
   } catch (e) {
     log.chart.error("SCREENSHOT_FAILED", e);
     toast("Screenshot not available: " + e.message, "error");
   }
 };
-// ---- Chart Navigation Arrows ----
-if ($("#navGoFirst")) {
-  $("#navGoFirst").onclick = () => {
-  if (!state.data.length) return;
-  const range = chart.timeScale().getVisibleLogicalRange();
-  if (!range) return;
-  const span = range.to - range.from;
-  const half = span / 2;
-  chart.timeScale().setVisibleLogicalRange({ from: -half, to: half });
-};
+let endpointCenterFrame;
+function centerChartEndpoint(last) {
+  const scale = chart.timeScale();
+  if (!scale.width() || !state.chartRender || !state.data.length) return;
+  const index = last ? state.data.length - 1 : 0;
+  const candle = state.data[index];
+  const span = scale.width() / DEFAULT_CANDLE_SPACING;
+  const half = (span - 1) / 2;
+  const left = Math.max(0, Math.floor(index - half));
+  const right = Math.min(state.data.length - 1, Math.ceil(index + half));
+  renderChartViewport({
+    from: state.data[left].time,
+    to: state.data[right].time,
+  });
+  const { start, stride } = state.chartRender;
+  const logical = (index - start) / stride;
+  function centerTimeScale() {
+    const projectedHalf = Math.max(0, scale.width() / (DEFAULT_CANDLE_SPACING * stride) - 1) / 2;
+    scale.setVisibleLogicalRange({ from: logical - projectedHalf, to: logical + projectedHalf });
+  }
+  centerTimeScale();
+
+  const priceScale = series.priceScale();
+  const priceRange = priceScale.getVisibleRange();
+  const middleY = (chartElement.clientHeight - scale.height()) / 2;
+  const currentMiddle = series.coordinateToPrice(middleY);
+  if (priceRange && currentMiddle != null && priceRange.to > priceRange.from) {
+    const distance = priceRange.to - priceRange.from;
+    let low = candle.low, high = candle.high;
+    for (let i = left; i <= right; i++) {
+      low = Math.min(low, state.data[i].low);
+      high = Math.max(high, state.data[i].high);
+    }
+    const minMove = series.options().priceFormat.minMove ?? Number.EPSILON;
+    const width = Math.max(high - low, minMove * 2);
+    const offset = (currentMiddle - priceRange.from) / distance * width;
+    const middle = (candle.high + candle.low) / 2;
+    priceScale.setVisibleRange({ from: middle - offset, to: middle - offset + width });
+    resetPriceRangeOnFit = true;
+  }
+  const projection = state.chartRender;
+  cancelAnimationFrame(endpointCenterFrame);
+  // Price labels can resize the plot after the scale changes.
+  endpointCenterFrame = requestAnimationFrame(() => {
+    if (state.chartRender === projection) centerTimeScale();
+  });
+  scheduleDraw();
 }
-if ($("#navGoLast")) {
-  $("#navGoLast").onclick = () => {
-  if (!state.data.length) return;
-  const range = chart.timeScale().getVisibleLogicalRange();
-  if (!range) return;
-  const span = range.to - range.from;
-  const last = state.data.length - 1;
-  const half = span / 2;
-  chart.timeScale().setVisibleLogicalRange({ from: last - half, to: last + half });
-};
+for (const [selector, last] of [["#navGoFirst", false], ["#navGoLast", true]]) {
+  const button = $(selector);
+  let revealTimer;
+  function reveal() {
+    clearTimeout(revealTimer);
+    button.classList.add("is-revealed");
+  }
+  button.addEventListener("pointerenter", reveal);
+  button.addEventListener("pointerleave", () => {
+    revealTimer = setTimeout(() => button.classList.remove("is-revealed"), 2_000);
+  });
+  button.addEventListener("click", () => centerChartEndpoint(last));
 }
 
 function clearDisplayedCalculationCache() {
@@ -7556,6 +7368,7 @@ document.addEventListener("pointerdown", (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !$("#dateTimePicker").classList.contains("hidden")) {
+    if ($("#dateTimePicker").closest("dialog")) event.preventDefault();
     closeDateTimePicker();
   }
 });

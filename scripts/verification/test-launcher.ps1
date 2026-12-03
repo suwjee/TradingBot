@@ -28,6 +28,7 @@ function Invoke-WebRequest {
   return [pscustomobject]@{ StatusCode = 200 }
 }
 function Show-LauncherFrame {}
+function Start-LauncherInternetProbe {}
 function Write-LauncherEvent([string]$Kind, [string]$Value, [string]$Color = 'Gray') {
   if ($Kind -eq 'Ready') {
     $script:readyPort = $Value
@@ -171,17 +172,18 @@ function Test-UnavailableProduction {
 function Test-LauncherOfflineUpdate {
   function Test-LauncherConnection { $false }
   function Get-LauncherCheckout { [pscustomobject]@{ Branch = 'production'; GitHub = $true; Version = 'v1.0.0' } }
-  function Get-ProductionCandidate { throw 'Fixture production unreachable.' }
-  function Get-PublicProductionCandidate { throw 'Fixture public production unreachable.' }
+  function Get-ProductionCandidate { $lookups.Add('origin') }
+  function Get-PublicProductionCandidate { $lookups.Add('public') }
   function Write-Step([string]$Text, [ConsoleColor]$Color = 'Gray') { [void]$messages.Add(@{ Text = $Text; Color = $Color }) }
   $messages = [Collections.Generic.List[object]]::new()
+  $lookups = [Collections.Generic.List[string]]::new()
   Invoke-LauncherUpdate -Manual
-  Assert-Launcher ($script:runner.Internet -eq 'Disconnected' -and !$script:pendingUpdate -and
-    @($messages | Where-Object { $_.Text -match 'disconnected' -and $_.Color -eq 'Red' }).Count -eq 1) 'Offline U must report one red error after the authoritative endpoint fails.'
+  Assert-Launcher ($script:runner.Internet -eq 'Disconnected' -and !$script:pendingUpdate -and !$lookups.Count -and
+    @($messages | Where-Object { $_.Text -match 'disconnected' -and $_.Color -eq 'Red' }).Count -eq 1) 'Offline U must report one red error without making a GitHub request.'
 }
 
 function Test-LauncherIndependentVersionLookup {
-  function Test-LauncherConnection { $false }
+  function Test-LauncherConnection { $true }
   function Get-LauncherCheckout { return }
   function Get-ProductionCandidate { throw 'No checkout origin should be queried.' }
   function Get-PublicProductionCandidate { [pscustomobject]@{ Commit = ('a' * 40); Version = 'v9.8.7' } }
@@ -202,6 +204,62 @@ function Test-LauncherPublicFallbackReadOnly {
   function Get-PublicProductionCandidate { [pscustomobject]@{ Commit = ('a' * 40); Version = 'v9.8.7' } }
   Invoke-LauncherUpdate
   Assert-Launcher ($script:runner.Latest -eq 'v9.8.7' -and $script:runner.Update -eq 'Check deferred' -and !$script:pendingUpdate) 'A public fallback must display the verified version without authorizing an origin update.'
+}
+
+function Test-LauncherBackgroundUpdate([string]$Node) {
+  $ServerProgram = "console.log('TRADINGBOT_VITE_READY 5188'); process.stdin.resume();"
+  function Ensure-LauncherGit { throw 'Startup must never install Git.' }
+  function Ensure-ProjectFiles {}
+  function Ensure-Runtimes { @{ Node = $Node; Npm = 'local npm'; Python = 'local python' } }
+  function Ensure-NpmDependencies {}
+  function Set-LauncherTitle {}
+  function Resolve-LocalState {}
+  function Ensure-Directories {}
+  function Test-LauncherConnection { throw 'Startup must not wait on a synchronous probe.' }
+  function Get-LauncherCheckout { [pscustomobject]@{ Head = ('a' * 40); Branch = 'production'; GitHub = $true; Version = 'v1.0.0' } }
+  function Get-ProductionCandidate {
+    Start-Sleep -Milliseconds 500
+    [pscustomobject]@{ Commit = ('b' * 40); Version = 'v1.1.0' }
+  }
+  function Get-PublishedReleaseMetadata {}
+  function Invoke-LauncherGit { [pscustomobject]@{ ExitCode = 1 } }
+  function Start-LauncherInternetProbe {
+    Assert-Launcher $ready 'Only start a connectivity probe once the server reports readiness.'
+    Assert-Launcher ($script:runner.Version -eq 'v1.0.0') 'Show the installed version before checking connectivity.'
+    $probeCalls.Add($true)
+    if ($scenario -eq 'Offline' -or ($scenario -eq 'Reconnect' -and $probeCalls.Count -eq 1)) { return }
+    [Threading.Tasks.Task]::FromResult($true)
+  }
+  function Complete-LauncherInternetProbe([object[]]$Tasks) { $Tasks[0].Result }
+  function Read-LauncherKey {
+    if ($ready) {
+      if ($productionCheck -and -not $productionCheck.Task.IsCompleted) { $pendingTicks.Add($true) }
+      if ($scenario -eq 'Offline' -and $script:runner.Update -eq 'Check deferred') { return 'Q' }
+      if ($scenario -eq 'Skip' -and $script:runner.Internet -eq 'Online') { return 'Q' }
+      if ($script:runner.Update -eq 'Ready to install') { return 'Q' }
+    }
+    Assert-Launcher ([DateTime]::UtcNow -lt $testDeadline) "Launcher startup did not finish in the $scenario scenario. $script:lastActivityMessage"
+  }
+
+  foreach ($scenario in @('Offline', 'Online', 'Reconnect', 'Skip')) {
+    $SkipUpdateCheck = $scenario -eq 'Skip'
+    $script:runner.Internet = 'Checking'
+    $script:runner.Latest = 'Checking'
+    $script:runner.Update = 'Checking'
+    $script:runner.UpdateNotice = ''
+    $script:pendingUpdate = $null
+    $probeCalls = [Collections.Generic.List[bool]]::new()
+    $pendingTicks = [Collections.Generic.List[bool]]::new()
+    $testDeadline = [DateTime]::UtcNow.AddSeconds(12)
+    Assert-Launcher ((Invoke-LauncherStartup) -eq 0) "The $scenario launcher must start the local server. $script:lastActivityMessage"
+    Assert-Launcher ($script:readyPort -eq '5188' -and $probeCalls.Count -ge 1) 'Only check connectivity after Chart becomes ready.'
+    if ($scenario -in @('Online', 'Reconnect')) {
+      Assert-Launcher ($pendingTicks.Count -ge 1 -and $script:runner.Latest -eq 'v1.1.0' -and
+        $script:pendingUpdate.Candidate -eq ('b' * 40)) 'An online GitHub check must publish the verified candidate while keeping Chart responsive.'
+    } else {
+      Assert-Launcher (!$pendingTicks.Count -and !$script:pendingUpdate) 'Offline and skipped startup must not start a production lookup.'
+    }
+  }
 }
 
 function Test-LauncherProductionApiTag {
@@ -393,7 +451,8 @@ foreach ($name in @('Get-LauncherLayout', 'Get-LauncherShortcutRows', 'Format-La
     'Get-LauncherAddresses', 'Copy-LauncherLocalUrl', 'Get-LauncherHttpHealth', 'Get-LauncherKeyName', 'Read-LauncherKey', 'Set-LauncherViewKey', 'Ignore-LauncherUpdate', 'Write-NativeLog',
     'New-LauncherProcessInfo', 'Stop-LauncherProcess', 'Ensure-NpmDependencies', 'Ensure-LauncherGit', 'Ensure-Runtimes', 'Start-DevServer',
     'Find-SupportedPython', 'ConvertTo-LauncherProcessArguments', 'Invoke-LauncherGit', 'Get-ProductionCandidate', 'Get-LauncherCheckout', 'Get-LauncherBundleVersion', 'Get-GitHubProductionApi', 'Get-PublicProductionCandidate',
-    'Assert-ProductionCheckout', 'Get-ProductionUpdatePlan', 'Install-ProductionUpdate', 'Invoke-LauncherUpdate')) {
+    'Assert-ProductionCheckout', 'Get-ProductionUpdatePlan', 'Install-ProductionUpdate', 'Set-LauncherInstalledRelease', 'Invoke-LauncherUpdate',
+    'Start-LauncherProductionCheck', 'Complete-LauncherProductionCheck', 'Initialize-LauncherDependencies', 'Invoke-LauncherStartup')) {
   $functionDefinition = $ast.Find({
     param($node)
     $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -514,10 +573,14 @@ try {
   $quietParts = @(Get-LauncherLayout 23 $addresses @() 'Server' | ForEach-Object { $_.Parts })
   $script:runner.UpdateNotice = $previousNotice
   Assert-Launcher (($quietParts | Where-Object { $_.Text -ceq 'GitHub production  ' }).Tone -eq 'AddressLabel' -and
-    ($quietParts | Where-Object { $_.Text -ceq 'v1.1.0' }).Tone -eq 'Accent') 'The production label and version keep their standard colors without an update warning.'
-  foreach ($value in @('v1.0.0', 'production', 'ACTIVITY')) {
-    Assert-Launcher ([bool]($parts | Where-Object { $_.Text.Trim() -ceq $value -and $_.Tone -eq 'Accent' })) "Release values and Activity use regular cyan: $value"
+    ($quietParts | Where-Object { $_.Text -ceq 'v1.1.0' }).Tone -eq 'ReleaseValue') 'The production version uses the release-value color without an update warning.'
+  foreach ($value in @('v1.0.0', 'production')) {
+    Assert-Launcher ([bool]($parts | Where-Object { $_.Text.Trim() -ceq $value -and $_.Tone -eq 'ReleaseValue' })) "The release value uses the release-value color: $value"
   }
+  Assert-Launcher ([bool]($parts | Where-Object { $_.Text.Trim() -ceq 'ACTIVITY' -and $_.Tone -eq 'Accent' })) 'Activity retains its accent color.'
+  $tableIndex = [Array]::FindIndex([string[]]$largeRows.Text, [Predicate[string]]{ param($line) $line.Contains('TIME      LEVEL  MESSAGE') })
+  Assert-Launcher ($tableIndex -ge 0 -and !$largeRows[$tableIndex + 1].Text.Trim().Trim([char]0x2502).Trim() -and
+    $largeRows[$tableIndex + 2].Text.Contains('test activity')) 'Activity has one blank line between the headings and the first log.'
   Assert-Launcher (($rows.Text -match 'Checkout\s+production') -and !($rows.Text -match 'Checkout\s+main')) 'Checkout must show the production update source independently of the local branch.'
   Assert-Launcher (!($parts | Where-Object { $_.Text.Trim() -ceq 'IPv4' -and $_.Tone -ne 'AddressLabel' })) 'All visible IPv4 labels must use the white foreground.'
   $script:updateProgress = @{ Stage = 'Downloading production'; Complete = 0; Download = 45 }
@@ -660,6 +723,7 @@ console.log('TRADINGBOT_VITE_READY 5188');
     Test-LauncherUpdateShortcut $nodePath
     Test-UnavailableProduction
     Test-LauncherOfflineUpdate
+    Test-LauncherBackgroundUpdate $nodePath
     Test-LauncherIndependentVersionLookup
     Test-LauncherPublicFallbackReadOnly
     Test-LauncherProductionApiTag

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRealtimeChartScheduler, readRealtimeUpdate } from "../../src/features/realtime-chart.js";
+import { createRealtimeChartScheduler, readRealtimeUpdate, requestRealtimeUpdate } from "../../src/features/realtime-chart.js";
 
 function createScheduler(t, options = {}) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: options.start ?? 0 });
@@ -56,6 +56,44 @@ test("progress is streamed before completion, and a final error retains its appl
   assert.deepEqual(await update, { status: 409, result: { code: "RAW_CHANGED" } });
 });
 
+test("candle checks retry a lost request or interrupted stream with the same RAW identity", async (t) => {
+  for (const stage of ["request", "response"]) await t.test(stage, async () => {
+    const calls = [];
+    const signal = new AbortController().signal;
+    const payload = { chartId: "raw-chart-a", id: "raw-a", lastCandleTime: 123, baseSha256: "snapshot", phase: "latest" };
+    const result = await requestRealtimeUpdate(payload, { signal, fetcher: async (url, options) => {
+      calls.push({ url, options });
+      if (calls.length > 1) return Response.json({ candles: [] });
+      if (stage === "request") throw new TypeError("network error");
+      return new Response('{"progress":40}\n', { headers: { "Content-Type": "application/x-ndjson" } });
+    } });
+    assert.deepEqual(result, { status: 200, result: { candles: [] } });
+    assert.equal(calls.length, 2);
+    assert.deepEqual(calls[0], calls[1]);
+    assert.deepEqual(JSON.parse(calls[1].options.body), payload);
+  });
+});
+
+test("candle checks preserve HTTP errors and stop retrying when the chart check is cancelled", async () => {
+  const controller = new AbortController();
+  const { signal } = controller;
+  let calls = 0;
+  const failure = await requestRealtimeUpdate({}, { signal, fetcher: async () => {
+    calls++;
+    return Response.json({ error: "Authentication required" }, { status: 401 });
+  } });
+  assert.equal(failure.status, 401);
+  assert.equal(calls, 1);
+  const pending = requestRealtimeUpdate({}, { signal, fetcher: async () => {
+    calls++;
+    throw new TypeError("network error");
+  } });
+  await settle();
+  controller.abort();
+  await assert.rejects(pending, { name: "AbortError" });
+  assert.equal(calls, 2);
+});
+
 test("polling starts enabled, shows progress, and only Verify All sends a notification", async (t) => {
   const notices = [];
   let finish;
@@ -86,18 +124,79 @@ test("polling starts enabled, shows progress, and only Verify All sends a notifi
   assert.equal(fixture.view.progress, null);
 });
 
-test("Verify All works while polling is off and reports an unavailable connection without a poll failure", async (t) => {
+test("Verify All retries unavailable connections three times even with polling off", async (t) => {
   const fixture = createScheduler(t, { runUpdate: () => ({ status: "", verification: { status: "unavailable" } }) });
   fixture.scheduler.stop();
   fixture.scheduler.verifyAll();
   assert.equal(fixture.requests[0].verifyAll, true);
   assert.equal(fixture.view.verifyingAll, true);
   await settle();
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    t.mock.timers.tick(2_999);
+    assert.equal(fixture.requests.length, attempt);
+    t.mock.timers.tick(1);
+    assert.equal(fixture.requests.length, attempt + 1);
+    assert.equal(fixture.requests.at(-1).manualVerification, true);
+    await settle();
+  }
   assert.equal(fixture.view.verifyingAll, false);
   assert.equal(fixture.view.verification.status, "unavailable");
   assert.equal(fixture.view.failed, false);
   assert.equal(fixture.view.status, "");
   assert.equal(fixture.view.remainingMs, null);
+});
+
+test("an automatic verification retry leaves the next five-second poll available and stops after success", async (t) => {
+  const attempts = [];
+  const fixture = createScheduler(t, { sourceTimeframeSeconds: 5, runUpdate(request) {
+    attempts.push([Date.now(), Boolean(request.verifyAll)]);
+    if (Date.now() === 600_000) throw new Error("Temporary RAW error");
+    return { verification: { status: "verified" } };
+  } });
+  fixture.scheduler.setInterval(5_000);
+  t.mock.timers.tick(600_000);
+  await settle();
+  assert.deepEqual(attempts.at(-1), [600_000, true]);
+  t.mock.timers.tick(2_000);
+  await settle();
+  assert.deepEqual(attempts.at(-1), [602_000, false]);
+  t.mock.timers.tick(1_000);
+  await settle();
+  assert.deepEqual(attempts.at(-1), [603_000, true]);
+  t.mock.timers.tick(4_000);
+  await settle();
+  assert.deepEqual(attempts.at(-1), [607_000, false]);
+  assert.equal(attempts.filter(([, full]) => full).length, 2);
+});
+
+test("changing charts cancels a scheduled verification retry", async (t) => {
+  const fixture = createScheduler(t, { runUpdate() { throw new Error("Temporary failure"); } });
+  fixture.scheduler.verifyAll();
+  await settle();
+  fixture.scheduler.contextChanged("raw-chart-b", 5, null, { enabled: false });
+  t.mock.timers.tick(10_000);
+  assert.deepEqual(fixture.requests.map(({ chartId }) => chartId), ["raw-chart-a"]);
+});
+
+test("exhausted automatic Full verification retries wait for the next ten-minute cycle", async (t) => {
+  const fixture = createScheduler(t, { runUpdate({ verifyAll }) {
+    if (verifyAll) throw new Error("Temporary RAW error");
+    return { verification: { status: "verified" } };
+  } });
+  t.mock.timers.tick(600_000);
+  await settle();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    t.mock.timers.tick(3_000);
+    await settle();
+  }
+  assert.equal(fixture.requests.filter(({ verifyAll }) => verifyAll).length, 4);
+  assert.equal(fixture.view.verifyAllState, "failed");
+  t.mock.timers.tick(590_999);
+  await settle();
+  assert.equal(fixture.requests.filter(({ verifyAll }) => verifyAll).length, 4);
+  t.mock.timers.tick(1);
+  await settle();
+  assert.equal(fixture.requests.filter(({ verifyAll }) => verifyAll).length, 5);
 });
 
 test("live calculation failures are tracked independently and clear after the next successful update", async (t) => {
@@ -287,8 +386,8 @@ test("coverage follows verified candles independently of completed request packe
   assert.equal(fixture.view.verificationPercent, 100);
   assert.equal(fixture.view.progress, 100);
   assert.equal(fixture.view.verifyAllProgress, null);
-  assert.equal(fixture.view.verifyAllState, "offline");
-  fixture.scheduler.verifyAll();
+  assert.equal(fixture.view.verifyAllState, "retrying");
+  t.mock.timers.tick(3_000);
   finish({ verification: { status: "verified", verifiedCount: 0, totalCount: 0 } });
   await settle();
   assert.equal(fixture.view.verificationPercent, null);

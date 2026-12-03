@@ -18,6 +18,8 @@ const transitionClock = new Intl.DateTimeFormat("en-GB", {
 
 export function mountMarketClock({ trigger, getInstrument }) {
   const clock = trigger.querySelector("time");
+  const clockDate = clock.querySelector("[data-clock-date]");
+  const clockTime = clock.querySelector("[data-clock-time]");
   trigger.title = "Tehran time · Market hours";
   trigger.insertAdjacentHTML("afterend", `
     <section class="market-clock-popup hidden" id="marketClockPopup" popover="manual" aria-labelledby="marketClockTitle">
@@ -89,7 +91,9 @@ export function mountMarketClock({ trigger, getInstrument }) {
     const now = Date.now();
     const timestamp = new Date(now);
     clock.dateTime = timestamp.toISOString();
-    clock.textContent = formatTehranMetadataTime(Math.floor(now / 1000)).slice(0, 19);
+    const [date, time] = formatTehranMetadataTime(Math.floor(now / 1000)).split(" ");
+    if (clockDate.textContent !== date) clockDate.textContent = date;
+    if (clockTime.textContent !== time) clockTime.textContent = time;
     refreshMenu(now);
   }
 

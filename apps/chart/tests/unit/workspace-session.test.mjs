@@ -22,7 +22,7 @@ test("refresh state keeps the prior workspace, selected RAW resource, and suppor
 
 test("refresh state rejects stale workspace, resource, and timeframe values", () => {
   assert.deepEqual(resolveWorkspaceRefreshState({
-    workspace: "unknown", fileId: "gone.json", timeframe: 17,
+    workspace: "algorithm", fileId: "gone.json", timeframe: 17,
   }, {
     fileIds: ["FXCM/USOIL/raw.json"],
     timeframes: [5, 30, 60],
@@ -75,13 +75,15 @@ test("chart tab URL preserves unrelated query values and the workspace hash", ()
   ), "/?mode=review&chartId=11111111-1111-4111-8111-111111111111&tf=30#algorithm-overview");
 });
 
-test("workspace URLs retain chart identity and support legacy Algorithm deep links", () => {
-  for (const workspace of ["chart", "faraz", "algorithm", "alert"]) {
+test("workspace URLs retain chart identity and retire legacy Algorithm links", () => {
+  for (const workspace of ["chart", "faraz", "alert"]) {
     const url = workspaceTabUrl("/?chartId=chart-a&tf=30", workspace);
     assert.equal(url, `/${workspace}?chartId=chart-a&tf=30`);
     assert.equal(workspaceFromUrl(url), workspace);
   }
-  assert.equal(workspaceFromUrl("/#algorithm-overview"), "algorithm");
+  assert.equal(workspaceFromUrl("/#algorithm-overview"), "chart");
+  assert.equal(workspaceFromUrl("/algorithm/"), "chart");
+  assert.equal(workspaceFromUrl("/faraz#algorithm-overview"), "faraz");
   assert.equal(workspaceTabUrl("/algorithm?chartId=chart-a#algorithm-overview", "chart"), "/chart?chartId=chart-a");
   assert.equal(workspaceTabUrl("/chart#other", "faraz"), "/faraz#other");
   assert.equal(workspaceFromUrl("/index.html"), null);

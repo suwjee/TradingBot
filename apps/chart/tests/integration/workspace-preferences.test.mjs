@@ -157,6 +157,11 @@ test("filesystem preferences survive a fresh server and browser context", {
     assert.equal(await market.locator("#clock").evaluate(node => getComputedStyle(node).borderTopColor), "rgb(22, 163, 74)");
     await market.locator("#clock").click();
     assert.match(await market.locator("#clock time").textContent(), /^2026-11-23 03:30:/);
+    const clockGap = await market.locator("#clock time").evaluate(clock => {
+      const [date, time] = clock.children;
+      return time.getBoundingClientRect().left - date.getBoundingClientRect().right;
+    });
+    assert.ok(clockGap >= 12, "The footer clock separates the date and time visually");
     assert.match(await market.locator("[data-market-next]").textContent(), /01:30:00.*GMT\+3:30/);
     await market.clock.setSystemTime(new Date("2026-11-22T22:59:58Z"));
     await market.clock.runFor(1000);
@@ -235,14 +240,22 @@ test("filesystem preferences survive a fresh server and browser context", {
     await restored.waitForFunction(() => document.querySelector("[data-workspace=alert]"));
     await restored.locator("#candleExportBtn").click();
     await restored.waitForURL("**/faraz?*");
-    await restored.locator("#algorithmBtn").click();
-    await restored.waitForFunction(() => location.pathname === "/algorithm" && location.hash.startsWith("#algorithm-"));
-    const articleUrl = restored.url();
+    const algorithmRequests = [];
+    restored.on("request", request => {
+      if (request.resourceType() !== "document" && /\/algorithm(?:\/|$)/.test(new URL(request.url()).pathname)) {
+        algorithmRequests.push(request.url());
+      }
+    });
+    const algorithmIcon = restored.getByRole("button", { name: "Algorithm", exact: true });
+    assert.ok(await algorithmIcon.isDisabled());
+    const farazUrl = restored.url();
+    const iconBounds = await algorithmIcon.boundingBox();
+    assert.ok(iconBounds);
+    await restored.mouse.click(iconBounds.x + iconBounds.width / 2, iconBounds.y + iconBounds.height / 2);
+    assert.equal(restored.url(), farazUrl);
+    assert.equal(await restored.locator("[data-workspace=faraz]").count(), 1);
     await restored.locator("#chartNavBtn").click();
     await restored.waitForURL("**/chart?*");
-    await restored.goBack();
-    await restored.waitForURL(articleUrl);
-    await restored.waitForFunction(() => document.querySelector("[data-workspace=algorithm]"));
     await restored.goBack();
     await restored.waitForFunction(() => location.pathname === "/faraz" && document.querySelector("[data-workspace=faraz]"));
     await restored.goBack();
@@ -250,16 +263,60 @@ test("filesystem preferences survive a fresh server and browser context", {
     await restored.goForward();
     await restored.waitForFunction(() => location.pathname === "/faraz" && document.querySelector("[data-workspace=faraz]"));
     await restored.goForward();
-    await restored.waitForURL(articleUrl);
-    await restored.waitForFunction(() => document.querySelector("[data-workspace=algorithm]"));
-    await restored.goForward();
     await restored.waitForFunction(() => location.pathname === "/chart" && document.querySelector("[data-workspace=chart]"));
     await restored.setViewportSize({ width: 390, height: 844 });
+    const narrowClock = await restored.locator("#clock").boundingBox();
+    assert.ok(narrowClock && narrowClock.x + narrowClock.width <= 390, "The footer clock fits on a narrow chart");
     await restored.locator("#symbolBtn").click();
     const menuBounds = await restored.locator("#symbolMenu").boundingBox();
     const bookmarkBounds = await restored.locator(`[data-bookmark-chart-id="${older.chartId}"]`).boundingBox();
     assert.ok(bookmarkBounds.x >= menuBounds.x);
     assert.ok(bookmarkBounds.x + bookmarkBounds.width <= menuBounds.x + menuBounds.width);
+    const { search } = new URL(restored.url());
+    for (const legacyPath of ["/algorithm", "/"]) {
+      await restored.goto(`${origin}${legacyPath}${search}#algorithm-overview`);
+      await restored.waitForURL(url => url.pathname === "/chart" && url.search === search && !url.hash);
+      assert.equal(await restored.locator("[data-workspace=chart]").count(), 1);
+      assert.equal(await restored.locator(".algorithm-view").count(), 0);
+    }
+    assert.deepEqual(algorithmRequests, []);
+    await Promise.all([
+      restored.waitForNavigation({ waitUntil: "domcontentloaded" }),
+      restored.evaluate(() => {
+        setTimeout(async () => {
+          const legacyModule = await import("/src/algorithm/page.js?t=legacy");
+          legacyModule.initAlgorithmPage({ showChart() {} }).open();
+        }, 0);
+      }),
+    ]);
+    await restored.waitForFunction(() => document.querySelector("[data-workspace=chart]"));
+    assert.equal(new URL(restored.url()).search, search);
+    assert.equal(await restored.locator(".algorithm-view").count(), 0);
+    assert.equal(algorithmRequests.length, 1);
+
+    const rawId = new URLSearchParams(search).get("chartId");
+    await restored.waitForFunction(id => document.querySelector("#chartIdFooter")?.title.toLowerCase() === id
+      && document.querySelector("#loading")?.classList.contains("hidden"), rawId);
+    const files = await (await fetch(`${origin}/api/symbols`)).json();
+    const file = files.find(item => item.chartId === rawId);
+    assert.ok(file);
+    const verificationRequests = [];
+    const verificationStarts = [];
+    await restored.route("**/api/candle-files/realtime", route => {
+      verificationStarts.push(performance.now());
+      verificationRequests.push(route.request().postDataJSON());
+      if (verificationRequests.length === 1) return route.fulfill({ contentType: "application/x-ndjson", body: '{"progress":30}\n' });
+      return route.fulfill({ json: { file, candles: [], verification: { status: "verified", checkedCount: file.count,
+        verifiedCount: file.count, totalCount: file.count, correctedCount: 0, recoveredCount: 0 } } });
+    });
+    await restored.locator("#realtimeChartBtn").click();
+    await restored.getByRole("button", { name: "Verify All", exact: true }).click();
+    await restored.waitForFunction(() => document.querySelector("[data-verify-meter]")?.value === 100);
+    assert.equal(verificationRequests.length, 2);
+    assert.deepEqual(verificationRequests[0], verificationRequests[1]);
+    assert.ok(verificationStarts[1] - verificationStarts[0] >= 2_900);
+    const journal = await (await fetch(`${origin}/api/error-journal`)).json();
+    assert.ok(!journal.entries.some(entry => entry.event === "REALTIME_CANDLE_CHECK_DEFERRED"));
     assert.deepEqual(errors, []);
   } finally {
     await browser?.close();

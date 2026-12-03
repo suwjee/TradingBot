@@ -10,9 +10,8 @@ scope:
   - drawings
   - manual-review
   - faraz-ui
-  - algorithm-reference-ui
   - responsive-accessibility
-last_modified_at: 2026-12-01T06:04:17+03:30
+last_modified_at: 2026-12-03T07:16:41+03:30
 ---
 
 # TradingBot UI/UX Reference
@@ -74,11 +73,9 @@ Chart is the primary market workspace. It contains the candle surface, drawing l
 
 FARAZ is a dedicated acquisition workspace inside the workstation shell. It owns sign-in/session-facing UI, extraction configuration, acquisition progress, local RAW inventory presentation, coverage decisions, and related success/error feedback.
 
-### 4.4 Algorithm workspace
+### 4.4 Algorithm sidebar icon
 
-Algorithm is an in-application reference workspace with its own header/navigation. It supports browsing, searching, direction/language presentation, copying, and export of the application reference content.
-
-It is a **reference/presentation surface**, not a replacement for canonical project authority.
+The Algorithm icon is disabled in the sidebar.
 
 ### 4.5 Manual Review
 
@@ -138,16 +135,30 @@ The user can pan and zoom the chart using the chart interaction model. Chart red
 Additional navigation includes:
 
 - jumping to a Tehran date/time and centering on the nearest available candle;
-- moving toward the first or last available chart region;
+- centering the first or last available candle horizontally and vertically. Both buttons restore default candle spacing and derive the vertical zoom from the neighboring candles;
 - using the crosshair/OHLC presentation to inspect candle values.
 
-The current visible viewport is a presentation concern. It is not automatically the indicator calculation range.
+Chart clips drawing and indicator paint to the plot area, leaving the price and time axes unobstructed. The current visible viewport is a presentation concern. It is not automatically the indicator calculation range.
 
 ### 6.4 Screenshot and chart transfer
 
-Chart can create a screenshot carrying chart identity/timeframe and Tehran capture-time context.
+Chart captures the price and time axes, candles, visible drawings and indicator overlays, and a label with the chart identity, timeframe and Tehran capture time. The capture action copies the PNG to the clipboard and saves it under `QG chart workstation` in the launcher user's Pictures folder registered with Windows, including redirected locations. Files are grouped by Tehran date. The filename includes the broker, symbol, and capture time to the second. Captures within the same second receive distinct filenames.
 
 The Import/Export workflow moves a chart's validated RAW content, metadata, and drawings as one user-facing transfer unit. Importing creates or restores a local chart resource through the server-owned validation boundary.
+
+### 6.5 Price alerts
+
+The blue plus beside the price scale opens the editor with the hovered price. Hovering over the toolbar bell or pressing Down Arrow on it opens the saved-alert list. Clicking or activating the bell opens Price alert settings, as does the gear in the dropdown. The settings dialog also provides a New alert action that starts at the latest close of the current chart.
+
+The compact dropdown and settings dialog share three collapsible groups with rule counts: Active, Disabled, and Triggered. Each entry shows its instrument as a colored ticker tag and uses labeled icons for its enabled notification channels. Triggered rules are ordered by last trigger time, newest first, and indicate when a recurring rule is still active. Selecting an entry opens its editor on the associated chart. Clicking an entry's trash button replaces it with a checkmark that confirms deletion. The bell reflects whether rules are active, disabled, or encountering an error. Error details appear inside the dropdown and settings dialog.
+
+A rule triggers when candle closes cross its price in either direction, including for previously saved directional rules. Rules support one-time or repeated delivery, a custom message, and optional Tehran-time expiration through the shared picker. In-app and system notifications are selected by default. System delivery uses browser permission. Telegram and SMS appear as unavailable options. New rules default to five seconds of Chime at full volume. Five sounds support volume adjustment, preview, timed playback, or continuous playback until manually stopped.
+
+Rules follow the stable chart ID and are saved in the browser. Each rule has a unique name. Active rules draw a 0.5 px dotted blue line at full opacity. Controls by the price scale stack vertically in price order and open the editor, duplicate the rule above the saved level, or confirm deletion in two steps. Dragging any of the controls moves the line, shows the exact preview price on the right axis, and saves the adjusted price on release. Duplicates append ` - copy` and a number when needed.
+
+An in-app banner appears above the plot when a rule triggers. The banner ends with the configured playback time or stays visible for manual-stop alerts. Dismissing a banner stops the sound for that occurrence.
+
+The open chart evaluates newly received RAW candle closes. Automatic monitoring uses the Real-Time Chart candle refresh and works without an indicator calculation. Opening an existing chart establishes a baseline at its latest candle. Merely touching the level or repairing older candles does not trigger a rule. A one-time rule disables itself after the first match.
 
 ## 7. Full Chart vs Selected Range UX
 
@@ -286,7 +297,7 @@ Configure includes a Liquidity section with visibility switches for active, coll
 
 ### 10.1 Creation
 
-Chart provides line, shape, text, freehand, measurement and manual position tools for user annotations. The Measure tool reports duration, bar intervals, price change and percentage change. Long and Short position drawings show the target, stop and risk-to-reward ratio. Their toolbar supports editing the target, stop and width in candles. Calculated T/F labels are display marks attached to finalized indicator behaviors. Native A, S and E labels default to 10 px. StopAll circles default to a 5 px radius with 14 px numbers.
+Chart provides line, shape, text, freehand, measurement and manual position tools for user annotations. The Measure tool reports duration, bar intervals, price change and percentage change. Manual Long and Short drawings start at a width of 200 candles and show the target, stop and risk-to-reward ratio. Their toolbar supports editing the target, stop and width in candles. Calculated T/F labels are display marks attached to finalized indicator behaviors. Native A, S and E labels default to 10 px. StopAll circles default to a 5 px radius with 14 px numbers.
 
 Drawing points are stored in canonical chart time/price coordinates so presentation-density changes do not redefine their market position.
 
@@ -304,7 +315,7 @@ A drawing can be selected on Chart or from the Object Tree. Current interaction 
 - duplication;
 - deletion.
 
-Line drawing supports constrained directional placement while the relevant modifier is held. Ctrl-drag on an unlocked drawing previews a copy and saves it on drop as one undoable action. Ctrl-drag from blank chart space selects a group. Escape cancels a pending copy. Routine drawing actions and cancellation use the chart's interaction feedback without toast messages.
+Clicking a locked drawing selects it. Dragging from over a locked drawing pans the chart horizontally and vertically. Line drawing supports constrained directional placement while the relevant modifier is held. Ctrl-drag on an unlocked drawing previews a copy and saves it on drop as one undoable action. Ctrl-drag from blank chart space selects a group. Escape cancels a pending copy. Routine drawing actions and cancellation use the chart's interaction feedback without toast messages.
 
 ### 10.3 Drawing toolbar
 
@@ -452,35 +463,25 @@ FARAZ acquisition and Chart update affect input data availability. They do not d
 
 The Real-time Chart control sits before Cut Candles. Opening a RAW chart starts Real-time Chart by default. The polling menu includes 1s and 5s and disables intervals shorter than the RAW candle timeframe. The menu also offers the exact RAW timeframe when it falls between or exceeds the presets. The default is 1m when allowed and the RAW timeframe otherwise. The timer schedules checks at local system-clock boundaries for the selected interval plus two seconds. After a delayed wake, one immediate check catches up and later checks resume that alignment. A running candle check finishes before another starts. The green ring fills until the next check. Disable stops the timer and disables the other options. Loading another chart changes the live session. Appends, gap fills and corrections published by another tab on the same chart can be reconciled with the current session. When verification requires a rebuild, the chart keeps displaying the last successful indicator result until the rebuild succeeds. New candles retain the RAW source timeframe and are displayed using the current chart timeframe. The chart follows incoming candles when already at the latest edge and preserves a historical viewport when browsing older candles.
 
-While Real-time Chart is enabled, Verify All runs every ten minutes independently of the candle polling interval. If another check is active, the scheduled scan waits for it to finish. Verify All compares the complete closed RAW history and fills historical gaps with confirmed FARAZ candles. After each committed append, a separate check starts at the preceding candle and includes up to 1,000 earlier stored candles. One request covers overlapping windows for a batch, and short files start at their first candle. These checks use the RAW timeframe independently of the display timeframe.
+While Real-time Chart is enabled, Verify All runs every ten minutes independently of the candle polling interval. If another check is active, the scheduled scan waits for it to finish. A failed manual or scheduled scan is retried up to three times, with each retry due three seconds after the preceding failure. Candle polls can run between attempts. After the last failure, automatic verification waits until the next regular cycle.
+
+Verify All compares the complete closed RAW history and fills historical gaps with confirmed FARAZ candles. New closed candles are confirmed with a separate fresh FARAZ read before publishing. The server validates the local RAW snapshot while that confirmation runs. Once the new candles are visible, a separate check starts at the preceding candle and includes up to 1,000 earlier stored candles. One request covers overlapping windows for a batch, and short files start at their first candle. The recent check reads the required tail rows and yields if it would overrun the next scheduled candle poll. Checks use the RAW timeframe independently of the display timeframe.
 
 The popover groups candle polling, full verification and indicator calculation in separate sections. Candle polling shows its own countdown and active check progress. Full verification shows the time until the next scheduled Verify All beside its progress percentage. Candles verified is a separate coverage metric for the stored RAW. Automatic checks update the panel quietly. Manual Verify All remains available when Real-time Chart is disabled and reports the number of candles compared, corrected, and restored from gaps on completion. When FARAZ is unavailable, the panel marks verification Offline and shows the known coverage. Corrections refresh displayed candles and recalculate affected indicator results using the current tab's applied selection.
 
+A temporary interruption between the browser and the local candle service triggers one retry with the same RAW identity. If the retry also fails, verification reports unavailable and the diagnostic identifies the check phase and where the transport failed.
+
 Indicator Calculation starts with the result displayed in the current browser tab. Enabling it immediately processes the backlog through the latest available RAW candle, then continues at the configured interval. The panel shows the active calculation's reported percentage and stage while candle polling continues. The calculation reaches 100% when the chart accepts the updated result. Opening or refreshing a chart restores the latest saved result for that chart and display timeframe. Apply is required when that timeframe has no saved result. Indicator Calculation and polling preferences persist across reloads and apply to every chart. Temporary failures keep the last result visible and retry. Stored candles can be processed while the market-data source is unavailable.
 
-## 13. Algorithm reference workspace
+## 13. Algorithm References
 
-The Algorithm workspace provides an in-app reading/navigation experience for algorithm-related reference content.
-
-Current user-facing capabilities include:
-
-- overview/family/type/reference navigation through URL hash state;
-- search within the reference navigation;
-- Bullish/Bearish presentation switching for supported mirrored content;
-- English/Persian explanation presentation;
-- collapsible/off-canvas navigation depending on viewport;
-- copy of the current page in a reusable textual/rich form;
-- export of the reference view through supported browser save/print flows.
-
-Language, direction, and applicable navigation preferences persist locally. Search covers the complete navigation even when only the requested article is mounted. Returning to an article restores its open disclosures and scroll position. A full HTML or PDF export prepares the complete reference when requested.
-
-The Algorithm workspace is a convenience reference surface. Its content does not replace the authority order in root AGENTS or establish that a displayed explanation is synchronized with canonical knowledge, accepted References, or current executable Source. Verify the affected rule against those owners before relying on the workspace as engineering evidence.
+Find the accepted Algorithm References through the [Engineering documentation index](../README.md).
 
 ## 14. UI state ownership
 
 | UI-relevant state | Primary owner | User contract |
 | --- | --- | --- |
-| Active workspace | Browser UI + URL | `/chart`, `/faraz`, `/algorithm`, and `/alert` support direct navigation and browser history. |
+| Active workspace | Browser UI + URL | `/chart`, `/faraz`, and `/alert` support direct navigation and browser history. |
 | Alert rules | Browser UI | Rule definitions persist locally. In-progress sequences belong to the open tab and current live calculation. |
 | Selected chart/timeframe | Browser UI + tab URL | Valid chart identity/timeframe can survive refresh; explicit tab URL state takes precedence where present. |
 | Visible pan/zoom range | Chart runtime | Presentation state; not the calculation-range authority. |
@@ -506,7 +507,6 @@ Users should expect the following current restoration behavior:
 - chart/indicator presentation preferences can restore where the current UI explicitly persists them;
 - indicator input form/range can restore, but a prior active calculation is not treated as live merely because its form values return;
 - FARAZ exporter preferences and a still-valid acquisition job identity can restore;
-- Algorithm language/direction/navigation preferences can restore;
 - Fixed Manual Review links reopen the saved calculation snapshot. A report opened in follow mode resumes following its calculation cache ID after refresh.
 
 The Project cache dialog has All charts, Current chart, and App cache tabs. All charts groups results by broker and includes brokers from the local inventory and the FARAZ symbol picker. Default names count upward per chart from unknown-1. Click a cache name to edit it inline. Names support Persian and save after a short pause or when focus leaves the field. Repeated names on a chart receive a numeric suffix. Hover or focus a calculation name to see its identity, date range, direction, timeframes, latest drawing count, and Real-time Chart setting in a separate popover. The list and popover show Tehran dates as `YYYY/MM/DD  HH:mm:ss`. Load opens the linked chart with its current saved drawings, saved polling setting, and the selected finalized result. Continue Live after load opts that tab into updating the selected cache ID. Checkboxes select calculations or app cache items for deletion, and the footer shows confirmation for the selection. App cache starts with every item unselected and reports results per item.
@@ -515,12 +515,13 @@ Operational directory details are intentionally delegated to [Local State](../op
 
 ## 16. Navigation and routing
 
-The primary in-application navigation model switches among Chart, FARAZ, Algorithm, and Alert workspaces inside one workstation shell.
+The primary in-application navigation model switches among Chart, FARAZ, and Alert workspaces inside one workstation shell.
 
 Routing/state behavior includes:
 
 - Chart identity/timeframe represented in query state where applicable;
-- Algorithm reference navigation represented in hash state;
+- saved `/algorithm` URLs and standalone Algorithm article links open Chart with their chart and timeframe query values;
+- a tab that still has the old Algorithm action loaded returns to Chart and refreshes when that action is invoked;
 - Manual Review represented by a separate report path opened in another tab/document.
 
 Unknown or stale persisted workspace/navigation values fall back to valid current UI state rather than being treated as authority.
@@ -539,7 +540,7 @@ Indicator calculation has dedicated progress presentation driven by current exec
 
 ### Chart data update
 
-Updating the current RAW resource uses a focused progress dialog with staged fetch/compare/save/verification feedback and summary metrics.
+Real-Time Chart owns candle updates in the workstation. Verify All shows whole-file verification progress and reports checked, corrected and restored candle counts.
 
 ### FARAZ extraction
 
@@ -582,7 +583,6 @@ Current layout contracts include:
 - Chart identity/OHLC and status information reflow or simplify on narrower viewports;
 - Object Tree changes from a desktop panel model to a viewport-bound overlay;
 - drawing editing controls and dialogs reduce/reflow to remain reachable;
-- the Algorithm navigation becomes an off-canvas interaction on narrow screens;
 - Manual Review changes from sidebar/content columns to a stacked layout and compacts event rows;
 - FARAZ tables/panels and workflow controls adapt/scroll as necessary rather than changing acquisition meaning;
 - anchored popovers are positioned against the viewport and can flip to remain visible.
@@ -601,7 +601,6 @@ Important current interaction contracts include:
 - keyboard drawing-toolbar reorder with the implemented modifier plus Left/Right Arrow;
 - Escape dismissal/cancellation for supported transient dialogs/pickers/workflows;
 - focus restoration when several dialogs/popovers close;
-- Algorithm keyboard/navigation focus management;
 - keyboard-contained FARAZ coverage decision controls.
 
 Pointer-only convenience must not redefine underlying Chart coordinates; drawing/range interactions resolve back to canonical candle time/price state.

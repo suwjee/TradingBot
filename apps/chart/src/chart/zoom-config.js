@@ -1,5 +1,5 @@
 // A positive floor bounds the visible candle slots at maximum zoom-out.
-export const MIN_SAFE_BAR_SPACING = 0.05;
+export const MIN_SAFE_BAR_SPACING = 0.02;
 
 export function zoomOutCapacityGain(previousSpacing, nextSpacing) {
   const previous = Number(previousSpacing);

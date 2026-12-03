@@ -18,14 +18,14 @@ test("workspace contracts keep chart controls exclusive to chart states", async 
     "chart-actions",
   ]);
   assert.deepEqual(workspaceContract("fullscreen-chart").headerGroups, []);
-  assert.deepEqual(workspaceContract("algorithm").headerGroups, ["workspace"]);
   assert.deepEqual(workspaceContract("faraz").headerGroups, ["workspace"]);
-  assert.deepEqual(workspaceContract("algorithm").footerGroups, ["runtime", "clock"]);
+  assert.deepEqual(workspaceContract("alert").footerGroups, ["runtime", "clock"]);
 });
 
 test("unknown workspace names are rejected instead of leaking chart controls", async () => {
   const { workspaceContract } = await loadWorkspaceModule();
   assert.throws(() => workspaceContract("review"), /Unknown workspace/);
+  assert.throws(() => workspaceContract("algorithm"), /Unknown workspace/);
 });
 
 test("applyWorkspaceState updates visibility and accessibility from one contract", async () => {
@@ -43,9 +43,9 @@ test("applyWorkspaceState updates visibility and accessibility from one contract
     querySelectorAll() { return nodes; },
   };
 
-  applyWorkspaceState(root, "algorithm");
+  applyWorkspaceState(root, "faraz");
 
-  assert.equal(root.dataset.workspace, "algorithm");
+  assert.equal(root.dataset.workspace, "faraz");
   const visible = nodes.filter((node) => !node.hidden).map((node) => node.dataset.workspaceGroup);
   assert.deepEqual(visible, ["workspace", "runtime", "clock"]);
   assert.equal(nodes.find((node) => node.dataset.workspaceGroup === "drawing").attributes.get("aria-hidden"), "true");
@@ -54,7 +54,7 @@ test("applyWorkspaceState updates visibility and accessibility from one contract
 
 test("workspace headers move into the shared Header slot and return to their feature home", async () => {
   const { mountWorkspaceHeader, restoreWorkspaceHeader } = await loadWorkspaceModule();
-  const header = { id: "algorithm-header", parentNode: null };
+  const header = { id: "faraz-header", parentNode: null };
   const home = {
     children: [header, { id: "content" }],
     prepend(node) {
@@ -83,6 +83,6 @@ test("workspace headers move into the shared Header slot and return to their fea
   assert.deepEqual(home.children.map((node) => node.id), ["content"]);
 
   restoreWorkspaceHeader(home, header);
-  assert.deepEqual(home.children.map((node) => node.id), ["algorithm-header", "content"]);
+  assert.deepEqual(home.children.map((node) => node.id), ["faraz-header", "content"]);
   assert.deepEqual(slot.children, []);
 });

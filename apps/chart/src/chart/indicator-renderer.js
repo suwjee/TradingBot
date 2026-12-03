@@ -177,10 +177,12 @@ export function drawIndicator(canvasWidth, canvasHeight, {
       ctx.rect(0, 0, Math.max(0, historicalEndX), canvasHeight);
       ctx.clip();
     }
-    const numbers = settings.numberEnabled ? reactionNumbers(group, settings.numberMode) : [];
-    for (const [reactionIndex, reaction] of group.reactions.entries()) {
+    const reactions = settings.reactionVisible ? group.reactions : [];
+    const numbers = reactions.length && settings.numberEnabled ? reactionNumbers(group, settings.numberMode) : [];
+    let activeReactionAppearance;
+    ctx.save();
+    for (const [reactionIndex, reaction] of reactions.entries()) {
       const reactionObjectId = `indicator:${direction}:reaction:${reactionIndex + objectOffsets.reactions}`;
-      if (!settings.reactionVisible) continue;
       const reactionObject = indicatorObject(reactionObjectId);
       const startTime = bullish
           ? reaction.boxTopSourceTime
@@ -200,16 +202,19 @@ export function drawIndicator(canvasWidth, canvasHeight, {
       const top = Math.min(yTop, yBottom) + offset.y, bottom = Math.max(yTop, yBottom) + offset.y;
       if (!reactionObject?.hidden) {
         onHit({ objectId: reactionObjectId, shape: "rect", left, right, top, bottom, direction, reaction });
-        ctx.save();
-        ctx.fillStyle = rgba(appearance?.fill ?? fill, appearance?.opacity ?? opacity);
-        ctx.strokeStyle = appearance?.color ?? border;
-        ctx.lineWidth = strokeWidth;
-        ctx.setLineDash(dash(appearance?.lineStyle ?? (bullish ? settings.bullLineStyle : settings.bearLineStyle)));
-        ctx.beginPath();
-        ctx.rect(left, top, Math.max(1, right - left), Math.max(1, bottom - top));
-        ctx.fill();
-        if (strokeWidth > 0) ctx.stroke();
-        ctx.restore();
+        if (activeReactionAppearance !== appearance) {
+          // Reuse canvas state for consecutive boxes with the same appearance.
+          ctx.restore();
+          ctx.save();
+          activeReactionAppearance = appearance;
+          ctx.fillStyle = rgba(appearance?.fill ?? fill, appearance?.opacity ?? opacity);
+          ctx.strokeStyle = appearance?.color ?? border;
+          ctx.lineWidth = strokeWidth;
+          ctx.setLineDash(dash(appearance?.lineStyle ?? (bullish ? settings.bullLineStyle : settings.bearLineStyle)));
+        }
+        const boxWidth = Math.max(1, right - left), boxHeight = Math.max(1, bottom - top);
+        ctx.fillRect(left, top, boxWidth, boxHeight);
+        if (strokeWidth > 0) ctx.strokeRect(left, top, boxWidth, boxHeight);
       }
       if (settings.numberEnabled) {
         drawIndicatorText(ctx, label, (left + right) / 2,
@@ -219,6 +224,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
           });
       }
     }
+    ctx.restore();
     if (settings.blueLineEnabled) {
       for (const [blueIndex, blueLine] of (group.blueLines || []).entries()) {
         const blueObjectId = `indicator:${direction}:blue:${blueIndex + objectOffsets.blueLines}`,

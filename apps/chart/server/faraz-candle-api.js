@@ -747,9 +747,15 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
         const candidates = await readHistory(from, closedTo, { fresh: false,
           onPacket: (done, total) => reportProgress(40 * done / total) });
         if (candidates.length) {
-          const confirmed = await readHistory(from, candidates.at(-1).time, {
-            onPacket: (done, total) => reportProgress(40 + 25 * done / total),
-          });
+          // Validate the local RAW snapshot while the independent confirmation reads FARAZ.
+          const [confirmed, prepared] = await Promise.all([
+            readHistory(from, candidates.at(-1).time, {
+              onPacket: (done, total) => reportProgress(40 + 25 * done / total),
+            }),
+            rawStore.prepareVerificationSnapshot(file, version, signal),
+          ]);
+          if (!prepared) return null;
+          verificationSnapshot = prepared;
           // Keep the RAW tail before any disagreement so the next poll can retry the range.
           let matched = 0;
           while (matched < candidates.length && candidates[matched].time === confirmed[matched]?.time) matched++;
@@ -760,12 +766,14 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           correctedNewCount = comparison.corrections.length;
         }
       }
-      const alreadyVerified = summarizeVerifiedRows(ranges, file.count + candles.length).ranges;
-      const verified = firstUnverifiedRow(alreadyVerified, 0) >= file.count;
-      if (phase === "recent" || (!verified && phase !== "latest")) {
-        const history = await rawStore.readForVerification(file, version, signal);
+      const alreadyVerified = phase !== "latest" && phase !== "recent" && !verifyAll
+        ? summarizeVerifiedRows(ranges, file.count + candles.length).ranges : [];
+      if (phase !== "latest" && (phase === "recent" || firstUnverifiedRow(alreadyVerified, 0) < file.count)) {
+        const tailCount = phase === "recent"
+          ? RECENT_VERIFICATION_LOOKBACK + 1 + Math.ceil((file.to - previousTail) / timeframeSeconds) : file.count;
+        const history = await rawStore.readForVerification(file, version, signal, { tailCount });
         if (!history) return null;
-        const { rows } = history;
+        const { rows, firstIndex } = history;
         verificationSnapshot = history.snapshot;
         const batches = [];
         if (phase !== "recent" && (cursor >= rows.length || rows[cursor].time > closedTo)) cursor = 0;
@@ -814,7 +822,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           const batch = rows.slice(start, end);
           checkedHistory = true;
           const comparison = verifyAll ? recordVerifiedGapBatch(ranges, start + gapCandles.length, batch, reference)
-            : recordVerifiedRows(ranges, start, batch, reference);
+            : recordVerifiedRows(ranges, firstIndex + start, batch, reference);
           if (comparison.recovered) for (const row of comparison.recovered) gapCandles.push(row);
           checkedCount += comparison.checkedCount;
           for (const row of comparison.corrections) corrections.push(row);

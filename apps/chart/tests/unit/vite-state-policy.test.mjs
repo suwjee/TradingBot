@@ -53,7 +53,7 @@ test('live updates defer navigation and circular imports while passing ordinary 
   const hot = { send: payload => delivered.push(payload) };
   const workspaceRoot = path.resolve(chartRoot, '..', '..');
   preserveOpenChart({ workspaceRoot, engineStyles: path.join(workspaceRoot, 'engine', 'styles') })
-    .configureServer({ watcher: { add() {} }, environments: { client: { hot } } });
+    .configureServer({ middlewares: { use() {} }, watcher: { add() {} }, environments: { client: { hot } } });
   const regular = { type: 'update', updates: [{ type: 'css-update' }] };
   hot.send(regular);
   hot.send({ type: 'full-reload', triggeredBy: path.join(workspaceRoot, 'apps', 'chart', 'index.html') });

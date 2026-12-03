@@ -203,7 +203,8 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
   try {
     const candles = Array.from({ length: 240 }, (_, index) => {
       const close = index >= 170 ? 120 + (index % 4) : 100 + (index * 13 % 41);
-      return { time: 1_795_000_020 + index * 5, open: close, high: close + 1, low: close - 1, close };
+      const time = 1_795_000_020 + index * 5 + (index >= 237 ? 60 : 0);
+      return { time, open: close, high: close + 1, low: close - 1, close };
     });
     const store = createRawResourceStore({ rootDir: path.join(stateRoot, "data", "raw") });
     const raw = store.write({ broker: "TEST", symbol: "POSITIONS", timeframe: "5S", candles });
@@ -292,12 +293,19 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
           if (String(url).startsWith("/api/reactions/progress?")) window.calculationProgress = this;
         }
       };
-      const { fillText, arc, beginPath, fill, clearRect } = CanvasRenderingContext2D.prototype;
+      const { fillText, arc, beginPath, fill, clearRect, lineTo } = CanvasRenderingContext2D.prototype;
       const lastCircle = new WeakMap();
-      window.positionPaint = { label: null, handles: [], marks: {}, liquidity: [] };
+      const createPaint = () => ({ label: null, handles: [], marks: {}, liquidity: [], liquidityStroke: [] });
+      window.positionPaint = createPaint();
       CanvasRenderingContext2D.prototype.clearRect = function (...args) {
-        if (this.canvas.id === "draw") window.positionPaint = { label: null, handles: [], marks: {}, liquidity: [] };
+        if (this.canvas.id === "draw") window.positionPaint = createPaint();
         return clearRect.apply(this, args);
+      };
+      CanvasRenderingContext2D.prototype.lineTo = function (x, y) {
+        if (this.canvas.id === "draw" && this.strokeStyle === "#b8b8b8" && this.lineWidth === 0.5) {
+          window.positionPaint.liquidityStroke.push({ x, y });
+        }
+        return lineTo.call(this, x, y);
       };
       CanvasRenderingContext2D.prototype.fillText = function (label, x, y, ...args) {
         if (this.canvas.id === "draw") {
@@ -367,6 +375,8 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
     assert.equal(await page.locator('[data-indicator-object="indicator:market:bullish:trend:fixture:icon"]').count(), 0);
     assert.equal(await row.locator(".object-name strong").textContent(), "1.1B");
     await row.locator(".object-name").click();
+    const extendLiquidity = page.getByRole("button", { name: "Extend liquidity line by 200 candles" });
+    assert.ok(await extendLiquidity.isHidden());
     assert.equal(await page.locator("#positionTarget").inputValue(), "135");
     assert.equal(await page.locator("#positionStop").inputValue(), "115");
     assert.equal(await page.locator("#positionBars").inputValue(), "200");
@@ -405,14 +415,34 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
     await page.waitForFunction(async () => (await navigator.clipboard.readText()).endsWith("|  bullish | A"));
     assert.ok(await page.locator("#indicatorModal").isHidden());
     const liquidity = (await paint()).liquidity[0];
-    await page.mouse.click(bounds.x + liquidity.x, bounds.y + liquidity.y);
+    const liquidityId = `indicator:bullish:liquidity:${candles[160].time}`;
+    const readLiquidityEdit = () => page.evaluate(([storeKey, objectId]) =>
+      JSON.parse(localStorage.getItem(storeKey) || "{}")[objectId]?.liquidityEdit ?? null, [key, liquidityId]);
+    const selectLiquidity = () => page.mouse.click(bounds.x + liquidity.x, bounds.y + liquidity.y);
+    const rightEdge = async () => Math.max(...(await paint()).liquidityStroke
+      .filter(({ y }) => y === liquidity.y).map(({ x }) => x));
+    const originalEdge = await rightEdge();
+    const barWidth = (originalEdge - liquidity.x) * 2 / (235 - 160);
+    await selectLiquidity();
+    assert.equal(await extendLiquidity.textContent(), "+200");
+    await extendLiquidity.click();
+    // Four actual candles follow the original right endpoint, with a market gap.
+    const extendedTime = candles.at(-1).time + (200 - 4) * 5;
+    const extended = { a: { time: candles[160].time, price: 105 }, b: { time: extendedTime, price: 105 } };
+    assert.deepEqual(await readLiquidityEdit(), extended);
+    assert.ok(Math.abs(await rightEdge() - originalEdge - 200 * barWidth) < 1);
+    await extendLiquidity.press("Enter");
+    assert.deepEqual(await readLiquidityEdit(), { ...extended, b: { time: extendedTime + 200 * 5, price: 105 } });
+    await page.locator("#undoBtn").click();
+    assert.deepEqual(await readLiquidityEdit(), extended);
+    await page.locator("#undoBtn").click();
+    assert.equal(await readLiquidityEdit(), null);
+    await selectLiquidity();
     await page.locator("#lockDrawing").click();
     await page.keyboard.down("Shift");
     await drag(liquidity, 35, 12);
     await page.keyboard.up("Shift");
-    const liquidityId = `indicator:bullish:liquidity:${candles[160].time}`;
-    const liquidityEdit = await page.evaluate(([storeKey, objectId]) => JSON.parse(localStorage.getItem(storeKey))[objectId].liquidityEdit,
-      [key, liquidityId]);
+    const liquidityEdit = await readLiquidityEdit();
     assert.equal(liquidityEdit.a.price, liquidityEdit.b.price);
     assert.notEqual(liquidityEdit.a.time, candles[160].time);
     await page.locator("#deleteDrawing").click();

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
-import { readRealtimeUpdate } from "../../src/features/realtime-chart.js";
+import { requestRealtimeUpdate } from "../../src/features/realtime-chart.js";
 import { errorDetails } from "../../src/features/diagnostic-details.js";
 import { startLiveIndicatorProgress } from "../../src/features/indicator-live-progress.js";
 import { engineCalculationDuration } from "../../src/features/indicator-lifecycle.js";
@@ -11,7 +11,7 @@ const main = await readFile(new URL("../../src/main.js", import.meta.url), "utf8
 const indicatorFlow = main.slice(main.indexOf("let chartUpdateRunning = false;") + "let chartUpdateRunning = false;".length,
   main.indexOf("function moveRealtimeIndicatorPreferences("));
 const updateFlow = main.slice(main.indexOf("async function runRealtimeChartUpdate("),
-  main.indexOf("function setUpdateButtonState("));
+  main.indexOf("// ---- Screenshot Button ----"));
 const inventoryFlow = main.slice(main.indexOf("let inventoryRefreshPromise = null;"), main.indexOf("async function loadFile("));
 const tabId = "same-tab-fixture";
 const proof = to => ({ chartId: "chart", tabId, to,
@@ -51,8 +51,10 @@ function fixture({ candles = [{ time: 330 }], corrections = [], onContinue, chec
   const noop = () => {};
   let progressRequestCount = 0;
   const sandbox = vm.createContext({
-    state, AbortController, AbortSignal, performance, readRealtimeUpdate, engineCalculationDuration, errorDetails,
+    state, AbortController, AbortSignal, performance, engineCalculationDuration, errorDetails,
     setTimeout: callback => setImmediate(callback), clearTimeout: clearImmediate, LOCAL_CHART_RESTART_GRACE_MS: 75_000,
+    waitForRealtimeRetry: () => new Promise(resolve => setImmediate(resolve)),
+    requestRealtimeUpdate: (payload, options) => requestRealtimeUpdate(payload, { ...options, fetcher: sandbox.fetch }),
     symbolLoadController: null, symbolLoadRevision: 1,
     liveIndicatorTabId: tabId,
     createUniqueId: () => ++progressRequestCount === 1 ? "live-progress-fixture" : `live-progress-fixture-${progressRequestCount}`,
@@ -90,7 +92,7 @@ function fixture({ candles = [{ time: 330 }], corrections = [], onContinue, chec
         const body = JSON.parse(options.body);
         if (candleConflict) return { status: 409, json: async () => ({ code: candleConflict }) };
         if (body.phase === "recent") {
-          return { status: 200, json: async () => nextRecent ? nextRecent(state, body) :
+          return { status: 200, json: async () => nextRecent ? nextRecent(state, body, options.signal) :
             { file: { ...state.file, count: state.raw.length }, candles: [], verification: { status: "verified" } } };
         }
         const response = async () => ({
@@ -350,6 +352,36 @@ test("a poll displays appended rows before requesting recent verification", asyn
   assert.equal(chart.requests[1][1].lastCandleTime, 330);
   assert.equal(chart.requests[1][1].previousTail, 300);
   assert.equal(chart.state.raw.at(-1).time, 330);
+});
+
+test("a slow recent verification yields to the next candle poll and retains its previous tail", async () => {
+  const recentTails = [];
+  let latestChecks = 0;
+  const chart = fixture({
+    nextRaw(state) {
+      if (++latestChecks === 1) return {
+        file: { ...state.file, id: "new.json", to: 330, count: 2 },
+        candles: [{ time: 330 }],
+      };
+      return { file: { ...state.file, count: 2 }, candles: [] };
+    },
+    nextRecent(state, body, signal) {
+      recentTails.push(body.previousTail);
+      if (recentTails.length > 1) return {
+        file: { ...state.file, count: 2 }, candles: [], verification: { status: "verified" },
+      };
+      // Keep the process alive while AbortSignal.timeout (an unref'ed timer) fires.
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("Recent verification missed its budget")), 1_000);
+        signal.addEventListener("abort", () => { clearTimeout(timer); reject(signal.reason); }, { once: true });
+      });
+    },
+  });
+  await chart.update({ indicatorCalculation: false, pollDeadline: Date.now() + 350 });
+  assert.equal(chart.state.raw.at(-1).time, 330);
+  const result = await chart.update({ indicatorCalculation: false });
+  assert.deepEqual(recentTails, [300, 300]);
+  assert.equal(result.verification.status, "verified");
 });
 
 test("an older server can commit an append and the browser resumes its pending window after restart", async () => {

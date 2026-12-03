@@ -9,7 +9,7 @@ scope:
   - sessions
   - cache
   - raw
-last_modified_at: 2026-11-30T14:33:50+03:30
+last_modified_at: 2026-12-03T05:52:30+03:30
 ---
 
 # TradingBot Local State
@@ -34,6 +34,8 @@ TradingBot has more than one kind of local state. Classify an artifact by its ow
 | Browser workspace/preferences | Chart | Browser-local persistent state | Some preferences can be recreated; user work may not be reconstructable exactly | Clear only through a scoped user/maintenance action |
 | Workstation preferences and bookmarks | Chart/Vite | Filesystem state with browser fallback | User-authored preferences follow the workstation across restarts | Preserve during calculation-cache maintenance |
 | Saved drawings/templates | Chart | Persistent filesystem/browser state | User-created; not assumed rebuildable | Preserve unless deletion is explicitly requested and scoped |
+| Price alert rules | Chart | Browser storage per chart ID | Includes notification preferences and most recent trigger | Preserve as user-authored rules |
+| Chart screenshots | Local Chart server | PNG files under `QG chart workstation` in the launcher user's Windows Pictures folder, including redirected locations | User-created captures arranged by Tehran date | Preserve as user exports |
 | Calculation results and reports | Vite/Chart integration | Latest successful result per cache ID, saved report snapshots, and bounded in-memory report history | A saved result can be displayed directly. Live recovery validates the current inputs and Source. | Use Project cache to delete selected results |
 | FARAZ authentication/session | FARAZ integration | Persistent secret-sensitive state | Normally reacquired by authentication, not reconstructed from public project data | Treat as credentials; never commit, report, or copy casually |
 | FARAZ acquisition temporary output | FARAZ integration | Ephemeral filesystem state | Recreated by the acquisition workflow | Remove only when no active job or unpublished result depends on it |
