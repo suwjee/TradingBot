@@ -49,8 +49,8 @@ _DTFMT = "{:04d}-{:02d}-{:02d} {:02d}:{:02d}:{:02d}"
 
 
 TRADING_PIPELINE_VERSION = "1.16.0"
-TRADING_PIPELINE_IMPLEMENTATION_VERSION = "1.23.0"
-TRADING_PIPELINE_LAST_MODIFIED = "2026-11-30T19:28:01+03:30"
+TRADING_PIPELINE_IMPLEMENTATION_VERSION = "1.23.1"
+TRADING_PIPELINE_LAST_MODIFIED = "2026-12-03T22:19:32+03:30"
 MBL_EXTENSION_CANDLES = 400
 
 TEHRAN = ZoneInfo("Asia/Tehran")
@@ -3010,6 +3010,7 @@ def finalize_direction_visibility(
             ),
             market.candles,
             all_a_zones=direction_state.a_zones,
+            accepted_s_zones=projection_s_zones,
         ),
     )
 

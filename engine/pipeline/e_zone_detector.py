@@ -28,8 +28,8 @@ from order_audit_engine import (
 
 
 E_ZONE_VERSION = "6.16.2"
-E_ZONE_IMPLEMENTATION_VERSION = "6.20.4"
-E_ZONE_LAST_MODIFIED = "2026-11-20T22:00:58+03:30"
+E_ZONE_IMPLEMENTATION_VERSION = "6.20.5"
+E_ZONE_LAST_MODIFIED = "2026-12-03T22:21:18+03:30"
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +69,7 @@ class EZone:
     decision_index: int
     decision_time: datetime
     decision_event_time: datetime
+    parent_is_consumed_s: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -773,6 +774,9 @@ class EZoneDetector(OrderAuditEngineMixin):
         number.  Recursive children are then rebuilt from the promoted E so
         Order discovery and stop chronology remain native E calculations.
         """
+        family = owner.family
+        if self.sequence_priority("s", s_zone.color) >= self.sequence_priority("e", family):
+            return []
         source_identity = (s_zone.source_time, int(s_zone.source_index))
         if source_identity == (owner.source_time, int(owner.source_index)) or (
             source_identity in self._accepted_e_source_identities
@@ -782,7 +786,6 @@ class EZoneDetector(OrderAuditEngineMixin):
         if stopped is None:
             return []
         _, stop_event = stopped
-        family = str(getattr(owner, "family"))
         number = int(getattr(owner, "number")) + 1
         parent_type = "S"
         parent: object = s_zone
@@ -810,6 +813,8 @@ class EZoneDetector(OrderAuditEngineMixin):
                 parent_source_time, zone.source_time
             ):
                 break
+            if parent_type == "S":
+                zone = replace(zone, parent_is_consumed_s=True)
             chain.append(zone)
             seen_sources.add(zone.source_index)
             owned_sources.add(zone.source_time)

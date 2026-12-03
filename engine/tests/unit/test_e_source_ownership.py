@@ -12,7 +12,11 @@ from test_order_audit_lifecycle_contracts import (
     EZoneDetector, MarketChronology, candidate, detector_state, moment,
     parent_causes, s_zone,
 )
-from lifecycle_engine import sequence_priority
+from e_zone_detector import LiveEContinuation
+from lifecycle_engine import (
+    consumed_s_evidence_after_larger_stop, finalize_behavior_visibility,
+    s_zones_for_module_engines, sequence_priority,
+)
 from order_audit_engine import OrderBResetLeg, PostBehaviorStop
 
 
@@ -198,7 +202,7 @@ def test_e_continuation_requires_an_independent_cause_after_s_loses_source(direc
             assert entry["order_b_causes"]
 
 
-def alternative_order_state(direction, moved_source=False):
+def alternative_order_state(direction, moved_source=False, live=None):
     initial, parent, _physical = detector_state(direction)
     lower = list(initial.chronology.seconds)
     for time, low, high in [(245, "98", "120"), (280, "98", "120"),
@@ -218,9 +222,13 @@ def alternative_order_state(direction, moved_source=False):
     physical = [candidate(5, 6),
                 replace(candidate(6, 9), **{field: Decimal("99" if direction == "bullish" else "121")}),
                 replace(candidate(8, 10), **{field: Decimal("98" if direction == "bullish" else "122")})]
+    chronology = MarketChronology(main, lower, 30)
+    if live is not None:
+        live.advance(chronology, first_dirty_main=0)
     detector = EZoneDetector(direction, [], physical,
                             [parent, s_zone(direction, source=120, decision=180)], [],
-                            MarketChronology(main, lower, 30), sequence_priority=sequence_priority)
+                            chronology, sequence_priority=sequence_priority,
+                            live_continuation=live, live_scope=("alternative-order",))
     return detector, parent
 
 
@@ -250,6 +258,116 @@ def test_consumed_s_recursion_reselects_after_its_new_e_disowns_a_creator(direct
     assert continuation[-1].source_time == moment(300)
     assert (continuation[-1].order_first_index, continuation[-1].order_break_index) == (8, 10)
     assert not any((zone.order_first_index, zone.order_break_index) == (6, 9) for zone in continuation)
+
+
+@pytest.mark.parametrize("direction", ["bullish", "bearish"])
+@pytest.mark.parametrize("use_live", [False, True])
+def test_stopped_red_s_seeds_only_red_e_descendants(direction, use_live):
+    live = LiveEContinuation() if use_live else None
+    detector, parent = alternative_order_state(direction, live=live)
+    red = replace(parent, color="red", formation_type="simple")
+    detector.s_zones[0] = red
+
+    root, child = detector.detect()
+
+    assert (root.family, root.number, root.parent_type) == ("red", 1, "S")
+    assert (root.parent_source_time, root.parent_stop_event_time) == (red.source_time, moment(125))
+    assert (child.family, child.number, child.parent_type) == ("red", 2, "E")
+    assert (child.parent_source_time, child.parent_source_index) == (root.source_time, root.source_index)
+    assert (root.order_first_index, root.order_break_index) == (5, 6)
+    assert (child.order_first_index, child.order_break_index) == (8, 10)
+    assert detector.restore_independent_s_roots([root, child]) == [root, child]
+
+
+@pytest.mark.parametrize("direction", ["bullish", "bearish"])
+@pytest.mark.parametrize(("owner_family", "s_color", "consumed"), [
+    ("blue", "blue", True), ("red", "red", True), ("red", "blue", True),
+    ("blue", "red", False),
+])
+def test_e_lineage_only_restores_an_independent_s_parent(direction, owner_family, s_color, consumed):
+    detector, parent, _physical = detector_state(direction)
+    parent = replace(parent, a_source_index=1, a_source_time=moment(30))
+    if s_color == "red":
+        parent = replace(parent, color="red", formation_type="simple")
+    independent = detector._zone(s_color, 1, "S", parent, moment(125))
+    assert independent is not None
+    former_owner = replace(
+        independent, family=owner_family, parent_source_index=-1, parent_source_time=moment(-30),
+        parent_stop_index=0, parent_stop_time=moment(0), parent_stop_event_time=moment(0),
+        source_index=0, source_time=moment(0),
+        price=Decimal("102" if direction == "bullish" else "118"),
+        decision_index=0, decision_time=moment(0), decision_event_time=moment(15),
+    )
+    candles = list(detector.chronology.candles)
+    close = Decimal("108" if direction == "bullish" else "112")
+    candles[parent.source_index] = replace(candles[parent.source_index], close=close)
+
+    def find_stop(item):
+        return moment(25) if item is former_owner else None
+
+    accepted_s = s_zones_for_module_engines([parent], [former_owner], direction)
+    assert accepted_s == ([] if consumed else [parent])
+    evidence = consumed_s_evidence_after_larger_stop(
+        [parent], accepted_s, [former_owner], direction, find_stop, candles,
+    )
+    assert evidence == ([(parent, former_owner)] if consumed else [])
+    continuation = detector.continuation_chain_from_s(former_owner, parent)
+    assert bool(continuation) is consumed
+    if consumed:
+        # A tie in the source Close or a parent A starting on the exact E
+        # stop must not advance the prior E chain.
+        source = candles[parent.source_index]
+        candles[parent.source_index] = replace(source, close=candles[0].close)
+        assert not consumed_s_evidence_after_larger_stop(
+            [parent], [], [former_owner], direction, find_stop, candles,
+        )
+        candles[parent.source_index] = source
+        assert not consumed_s_evidence_after_larger_stop(
+            [parent], [], [former_owner], direction,
+            lambda item: moment(30) if item is former_owner else None, candles,
+        )
+    children = continuation if consumed else [independent]
+    assert children and children[0].number == (2 if consumed else 1)
+    assert children[0].family == (owner_family if consumed else s_color)
+    assert children[0].parent_is_consumed_s is consumed
+    assert children[0].parent_source_time == parent.source_time
+    assert children[0].parent_stop_event_time == moment(125)
+    assert (children[0].order_first_index, children[0].order_break_index) == (5, 6)
+    e_zones = [former_owner, *children]
+
+    final_e, final_s, _ = finalize_behavior_visibility(
+        [], [parent], e_zones, [], direction, set(),
+        find_stop, lambda item: item.source_time, candles,
+        accepted_s_zones=accepted_s,
+    )
+
+    assert final_e == e_zones
+    assert final_s == ([] if consumed else [parent])
+
+
+@pytest.mark.parametrize("direction", ["bullish", "bearish"])
+@pytest.mark.parametrize("accepted", [False, True])
+def test_red_s_requires_independent_acceptance_to_supersede_stopped_blue_e(direction, accepted):
+    detector, parent, _physical = detector_state(direction)
+    red = replace(parent, color="red", formation_type="simple", a_source_index=1, a_source_time=moment(30))
+    blue_e = detector._zone("blue", 1, "S", parent, moment(125))
+    assert blue_e is not None
+    blue_e = replace(
+        blue_e, parent_source_index=-1, parent_source_time=moment(-30),
+        source_index=0, source_time=moment(0),
+        price=Decimal("102" if direction == "bullish" else "118"),
+        decision_index=0, decision_time=moment(0), decision_event_time=moment(15),
+    )
+    assert s_zones_for_module_engines([red], [blue_e], direction) == [red]
+
+    _, final_s, _ = finalize_behavior_visibility(
+        [], [red], [blue_e], [], direction, set(),
+        lambda item: moment(25) if item is blue_e else None,
+        lambda item: item.source_time, detector.chronology.candles,
+        accepted_s_zones=[red] if accepted else [],
+    )
+
+    assert final_s == ([red] if accepted else [])
 
 
 @pytest.mark.parametrize("direction", ["bullish", "bearish"])

@@ -1,8 +1,8 @@
 # TradingBot Bullish Algorithm Reference — Current Standalone Specification
 
 **Document Version:** `5.4.33`  
-**Last Modified:** `2026-12-03T17:00:45+03:30`  
-**last_modified_at:** `2026-12-03T17:00:45+03:30`  
+**Last Modified:** `2026-12-03T22:23:07+03:30`  
+**last_modified_at:** `2026-12-03T22:23:07+03:30`  
 **document_role:** `reference`  
 **lifecycle:** `maintained`  
 **owner:** `engine/algorithms`  
@@ -134,14 +134,14 @@ The [position algorithm reference](TradingBot_Position_Algorithm_Reference.md#fo
 | `__init__.py` | Engine package marker | `unversioned` | 0 | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
 | `bridge/__init__.py` | Bridge package marker | `unversioned` | 1 | 64 | `2bc59770b9d4313c0e6306287d074487b9e1672dbaf3ada9a8be381e7123f0b8` |
 | `bridge/live_pipeline.py` | Production module | `1.3.0` | 235 | 10176 | `7937206271cda4f594c69e81d488be38153914dafd981d99b814afa0de150850` |
-| `bridge/trading_pipeline.py` | Final reconciled calculation objects | `1.16.0 (impl 1.23.0)` | 3871 | 155745 | `d4f450910991c1dbb735b3e82c0fc739be71972cc9ae69881d4650ed5d955ad9` |
+| `bridge/trading_pipeline.py` | Final reconciled calculation objects | `1.16.0 (impl 1.23.1)` | 3872 | 155794 | `6f74432f98e0ac5754b28ebce395c3140677259ca19f546dc873a8717986162f` |
 | `pipeline/__init__.py` | Compatibility package wrapper | `unversioned` | 28 | 653 | `d22a1b81495a6c97b5eccc4d921b1ba4b709bfbcd39be6ef34b9014690b9f460` |
 | `pipeline/a_zone_detector.py` | BlueState and first-stop/inherited/double-stop routes | `1.7.0 (impl 1.8.1)` | 1069 | 43435 | `a77c57d1c2e148461e5c9a5f1f9ea569a1a66c64e5b97b08380ec0d6a16d8593` |
 | `pipeline/blue_line_detector.py` | Confirmed Reaction/Reset, Fibonacci, exact confirmation prefix | `2.4.1` | 590 | 21498 | `0171a1bfc48bc40b3b82781ac935614b75905a740e69b703ef3654d897d76df5` |
 | `pipeline/core_utils.py` | Core Utilities | `1.1.0` | 66 | 2532 | `f0764f52943ed3a9b02e90183196f4cabcbcc99217480e063a271cb56c1d4fd0` |
 | `pipeline/direction_policy.py` | Direction Policy | `1.0.0` | 70 | 2282 | `a27ac63c2f066311c9381e2ead6fb44f0789f423a37b465da65c80e6329397ea` |
-| `pipeline/e_zone_detector.py` | S/E/Order lineage and parent stops | `6.16.2 (impl 6.20.4)` | 1548 | 70648 | `70548a65539a453b32cd92239afab797cef3cda6445c820ecf70b5515f531cc9` |
-| `pipeline/lifecycle_engine.py` | Final S/E dominance, accepted strict behavior stops | `1.18.6 (impl 1.22.2)` | 1628 | 68018 | `8cf33bb1e2e8aa6b2653a118d5ea1e2270fd7fa41942a04c3608422c5d64314c` |
+| `pipeline/e_zone_detector.py` | S/E/Order lineage and parent stops | `6.16.2 (impl 6.20.5)` | 1553 | 70884 | `70d5983bca61fd73d8f8f6d280513b621636321763ae2e521aaf6628f703e0ff` |
+| `pipeline/lifecycle_engine.py` | Final S/E dominance, accepted strict behavior stops | `1.18.6 (impl 1.22.4)` | 1638 | 68419 | `9bf7357462e15e329e5123752f52f82f79e3d0c9f09bc72e5252c63829a6a6ac` |
 | `pipeline/order_audit_engine.py` | Physical Order identity and cause ledger | `1.8.2 (impl 1.9.5)` | 2733 | 119854 | `1ec3db75d7ad7069e626bbd8de58be1787e34276cf7d5ce0ec75aa944445d390` |
 | `pipeline/PL_PH_detector.py` | Primary High / Low / Matching Behavior Leg | `1.5.0` | 839 | 37487 | `4fcc4820ddd4d374440698d3fcc8fc827e618268b2e378581ac54b5e865b7e6f` |
 | `pipeline/reaction_engine.py` | Canonical First candidate, Break, strict Reset, lower-TF chronology | `9.9.1 (impl 9.13.4)` | 2907 | 127156 | `0b37fbf91a0f2cdd65fec85eee6c39095e835bc928a98c657f1fe808e204b066` |
@@ -154,7 +154,7 @@ The [position algorithm reference](TradingBot_Position_Algorithm_Reference.md#fo
 | `bridge/cooking_outcomes.py` | Cooking target outcome replay | `unversioned` | 133 | 5740 | `728d700ac37d1271b7e75713780de1efd66e4f96cb0ae45c4c78a3fe998b77b9` |
 | `bridge/cooking_catalog.json` | Cooking condition catalog | `unversioned` | 49 | 4298 | `03fca76e1677ffab4b450e872346bd98b939d1a09188a82b11b10e566e702fae` |
 
-Generated Source-inventory evidence at `2026-12-03T17:00:45+03:30`. Recursive live production discovery includes package markers and all production Python under Bridge and Pipeline. Tests, historical archives and caches are excluded.
+Generated Source-inventory evidence at `2026-12-03T22:23:07+03:30`. Recursive live production discovery includes package markers and all production Python under Bridge and Pipeline. Tests, historical archives and caches are excluded.
 
 Section 16 embeds the exact bytes represented by this manifest.
 
@@ -322,7 +322,7 @@ E performs this comparison over one complete eligible candidate set spanning all
 
 ### 8.4 Recursive family/number lifecycle
 
-Every fully formed accepted S starts a provisional E1 chain in S color. Recursive children are built after the preceding E's strict stop. Reconciliation is chronological: a stopped E leaves the active set but remains historical output. Family follows the accepted stopped parent. Red family outranks Blue at a shared physical source; within equal behavioral priority exact decision chronology is the tie-breaker. When stopped members of the same accepted family exist, the next number is `max(stopped family number)+1`; otherwise the family starts at 1. An active Red E cannot be superseded by S; a Red S may supersede a Blue E under the source lifecycle rules, while Blue S cannot steal an active E continuation.
+Every fully formed accepted S starts a provisional E1 chain in S color. Recursive children are built after the preceding E's strict stop. Reconciliation is chronological: a stopped E leaves the active set but remains historical output. Family follows the accepted stopped parent. Red family outranks Blue at a shared physical source; within equal behavioral priority exact decision chronology is the tie-breaker. When stopped members of the same accepted family exist, the next number is `max(stopped family number)+1`; otherwise the family starts at 1. An active Red E cannot be superseded by S; a Red S may supersede a Blue E under the source lifecycle rules, while Blue S cannot steal an active E continuation. The direct E opened by an accepted stopped Red S belongs to the Red family, including its recursive descendants.
 
 ### 8.5 Consumed S evidence and independent roots
 
@@ -444,7 +444,7 @@ Materializing StopAll resets the active exact owner, its count/armed state, and 
 
 ### 12.6 Cross-stage A/S/E visibility ownership
 
-A, S and E calculations continue to retain internal historical evidence. Public ownership is resolved from exact strict stops, source chronology and shared priority. A source that strictly extends beyond the newest stopped owner can be consumed as the closed owner's next leg head instead of re-entering as equal/smaller behavior; equality stays with the earlier owner. S under a stopped larger owner obeys analogous chronology-first ownership; a higher-priority Red S may supersede a stopped Blue S, while equal/lower candidates remain owned by the prior lifecycle. Final E/StopAll source occupancy removes duplicate A/S labels on the same physical source, while referenced historical parents are retained for lineage closure.
+A, S and E calculations continue to retain internal historical evidence. Public ownership is resolved from exact strict stops, source chronology and shared priority. A source that strictly extends beyond the newest stopped owner can be consumed as the closed owner's next leg head instead of re-entering as equal/smaller behavior; equality stays with the earlier owner. S under a stopped larger owner obeys analogous chronology-first ownership; a higher-priority Red S may supersede a stopped Blue S, and an independently accepted Red S may supersede a stopped Blue E. Equal/lower candidates remain owned by the prior lifecycle. Final E/StopAll source occupancy removes duplicate A/S labels on the same physical source, while referenced, independently accepted historical parents are retained for lineage closure. A consumed S stays internal when an accepted E continuation retains its physical stop and Order provenance.
 
 ## 13. Serialization / API contract
 
@@ -824,8 +824,8 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 - Assignment `_PIPELINE_DIR = _ENGINE_ROOT / 'pipeline'` (L34).
 - Assignment `_DTFMT = '{:04d}-{:02d}-{:02d} {:02d}:{:02d}:{:02d}'` (L48).
 - Assignment `TRADING_PIPELINE_VERSION = '1.16.0'` (L51).
-- Assignment `TRADING_PIPELINE_IMPLEMENTATION_VERSION = '1.23.0'` (L52).
-- Assignment `TRADING_PIPELINE_LAST_MODIFIED = '2026-11-30T19:28:01+03:30'` (L53).
+- Assignment `TRADING_PIPELINE_IMPLEMENTATION_VERSION = '1.23.1'` (L52).
+- Assignment `TRADING_PIPELINE_LAST_MODIFIED = '2026-12-03T22:19:32+03:30'` (L53).
 - Assignment `MBL_EXTENSION_CANDLES = 400` (L54).
 - Assignment `TEHRAN = ZoneInfo('Asia/Tehran')` (L56).
 - Assignment `_progress_sink = ContextVar('progress_sink', default=None)` (L57).
@@ -995,29 +995,32 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 - Assignment `projection_stopalls: list[object]` (L2847).
 - Assignment `primary_groups: dict[str, list[object]] = field(default_factory=dict, kw_only=True)` (L2848).
 - Function `calculate_direction_range_state(direction: str, args, engines: EngineBundle, market: MarketContext, state: PipelineState, timings: dict[str, float])` (L2851-L2950).
-- Function `finalize_direction_visibility(direction: str, engines: EngineBundle, market: MarketContext, state: PipelineState, direction_state: DirectionRangeState, timings: dict[str, float])` (L2953-L3124).
-- Function `serialize_direction_payload(direction: str, args, engines: EngineBundle, market: MarketContext, state: PipelineState, visibility: DirectionVisibilityState, timings: dict[str, float])` (L3127-L3265).
-- Function `serialize_direction_payload.serialize_reactions_from_one_selection()` (L3186-L3194).
-- Function `serialize_direction_payload.build_payload()` (L3227-L3261).
-- Function `serialize_primary_order(order, market, owner_direction)` (L3268-L3294).
-- Function `serialize_primary_order.value(item)` (L3271-L3276).
-- Function `serialize_primary_structures(primary, market)` (L3297-L3416).
-- Function `serialize_primary_structures.cycle_identity(value)` (L3308-L3313).
-- Function `serialize_primary_structures.point(item)` (L3314-L3337).
-- Function `calculate_primary_structures(args, engines, market, state, visibility, timings, direction='bearish')` (L3419-L3472).
-- Function `calculate_primary_structures.commit_high(point)` (L3442-L3450).
-- Function `build_direction_output(direction: str, args, engines: EngineBundle, market: MarketContext, state: PipelineState, timings: dict[str, float], *, omit_replaced=False)` (L3475-L3518).
-- Function `merge_regime_outputs(regimes)` (L3520-L3546).
-- Function `build_reversed_trend_outputs(args, engines, market, transition, timings, *, live=None, closed_regime=None)` (L3549-L3650).
-- Function `build_reversed_trend_outputs.calculate(context, direction, continuation=None, *, omit_replaced=False)` (L3560-L3569).
-- Function `build_reversed_trend_outputs.publish(group, index_offset, first_time, *, stopped=False)` (L3571-L3588).
-- Function `build_response_payload(args, engines: EngineBundle, market: MarketContext, state: PipelineState, timings: dict[str, float], pipeline_started: float, *, closed_regime=None)` (L3653-L3772).
-- Function `build_response_payload.stopall_confirmation_closed(row)` (L3718-L3719).
-- Function `_market_calculation_scope(reaction)` (L3776-L3790).
-- Function `calculate_live_from_raw(args, engines: EngineBundle, rows: list[dict], *, report_stage=None)` (L3793-L3797).
-- Function `calculate_live_from_buckets(args, engines: EngineBundle, buckets: LiveMarketBuckets, *, live_views: LiveMarketViews | None=None, bucket_delta: BucketAppend | None=None, report_stage=None)` (L3800-L3815).
-- Function `_run_live_calculation(args, engines, prepare_market, market_inputs, report_stage, *, closed_regime=None)` (L3818-L3829).
-- Function `main()` (L3832-L3863).
+- Function `finalize_direction_visibility(direction: str, engines: EngineBundle, market: MarketContext, state: PipelineState, direction_state: DirectionRangeState, timings: dict[str, float])` (L2953-L3125).
+- Function `serialize_direction_payload(direction: str, args, engines: EngineBundle, market: MarketContext, state: PipelineState, visibility: DirectionVisibilityState, timings: dict[str, float])` (L3128-L3266).
+- Function `serialize_direction_payload.build_legacy_payload()` (L3155-L3178).
+- Function `serialize_direction_payload.serialize_reactions_from_one_selection()` (L3187-L3195).
+- Function `serialize_direction_payload.build_payload()` (L3228-L3262).
+- Function `serialize_primary_order(order, market, owner_direction)` (L3269-L3295).
+- Function `serialize_primary_order.value(item)` (L3272-L3277).
+- Function `serialize_primary_structures(primary, market)` (L3298-L3417).
+- Function `serialize_primary_structures.cycle_identity(value)` (L3309-L3314).
+- Function `serialize_primary_structures.point(item)` (L3315-L3338).
+- Function `calculate_primary_structures(args, engines, market, state, visibility, timings, direction='bearish')` (L3420-L3473).
+- Function `calculate_primary_structures.commit_high(point)` (L3443-L3451).
+- Function `build_direction_output(direction: str, args, engines: EngineBundle, market: MarketContext, state: PipelineState, timings: dict[str, float], *, omit_replaced=False)` (L3476-L3519).
+- Function `merge_regime_outputs(regimes)` (L3521-L3547).
+- Function `build_reversed_trend_outputs(args, engines, market, transition, timings, *, live=None, closed_regime=None)` (L3550-L3651).
+- Function `build_reversed_trend_outputs.calculate(context, direction, continuation=None, *, omit_replaced=False)` (L3561-L3570).
+- Function `build_reversed_trend_outputs.publish(group, index_offset, first_time, *, stopped=False)` (L3572-L3589).
+- Function `build_reversed_trend_outputs.calculate_closed(current=current, boundary=boundary, current_direction=current_direction)` (L3596-L3612).
+- Function `build_reversed_trend_outputs.empty_lists(item)` (L3622-L3627).
+- Function `build_response_payload(args, engines: EngineBundle, market: MarketContext, state: PipelineState, timings: dict[str, float], pipeline_started: float, *, closed_regime=None)` (L3654-L3773).
+- Function `build_response_payload.stopall_confirmation_closed(row)` (L3719-L3720).
+- Function `_market_calculation_scope(reaction)` (L3777-L3791).
+- Function `calculate_live_from_raw(args, engines: EngineBundle, rows: list[dict], *, report_stage=None)` (L3794-L3798).
+- Function `calculate_live_from_buckets(args, engines: EngineBundle, buckets: LiveMarketBuckets, *, live_views: LiveMarketViews | None=None, bucket_delta: BucketAppend | None=None, report_stage=None)` (L3801-L3816).
+- Function `_run_live_calculation(args, engines, prepare_market, market_inputs, report_stage, *, closed_regime=None)` (L3819-L3830).
+- Function `main()` (L3833-L3864).
 
 #### `pipeline/__init__.py`
 - Assignment `_pipeline_dir = str(Path(__file__).resolve().parent)` (L10).
@@ -1197,9 +1200,9 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 
 #### `pipeline/e_zone_detector.py`
 - Assignment `E_ZONE_VERSION = '6.16.2'` (L30).
-- Assignment `E_ZONE_IMPLEMENTATION_VERSION = '6.20.4'` (L31).
-- Assignment `E_ZONE_LAST_MODIFIED = '2026-11-20T22:00:58+03:30'` (L32).
-- Class `EZone` (L36-L71).
+- Assignment `E_ZONE_IMPLEMENTATION_VERSION = '6.20.5'` (L31).
+- Assignment `E_ZONE_LAST_MODIFIED = '2026-12-03T22:21:18+03:30'` (L32).
+- Class `EZone` (L36-L72).
 - Assignment `direction: str` (L37).
 - Assignment `family: str` (L38).
 - Assignment `number: int` (L39).
@@ -1235,85 +1238,86 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 - Assignment `decision_index: int` (L69).
 - Assignment `decision_time: datetime` (L70).
 - Assignment `decision_event_time: datetime` (L71).
-- Class `_ParentStopProgress` (L75-L77).
-- Assignment `scanned_until: datetime` (L76).
-- Assignment `event: datetime | None` (L77).
-- Class `_EReconciliationStep` (L81-L85).
-- Assignment `source: int` (L82).
-- Assignment `count: int` (L83).
-- Assignment `active: tuple[EZone, ...]` (L84).
-- Assignment `sequence_start: datetime | None` (L85).
-- Class `_ReopenedERace` (L88-L89).
-- Class `_ReconciledE` (L93-L100).
-- Assignment `candidates: tuple[EZone, ...]` (L94).
-- Assignment `numbered: tuple[EZone, ...]` (L95).
-- Assignment `accepted: frozenset[tuple[datetime, int]]` (L96).
-- Assignment `lifecycle_starts: frozenset[datetime]` (L97).
-- Assignment `evidence: tuple` (L98).
-- Assignment `steps: tuple[_EReconciliationStep, ...]` (L99).
-- Assignment `native_numbered: tuple[EZone, ...]` (L100).
-- Class `LiveEContinuation` (L103-L309).
-- Function `LiveEContinuation.__init__(self)` (L112-L126).
-- Function `LiveEContinuation.advance(self, chronology: object, *, first_dirty_main: int)` (L128-L146).
-- Function `LiveEContinuation._dirty_time(self, detector: EZoneDetector)` (L148-L151).
-- Function `LiveEContinuation.first_stop(self, detector: EZoneDetector, start: datetime, level: Decimal, *, less: bool, search: Callable[[datetime, datetime, Decimal], datetime | None])` (L153-L174).
-- Function `LiveEContinuation.extreme(self, detector: EZoneDetector, start_index: int, end_index: int)` (L176-L194).
-- Function `LiveEContinuation.zone(self, detector: EZoneDetector, family: str, number: int, parent_type: str, parent: object, stop_event: datetime, match: OrderMatch, source: tuple[int, datetime, Decimal])` (L196-L218).
-- Function `LiveEContinuation.reconcile(self, detector: EZoneDetector, candidates: list[EZone])` (L220-L309).
-- Class `EZoneDetector` (L312-L1516).
-- Function `EZoneDetector.__init__(self, direction: str, trend_reactions: Sequence[object], opposite_reactions: Sequence[object], s_zones: Sequence[object], opposite_resets: Sequence[object], chronology: object, start_index: int=0, end_index: int | None=None, direct_geometry_finder: Callable[[str, int, int, datetime], object | None] | None=None, blocked_order_first_times: set[datetime] | None=None, e_parent_order_first_exceptions: frozenset[tuple[datetime, datetime]]=frozenset(), initial_order_audit: dict[tuple[int, int], dict[str, object]] | None=None, sequence_resets: dict[datetime, int] | None=None, sequence_priority: Callable[[str, str], int] | None=None, invalid_s_root_identities: set[tuple[datetime, int]] | None=None, order_b_legs: Sequence[OrderBResetLeg]=(), live_continuation: LiveEContinuation | None=None, live_scope: tuple=())` (L313-L392).
-- Function `EZoneDetector.sequence_resets(self)` (L395-L396).
-- Function `EZoneDetector.sequence_resets(self, resets: dict[datetime, int])` (L399-L411).
-- Function `EZoneDetector._reset_time(self, reset: object)` (L413-L414).
-- Function `EZoneDetector._main_index(self, value: datetime)` (L416-L417).
-- Function `EZoneDetector._first_cross_position(self, left: int, right: int, level: Decimal, *, less: bool)` (L420-L435).
-- Function `EZoneDetector._stop_value(self, item: object)` (L437-L438).
-- Function `EZoneDetector._initialize_main_extremes(self)` (L440-L456).
-- Function `EZoneDetector._build_extreme_sparse(self)` (L458-L485).
-- Function `EZoneDetector._extreme_position(self, left: int, right: int)` (L487-L504).
-- Function `EZoneDetector._first_parent_stop(self, source_time: datetime, level: Decimal)` (L507-L517).
-- Function `EZoneDetector._search_parent_stop(self, start: datetime, end: datetime, level: Decimal)` (L519-L522).
-- Function `EZoneDetector._search_order_stop(self, start: datetime, end: datetime, level: Decimal)` (L524-L527).
-- Function `EZoneDetector._search_strict_cross(self, start: datetime, end: datetime, level: Decimal, *, less: bool)` (L529-L535).
-- Function `EZoneDetector._cross_order(self, start: datetime, level: Decimal)` (L537-L557).
-- Function `EZoneDetector._confirmation_for(self, reaction: object, direction: str)` (L559-L560).
-- Function `EZoneDetector._confirmation(self, reaction: object)` (L562-L563).
-- Function `EZoneDetector._reaction_first_time(self, reaction: object)` (L565-L566).
-- Function `EZoneDetector._parent_stop(self, parent_type: str, parent: object)` (L569-L572).
-- Function `EZoneDetector.parent_stop(self, parent_type: str, parent: object)` (L574-L578).
-- Function `EZoneDetector._extreme_between(self, start: datetime, end: datetime)` (L581-L592).
-- Function `EZoneDetector._find_extreme(self, start_index: int, end_index: int)` (L594-L606).
-- Function `EZoneDetector._zone(self, family: str, number: int, parent_type: str, parent: object, stop_event: datetime, *, e_owned_source_times: set[datetime] | None=None)` (L608-L675).
-- Function `EZoneDetector._zone.post_stop_choices()` (L644-L649).
-- Function `EZoneDetector._build_zone(self, family: str, number: int, parent_type: str, parent: object, stop_event: datetime, order_match: OrderMatch, prospective_source: tuple[int, datetime, Decimal])` (L677-L733).
-- Function `EZoneDetector.set_consumed_s_evidence(self, evidence: Sequence[tuple[object, object]])` (L735-L745).
-- Function `EZoneDetector._apply_consumed_s_evidence(self, zones: Sequence[EZone])` (L747-L763).
-- Function `EZoneDetector.continuation_chain_from_s(self, owner: EZone, s_zone: object, independent_a_order_identities: frozenset[tuple[int, int]]=frozenset())` (L765-L822).
-- Function `EZoneDetector.replace_with_earlier_continuation(self, base_zones: Sequence[EZone], owner: EZone, continuation: Sequence[EZone])` (L824-L869).
-- Function `EZoneDetector.replace_with_earlier_continuation.descends_from_owner(item: EZone)` (L833-L847).
-- Function `EZoneDetector.resolve_same_source_conflicts(self, zones: Sequence[EZone])` (L871-L913).
-- Function `EZoneDetector.resolve_same_source_conflicts.outranks(candidate: EZone, current: EZone)` (L889-L896).
-- Function `EZoneDetector.restore_independent_s_roots(self, dominant_zones: Sequence[EZone])` (L915-L1005).
-- Function `EZoneDetector._invalid_s_without_order_cause(self, zone: EZone)` (L1007-L1029).
-- Function `EZoneDetector._discover_candidate_chains(self)` (L1031-L1122).
-- Function `EZoneDetector._reconcile_candidate_chains(self, candidates: list[EZone])` (L1124-L1130).
-- Function `EZoneDetector._compute_reconciliation(self, candidates: list[EZone], *, steps=None, checkpoint=None, previous=None, frontier=0)` (L1132-L1502).
-- Function `EZoneDetector._compute_reconciliation.has_unconsumed_red_s(zone: EZone)` (L1180-L1187).
-- Function `EZoneDetector._compute_reconciliation.index_numbered(item: EZone)` (L1194-L1205).
-- Function `EZoneDetector._compute_reconciliation.index_child(zone: EZone)` (L1212-L1218).
-- Function `EZoneDetector._compute_reconciliation.enqueue(zone: EZone | None, current_source: int)` (L1223-L1237).
-- Function `EZoneDetector._compute_reconciliation.valid_order(zone: EZone)` (L1239-L1246).
-- Function `EZoneDetector._compute_reconciliation.parent_active(zone: EZone, seen: set[tuple[int, datetime]] | None=None)` (L1248-L1304).
-- Function `EZoneDetector._compute_reconciliation.stopped_by(zone: EZone, prior: EZone)` (L1306-L1311).
-- Function `EZoneDetector._compute_reconciliation.ownership_priority(item: EZone)` (L1375-L1380).
-- Function `EZoneDetector._compute_reconciliation.collect_lineage(zone: EZone, seen: set[tuple[int, datetime]])` (L1475-L1487).
-- Function `EZoneDetector.detect(self)` (L1505-L1516).
-- Function `detect_e_zones(direction: str, trend_reactions: Sequence[object], opposite_reactions: Sequence[object], s_zones: Sequence[object], opposite_resets: Sequence[object], chronology: object, start_index: int=0, end_index: int | None=None, direct_geometry_finder: Callable[[str, int, int, datetime], object | None] | None=None, blocked_order_first_times: set[datetime] | None=None, initial_order_audit: dict[tuple[int, int], dict[str, object]] | None=None, sequence_priority: Callable[[str, str], int] | None=None, invalid_s_root_identities: set[tuple[datetime, int]] | None=None)` (L1519-L1548).
+- Assignment `parent_is_consumed_s: bool = False` (L72).
+- Class `_ParentStopProgress` (L76-L78).
+- Assignment `scanned_until: datetime` (L77).
+- Assignment `event: datetime | None` (L78).
+- Class `_EReconciliationStep` (L82-L86).
+- Assignment `source: int` (L83).
+- Assignment `count: int` (L84).
+- Assignment `active: tuple[EZone, ...]` (L85).
+- Assignment `sequence_start: datetime | None` (L86).
+- Class `_ReopenedERace` (L89-L90).
+- Class `_ReconciledE` (L94-L101).
+- Assignment `candidates: tuple[EZone, ...]` (L95).
+- Assignment `numbered: tuple[EZone, ...]` (L96).
+- Assignment `accepted: frozenset[tuple[datetime, int]]` (L97).
+- Assignment `lifecycle_starts: frozenset[datetime]` (L98).
+- Assignment `evidence: tuple` (L99).
+- Assignment `steps: tuple[_EReconciliationStep, ...]` (L100).
+- Assignment `native_numbered: tuple[EZone, ...]` (L101).
+- Class `LiveEContinuation` (L104-L310).
+- Function `LiveEContinuation.__init__(self)` (L113-L127).
+- Function `LiveEContinuation.advance(self, chronology: object, *, first_dirty_main: int)` (L129-L147).
+- Function `LiveEContinuation._dirty_time(self, detector: EZoneDetector)` (L149-L152).
+- Function `LiveEContinuation.first_stop(self, detector: EZoneDetector, start: datetime, level: Decimal, *, less: bool, search: Callable[[datetime, datetime, Decimal], datetime | None])` (L154-L175).
+- Function `LiveEContinuation.extreme(self, detector: EZoneDetector, start_index: int, end_index: int)` (L177-L195).
+- Function `LiveEContinuation.zone(self, detector: EZoneDetector, family: str, number: int, parent_type: str, parent: object, stop_event: datetime, match: OrderMatch, source: tuple[int, datetime, Decimal])` (L197-L219).
+- Function `LiveEContinuation.reconcile(self, detector: EZoneDetector, candidates: list[EZone])` (L221-L310).
+- Class `EZoneDetector` (L313-L1521).
+- Function `EZoneDetector.__init__(self, direction: str, trend_reactions: Sequence[object], opposite_reactions: Sequence[object], s_zones: Sequence[object], opposite_resets: Sequence[object], chronology: object, start_index: int=0, end_index: int | None=None, direct_geometry_finder: Callable[[str, int, int, datetime], object | None] | None=None, blocked_order_first_times: set[datetime] | None=None, e_parent_order_first_exceptions: frozenset[tuple[datetime, datetime]]=frozenset(), initial_order_audit: dict[tuple[int, int], dict[str, object]] | None=None, sequence_resets: dict[datetime, int] | None=None, sequence_priority: Callable[[str, str], int] | None=None, invalid_s_root_identities: set[tuple[datetime, int]] | None=None, order_b_legs: Sequence[OrderBResetLeg]=(), live_continuation: LiveEContinuation | None=None, live_scope: tuple=())` (L314-L393).
+- Function `EZoneDetector.sequence_resets(self)` (L396-L397).
+- Function `EZoneDetector.sequence_resets(self, resets: dict[datetime, int])` (L400-L412).
+- Function `EZoneDetector._reset_time(self, reset: object)` (L414-L415).
+- Function `EZoneDetector._main_index(self, value: datetime)` (L417-L418).
+- Function `EZoneDetector._first_cross_position(self, left: int, right: int, level: Decimal, *, less: bool)` (L421-L436).
+- Function `EZoneDetector._stop_value(self, item: object)` (L438-L439).
+- Function `EZoneDetector._initialize_main_extremes(self)` (L441-L457).
+- Function `EZoneDetector._build_extreme_sparse(self)` (L459-L486).
+- Function `EZoneDetector._extreme_position(self, left: int, right: int)` (L488-L505).
+- Function `EZoneDetector._first_parent_stop(self, source_time: datetime, level: Decimal)` (L508-L518).
+- Function `EZoneDetector._search_parent_stop(self, start: datetime, end: datetime, level: Decimal)` (L520-L523).
+- Function `EZoneDetector._search_order_stop(self, start: datetime, end: datetime, level: Decimal)` (L525-L528).
+- Function `EZoneDetector._search_strict_cross(self, start: datetime, end: datetime, level: Decimal, *, less: bool)` (L530-L536).
+- Function `EZoneDetector._cross_order(self, start: datetime, level: Decimal)` (L538-L558).
+- Function `EZoneDetector._confirmation_for(self, reaction: object, direction: str)` (L560-L561).
+- Function `EZoneDetector._confirmation(self, reaction: object)` (L563-L564).
+- Function `EZoneDetector._reaction_first_time(self, reaction: object)` (L566-L567).
+- Function `EZoneDetector._parent_stop(self, parent_type: str, parent: object)` (L570-L573).
+- Function `EZoneDetector.parent_stop(self, parent_type: str, parent: object)` (L575-L579).
+- Function `EZoneDetector._extreme_between(self, start: datetime, end: datetime)` (L582-L593).
+- Function `EZoneDetector._find_extreme(self, start_index: int, end_index: int)` (L595-L607).
+- Function `EZoneDetector._zone(self, family: str, number: int, parent_type: str, parent: object, stop_event: datetime, *, e_owned_source_times: set[datetime] | None=None)` (L609-L676).
+- Function `EZoneDetector._zone.post_stop_choices()` (L645-L650).
+- Function `EZoneDetector._build_zone(self, family: str, number: int, parent_type: str, parent: object, stop_event: datetime, order_match: OrderMatch, prospective_source: tuple[int, datetime, Decimal])` (L678-L734).
+- Function `EZoneDetector.set_consumed_s_evidence(self, evidence: Sequence[tuple[object, object]])` (L736-L746).
+- Function `EZoneDetector._apply_consumed_s_evidence(self, zones: Sequence[EZone])` (L748-L764).
+- Function `EZoneDetector.continuation_chain_from_s(self, owner: EZone, s_zone: object, independent_a_order_identities: frozenset[tuple[int, int]]=frozenset())` (L766-L827).
+- Function `EZoneDetector.replace_with_earlier_continuation(self, base_zones: Sequence[EZone], owner: EZone, continuation: Sequence[EZone])` (L829-L874).
+- Function `EZoneDetector.replace_with_earlier_continuation.descends_from_owner(item: EZone)` (L838-L852).
+- Function `EZoneDetector.resolve_same_source_conflicts(self, zones: Sequence[EZone])` (L876-L918).
+- Function `EZoneDetector.resolve_same_source_conflicts.outranks(candidate: EZone, current: EZone)` (L894-L901).
+- Function `EZoneDetector.restore_independent_s_roots(self, dominant_zones: Sequence[EZone])` (L920-L1010).
+- Function `EZoneDetector._invalid_s_without_order_cause(self, zone: EZone)` (L1012-L1034).
+- Function `EZoneDetector._discover_candidate_chains(self)` (L1036-L1127).
+- Function `EZoneDetector._reconcile_candidate_chains(self, candidates: list[EZone])` (L1129-L1135).
+- Function `EZoneDetector._compute_reconciliation(self, candidates: list[EZone], *, steps=None, checkpoint=None, previous=None, frontier=0)` (L1137-L1507).
+- Function `EZoneDetector._compute_reconciliation.has_unconsumed_red_s(zone: EZone)` (L1185-L1192).
+- Function `EZoneDetector._compute_reconciliation.index_numbered(item: EZone)` (L1199-L1210).
+- Function `EZoneDetector._compute_reconciliation.index_child(zone: EZone)` (L1217-L1223).
+- Function `EZoneDetector._compute_reconciliation.enqueue(zone: EZone | None, current_source: int)` (L1228-L1242).
+- Function `EZoneDetector._compute_reconciliation.valid_order(zone: EZone)` (L1244-L1251).
+- Function `EZoneDetector._compute_reconciliation.parent_active(zone: EZone, seen: set[tuple[int, datetime]] | None=None)` (L1253-L1309).
+- Function `EZoneDetector._compute_reconciliation.stopped_by(zone: EZone, prior: EZone)` (L1311-L1316).
+- Function `EZoneDetector._compute_reconciliation.ownership_priority(item: EZone)` (L1380-L1385).
+- Function `EZoneDetector._compute_reconciliation.collect_lineage(zone: EZone, seen: set[tuple[int, datetime]])` (L1480-L1492).
+- Function `EZoneDetector.detect(self)` (L1510-L1521).
+- Function `detect_e_zones(direction: str, trend_reactions: Sequence[object], opposite_reactions: Sequence[object], s_zones: Sequence[object], opposite_resets: Sequence[object], chronology: object, start_index: int=0, end_index: int | None=None, direct_geometry_finder: Callable[[str, int, int, datetime], object | None] | None=None, blocked_order_first_times: set[datetime] | None=None, initial_order_audit: dict[tuple[int, int], dict[str, object]] | None=None, sequence_priority: Callable[[str, str], int] | None=None, invalid_s_root_identities: set[tuple[datetime, int]] | None=None)` (L1524-L1553).
 
 #### `pipeline/lifecycle_engine.py`
 - Assignment `STOP_ALL_VERSION = '1.18.6'` (L24).
-- Assignment `STOP_ALL_IMPLEMENTATION_VERSION = '1.22.2'` (L25).
-- Assignment `STOP_ALL_LAST_MODIFIED = '2026-11-19T01:21:11+03:30'` (L26).
+- Assignment `STOP_ALL_IMPLEMENTATION_VERSION = '1.22.4'` (L25).
+- Assignment `STOP_ALL_LAST_MODIFIED = '2026-12-03T22:19:32+03:30'` (L26).
 - Assignment `SEQUENCE_PRIORITY = {('s', 'blue'): 1, ('e', 'blue'): 2, ('s', 'red'): 3, ('e', 'red'): 4}` (L29).
 - Function `sequence_priority(kind: str, family: str)` (L37-L39).
 - Class `StopAll` (L43-L92).
@@ -1412,15 +1416,15 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 - Function `s_zones_for_module_engines(s_zones, e_zones, direction)` (L1148-L1188).
 - Function `s_zones_for_module_engines.latest_prior(items, times, source)` (L1155-L1161).
 - Function `s_zones_for_stopall(s_zones, e_zones, direction)` (L1190-L1207).
-- Function `visible_s_zones_after_module_resets(s_zones, e_zones, direction, stop_event_finder=None, source_event_finder=None, candles=None)` (L1209-L1385).
+- Function `visible_s_zones_after_module_resets(s_zones, e_zones, direction, stop_event_finder=None, source_event_finder=None, candles=None, *, accepted_s_identities=frozenset())` (L1209-L1380).
 - Function `visible_s_zones_after_module_resets.cached_stop_event(module: object)` (L1238-L1242).
-- Function `reconcile_stopall_lifecycle(detector, s_zones, e_zones, chronology, direction, timed_step=None, *, stopall_finder=None)` (L1387-L1419).
-- Function `visible_a_zones_after_module_boundaries(a_zones, s_zones, e_zones, direction, stop_event_finder=None)` (L1422-L1475).
-- Function `reaction_number_is_internal(items, number, identities)` (L1477-L1488).
-- Function `point_is_inside_healthy_reaction(source_time, price, reactions)` (L1491-L1511).
-- Function `filter_internal_behavior_outputs(a_zones, s_zones, e_zones, stopalls, opposite_reactions, opposite_internal_identities, all_behavior_reactions)` (L1514-L1525).
-- Function `finalize_behavior_visibility(a_zones, s_zones, e_zones, stopalls, direction, invalid_s_identities, stop_event_finder, source_event_finder, candles, *, all_a_zones=None)` (L1527-L1619).
-- Function `visible_a_zones(a_zones: Sequence[object], s_zones: Sequence[object])` (L1622-L1628).
+- Function `reconcile_stopall_lifecycle(detector, s_zones, e_zones, chronology, direction, timed_step=None, *, stopall_finder=None)` (L1382-L1414).
+- Function `visible_a_zones_after_module_boundaries(a_zones, s_zones, e_zones, direction, stop_event_finder=None)` (L1417-L1470).
+- Function `reaction_number_is_internal(items, number, identities)` (L1472-L1483).
+- Function `point_is_inside_healthy_reaction(source_time, price, reactions)` (L1486-L1506).
+- Function `filter_internal_behavior_outputs(a_zones, s_zones, e_zones, stopalls, opposite_reactions, opposite_internal_identities, all_behavior_reactions)` (L1509-L1520).
+- Function `finalize_behavior_visibility(a_zones, s_zones, e_zones, stopalls, direction, invalid_s_identities, stop_event_finder, source_event_finder, candles, *, all_a_zones=None, accepted_s_zones=())` (L1522-L1629).
+- Function `visible_a_zones(a_zones: Sequence[object], s_zones: Sequence[object])` (L1632-L1638).
 
 #### `pipeline/order_audit_engine.py`
 - Assignment `ORDER_AUDIT_ENGINE_VERSION = '1.8.2'` (L20).
@@ -2706,9 +2710,9 @@ if __name__ == "__main__":
 
 ### 16.4 `bridge/trading_pipeline.py` — Final reconciled calculation objects
 
-**SHA-256:** `d4f450910991c1dbb735b3e82c0fc739be71972cc9ae69881d4650ed5d955ad9`  
-**Bytes:** `155745`  
-**LF count:** `3871`
+**SHA-256:** `6f74432f98e0ac5754b28ebce395c3140677259ca19f546dc873a8717986162f`  
+**Bytes:** `155794`  
+**LF count:** `3872`
 
 <!-- EXACT-SOURCE-BEGIN:bridge/trading_pipeline.py -->
 ````python
@@ -2763,8 +2767,8 @@ _DTFMT = "{:04d}-{:02d}-{:02d} {:02d}:{:02d}:{:02d}"
 
 
 TRADING_PIPELINE_VERSION = "1.16.0"
-TRADING_PIPELINE_IMPLEMENTATION_VERSION = "1.23.0"
-TRADING_PIPELINE_LAST_MODIFIED = "2026-11-30T19:28:01+03:30"
+TRADING_PIPELINE_IMPLEMENTATION_VERSION = "1.23.1"
+TRADING_PIPELINE_LAST_MODIFIED = "2026-12-03T22:19:32+03:30"
 MBL_EXTENSION_CANDLES = 400
 
 TEHRAN = ZoneInfo("Asia/Tehran")
@@ -5724,6 +5728,7 @@ def finalize_direction_visibility(
             ),
             market.candles,
             all_a_zones=direction_state.a_zones,
+            accepted_s_zones=projection_s_zones,
         ),
     )
 
@@ -8466,9 +8471,9 @@ BEARISH = DirectionPolicy(
 
 ### 16.10 `pipeline/e_zone_detector.py` — S/E/Order lineage and parent stops
 
-**SHA-256:** `70548a65539a453b32cd92239afab797cef3cda6445c820ecf70b5515f531cc9`  
-**Bytes:** `70648`  
-**LF count:** `1548`
+**SHA-256:** `70d5983bca61fd73d8f8f6d280513b621636321763ae2e521aaf6628f703e0ff`  
+**Bytes:** `70884`  
+**LF count:** `1553`
 
 <!-- EXACT-SOURCE-BEGIN:pipeline/e_zone_detector.py -->
 ````python
@@ -8502,8 +8507,8 @@ from order_audit_engine import (
 
 
 E_ZONE_VERSION = "6.16.2"
-E_ZONE_IMPLEMENTATION_VERSION = "6.20.4"
-E_ZONE_LAST_MODIFIED = "2026-11-20T22:00:58+03:30"
+E_ZONE_IMPLEMENTATION_VERSION = "6.20.5"
+E_ZONE_LAST_MODIFIED = "2026-12-03T22:21:18+03:30"
 
 
 @dataclass(frozen=True, slots=True)
@@ -8543,6 +8548,7 @@ class EZone:
     decision_index: int
     decision_time: datetime
     decision_event_time: datetime
+    parent_is_consumed_s: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -9247,6 +9253,9 @@ class EZoneDetector(OrderAuditEngineMixin):
         number.  Recursive children are then rebuilt from the promoted E so
         Order discovery and stop chronology remain native E calculations.
         """
+        family = owner.family
+        if self.sequence_priority("s", s_zone.color) >= self.sequence_priority("e", family):
+            return []
         source_identity = (s_zone.source_time, int(s_zone.source_index))
         if source_identity == (owner.source_time, int(owner.source_index)) or (
             source_identity in self._accepted_e_source_identities
@@ -9256,7 +9265,6 @@ class EZoneDetector(OrderAuditEngineMixin):
         if stopped is None:
             return []
         _, stop_event = stopped
-        family = str(getattr(owner, "family"))
         number = int(getattr(owner, "number")) + 1
         parent_type = "S"
         parent: object = s_zone
@@ -9284,6 +9292,8 @@ class EZoneDetector(OrderAuditEngineMixin):
                 parent_source_time, zone.source_time
             ):
                 break
+            if parent_type == "S":
+                zone = replace(zone, parent_is_consumed_s=True)
             chain.append(zone)
             seen_sources.add(zone.source_index)
             owned_sources.add(zone.source_time)
@@ -10025,9 +10035,9 @@ def detect_e_zones(
 
 ### 16.11 `pipeline/lifecycle_engine.py` — Final S/E dominance, accepted strict behavior stops
 
-**SHA-256:** `8cf33bb1e2e8aa6b2653a118d5ea1e2270fd7fa41942a04c3608422c5d64314c`  
-**Bytes:** `68018`  
-**LF count:** `1628`
+**SHA-256:** `9bf7357462e15e329e5123752f52f82f79e3d0c9f09bc72e5252c63829a6a6ac`  
+**Bytes:** `68419`  
+**LF count:** `1638`
 
 <!-- EXACT-SOURCE-BEGIN:pipeline/lifecycle_engine.py -->
 ````python
@@ -10055,8 +10065,8 @@ from direction_policy import policy_for
 
 
 STOP_ALL_VERSION = "1.18.6"
-STOP_ALL_IMPLEMENTATION_VERSION = "1.22.2"
-STOP_ALL_LAST_MODIFIED = "2026-11-19T01:21:11+03:30"
+STOP_ALL_IMPLEMENTATION_VERSION = "1.22.4"
+STOP_ALL_LAST_MODIFIED = "2026-12-03T22:19:32+03:30"
 
 
 SEQUENCE_PRIORITY = {
@@ -11241,7 +11251,7 @@ def s_zones_for_stopall(s_zones, e_zones, direction):
 
 def visible_s_zones_after_module_resets(
     s_zones, e_zones, direction, stop_event_finder=None, source_event_finder=None,
-    candles=None,
+    candles=None, *, accepted_s_identities=frozenset(),
 ):
     """Apply dominant-behavior ownership to successive S candidates.
 
@@ -11378,16 +11388,12 @@ def visible_s_zones_after_module_resets(
                         int(getattr(item, "source_index", -1)),
                     ),
                 )
-                # A newly confirmed higher-priority S family supersedes a
-                # stopped lower-priority owner.  In particular, a Red S must
-                # remain visible after a stopped Blue S when its own strict
-                # directional extreme is reached.  The existing price/stop
-                # consumption rule still applies when the candidate priority
-                # is equal or lower, preserving the established lifecycle.
-                if (
-                    hasattr(s_zone, "a_source_time")
-                    and hasattr(dominant, "a_source_time")
-                    and module_priority(s_zone) > module_priority(dominant)
+                # The shared priority admits Red S after a stopped Blue S.
+                # Superseding a stopped E also requires independent S acceptance.
+                dominant_priority = module_priority(dominant)
+                if module_priority(s_zone) > dominant_priority and (
+                    hasattr(dominant, "a_source_time")
+                    or (s_zone.a_source_time, s_zone.source_time) in accepted_s_identities
                 ):
                     visible.append(s_zone)
                     continue
@@ -11404,7 +11410,6 @@ def visible_s_zones_after_module_resets(
                 # All lower/equal stopped owners involved in this transition
                 # leave subsequent calculation ownership together.  The
                 # highest-priority object determines the next module number.
-                dominant_priority = module_priority(dominant)
                 for module in stopped_prior:
                     module_stop = cached_stop_event(module)
                     if (
@@ -11569,6 +11574,7 @@ def finalize_behavior_visibility(
     candles,
     *,
     all_a_zones=None,
+    accepted_s_zones=(),
 ):
     """Resolve the final A/S/E lineage closure after StopAll reconciliation."""
     stopall_source_indices = {int(item.source_index) for item in stopalls}
@@ -11579,6 +11585,17 @@ def finalize_behavior_visibility(
     e_source_indices = {
         int(getattr(item, "source_index")) for item in final_e_zones
     }
+    # A winning continuation retains the consumed S as evidence of its
+    # physical stop. Public S parents require independent acceptance.
+    consumed_s_parents = {
+        (item.parent_source_time, item.parent_source_index)
+        for item in e_zones if getattr(item, "parent_is_consumed_s", False)
+    }
+    if consumed_s_parents:
+        s_zones = [
+            item for item in s_zones
+            if (item.source_time, item.source_index) not in consumed_s_parents
+        ]
     final_s_zones = visible_s_zones_after_module_resets(
         s_zones,
         [*final_e_zones, *stopalls],
@@ -11586,11 +11603,14 @@ def finalize_behavior_visibility(
         stop_event_finder,
         source_event_finder=source_event_finder,
         candles=candles,
+        accepted_s_identities={
+            (item.a_source_time, item.source_time) for item in accepted_s_zones
+        },
     )
 
     # Presentation is a lineage closure over accepted calculations. If a final
-    # E references an S parent, retain that historical S even if it no longer
-    # owns downstream lifecycle calculation.
+    # E references an independently accepted S parent, retain that historical
+    # S even if it no longer owns downstream lifecycle calculation.
     referenced_s_sources = {
         getattr(item, "parent_source_time")
         for item in final_e_zones
