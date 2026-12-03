@@ -29,6 +29,15 @@ export function preserveOpenChart({ workspaceRoot, engineStyles, engineSources =
     name: "tradingbot-preserve-open-chart",
     apply: "serve",
     configureServer(server) {
+      // An already-open tab can still hold the old dynamic import after the
+      // Algorithm workspace was removed. Return it to Chart on the current UI.
+      server.middlewares.use((req, res, next) => {
+        if (req.method !== "GET" || req.url?.split("?", 1)[0] !== "/src/algorithm/page.js") return next();
+        res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store" });
+        res.end(`export function initAlgorithmPage({ showChart }) {
+          return { close() {}, open() { showChart({ history: "replace" }); window.location.reload(); } };
+        }`);
+      });
       server.watcher.add([engineStyles, ...engineSources]);
       const hot = server.environments.client.hot;
       const send = hot.send.bind(hot);

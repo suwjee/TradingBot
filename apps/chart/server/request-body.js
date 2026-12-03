@@ -1,6 +1,6 @@
 import { StringDecoder } from "node:string_decoder";
 
-export function readBoundedBody(req, maxBytes, tooLargeMessage = "Request is too large") {
+export function readBoundedBody(req, maxBytes, tooLargeMessage = "Request is too large", { binary = false } = {}) {
   if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
     throw new Error("Request body limit must be a non-negative integer.");
   }
@@ -9,7 +9,8 @@ export function readBoundedBody(req, maxBytes, tooLargeMessage = "Request is too
     let body = "";
     let bytes = 0;
     let settled = false;
-    const decoder = new StringDecoder("utf8");
+    const decoder = binary ? null : new StringDecoder("utf8");
+    const chunks = [];
 
     const cleanup = () => {
       req.off("data", onData);
@@ -23,7 +24,7 @@ export function readBoundedBody(req, maxBytes, tooLargeMessage = "Request is too
       settled = true;
       cleanup();
       if (error) reject(error);
-      else resolve(body);
+      else resolve(binary ? Buffer.concat(chunks, bytes) : body);
     };
     const drainRejected = () => {
       const ignoreDrainError = () => {};
@@ -44,13 +45,15 @@ export function readBoundedBody(req, maxBytes, tooLargeMessage = "Request is too
       bytes += chunk.length;
       if (bytes > maxBytes) {
         body = "";
+        chunks.length = 0;
         finish(new Error(tooLargeMessage));
         drainRejected();
         return;
       }
-      body += decoder.write(chunk);
+      if (binary) chunks.push(chunk);
+      else body += decoder.write(chunk);
     };
-    const onEnd = () => { body += decoder.end(); finish(); };
+    const onEnd = () => { if (decoder) body += decoder.end(); finish(); };
     const onError = (error) => { finish(error); drainRejected(); };
     const onAborted = () => { finish(new Error("Request was aborted.")); drainRejected(); };
     const onClose = () => finish(new Error("Request was aborted."));

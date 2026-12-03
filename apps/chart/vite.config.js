@@ -26,6 +26,7 @@ import { isCalculationReportId, isLiveReportId, liveReportLocation } from './src
 import { createLiveEngineSessions, LiveEngineError, startLiveEngineWorker } from './server/live-engine-sessions.js';
 import { indicatorDigest, restoreRawSnapshot, serializeLiveIndicator } from './server/live-engine-recovery.js';
 import { chartWatchOptions, preserveOpenChart } from './server/ui-live-update.js';
+import { createChartScreenshotApi } from './server/chart-screenshot.js';
 
 // Anchor source paths to this config and local state to the chart-owned subtree.
 // Vite may be launched from either the repository root or apps/chart.
@@ -622,6 +623,9 @@ function localDataApi() {
       server.middlewares.use(errorJournal.observe);
       useExactApi(server.middlewares, '/api/error-journal', errorJournal.api);
       useExactApi(server.middlewares, '/api/workspace-preferences', createWorkspacePreferencesApi(localState.cache));
+      useExactApi(server.middlewares, '/api/chart-screenshot', createChartScreenshotApi({
+        findChart: chartId => inventory().find(file => file.chartId === chartId),
+      }));
       const progressOwners = new Map();
       function claimProgress(id, owner) {
         if (!id) return () => false;

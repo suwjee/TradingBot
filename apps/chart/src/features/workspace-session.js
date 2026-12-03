@@ -1,18 +1,18 @@
-const WORKSPACES = new Set(["chart", "faraz", "algorithm", "alert"]);
-const ALGORITHM_HASH = /^#algorithm-(?:overview|[a-z0-9_-]+)$/i;
+const WORKSPACES = new Set(["chart", "faraz", "alert"]);
+const LEGACY_ALGORITHM_HASH = /^#algorithm-[a-z0-9_-]+$/i;
 
 export function workspaceFromUrl(currentUrl) {
   const url = new URL(String(currentUrl || "/"), "http://localhost");
-  if (ALGORITHM_HASH.test(url.hash)) return "algorithm";
   const workspace = url.pathname.replace(/^\/|\/$/g, "");
-  return WORKSPACES.has(workspace) ? workspace : null;
+  if (WORKSPACES.has(workspace)) return workspace;
+  return workspace === "algorithm" || LEGACY_ALGORITHM_HASH.test(url.hash) ? "chart" : null;
 }
 
 export function workspaceTabUrl(currentUrl, workspace) {
   const url = new URL(String(currentUrl || "/"), "http://localhost");
   if (WORKSPACES.has(workspace)) {
     url.pathname = `/${workspace}`;
-    if (workspace !== "algorithm" && ALGORITHM_HASH.test(url.hash)) url.hash = "";
+    if (LEGACY_ALGORITHM_HASH.test(url.hash)) url.hash = "";
   }
   return `${url.pathname}${url.search}${url.hash}`;
 }

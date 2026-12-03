@@ -5,6 +5,11 @@
   white-space: nowrap;
 }
 
+.statusbar .status-clock > time {
+  display: inline-flex;
+  gap: 12px;
+}
+
 .statusbar .status-clock[data-market-state="open"] { border-color: #16a34a; }
 .statusbar .status-clock[data-market-state="closed"] { border-color: #dc2626; }
 

@@ -583,7 +583,7 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
   $connection = if ($width -ge 60) { "Connection: $($script:runner.Internet)" } else { $script:runner.Internet }
   $header.Add((New-LauncherPanelTop $width 'RELEASE' $connection $connectionTone))
   $productionLabelTone = if ($script:runner.UpdateNotice) { 'Danger' } else { 'AddressLabel' }
-  $productionVersionTone = if ($script:runner.UpdateNotice) { 'Danger' } else { 'Accent' }
+  $productionVersionTone = if ($script:runner.UpdateNotice) { 'Danger' } else { 'ReleaseValue' }
   $production = @(if ($script:runner.UpdateNotice) { 'Danger'; '[!] ' })
   $production += @($productionVersionTone, [string]$script:runner.Latest)
   $readyChecks = @($script:checks | Where-Object { $script:runner[$_] -match '^(Ready|Node |Python )' }).Count
@@ -595,14 +595,14 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
     $leftWidth = [int][Math]::Floor(($width - 5) / 2)
     $installed = [string]$script:runner.Version
     if ($installed.Length -gt ($leftWidth - 12)) { $installed = $installed.Substring(0, ($leftWidth - 12)) }
-    $header.Add((New-LauncherPanelRow $width (@('AddressLabel','Installed   ', 'Accent',$installed.PadRight($leftWidth - 12),
+    $header.Add((New-LauncherPanelRow $width (@('AddressLabel','Installed   ', 'ReleaseValue',$installed.PadRight($leftWidth - 12),
       $productionLabelTone,'GitHub production  ') + $production)))
-    $header.Add((New-LauncherPanelRow $width @('AddressLabel','Checkout    ', 'Accent',$checkoutLabel.PadRight($leftWidth - 12),
+    $header.Add((New-LauncherPanelRow $width @('AddressLabel','Checkout    ', 'ReleaseValue',$checkoutLabel.PadRight($leftWidth - 12),
       'AddressLabel','Preflight          ', $checksTone,$checks)))
   } else {
-    $header.Add((New-LauncherPanelRow $width @('AddressLabel','Installed   ', 'Accent',$script:runner.Version)))
+    $header.Add((New-LauncherPanelRow $width @('AddressLabel','Installed   ', 'ReleaseValue',$script:runner.Version)))
     $header.Add((New-LauncherPanelRow $width (@($productionLabelTone,'Production  ') + $production)))
-    if ($Rows -ge 18) { $header.Add((New-LauncherPanelRow $width @('AddressLabel','Checkout    ', 'Accent',$checkoutLabel))) }
+    if ($Rows -ge 18) { $header.Add((New-LauncherPanelRow $width @('AddressLabel','Checkout    ', 'ReleaseValue',$checkoutLabel))) }
     if ($Rows -ge 16) {
       $header.Add((New-LauncherPanelRow $width @('AddressLabel','Preflight   ', $checksTone,$checks)))
     }
@@ -669,7 +669,7 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
   if ($null -ne $script:screenView.History) { $items = $script:screenView.History }
   $contentHeight = [Math]::Max(1, $Rows - $header.Count - $footer.Count - 2 - $progress.Count)
   $tableHeader = $contentHeight -ge 5 -and $mode -in @('Activity', 'Issues') -and $width -ge 47
-  $visibleCount = if ($tableHeader) { $contentHeight - 1 } else { $contentHeight }
+  $visibleCount = if ($tableHeader) { $contentHeight - 2 } else { $contentHeight }
   $cache = $script:screenView.ActivityRows
   if ($mode -notin @('Details', 'Health') -and $cache.Width -eq $width -and $cache.Mode -eq $mode -and
     [object]::ReferenceEquals($items, $cache.Items)) {
@@ -702,7 +702,10 @@ function Get-LauncherLayout([int]$Rows, [string[]]$Addresses, [object[]]$Events,
   if ($mode -in @('Details', 'Health')) { New-LauncherPanelTop $width $activityTitle $rowRange -Regular }
   else { New-LauncherPanelTop $width $activityTitle "$indicator  $rowRange" $indicatorTone -Regular }
   $progress
-  if ($tableHeader) { New-LauncherPanelRow $width @('AddressLabel','TIME      LEVEL  MESSAGE') }
+  if ($tableHeader) {
+    New-LauncherPanelRow $width @('AddressLabel','TIME      LEVEL  MESSAGE')
+    New-LauncherPanelRow $width @()
+  }
   for ($index = $start; $index -lt $end; $index++) { New-LauncherPanelRow $width $lines[$index].Cells }
   if ($end -eq $start) {
     $message = if ($mode -eq 'Issues') { 'No warnings or errors.' } else { 'Waiting for activity.' }
@@ -733,7 +736,7 @@ function Show-LauncherFrame {
     Text='38;2;221;231;243'; Muted='38;2;159;177;201'; Border='38;2;80;103;134'
     Heading='1;38;2;84;230;255'; Accent='22;38;2;84;230;255'
     Network='38;2;197;164;255'; Controls='1;38;2;148;202;255'
-    Address='22;38;2;151;196;214'; AddressLabel='22;38;2;255;255;255'
+    Address='22;38;2;151;196;214'; AddressLabel='22;38;2;255;255;255'; ReleaseValue='22;38;2;159;177;201'
     Clock='22;38;2;105;170;252'; LogInfo='22;38;2;168;177;192'
     LogOk='22;38;2;63;255;140'; LogWarn='22;38;2;255;164;77'; LogError='22;38;2;255;67;91'; Caution='22;38;2;255;205;79'
     Success='1;38;2;63;255;140'; Warning='1;38;2;255;205;79'; Danger='1;38;2;255;67;91'
@@ -989,8 +992,8 @@ function Set-LauncherConnectionState([string]$Status) {
   $previous = $script:runner.Internet
   if ($previous -eq $Status) { return }
   Write-LauncherEvent 'Internet' $Status
-  if ($Status -eq 'Disconnected') { Write-Step 'Internet connection lost.' Yellow }
-  elseif ($previous -eq 'Disconnected') { Write-Step 'Internet connection restored.' Green }
+  if ($Status -eq 'Disconnected' -and $previous -eq 'Online') { Write-Step 'Internet connection lost.' Yellow }
+  elseif ($Status -eq 'Online' -and $previous -eq 'Disconnected') { Write-Step 'Internet connection restored.' Green }
 }
 
 function Write-UpdateProgress([string]$Stage, [int]$Completed, [int]$Download = -1) {
@@ -1546,6 +1549,9 @@ function Start-DevServer([string]$Node, [string]$Python) {
   $resourcePeriod = 3 * [Diagnostics.Stopwatch]::Frequency
   $connectionTasks = @()
   $nextConnectionProbe = [DateTime]::UtcNow
+  $productionCheck = $null
+  $productionChecked = $false
+  $discardProductionResult = $false
   $script:launcherResources = $null
   try {
     $script:addresses = @('Waiting for the Chart server')
@@ -1655,8 +1661,10 @@ function Start-DevServer([string]$Node, [string]$Python) {
           elseif ($script:healthUpgrades.Count) { return 'HealthUpdate' }
           else { Write-Step 'No dependency updates are available from the checked sources.' Cyan }
         } else {
+          $discardProductionResult = [bool]$productionCheck
           Write-Step 'Checking GitHub production...' Cyan
           Invoke-LauncherUpdate -Manual
+          $productionChecked = $script:runner.Internet -eq 'Online'
         }
         if (-not $healthUpdate -and $script:pendingUpdate) {
           if (Prepare-LauncherPendingUpdate) {
@@ -1668,9 +1676,9 @@ function Start-DevServer([string]$Node, [string]$Python) {
       if ($key -eq 'Escape' -and -not $script:screenActive) { Set-LauncherViewKey $key }
       if ($key -eq 'C') { Copy-LauncherLocalUrl }
       if ($key -in @('Q', 'Ctrl+C')) { return 'Stopped' }
-      if ($script:screenActive) {
-        $now = [DateTime]::UtcNow
-        $connectionChanged = $false
+      $now = [DateTime]::UtcNow
+      $connectionChanged = $false
+      if ($ready) {
         if ($connectionTasks.Count -and -not ($connectionTasks | Where-Object { -not $_.IsCompleted })) {
           $online = Complete-LauncherInternetProbe $connectionTasks
           $connectionTasks = @()
@@ -1681,13 +1689,42 @@ function Start-DevServer([string]$Node, [string]$Python) {
           }
         }
         if (-not $connectionTasks.Count -and $now -ge $nextConnectionProbe) {
-          $connectionTasks = @(Start-LauncherInternetProbe)
+          try { $connectionTasks = @(Start-LauncherInternetProbe) }
+          catch { $connectionTasks = @() }
           $nextConnectionProbe = $now.AddSeconds(3)
           if (-not $connectionTasks.Count -and $script:runner.Internet -ne 'Disconnected') {
             Set-LauncherConnectionState 'Disconnected'
             $connectionChanged = $true
           }
         }
+        if ($connectionChanged -and $script:runner.Internet -eq 'Disconnected') {
+          $productionChecked = $false
+          $discardProductionResult = [bool]$productionCheck
+          if (-not $SkipUpdateCheck -and $script:runner.Latest -eq 'Checking') {
+            Write-LauncherEvent 'Latest' 'Unavailable'
+            Write-LauncherEvent 'Update' 'Check deferred' Yellow
+          }
+        }
+        if ($productionCheck -and $productionCheck.Task.IsCompleted) {
+          try {
+            if (-not $discardProductionResult) { Complete-LauncherProductionCheck $productionCheck }
+          } catch {
+            Write-LauncherEvent 'Latest' 'Unavailable'
+            Write-LauncherEvent 'Update' 'Check deferred' Yellow
+            Write-Step "GitHub production lookup failed. $($_.Exception.Message)" Yellow
+          } finally {
+            $productionCheck.Worker.Dispose()
+            $productionCheck = $null
+          }
+        }
+        if (-not $SkipUpdateCheck -and -not $productionChecked -and -not $productionCheck -and $script:runner.Internet -eq 'Online') {
+          $productionChecked = $true
+          $discardProductionResult = $false
+          try { $productionCheck = Start-LauncherProductionCheck }
+          catch { Write-Step "Could not start the GitHub version check. $($_.Exception.Message)" Yellow }
+        }
+      }
+      if ($script:screenActive) {
         if ($connectionChanged -and $script:screenView.Mode -eq 'Health') {
           try { Set-LauncherHealth -Online:($script:runner.Internet -eq 'Online') }
           catch { Write-Step "Health check failed: $($_.Exception.Message)" Red }
@@ -1743,6 +1780,9 @@ function Start-DevServer([string]$Node, [string]$Python) {
     return 'Exited'
   } finally {
     if ($script:processView) { Close-LauncherProcessView -Quiet }
+    if ($productionCheck) {
+      try { [void]$productionCheck.Worker.BeginStop($null, $null) } catch {}
+    }
     if ($resourceMonitor) { $resourceMonitor.Dispose() }
     $script:runner.ServerPid = $null
     $script:runner.ServerSince = $null
@@ -1756,7 +1796,10 @@ function Start-DevServer([string]$Node, [string]$Python) {
       }
     } finally {
       try { Stop-LauncherProcess $process }
-      finally { $process.Dispose() }
+      finally {
+        $process.Dispose()
+        if ($productionCheck) { $productionCheck.Worker.Dispose() }
+      }
     }
   }
 }
@@ -2298,15 +2341,7 @@ function Install-ProductionUpdate([string]$Directory, [string]$Installed, [strin
   }
 }
 
-function Invoke-LauncherUpdate([switch]$Manual) {
-  $script:pendingUpdate = $null
-  if ($script:runner.UpdateNotice) { Write-LauncherEvent 'UpdateNotice' '' }
-  $connected = $false
-  try { $connected = Test-LauncherConnection }
-  catch { Write-Step 'Internet probe failed; checking the production endpoint directly.' Yellow }
-  Set-LauncherConnectionState $(if ($connected) { 'Online' } else { 'Disconnected' })
-  if ($Manual -and $connected) { Ensure-LauncherGit }
-  $checkout = Get-LauncherCheckout $Root
+function Set-LauncherInstalledRelease($Checkout) {
   $script:runner.SourceCommit = $checkout.Head
   $script:runner.ProductionCommit = ''
   $installedMetadata = if ($checkout) { $checkout.Metadata } else { Read-LauncherReleaseMetadata $Root }
@@ -2319,16 +2354,24 @@ function Invoke-LauncherUpdate([switch]$Manual) {
   $script:runner.Branch = if ($checkout.Branch) { $checkout.Branch } elseif ($checkout) { 'detached' } else { 'source bundle' }
   $installedVersion = if ($checkout) { $checkout.Version } else { Get-LauncherBundleVersion $Root }
   Write-LauncherEvent 'Version' $installedVersion
+}
 
-  if ($SkipUpdateCheck -and -not $Manual) {
-    Write-LauncherEvent 'Latest' 'Not checked'
-    Write-LauncherEvent 'Update' 'Check skipped'
-    return
+function Invoke-LauncherUpdate([switch]$Manual, [switch]$ConnectionVerified) {
+  $script:pendingUpdate = $null
+  if ($script:runner.UpdateNotice) { Write-LauncherEvent 'UpdateNotice' '' }
+  $connected = $ConnectionVerified.IsPresent
+  if (-not $connected) {
+    try { $connected = Test-LauncherConnection }
+    catch { Write-Step 'Internet probe failed.' Yellow }
   }
-  if ($Manual -and -not $connected) {
+  Set-LauncherConnectionState $(if ($connected) { 'Online' } else { 'Disconnected' })
+  if ($Manual -and $connected) { Ensure-LauncherGit }
+  $checkout = Get-LauncherCheckout $Root
+  Set-LauncherInstalledRelease $checkout
+  if (-not $connected) {
     Write-LauncherEvent 'Latest' 'Unavailable'
     Write-LauncherEvent 'Update' 'Check deferred'
-    Write-Step 'Internet is disconnected. The production update was not started.' Red
+    if ($Manual) { Write-Step 'Internet is disconnected. The production update was not started.' Red }
     return
   }
   # A generic connectivity probe is advisory; the production endpoint is authoritative.
@@ -2349,8 +2392,7 @@ function Invoke-LauncherUpdate([switch]$Manual) {
   } catch {
     Write-LauncherEvent 'Latest' 'Unavailable'
     Write-LauncherEvent 'Update' 'Check deferred' Yellow
-    $reason = if ($connected) { 'GitHub production lookup failed.' } else { 'Internet is disconnected or GitHub is unreachable.' }
-    Write-Step "$reason $($_.Exception.Message)" $(if ($Manual) { 'Red' } else { 'Yellow' })
+    Write-Step "GitHub production lookup failed. $($_.Exception.Message)" $(if ($Manual) { 'Red' } else { 'Yellow' })
     return
   }
   Set-LauncherConnectionState 'Online'
@@ -2407,6 +2449,54 @@ function Invoke-LauncherUpdate([switch]$Manual) {
   Write-LauncherEvent 'Update' 'Ready to install'
 }
 
+function Start-LauncherProductionCheck {
+  $worker = [PowerShell]::Create()
+  try {
+    $functions = @(
+      'ConvertTo-LauncherProcessArguments', 'New-LauncherProcessInfo', 'Stop-LauncherProcess', 'Invoke-LauncherGit',
+      'ConvertFrom-LauncherReleaseReadme', 'Read-LauncherReleaseMetadata', 'Get-LauncherBundleVersion',
+      'Get-LauncherCheckout', 'Get-ProductionCandidate', 'Get-PublishedReleaseMetadata',
+      'Get-GitHubProductionApi', 'Get-PublicProductionCandidate', 'Set-LauncherInstalledRelease',
+      'Invoke-LauncherUpdate'
+    ) | ForEach-Object { "function $_ {`n$((Get-Command $_ -CommandType Function).ScriptBlock)`n}" }
+    [void]$worker.AddScript(($functions -join "`n"))
+    [void]$worker.AddScript({
+      param($Root, $ChartRoot, $OnWindows)
+      $ErrorActionPreference = 'Stop'
+      $script:OnWindows = $OnWindows
+      $script:runner = @{}
+      $events = [Collections.Generic.List[object]]::new()
+      function Set-LauncherConnectionState {}
+      function Write-LauncherEvent([string]$Kind, [string]$Value, [ConsoleColor]$Color = 'Gray') {
+        $script:runner[$Kind] = $Value
+        [void]$events.Add(@{ Kind = $Kind; Value = $Value; Color = $Color })
+      }
+      function Write-Step([string]$Text, [ConsoleColor]$Color = 'Gray') {
+        [void]$events.Add(@{ Kind = 'Step'; Value = $Text; Color = $Color })
+      }
+      Invoke-LauncherUpdate -ConnectionVerified
+      [pscustomobject]@{ Status = $script:runner; Events = $events.ToArray(); Pending = $script:pendingUpdate }
+    }.ToString()).AddArgument($Root).AddArgument($ChartRoot).AddArgument($script:OnWindows)
+    return @{ Worker = $worker; Task = $worker.BeginInvoke() }
+  } catch {
+    $worker.Dispose()
+    throw
+  }
+}
+
+function Complete-LauncherProductionCheck($Check) {
+  $result = $Check.Worker.EndInvoke($Check.Task) | Select-Object -Last 1
+  if (-not $result) { throw 'The background version check returned no result.' }
+  foreach ($name in @('SourceCommit', 'ProductionCommit', 'InstalledPreparedAt', 'ProductionPreparedAt', 'ProductionChartVersion', 'ChartVersion', 'Branch')) {
+    $script:runner[$name] = $result.Status[$name]
+  }
+  $script:pendingUpdate = $result.Pending
+  foreach ($event in $result.Events) {
+    if ($event.Kind -eq 'Step') { Write-Step $event.Value $event.Color }
+    elseif ($event.Kind -ne 'Version' -or $event.Value -ne $script:runner.Version) { Write-LauncherEvent $event.Kind $event.Value $event.Color }
+  }
+}
+
 function Prepare-LauncherPendingUpdate {
   $pending = $script:pendingUpdate
   Write-LauncherEvent 'UpdateNotice' ''
@@ -2444,8 +2534,8 @@ function Initialize-LauncherDependencies {
     Write-Step "Checking project at $Root" Cyan
     Write-SetupProgress 1 'Project files'
     Ensure-ProjectFiles
-    Write-SetupProgress 2 'Git for production updates'
-    Ensure-LauncherGit
+    Write-SetupProgress 2 'Installed release'
+    Set-LauncherInstalledRelease (Get-LauncherCheckout $Root)
     $tools = Ensure-Runtimes
     Write-SetupProgress 6 'Chart packages'
     try { Ensure-NpmDependencies $tools.Npm }
@@ -2465,7 +2555,10 @@ function Invoke-LauncherStartup {
   try {
     if ($AfterUpdate) { Write-UpdateProgress 'Checking project and dependencies' 66 100 }
     $tools = Initialize-LauncherDependencies
-    Invoke-LauncherUpdate
+    if ($SkipUpdateCheck) {
+      Write-LauncherEvent 'Latest' 'Not checked'
+      Write-LauncherEvent 'Update' 'Check skipped'
+    }
     if ($AfterUpdate) { Write-UpdateProgress 'Starting the updated Chart' 85 100 }
     do {
       $action = Start-DevServer $tools.Node $tools.Python
