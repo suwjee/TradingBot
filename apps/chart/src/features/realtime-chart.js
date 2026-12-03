@@ -14,7 +14,7 @@ const INTERVALS = new Map([
 ]);
 const DEFAULT_INTERVAL_MS = 60_000;
 const FULL_VERIFICATION_INTERVAL_MS = 600_000;
-const FULL_VERIFICATION_RETRY_MS = 3_000;
+const FULL_VERIFICATION_RETRY_MS = 10_000;
 const FULL_VERIFICATION_RETRIES = 3;
 const POLL_OFFSET_MS = 2_000;
 
@@ -113,9 +113,13 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     }
     const verificationDue = verificationRetry?.due ?? nextFullVerification ?? Infinity;
     const remainingMs = nextDue === null ? Infinity : nextDue - time;
+    if (verificationRetry && time >= verificationDue) {
+      void check("verify");
+      return;
+    }
     if (remainingMs <= 0) {
       nextDue = null;
-      void check(verificationDue <= time && !verificationRetry ? "verify" : "poll");
+      void check(verificationDue <= time ? "verify" : "poll");
       return;
     }
     if (time >= verificationDue) {
@@ -224,8 +228,10 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     if (enabled) timer = setTimeout(wake, Math.min(1000, nextFullVerification - now()));
     function scheduleVerificationRetry() {
       const retries = retry?.count ?? 0;
-      if (verifyAll && retries < FULL_VERIFICATION_RETRIES) {
+      if (retries < FULL_VERIFICATION_RETRIES) {
         verificationRetry = { count: retries + 1, due: now() + FULL_VERIFICATION_RETRY_MS, manual: manualVerification };
+      } else if (enabled) {
+        nextFullVerification = now() + FULL_VERIFICATION_INTERVAL_MS;
       }
     }
     try {
@@ -242,7 +248,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
         if (!indicatorOnly) {
           const offline = verification.status === "unavailable";
           setCheckProgress(offline ? null : 100);
-          if (verifyAll && offline) {
+          if (offline && (verifyAll || (verifyAllOutcome === "idle" && !verificationRetry))) {
             verifyAllOutcome = "offline";
             scheduleVerificationRetry();
           }

@@ -1,8 +1,8 @@
 # TradingBot production release
 
 <!--
-Release-Tag: v2.13.0
-Source-Main-Tree: b33ac217d548002109f8bdf5b66ec0fd8a213722
+Release-Tag: v2.13.1
+Source-Main-Tree: 1c34674a3d48647334de7179066894d376d27957
 -->
 
 ## Release summary
@@ -10,8 +10,8 @@ Source-Main-Tree: b33ac217d548002109f8bdf5b66ec0fd8a213722
 | Field | Value |
 | --- | --- |
 | Update branch | `production` |
-| Release tag | [v2.13.0](https://github.com/suwjee/TradingBot/releases/tag/v2.13.0) |
-| Snapshot prepared | `2026-12-03T07:34:31+03:30` |
+| Release tag | [v2.13.1](https://github.com/suwjee/TradingBot/releases/tag/v2.13.1) |
+| Snapshot prepared | `2026-12-03T09:07:02+03:30` |
 | Chart package | `3.4.1` |
 | Runtime files | 120 |
 
@@ -19,8 +19,8 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
 
 ## Source and verification
 
-- Source main tree `b33ac217d548002109f8bdf5b66ec0fd8a213722`. The production commit trailer `TradingBot-Main-Source` records the exact source commit.
-- Previous production commit [`fc8e4be35a6e51aeb3591e7a8b50ccf1cb04540c`](https://github.com/suwjee/TradingBot/commit/fc8e4be35a6e51aeb3591e7a8b50ccf1cb04540c) created at `2026-12-01T18:49:57+03:30`.
+- Source main tree `1c34674a3d48647334de7179066894d376d27957`. The production commit trailer `TradingBot-Main-Source` records the exact source commit.
+- Previous production commit [`8e2d862d9c565ed9ff944936c84ec1cb90bc9de2`](https://github.com/suwjee/TradingBot/commit/8e2d862d9c565ed9ff944936c84ec1cb90bc9de2) created at `2026-12-03T07:35:19+03:30`.
 - Run `git rev-parse HEAD` and `git log -1 --format=%cI` to identify this checkout. GitHub records publication time on the release page.
 
 <details>
@@ -30,13 +30,13 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
 {
     "schemaVersion":  1,
     "branch":  "production",
-    "releaseTag":  "v2.13.0",
-    "preparedAt":  "2026-12-03T07:34:31+03:30",
+    "releaseTag":  "v2.13.1",
+    "preparedAt":  "2026-12-03T09:07:02+03:30",
     "chartVersion":  "3.4.1",
-    "sourceMainTree":  "b33ac217d548002109f8bdf5b66ec0fd8a213722",
+    "sourceMainTree":  "1c34674a3d48647334de7179066894d376d27957",
     "previousProduction":  {
-                               "commit":  "fc8e4be35a6e51aeb3591e7a8b50ccf1cb04540c",
-                               "committedAt":  "2026-12-01T18:49:57+03:30"
+                               "commit":  "8e2d862d9c565ed9ff944936c84ec1cb90bc9de2",
+                               "committedAt":  "2026-12-03T07:35:19+03:30"
                            },
     "runtimeFileCount":  120,
     "sha256":  {
@@ -66,7 +66,7 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
                    "engine/sell_algorithm.py":  "26c7869e5a9cb017d133c9c766944e03977baddba94ff1a1eec38febc466eb6a",
                    "engine/styles/reaction-detector.css":  "e222faa3b2c6313e497951cdd631a0df09983a12e0148186911d38cfbe873a2a",
                    "scripts/launch.bat":  "fd916309b69c6602f0c92781d27fd48e6c5e67e736b42dc214e12eaaee69b7b6",
-                   "scripts/start.ps1":  "8c71daa1264fd143a7ba57ae60aacf75c595f6ee64bcded9cc8ff55918cd653f"
+                   "scripts/start.ps1":  "82e54cb81fd6153afe37a0b502a95760b20663c44e65c1af6bbff48db6a06c02"
                }
 }
 ```

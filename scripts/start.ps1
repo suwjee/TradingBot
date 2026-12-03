@@ -28,6 +28,8 @@ $script:runner = [ordered]@{
   NodePath = $null; PythonPath = $null; Branch = ''; ChartVersion = ''; LocalUrl = ''
 }
 $script:pendingUpdate = $null
+$script:ignoredProduction = $null
+$script:productionCheckInterval = [TimeSpan]::FromMinutes(5)
 $script:updateProgress = @{ Stage = ''; Complete = 0; Download = -1 }
 $script:setupProgress = $null
 $script:preparing = $true
@@ -510,7 +512,7 @@ function Get-LauncherProgressRows([int]$Width) {
     $bars += @{ Label = 'Update'; Percent = $script:updateProgress.Complete; Stage = $script:updateProgress.Stage
       Failed = $script:updateProgress.Stage -match 'failed|deferred|with \d+ errors' }
     if ($script:updateProgress.Download -ge 0 -and $script:updateProgress.Complete -lt 50) {
-      $bars += @{ Label = 'Download'; Percent = $script:updateProgress.Download; Stage = 'Git objects' }
+      $bars += @{ Label = 'Download'; Percent = $script:updateProgress.Download; Stage = 'ZIP archives' }
     }
   }
   if ($script:setupProgress) { $bars += $script:setupProgress }
@@ -834,6 +836,7 @@ function Read-LauncherKey {
 
 function Ignore-LauncherUpdate {
   if (-not $script:runner.UpdateNotice) { return }
+  $script:ignoredProduction = @{ Commit = $script:runner.ProductionCommit; Version = $script:runner.Latest }
   Write-LauncherEvent 'UpdateNotice' ''
   Write-LauncherEvent 'Update' 'Update ignored'
 }
@@ -912,7 +915,7 @@ function Write-LauncherConsoleEvent([string]$Kind, [string]$Value, [ConsoleColor
           Write-LauncherText '  Development checkout' DarkGray
         }
         'Update ignored' { Write-LauncherText '  Update dismissed. Press U to check again.' Yellow }
-        { $_ -in @('Check skipped', 'GitHub checkout required', 'Local production is ahead', 'Installation deferred', 'Installation failed') } {
+        { $_ -in @('Check skipped', 'Production README required', 'Installation deferred', 'Installation failed') } {
           Write-LauncherText "  $Value" $Color
         }
       }
@@ -1007,7 +1010,7 @@ function Write-UpdateProgress([string]$Stage, [int]$Completed, [int]$Download = 
       Write-LauncherText (Format-LauncherProgress 'Update' $Completed $Stage) Cyan
     }
     if ($Download -ge 0 -and $Download -ne $previous.Download) {
-      Write-LauncherText (Format-LauncherProgress 'Download' $Download 'of Git objects') Cyan
+      Write-LauncherText (Format-LauncherProgress 'Download' $Download 'of ZIP archives') Cyan
     }
   }
 }
@@ -1129,17 +1132,6 @@ function Install-Winget([string]$Id, [string]$Label, [switch]$Upgrade) {
   }
   if ($LASTEXITCODE -ne 0) { throw "Unable to install/update $Label (winget exit code $LASTEXITCODE)." }
   Refresh-Path
-}
-
-function Ensure-LauncherGit {
-  if (-not $script:OnWindows -or -not (Test-Path -LiteralPath (Join-Path $Root '.git')) -or (Find-Command @('git.exe'))) { return }
-  try {
-    Install-Winget 'Git.Git' 'Git for Windows'
-    if (-not (Find-Command @('git.exe'))) { throw 'Git was not found on PATH after installation.' }
-    Write-Step 'Git for Windows is ready.' Green
-  } catch {
-    Write-Step "GitHub updates are unavailable: $($_.Exception.Message)" Yellow
-  }
 }
 
 function Ensure-Path([string]$Path, [string]$Label) {
@@ -1379,7 +1371,7 @@ function Invoke-LauncherToolProbe([string]$Executable, [string[]]$Arguments, [in
 }
 
 function Get-LauncherWingetCandidates([string]$Output) {
-  $ids = 'Git\.Git|OpenJS\.NodeJS(?:\.LTS)?|Python\.Python\.\d+\.\d+|Google\.Chrome|Microsoft\.Edge|Brave\.Brave|Vivaldi\.Vivaldi'
+  $ids = 'OpenJS\.NodeJS(?:\.LTS)?|Python\.Python\.\d+\.\d+|Google\.Chrome|Microsoft\.Edge|Brave\.Brave|Vivaldi\.Vivaldi'
   foreach ($line in ($Output -split '[\r\n]+')) {
     $clean = $line -replace '\x1b\[[0-?]*[ -/]*[@-~]', ''
     if ($clean -match "\s($ids)\s+(\S+)\s+(\d\S*)\s+winget\s*$") {
@@ -1391,15 +1383,12 @@ function Get-LauncherWingetCandidates([string]$Output) {
 function Set-LauncherHealth([switch]$Online) {
   $entries = [ordered]@{}
   $upgrades = [Collections.Generic.List[object]]::new()
-  $git = Find-Command @('git.exe', 'git')
   $winget = if ($script:OnWindows) { Find-Command @('winget.exe') }
   $node = Find-SupportedNode
   $python = $script:runner.PythonPath
   $pythonVersion = Invoke-LauncherToolProbe $python @('--version')
-  $gitVersion = Invoke-LauncherToolProbe $git @('--version')
   $wingetVersion = Invoke-LauncherToolProbe $winget @('--version')
   $pipVersion = Invoke-LauncherToolProbe $python @('-m', 'pip', '--version')
-  $entries['Git'] = @{ Status = $(if ($gitVersion.Ok) { 'Ready' } else { 'Failed' }); Detail = $(if ($gitVersion.Text) { $gitVersion.Text } else { 'Git unavailable' }) }
   if ($script:OnWindows) {
     $entries['WinGet'] = @{ Status = $(if ($wingetVersion.Ok) { 'Ready' } else { 'Failed' }); Detail = $(if ($wingetVersion.Text) { $wingetVersion.Text } else { 'App Installer unavailable' }) }
   }
@@ -1459,7 +1448,6 @@ console.log(JSON.stringify(result));
       }
       foreach ($candidate in Get-LauncherWingetCandidates $available.Text) {
         $name = switch -Regex ($candidate.Id) {
-          '^Git\.Git$' { if ($gitVersion.Text -match ('^git version ' + [regex]::Escape($candidate.Current))) { 'Git' }; break }
           '^OpenJS\.' { if ($node.NodeVersion -eq "v$($candidate.Current)") { 'Node.js' }; break }
           '^Python\.' { if ($pythonVersion.Text -eq "Python $($candidate.Current)") { 'Python' }; break }
           default { if ($browserPath -and $browserIds[(Split-Path -Leaf $browserPath)] -eq $candidate.Id) { 'FARAZ browser' } }
@@ -1549,8 +1537,9 @@ function Start-DevServer([string]$Node, [string]$Python) {
   $resourcePeriod = 3 * [Diagnostics.Stopwatch]::Frequency
   $connectionTasks = @()
   $nextConnectionProbe = [DateTime]::UtcNow
+  $productionClock = [Diagnostics.Stopwatch]::StartNew()
+  $nextProductionCheck = [TimeSpan]::Zero
   $productionCheck = $null
-  $productionChecked = $false
   $discardProductionResult = $false
   $script:launcherResources = $null
   try {
@@ -1662,9 +1651,10 @@ function Start-DevServer([string]$Node, [string]$Python) {
           else { Write-Step 'No dependency updates are available from the checked sources.' Cyan }
         } else {
           $discardProductionResult = [bool]$productionCheck
+          $script:ignoredProduction = $null
           Write-Step 'Checking GitHub production...' Cyan
           Invoke-LauncherUpdate -Manual
-          $productionChecked = $script:runner.Internet -eq 'Online'
+          $nextProductionCheck = $productionClock.Elapsed + $script:productionCheckInterval
         }
         if (-not $healthUpdate -and $script:pendingUpdate) {
           if (Prepare-LauncherPendingUpdate) {
@@ -1698,7 +1688,7 @@ function Start-DevServer([string]$Node, [string]$Python) {
           }
         }
         if ($connectionChanged -and $script:runner.Internet -eq 'Disconnected') {
-          $productionChecked = $false
+          $nextProductionCheck = [TimeSpan]::Zero
           $discardProductionResult = [bool]$productionCheck
           if (-not $SkipUpdateCheck -and $script:runner.Latest -eq 'Checking') {
             Write-LauncherEvent 'Latest' 'Unavailable'
@@ -1709,16 +1699,20 @@ function Start-DevServer([string]$Node, [string]$Python) {
           try {
             if (-not $discardProductionResult) { Complete-LauncherProductionCheck $productionCheck }
           } catch {
+            $script:pendingUpdate = $null
+            if ($script:runner.UpdateNotice) { Write-LauncherEvent 'UpdateNotice' '' }
             Write-LauncherEvent 'Latest' 'Unavailable'
             Write-LauncherEvent 'Update' 'Check deferred' Yellow
             Write-Step "GitHub production lookup failed. $($_.Exception.Message)" Yellow
           } finally {
             $productionCheck.Worker.Dispose()
             $productionCheck = $null
+            if (-not $discardProductionResult) { $nextProductionCheck = $productionClock.Elapsed + $script:productionCheckInterval }
           }
         }
-        if (-not $SkipUpdateCheck -and -not $productionChecked -and -not $productionCheck -and $script:runner.Internet -eq 'Online') {
-          $productionChecked = $true
+        if (-not $SkipUpdateCheck -and -not $productionCheck -and $script:runner.Internet -eq 'Online' -and
+            $productionClock.Elapsed -ge $nextProductionCheck) {
+          $nextProductionCheck = $productionClock.Elapsed + $script:productionCheckInterval
           $discardProductionResult = $false
           try { $productionCheck = Start-LauncherProductionCheck }
           catch { Write-Step "Could not start the GitHub version check. $($_.Exception.Message)" Yellow }
@@ -2098,65 +2092,6 @@ function Confirm-LauncherReplacement([string]$CheckoutId) {
   }
 }
 
-function Read-LauncherFetchProgress([Diagnostics.Process]$Process, [int]$TimeoutSeconds) {
-  $diagnostics = [Text.StringBuilder]::new()
-  $read = $Process.StandardError.ReadLineAsync()
-  $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
-  while ($read) {
-    if ($read.IsCompleted) {
-      $line = $read.GetAwaiter().GetResult()
-      if ($null -eq $line) { break }
-      [void]$diagnostics.AppendLine($line)
-      if ($line -match '^\s*(Receiving|Unpacking|Resolving) (?:objects|deltas):\s*(\d{1,3})%') {
-        $percent = [Math]::Min(100, [int]$Matches[2])
-        $phaseProgress = if ($Matches[1] -eq 'Resolving') { 28 + [Math]::Floor(4 * $percent / 100) } else { [Math]::Floor(28 * $percent / 100) }
-        Write-UpdateProgress 'Downloading production' ([Math]::Max([int]$phaseProgress, $script:updateProgress.Complete)) ([Math]::Max($percent, $script:updateProgress.Download))
-      }
-      $read = $Process.StandardError.ReadLineAsync()
-    } else { Start-Sleep -Milliseconds 35 }
-    if ([DateTime]::UtcNow -ge $deadline) { throw 'The Git download timed out.' }
-  }
-  $remaining = [Math]::Max(0, ($deadline - [DateTime]::UtcNow).TotalMilliseconds)
-  if (-not $Process.WaitForExit([int]$remaining)) { throw 'The Git download timed out.' }
-  return $diagnostics.ToString()
-}
-
-function Invoke-LauncherGit([string]$Directory, [string[]]$Arguments, [int]$TimeoutSeconds = 12, [switch]$ReportProgress) {
-  $git = Get-Command git -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-  if (-not $git) { throw 'Git is unavailable.' }
-  $info = New-LauncherProcessInfo $git.Source $Directory (@('-c', 'credential.interactive=never') + $Arguments)
-  $info.EnvironmentVariables['GIT_TERMINAL_PROMPT'] = '0'
-  $info.EnvironmentVariables['GCM_INTERACTIVE'] = 'Never'
-  $info.EnvironmentVariables['GIT_SSH_COMMAND'] = 'ssh -o BatchMode=yes -o ConnectTimeout=8'
-  $info.EnvironmentVariables['GIT_OPTIONAL_LOCKS'] = '0'
-  $process = [Diagnostics.Process]::Start($info)
-  try {
-    $output = $process.StandardOutput.ReadToEndAsync()
-    if ($ReportProgress) {
-      $errors = Read-LauncherFetchProgress $process $TimeoutSeconds
-    } else {
-      $pendingErrors = $process.StandardError.ReadToEndAsync()
-      if (-not $process.WaitForExit($TimeoutSeconds * 1000)) { throw 'The Git operation timed out.' }
-      $errors = $pendingErrors.Result
-    }
-    return [pscustomobject]@{ ExitCode = $process.ExitCode; Output = $output.Result; Error = $errors }
-  } finally {
-    try { Stop-LauncherProcess $process }
-    finally { $process.Dispose() }
-  }
-}
-
-function Get-ProductionCandidate([string]$Directory, [string]$RemoteName = 'origin') {
-  $remote = Invoke-LauncherGit $Directory @('ls-remote', '--exit-code', '--sort=-version:refname', $RemoteName, 'refs/heads/production', 'refs/tags/*')
-  if ($remote.ExitCode -ne 0) { throw "GitHub production is unavailable (Git exit $($remote.ExitCode)). $(([string]$remote.Error).Trim())" }
-  $tip = [regex]::Match($remote.Output, '(?m)^([0-9a-f]{40,64})\trefs/heads/production\r?$')
-  if (-not $tip.Success) { throw 'GitHub did not advertise a production branch.' }
-  $commit = $tip.Groups[1].Value
-  $tag = [regex]::Match($remote.Output, "(?m)^${commit}\trefs/tags/(v?[0-9][A-Za-z0-9.+-]*)(?:\^\{\})?\r?$")
-  $version = if ($tag.Success) { $tag.Groups[1].Value } else { 'Revision ' + $commit.Substring(0, 8) }
-  return [pscustomobject]@{ Commit = $commit; Version = $version }
-}
-
 function Get-LauncherBundleVersion([string]$Directory) {
   $version = (Read-LauncherReleaseMetadata $Directory).ReleaseTag
   if ($version) { return $version }
@@ -2202,30 +2137,39 @@ function Get-PublishedReleaseMetadata([string]$Commit) {
     return
   }
 }
-function Get-GitHubProductionApi {
-  $api = 'https://api.github.com/repos/suwjee/TradingBot'
+function Invoke-LauncherGitHubApi([string]$Path) {
   $headers = @{ Accept = 'application/vnd.github+json'; 'User-Agent' = 'TradingBot-Launcher'; 'X-GitHub-Api-Version' = '2022-11-28' }
-  $tip = Invoke-RestMethod -Uri "$api/git/ref/heads/production" -Headers $headers -UseBasicParsing -TimeoutSec 10
+  Invoke-RestMethod -Uri "https://api.github.com/repos/suwjee/TradingBot/$Path" -Headers $headers -UseBasicParsing -TimeoutSec 15
+}
+
+function Get-GitHubProductionTagCommit([string]$Tag) {
+  if ($Tag -cnotmatch '^v?[0-9][A-Za-z0-9.+-]*$') { return }
+  $encoded = [uri]::EscapeDataString($Tag)
+  $ref = Invoke-LauncherGitHubApi "git/ref/tags/$encoded"
+  if ($ref.ref -cne "refs/tags/$Tag") { return }
+  $object = $ref.object
+  # GitHub Release titles and target_commitish do not identify a tagged commit.
+  for ($depth = 0; $object.type -eq 'tag' -and $depth -lt 4; $depth++) {
+    if ($object.sha -cnotmatch '^[0-9a-f]{40,64}$') { return }
+    $object = (Invoke-LauncherGitHubApi "git/tags/$($object.sha)").object
+  }
+  if ($object.type -eq 'commit' -and $object.sha -cmatch '^[0-9a-f]{40,64}$') { return [string]$object.sha }
+}
+
+function Get-GitHubProductionApi {
+  $tip = Invoke-LauncherGitHubApi 'git/ref/heads/production'
   $commit = [string]$tip.object.sha
   if ($tip.ref -cne 'refs/heads/production' -or $tip.object.type -ne 'commit' -or $commit -notmatch '^[0-9a-f]{40,64}$') {
     throw 'GitHub API did not return a valid production commit.'
   }
   $version = 'Revision ' + $commit.Substring(0, 8)
   try {
-    $release = Invoke-RestMethod -Uri "$api/releases/latest" -Headers $headers -UseBasicParsing -TimeoutSec 10
+    $release = Invoke-LauncherGitHubApi 'releases/latest'
     $tag = [string]$release.tag_name
-    if ($tag -match '^v?[0-9][A-Za-z0-9.+-]*$') {
-      $encoded = [uri]::EscapeDataString($tag)
-      $ref = Invoke-RestMethod -Uri "$api/git/ref/tags/$encoded" -Headers $headers -UseBasicParsing -TimeoutSec 10
-      $object = $ref.object
-      if ($ref.ref -ceq "refs/tags/$tag") {
-        # Dereference annotated tags; never use target_commitish or a release title as proof.
-        for ($depth = 0; $object.type -eq 'tag' -and $depth -lt 4; $depth++) {
-          if ($object.sha -notmatch '^[0-9a-f]{40,64}$') { break }
-          $object = (Invoke-RestMethod -Uri "$api/git/tags/$($object.sha)" -Headers $headers -UseBasicParsing -TimeoutSec 10).object
-        }
-        if ($object.type -eq 'commit' -and $object.sha -eq $commit) { $version = $tag }
-      }
+    $tagCommit = Get-GitHubProductionTagCommit $tag
+    if ($tagCommit -and ($tagCommit -ceq $commit -or (Test-GitHubProductionAncestor $tagCommit $commit))) {
+      $version = $tag
+      $commit = $tagCommit
     }
   } catch {
     Write-Step 'Production commit was verified, but its release tag could not be verified.' Yellow
@@ -2233,163 +2177,195 @@ function Get-GitHubProductionApi {
   return [pscustomobject]@{ Commit = $commit; Version = $version }
 }
 
-function Get-PublicProductionCandidate([string]$Directory) {
-  try { return Get-ProductionCandidate $Directory 'https://github.com/suwjee/TradingBot.git' }
-  catch {
-    Write-Step 'Public Git transport failed; checking GitHub API.' Yellow
-    return Get-GitHubProductionApi
-  }
+function Test-GitHubProductionAncestor([string]$Ancestor, [string]$Descendant) {
+  if ($Ancestor -cnotmatch '^[0-9a-f]{40,64}$' -or $Descendant -cnotmatch '^[0-9a-f]{40,64}$') { return $false }
+  $comparison = Invoke-LauncherGitHubApi "compare/$($Ancestor)...$($Descendant)?per_page=1"
+  return ($comparison.status -ceq 'ahead' -and $comparison.merge_base_commit.sha -ceq $Ancestor)
 }
 
-function Get-LauncherCheckout([string]$Directory) {
+function Resolve-GitHubArchiveBase([string]$Tag, [string]$Candidate) {
+  $installed = Get-GitHubProductionTagCommit $Tag
+  if (!$installed -or $Candidate -cnotmatch '^[0-9a-f]{40,64}$') {
+    throw 'The installed release tag or production commit could not be verified.'
+  }
+  if (!(Test-GitHubProductionAncestor $installed $Candidate)) {
+    throw 'The installed release is ahead of or outside the published production history.'
+  }
+  return $installed
+}
+
+function Save-GitHubProductionArchive([string]$Commit, [string]$Destination) {
+  if ($Commit -cnotmatch '^[0-9a-f]{40,64}$') { throw 'Invalid production archive commit.' }
+  Invoke-WebRequest -Uri "https://codeload.github.com/suwjee/TradingBot/zip/$Commit" -UseBasicParsing -TimeoutSec 60 -OutFile $Destination
+}
+
+function Read-ProductionArchive([string]$ArchivePath, [string]$Commit, [string]$Destination) {
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $prefix = "TradingBot-$Commit/"
+  $files = @{}
+  $archive = [IO.Compression.ZipFile]::OpenRead($ArchivePath)
   try {
-    $top = Invoke-LauncherGit $Directory @('rev-parse', '--show-toplevel')
-    if ($top.ExitCode -ne 0) { throw 'Git checkout metadata is unavailable.' }
-    $actualRoot = [IO.Path]::GetFullPath($top.Output.Trim()).TrimEnd([char[]]@('\', '/'))
-    $expectedRoot = [IO.Path]::GetFullPath($Directory).TrimEnd([char[]]@('\', '/'))
-    $comparison = if ($script:OnWindows) { [StringComparison]::OrdinalIgnoreCase } else { [StringComparison]::Ordinal }
-    if (-not [string]::Equals($actualRoot, $expectedRoot, $comparison)) { throw 'Git root differs from the launcher project root.' }
-
-    $head = (Invoke-LauncherGit $Directory @('rev-parse', '--verify', 'HEAD')).Output.Trim()
-    if ($head -notmatch '^[0-9a-f]{40,64}$') { throw 'Git HEAD could not be resolved.' }
-    $branch = (Invoke-LauncherGit $Directory @('symbolic-ref', '--quiet', '--short', 'HEAD')).Output.Trim()
-    $remote = (Invoke-LauncherGit $Directory @('remote', 'get-url', 'origin')).Output.Trim()
-    $isGitHub = $remote -match '^(?:https://(?:[^/@]+@)?github\.com/|ssh://git@github\.com(?::22)?/|git@github\.com:)suwjee/TradingBot(?:\.git)?/?$'
-    $version = 'Revision ' + $head.Substring(0, 8)
-    $tag = (Invoke-LauncherGit $Directory @('describe', '--tags', '--exact-match', '--match', 'v[0-9]*', '--match', '[0-9]*', 'HEAD')).Output.Trim()
-    $subject = (Invoke-LauncherGit $Directory @('log', '-1', '--format=%s', 'HEAD')).Output.Trim()
-    if ($tag -match '^v?[0-9][A-Za-z0-9.+-]*$') { $version = $tag }
-    elseif ($subject -match '^Release (v?[0-9][A-Za-z0-9.+-]*)(?:\s|:|$)') { $version = $Matches[1] }
-    $metadata = if ($branch -ceq 'production' -or -not $branch) { Read-LauncherReleaseMetadata $Directory }
-    if ($metadata.releaseTag) { $version = $metadata.releaseTag }
-    return [pscustomobject]@{ Head = $head; Branch = $branch; GitHub = $isGitHub; Version = $version; Metadata = $metadata }
-  } catch {
-    Write-Step "Installed release metadata unavailable: $($_.Exception.Message)" Yellow
-    return
-  }
-}
-
-function Assert-ProductionCheckout([string]$Directory, [string]$Installed) {
-  $branch = Invoke-LauncherGit $Directory @('symbolic-ref', '--quiet', 'HEAD')
-  $head = Invoke-LauncherGit $Directory @('rev-parse', '--verify', 'HEAD')
-  if ($branch.Output.Trim() -cne 'refs/heads/production' -or $head.Output.Trim() -ne $Installed) {
-    throw 'The production checkout changed. Reopen the launcher to check again.'
-  }
-  $status = Invoke-LauncherGit $Directory @('status', '--porcelain=v1', '--untracked-files=no')
-  if ($status.ExitCode -ne 0 -or $status.Output) { throw 'Production has local changes. Review them before installing the update.' }
-  $index = Invoke-LauncherGit $Directory @('ls-files', '-v', '-z')
-  if ($index.ExitCode -ne 0 -or $index.Output -cmatch '(?:^|\x00)[a-zS] ') {
-    throw 'Production has hidden index entries. Use a regular checkout to install the update.'
-  }
-  foreach ($operation in @('MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply', 'sequencer', 'BISECT_START')) {
-    $path = (Invoke-LauncherGit $Directory @('rev-parse', '--path-format=absolute', '--git-path', $operation)).Output.Trim()
-    if (-not $path -or (Test-Path -LiteralPath $path)) { throw 'A Git operation is in progress. Finish it before installing the update.' }
-  }
-}
-
-function Get-ProductionUpdatePlan([string]$Directory, [string]$Installed, [string]$Candidate, [switch]$ReportProgress) {
-  Assert-ProductionCheckout $Directory $Installed
-  # Fetch only the commit the user reviewed. Leave remote-tracking refs and tags alone.
-  $fetch = Invoke-LauncherGit $Directory @('fetch', '--progress', '--no-tags', '--no-write-fetch-head', '--no-auto-gc', 'origin', $Candidate) 90 -ReportProgress:$ReportProgress
-  if ($fetch.ExitCode -ne 0) { throw "Could not download the selected production revision (Git exit $($fetch.ExitCode)). $($fetch.Error.Trim())" }
-  if ($ReportProgress) { Write-UpdateProgress 'Checking the downloaded files' 33 100 }
-  $ancestor = Invoke-LauncherGit $Directory @('merge-base', '--is-ancestor', $Installed, $Candidate)
-  if ($ancestor.ExitCode -ne 0) { throw 'Production has diverged from the published branch. An automatic update is unavailable.' }
-
-  $diff = Invoke-LauncherGit $Directory @('diff', '--raw', '-z', '--no-renames', $Installed, $Candidate, '--')
-  if ($diff.ExitCode -ne 0) { throw 'Could not inspect the production file changes.' }
-  $entries = $diff.Output.Split([char]0)
-  for ($i = 0; $i -lt $entries.Count - 1; $i += 2) {
-    $change = $entries[$i]
-    $relative = $entries[$i + 1]
-    $parts = $relative.Split('/')
-    if ($change -notmatch '^:(?:000000|100644|100755) (?:000000|100644|100755) [0-9a-f]+ [0-9a-f]+ ([AMD])$') {
-      throw 'Production contains an unsupported file type change.'
-    }
-    $isAddition = $Matches[1] -eq 'A'
-    # The release publishes a runtime-only tree. Apply an independent, conservative
-    # protection check before Git can touch anything under the workstation root.
-    if (($relative -cnotin @('.gitattributes', 'readme.md') -and $relative -notmatch '^(apps/chart|engine|scripts)/') -or
-      $relative -match '^(apps/chart/state|scripts/git|scripts/verification)/' -or
-      $relative -match '(?:^|/)(?:\.git|\.env(?:\..*)?|node_modules|\.venv|venv|__pycache__|dist|build|\.vite|\.?cache|caches|tmp|temp|temporary|logs?|secrets?|sessions?)(?:/|$)|\.(?:log|pem|key|har|pid|bak|tmp)$' -or
-      $parts -match '[\x00-\x1f<>:"\\|?*]|[ .]$|^$') {
-      throw 'Production contains a protected path. The update was cancelled.'
-    }
-
-    $path = $Directory
-    for ($part = 0; $part -lt $parts.Count; $part++) {
-      $path = Join-Path $path $parts[$part]
-      $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
-      if (-not $item) { break }
-      $isLeaf = $part -eq $parts.Count - 1
-      if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-        ($isLeaf -and ($isAddition -or $item.PSIsContainer)) -or (-not $isLeaf -and -not $item.PSIsContainer)) {
-        throw "A local path blocks the update: $relative"
+    foreach ($entry in $archive.Entries) {
+      if ($entry.FullName.EndsWith('/')) { continue }
+      if (!$entry.FullName.StartsWith($prefix, [StringComparison]::Ordinal) -or
+          (($entry.ExternalAttributes -shr 16) -band 0xF000) -eq 0xA000 -or
+          ($entry.ExternalAttributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw 'Production archive contains an unsupported file.'
       }
+      $relative = $entry.FullName.Substring($prefix.Length)
+      $parts = $relative.Split('/')
+      if (($relative -cnotin @('.gitattributes', 'readme.md') -and $relative -cnotmatch '^(apps/chart|engine|scripts)/') -or
+          $relative -match '^(apps/chart/state|scripts/git|scripts/verification)/' -or
+          $relative -match '(?:^|/)(?:\.git|\.env(?:\..*)?|node_modules|\.venv|venv|__pycache__|dist|build|\.vite|\.?cache|caches|tmp|temp|temporary|logs?|secrets?|sessions?)(?:/|$)|\.(?:log|pem|key|har|pid|bak|tmp)$' -or
+          $parts -match '[\x00-\x1f<>:"\\|?*]|[ .]$|^$|^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)' -or
+          $files.ContainsKey($relative)) {
+        throw "Production archive contains a protected or duplicate path: $relative"
+      }
+      $file = Join-Path $Destination $relative
+      [void][IO.Directory]::CreateDirectory((Split-Path -Parent $file))
+      [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $file, $false)
+      $files[$relative] = (Get-FileHash -LiteralPath $file).Hash
     }
-    $relative
+    return $files
+  } finally { $archive.Dispose() }
+}
+
+function Assert-LauncherArchiveFile([string]$Directory, [string]$Relative, [string]$ExpectedHash) {
+  $parts = $Relative.Split('/')
+  $path = $Directory
+  for ($index = 0; $index -lt $parts.Count; $index++) {
+    $path = Join-Path $path $parts[$index]
+    $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+    if (!$item) {
+      if ($ExpectedHash) { throw "Installed file is missing: $Relative" }
+      return
+    }
+    if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+        ($index -lt $parts.Count - 1 -and !$item.PSIsContainer)) {
+      throw "A local path blocks the update: $Relative"
+    }
+  }
+  if (!$ExpectedHash -or $item.PSIsContainer -or (Get-FileHash -LiteralPath $path).Hash -cne $ExpectedHash) {
+    throw "A local file differs from the official installed release: $Relative"
   }
 }
 
-function Install-ProductionUpdate([string]$Directory, [string]$Installed, [string]$Candidate) {
-  Assert-ProductionCheckout $Directory $Installed
-  # Retain Git's index locking and untracked-file protection, including ignored paths.
-  $merge = Invoke-LauncherGit $Directory @('-c', 'submodule.recurse=false', 'merge', '--ff-only', '--no-autostash', '--no-overwrite-ignore', $Candidate) 90
-  $head = Invoke-LauncherGit $Directory @('rev-parse', '--verify', 'HEAD')
-  if ($merge.ExitCode -ne 0 -or $head.Output.Trim() -ne $Candidate) {
-    throw 'Git could not finish the source update. Review git status before starting TradingBot again.'
+function Clear-LauncherArchiveStaging([string]$Directory, [string]$Staging) {
+  if (!$Staging) { return }
+  $item = Get-Item -LiteralPath $Staging -Force -ErrorAction SilentlyContinue
+  if ($item.PSIsContainer -and $item.Name -cmatch '^\.tradingbot-update-[0-9a-f]{32}$' -and
+      $item.Parent.FullName -ceq [IO.Path]::GetFullPath($Directory) -and
+      !($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+    Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction SilentlyContinue
   }
 }
 
-function Set-LauncherInstalledRelease($Checkout) {
-  $script:runner.SourceCommit = $checkout.Head
+function Get-ProductionArchiveUpdatePlan([string]$Directory, [hashtable]$Pending) {
+  $rootItem = Get-Item -LiteralPath $Directory -Force
+  if ($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+    throw 'Use an extracted release in a regular local directory.'
+  }
+  $installed = Resolve-GitHubArchiveBase $Pending.ArchiveTag $Pending.Candidate
+  $Pending.Staging = Join-Path $Directory ('.tradingbot-update-' + [guid]::NewGuid().ToString('N'))
+  [void][IO.Directory]::CreateDirectory($Pending.Staging)
+  $oldZip = Join-Path $Pending.Staging 'installed.zip'
+  $newZip = Join-Path $Pending.Staging 'candidate.zip'
+  Save-GitHubProductionArchive $installed $oldZip
+  Save-GitHubProductionArchive $Pending.Candidate $newZip
+  Write-UpdateProgress 'Checking the downloaded files' 33 100
+  $oldDirectory = Join-Path $Pending.Staging 'installed'
+  $newDirectory = Join-Path $Pending.Staging 'candidate'
+  $oldFiles = Read-ProductionArchive $oldZip $installed $oldDirectory
+  $newFiles = Read-ProductionArchive $newZip $Pending.Candidate $newDirectory
+  if ((Read-LauncherReleaseMetadata $oldDirectory).releaseTag -cne $Pending.ArchiveTag -or
+      (Read-LauncherReleaseMetadata $newDirectory).releaseTag -cne $Pending.Version) {
+    throw 'The downloaded release README does not match the verified GitHub tag.'
+  }
+  $paths = @($oldFiles.Keys) + @($newFiles.Keys) | Sort-Object -Unique
+  # Apply the version marker last so it reflects the installed source files.
+  $paths = @($paths | Where-Object { $_ -cne 'readme.md' }) + @('readme.md')
+  foreach ($relative in $paths) {
+    $oldHash = $oldFiles[$relative]
+    $newHash = $newFiles[$relative]
+    Assert-LauncherArchiveFile $Directory $relative $oldHash
+    if ($oldHash -cne $newHash) {
+      [pscustomobject]@{ Relative = $relative; OldHash = $oldHash; NewHash = $newHash }
+    }
+  }
+}
+
+function Install-ProductionArchiveUpdate([string]$Directory, [hashtable]$Pending) {
+  $applied = [Collections.Generic.List[object]]::new()
+  foreach ($entry in $Pending.Paths) { Assert-LauncherArchiveFile $Directory $entry.Relative $entry.OldHash }
+  try {
+    foreach ($entry in $Pending.Paths) {
+      $relative = $entry.Relative
+      $target = Join-Path $Directory $relative
+      $source = Join-Path (Join-Path $Pending.Staging 'candidate') $relative
+      $backup = Join-Path (Join-Path $Pending.Staging 'backup') $relative
+      if ($entry.OldHash) {
+        [void][IO.Directory]::CreateDirectory((Split-Path -Parent $backup))
+        if ($entry.NewHash) { [IO.File]::Replace($source, $target, $backup) }
+        else { [IO.File]::Move($target, $backup) }
+      } else {
+        [void][IO.Directory]::CreateDirectory((Split-Path -Parent $target))
+        [IO.File]::Move($source, $target)
+      }
+      $applied.Add(@{ Target = $target; Backup = $backup; Entry = $entry })
+    }
+  } catch {
+    $installError = $_
+    try {
+      for ($index = $applied.Count - 1; $index -ge 0; $index--) {
+        $file = $applied[$index]
+        if (!$file.Entry.OldHash) { [IO.File]::Delete($file.Target) }
+        elseif (!$file.Entry.NewHash) { [IO.File]::Move($file.Backup, $file.Target) }
+        else {
+          $discarded = Join-Path $Pending.Staging ([guid]::NewGuid().ToString('N'))
+          [IO.File]::Replace($file.Backup, $file.Target, $discarded)
+        }
+      }
+    } catch {
+      $Pending.KeepStaging = $true
+      throw "The update failed and could not be fully rolled back. Recovery files are in $($Pending.Staging). $($_.Exception.Message)"
+    }
+    throw $installError
+  }
+}
+
+function Set-LauncherInstalledRelease($Metadata) {
+  $script:runner.SourceCommit = ''
   $script:runner.ProductionCommit = ''
-  $installedMetadata = if ($checkout) { $checkout.Metadata } else { Read-LauncherReleaseMetadata $Root }
-  $script:runner.InstalledPreparedAt = $installedMetadata.preparedAt
+  $script:runner.InstalledPreparedAt = $Metadata.preparedAt
   $script:runner.ProductionPreparedAt = ''
   $script:runner.ProductionChartVersion = ''
   try { $chartVersion = (Get-Content -LiteralPath (Join-Path $ChartRoot 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version }
   catch { $chartVersion = 'Unknown' }
   $script:runner.ChartVersion = $chartVersion
-  $script:runner.Branch = if ($checkout.Branch) { $checkout.Branch } elseif ($checkout) { 'detached' } else { 'source bundle' }
-  $installedVersion = if ($checkout) { $checkout.Version } else { Get-LauncherBundleVersion $Root }
-  Write-LauncherEvent 'Version' $installedVersion
+  $script:runner.Branch = if ($Metadata) { 'production' } else { 'source bundle' }
+  $version = if ($Metadata.releaseTag) { $Metadata.releaseTag } else { Get-LauncherBundleVersion $Root }
+  Write-LauncherEvent 'Version' $version
 }
 
 function Invoke-LauncherUpdate([switch]$Manual, [switch]$ConnectionVerified) {
   $script:pendingUpdate = $null
   if ($script:runner.UpdateNotice) { Write-LauncherEvent 'UpdateNotice' '' }
   $connected = $ConnectionVerified.IsPresent
-  if (-not $connected) {
+  if (!$connected) {
     try { $connected = Test-LauncherConnection }
     catch { Write-Step 'Internet probe failed.' Yellow }
   }
   Set-LauncherConnectionState $(if ($connected) { 'Online' } else { 'Disconnected' })
-  if ($Manual -and $connected) { Ensure-LauncherGit }
-  $checkout = Get-LauncherCheckout $Root
-  Set-LauncherInstalledRelease $checkout
-  if (-not $connected) {
+  $installed = Read-LauncherReleaseMetadata $Root
+  Set-LauncherInstalledRelease $installed
+  if (!$connected) {
     Write-LauncherEvent 'Latest' 'Unavailable'
     Write-LauncherEvent 'Update' 'Check deferred'
     if ($Manual) { Write-Step 'Internet is disconnected. The production update was not started.' Red }
     return
   }
-  # A generic connectivity probe is advisory; the production endpoint is authoritative.
-  $trustedCheckout = $checkout -and $checkout.GitHub
-  $originVerified = $false
-  try {
-    if ($trustedCheckout) {
-      try {
-        $candidate = Get-ProductionCandidate $Root
-        $originVerified = $true
-      } catch {
-        Write-Step 'Configured origin could not be checked; public version lookup is read-only.' Yellow
-        $candidate = Get-PublicProductionCandidate $Root
-      }
-    } else {
-      $candidate = Get-PublicProductionCandidate $Root
-    }
-  } catch {
+  try { $candidate = Get-GitHubProductionApi }
+  catch {
     Write-LauncherEvent 'Latest' 'Unavailable'
     Write-LauncherEvent 'Update' 'Check deferred' Yellow
     Write-Step "GitHub production lookup failed. $($_.Exception.Message)" $(if ($Manual) { 'Red' } else { 'Yellow' })
@@ -2398,53 +2374,35 @@ function Invoke-LauncherUpdate([switch]$Manual, [switch]$ConnectionVerified) {
   Set-LauncherConnectionState 'Online'
   $script:runner.ProductionCommit = $candidate.Commit
   $publishedMetadata = Get-PublishedReleaseMetadata $candidate.Commit
-  if ($publishedMetadata -and ($candidate.Version -like 'Revision *' -or $publishedMetadata.releaseTag -ceq $candidate.Version)) {
+  if ($publishedMetadata.releaseTag -ceq $candidate.Version) {
     $script:runner.ProductionPreparedAt = $publishedMetadata.preparedAt
     $script:runner.ProductionChartVersion = $publishedMetadata.chartVersion
-    if ($candidate.Version -notlike 'Revision *') { $candidate.Version = $publishedMetadata.releaseTag }
-  } elseif ($publishedMetadata) {
-    Write-Step 'Production README release tag differs from the verified Git tag.' Yellow
+  } elseif ($publishedMetadata -and $candidate.Version -notlike 'Revision *') {
+    Write-Step 'Production README release tag differs from the verified GitHub tag.' Yellow
   }
   Write-LauncherEvent 'Latest' $candidate.Version
-  if ($checkout -and $checkout.Head -eq $candidate.Commit -and $checkout.Version -like 'Revision *') {
-    Write-LauncherEvent 'Version' $candidate.Version
-  }
-  if (-not $trustedCheckout) {
-    Write-LauncherEvent 'Update' 'GitHub checkout required'
-    if ($Manual) { Write-Step 'Version information is available; install updates from the official production checkout.' Yellow }
-    return
-  }
-  if (-not $originVerified) {
-    Write-LauncherEvent 'Update' 'Check deferred' Yellow
-    return
-  }
-  if ($checkout.Branch -ne 'production') {
-    if ($checkout.Version -notlike 'Revision *' -and $checkout.Version.TrimStart('v') -ne $candidate.Version.TrimStart('v')) {
-      Write-LauncherEvent 'UpdateNotice' 'PRODUCTION VERSION DIFFERS' Yellow
-    }
+  if (Test-Path -LiteralPath (Join-Path $Root '.git')) {
     Write-LauncherEvent 'Update' 'Development checkout'
-    if ($Manual) { Write-Step 'Source updates run from the production branch.' Yellow }
+    if ($Manual) { Write-Step 'Use the extracted production ZIP to install updates from the launcher.' Yellow }
     return
   }
-  if ($checkout.Head -eq $candidate.Commit) {
-    if ($candidate.Version -notlike 'Revision *' -and $checkout.Version -notlike 'Revision *' -and
-        $checkout.Version.TrimStart('v') -cne $candidate.Version.TrimStart('v')) {
-      Write-LauncherEvent 'UpdateNotice' 'PRODUCTION VERSION DIFFERS' Yellow
-      Write-LauncherEvent 'Update' 'Release metadata differs'
-      Write-Step "Release tag differs: installed $($checkout.Version), GitHub $($candidate.Version). The production commit matches." Yellow
-      return
-    }
+  if (!$installed) {
+    Write-LauncherEvent 'Update' 'Production README required'
+    if ($Manual) { Write-Step 'Use an official production release ZIP containing its original readme.md.' Yellow }
+    return
+  }
+  if ($candidate.Version -like 'Revision *') {
+    Write-LauncherEvent 'Update' 'Check deferred'
+    return
+  }
+  if ($installed.releaseTag -ceq $candidate.Version) {
     Write-LauncherEvent 'Update' 'Up to date'
     if ($Manual) { Write-Step "Production $($candidate.Version) is already installed." Green }
     return
   }
-
-  if ((Invoke-LauncherGit $Root @('merge-base', '--is-ancestor', $candidate.Commit, $checkout.Head)).ExitCode -eq 0) {
-    Write-LauncherEvent 'Update' 'Local production is ahead'
-    if ($Manual) { Write-Step 'Local production is ahead of the published revision.' Yellow }
-    return
+  if ($Manual) {
+    $script:pendingUpdate = @{ ArchiveTag = $installed.releaseTag; Candidate = $candidate.Commit; Version = $candidate.Version }
   }
-  $script:pendingUpdate = @{ Installed = $checkout.Head; Candidate = $candidate.Commit; Version = $candidate.Version }
   Write-LauncherEvent 'UpdateNotice' 'UPDATE AVAILABLE' Yellow
   Write-LauncherEvent 'Update' 'Ready to install'
 }
@@ -2453,10 +2411,9 @@ function Start-LauncherProductionCheck {
   $worker = [PowerShell]::Create()
   try {
     $functions = @(
-      'ConvertTo-LauncherProcessArguments', 'New-LauncherProcessInfo', 'Stop-LauncherProcess', 'Invoke-LauncherGit',
       'ConvertFrom-LauncherReleaseReadme', 'Read-LauncherReleaseMetadata', 'Get-LauncherBundleVersion',
-      'Get-LauncherCheckout', 'Get-ProductionCandidate', 'Get-PublishedReleaseMetadata',
-      'Get-GitHubProductionApi', 'Get-PublicProductionCandidate', 'Set-LauncherInstalledRelease',
+      'Get-PublishedReleaseMetadata', 'Invoke-LauncherGitHubApi', 'Get-GitHubProductionTagCommit',
+      'Get-GitHubProductionApi', 'Test-GitHubProductionAncestor', 'Set-LauncherInstalledRelease',
       'Invoke-LauncherUpdate'
     ) | ForEach-Object { "function $_ {`n$((Get-Command $_ -CommandType Function).ScriptBlock)`n}" }
     [void]$worker.AddScript(($functions -join "`n"))
@@ -2487,14 +2444,31 @@ function Start-LauncherProductionCheck {
 function Complete-LauncherProductionCheck($Check) {
   $result = $Check.Worker.EndInvoke($Check.Task) | Select-Object -Last 1
   if (-not $result) { throw 'The background version check returned no result.' }
+  $productionChanged = $script:runner.ProductionCommit -ne $result.Status.ProductionCommit -or
+    $script:runner.Latest -ne $result.Status.Latest
   foreach ($name in @('SourceCommit', 'ProductionCommit', 'InstalledPreparedAt', 'ProductionPreparedAt', 'ProductionChartVersion', 'ChartVersion', 'Branch')) {
     $script:runner[$name] = $result.Status[$name]
   }
   $script:pendingUpdate = $result.Pending
   foreach ($event in $result.Events) {
     if ($event.Kind -eq 'Step') { Write-Step $event.Value $event.Color }
-    elseif ($event.Kind -ne 'Version' -or $event.Value -ne $script:runner.Version) { Write-LauncherEvent $event.Kind $event.Value $event.Color }
   }
+  foreach ($name in @('Version', 'Latest')) {
+    if ($result.Status[$name] -ne $script:runner[$name]) { Write-LauncherEvent $name $result.Status[$name] }
+  }
+  $notice = [string]$result.Status.UpdateNotice
+  $status = [string]$result.Status.Update
+  if ($notice -and $script:ignoredProduction -and $script:ignoredProduction.Commit -eq $result.Status.ProductionCommit -and
+      $script:ignoredProduction.Version -eq $result.Status.Latest) {
+    $notice = ''
+    $status = 'Update ignored'
+  }
+  if ($notice -ne $script:runner.UpdateNotice -or ($notice -and $productionChanged)) {
+    Write-LauncherEvent 'UpdateNotice' $notice Yellow
+    if ($notice -eq 'UPDATE AVAILABLE') { Write-Step "Production update available: $($script:runner.Latest)." Yellow }
+    elseif ($notice) { Write-Step "Published production version differs: $($script:runner.Latest)." Yellow }
+  }
+  if ($status -ne $script:runner.Update) { Write-LauncherEvent 'Update' $status }
 }
 
 function Prepare-LauncherPendingUpdate {
@@ -2503,8 +2477,10 @@ function Prepare-LauncherPendingUpdate {
   Write-LauncherEvent 'Update' 'Preparing update' Cyan
   Write-UpdateProgress 'Downloading production' 0
   Write-Step "Downloading production $($pending.Version)..." Cyan
-  try { $pending.Paths = @(Get-ProductionUpdatePlan $Root $pending.Installed $pending.Candidate -ReportProgress) }
+  try { $pending.Paths = @(Get-ProductionArchiveUpdatePlan $Root $pending) }
   catch {
+    Clear-LauncherArchiveStaging $Root $pending.Staging
+    $script:pendingUpdate = $null
     Write-LauncherEvent 'Update' 'Installation deferred'
     Write-UpdateProgress 'Update deferred' 0
     Write-LauncherEvent 'UpdateNotice' 'UPDATE AVAILABLE' Yellow
@@ -2522,8 +2498,12 @@ function Install-LauncherPendingUpdate {
   Write-LauncherEvent 'Update' 'Installing' Cyan
   Write-UpdateProgress "Installing $($pending.Paths.Count) source changes" 50 100
   Write-Step "Applying $($pending.Paths.Count) tracked source changes..." Cyan
-  try { Install-ProductionUpdate $Root $pending.Installed $pending.Candidate }
+  try { Install-ProductionArchiveUpdate $Root $pending }
   catch { Write-LauncherEvent 'Update' 'Installation failed'; throw }
+  finally {
+    if (!$pending.KeepStaging) { Clear-LauncherArchiveStaging $Root $pending.Staging }
+    $script:pendingUpdate = $null
+  }
   Write-LauncherEvent 'Update' 'Restarting'
   Write-UpdateProgress 'Restarting TradingBot' 66 100
   Write-Step "Production $($pending.Version) installed. Restarting TradingBot..." Green
@@ -2535,7 +2515,7 @@ function Initialize-LauncherDependencies {
     Write-SetupProgress 1 'Project files'
     Ensure-ProjectFiles
     Write-SetupProgress 2 'Installed release'
-    Set-LauncherInstalledRelease (Get-LauncherCheckout $Root)
+    Set-LauncherInstalledRelease (Read-LauncherReleaseMetadata $Root)
     $tools = Ensure-Runtimes
     Write-SetupProgress 6 'Chart packages'
     try { Ensure-NpmDependencies $tools.Npm }
