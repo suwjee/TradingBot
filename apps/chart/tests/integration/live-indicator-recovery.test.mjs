@@ -6,30 +6,38 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import { chromium } from "playwright-core";
 import { reviewRecords } from "../../src/features/manual-review/render.js";
+import { readRealtimeUpdate } from "../../src/features/realtime-chart.js";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { createRawResourceStore } from "../../server/raw-resource-store.js";
 import { createAlertMonitor, normalizeAlertRule } from "../../src/features/alerts/rules.js";
 
 const chart = fileURLToPath(new URL("../../", import.meta.url));
+const chromiumPath = [process.env.TRADINGBOT_TEST_CHROMIUM,
+  "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].filter(Boolean);
 const startVite = `
   import { createServer } from "vite";
   import fs from "node:fs/promises";
   import streams from "node:fs";
+  import net from "node:net";
   if (process.env.TRADINGBOT_TEST_MARKET) {
     const rows = JSON.parse(await fs.readFile(process.env.TRADINGBOT_TEST_MARKET, "utf8"));
     globalThis.fetch = async (input) => {
       const url = new URL(input);
       if (url.pathname !== "/api/customer/trading-view/history") throw new Error("Unexpected upstream test route");
-      const selected = rows.filter(row => row.time >= Number(url.searchParams.get("from"))
+      const current = process.env.TRADINGBOT_TEST_HOLD_INDICATOR_PIPE === "1"
+        ? JSON.parse(await fs.readFile(process.env.TRADINGBOT_TEST_MARKET, "utf8")) : rows;
+      const selected = current.filter(row => row.time >= Number(url.searchParams.get("from"))
         && row.time <= Number(url.searchParams.get("to")));
       return Response.json({ s: "ok", t: selected.map(row => row.time), o: selected.map(row => row.open),
         h: selected.map(row => row.high), l: selected.map(row => row.low), c: selected.map(row => row.close) });
     };
   }
   const heldPath = process.env.TRADINGBOT_TEST_HOLD_RAW;
+  const holdIndicatorPipe = process.env.TRADINGBOT_TEST_HOLD_INDICATOR_PIPE === "1";
   let gatePlugin;
-  if (heldPath) {
+  if (heldPath || holdIndicatorPipe) {
     const heldStream = Number(process.env.TRADINGBOT_TEST_HOLD_RAW_STREAM);
     let release, reads = 0, cancelled = 0, holdAt = heldStream || 1;
     async function waitForRelease(options) {
@@ -46,7 +54,16 @@ const startVite = `
         signal?.removeEventListener("abort", abort);
       }
     }
-    if (heldStream) {
+    if (holdIndicatorPipe) {
+      const listen = net.Server.prototype.listen;
+      net.Server.prototype.listen = function (address, ...options) {
+        if (typeof address !== "string" || !address.includes("tradingbot-indicator-range-") || ++reads !== holdAt) {
+          return listen.call(this, address, ...options);
+        }
+        void waitForRelease().then(() => listen.call(this, address, ...options));
+        return this;
+      };
+    } else if (heldStream) {
       const createReadStream = streams.createReadStream;
       streams.createReadStream = (file, options) => {
         if (file !== heldPath || ++reads !== holdAt) return createReadStream(file, options);
@@ -81,11 +98,11 @@ const startVite = `
   process.stdin.once("end", () => server.close());
 `;
 
-async function launch(stateRoot, marketFixture = "", holdRaw = "", holdRawStream = 0, workingChart = chart) {
+async function launch(stateRoot, marketFixture = "", holdRaw = "", holdRawStream = 0, workingChart = chart, holdIndicatorPipe = false) {
   const child = spawn(process.execPath, ["--input-type=module", "-e", startVite], {
     cwd: workingChart, env: { ...process.env, TRADINGBOT_LOCAL_STATE_ROOT: stateRoot,
       TRADINGBOT_TEST_MARKET: marketFixture, TRADINGBOT_TEST_HOLD_RAW: holdRaw,
-      TRADINGBOT_TEST_HOLD_RAW_STREAM: String(holdRawStream),
+      TRADINGBOT_TEST_HOLD_RAW_STREAM: String(holdRawStream), TRADINGBOT_TEST_HOLD_INDICATOR_PIPE: holdIndicatorPipe ? "1" : "0",
       ...(holdRaw && { TRADINGBOT_MAX_ENGINE_CONCURRENCY: "1" }) }, windowsHide: true,
   });
   const closed = once(child, "close");
@@ -101,13 +118,13 @@ async function launch(stateRoot, marketFixture = "", holdRaw = "", holdRawStream
     if (!line.startsWith("TEST_PORT:")) continue;
     const port = Number(line.slice("TEST_PORT:".length));
     const report = (id, method) => fetch(`http://127.0.0.1:${port}/api/info/${id}`, { method });
-    const post = (route, body, signal = AbortSignal.timeout(90_000)) => fetch(`http://127.0.0.1:${port}/api${route}`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
+    const post = (route, body, signal = AbortSignal.timeout(90_000), headers = {}) => fetch(`http://127.0.0.1:${port}/api${route}`, {
+      method: "POST", headers: { "Content-Type": "application/json", ...headers },
       body: JSON.stringify(body), signal,
     });
     return { stop, origin: `http://127.0.0.1:${port}`, getReport: id => report(id, "GET"), saveReport: id => report(id, "POST"),
-      post: (route, body, signal) => post(`/reactions${route}`, body, signal),
-      update: body => post("/candle-files/realtime", body),
+      post: (route, body, signal, headers) => post(`/reactions${route}`, body, signal, headers),
+      update: (body, headers) => post("/candle-files/realtime", body, undefined, headers),
       rawReadGate: (method = "GET", after = 1) => fetch(`http://127.0.0.1:${port}/__test/raw-read-gate?after=${after}`, { method })
         .then(response => response.json()),
       progress: requestId => fetch(`http://127.0.0.1:${port}/api/reactions/progress?requestId=${encodeURIComponent(requestId)}`,
@@ -155,6 +172,92 @@ async function indicator(response) {
   return withoutTimings(payload);
 }
 
+test("a background Chart receives 5S candles and publishes Live while its browser timers are throttled", {
+  skip: process.platform !== "win32" && "Live recovery uses Windows named pipes",
+  timeout: 45_000,
+}, async t => {
+  const executablePath = (await Promise.all(chromiumPath.map(async executable => {
+    try { await fs.access(executable); return executable; } catch { return null; }
+  }))).find(Boolean);
+  if (!executablePath) return t.skip("Chromium or Edge is required for the background Chart test");
+  const directory = path.resolve(chart, "state", "tmp");
+  await fs.mkdir(directory, { recursive: true });
+  const stateRoot = await fs.mkdtemp(path.join(directory, "live-background-test-"));
+  const cutoff = Math.floor(Date.now() / 5_000) * 5 - 5;
+  const rows = Array.from({ length: 49 }, (_, index) => {
+    const price = 100 + (index * 13 % 41);
+    return { time: cutoff + (index - 24) * 5, open: price, high: price + 2, low: price - 2, close: price + 1 };
+  });
+  const store = createRawResourceStore({ rootDir: path.join(stateRoot, "data", "raw") });
+  const raw = store.get(store.write({ broker: "TEST", symbol: "BACKGROUND", timeframe: "5S", candles: rows.slice(0, 25) }).id);
+  const marketFixture = path.join(stateRoot, "market.json");
+  const secrets = path.join(stateRoot, "secret");
+  let server, browser;
+  try {
+    await fs.mkdir(secrets);
+    await fs.writeFile(path.join(secrets, "faraz-session.dpapi.json"), JSON.stringify({ format: "clear-text",
+      "x-access-token": "test-token", farazSession: "test-session", storageState: { cookies: [], origins: [] } }));
+    await fs.writeFile(marketFixture, JSON.stringify(rows));
+    server = await launch(stateRoot, marketFixture);
+    const request = { id: raw.id, chartId: raw.chartId, liveSession: true, tabId: "background-seed-tab",
+      direction: "bullish", timeframe: 5, chartTimeframe: 5, from: raw.from, to: raw.to, blueLines: true };
+    const seeded = await server.post("", request);
+    await indicator(seeded);
+    const saved = await fetch(`${server.origin}/api/workspace-preferences`, { method: "PATCH",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        key: `realtime:${raw.chartId}`, value: { enabled: true, intervalMs: 5_000, indicatorCalculation: true },
+      }) });
+    assert.equal(saved.status, 200);
+
+    browser = await chromium.launch({ executablePath, headless: true });
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const observations = [];
+    page.on("pageerror", error => observations.push(error.message));
+    await page.addInitScript(() => {
+      const localTimer = window.setTimeout.bind(window);
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      window.setTimeout = (run, delay, ...args) => localTimer(run,
+        new Error().stack.includes("/src/features/realtime-chart.js") ? Math.max(delay, 60_000) : delay, ...args);
+    });
+    const pollCursors = [];
+    page.on("response", response => {
+      const route = new URL(response.url()).pathname;
+      if (route === "/api/candle-files/clock") observations.push(`clock HTTP ${response.status()}`);
+      if (route !== "/api/candle-files/realtime") return;
+      const { phase, lastCandleTime } = response.request().postDataJSON();
+      observations.push(`${phase} HTTP ${response.status()}`);
+      if (phase === "latest" && response.ok()) pollCursors.push(lastCandleTime);
+    });
+    await page.goto(`${server.origin}/chart?chartId=${raw.chartId}&tf=5`, { waitUntil: "domcontentloaded" });
+    const foreground = await context.newPage();
+    await foreground.bringToFront();
+    const deadline = Date.now() + 16_000;
+    while (new Set(pollCursors.filter(cursor => cursor > cutoff)).size < 2) {
+      assert.ok(Date.now() < deadline, `Expected two successful 5S polls despite throttled browser timers: ${observations.join(", ")}`);
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    const [first, second] = [...new Set(pollCursors.filter(cursor => cursor > cutoff))];
+    assert.equal(second - first, 5);
+    const latest = store.list().find(file => file.chartId === raw.chartId);
+    assert.deepEqual(store.read(latest.id).find(row => row.time === second), rows.find(row => row.time === second));
+    const cacheQuery = new URLSearchParams({ id: latest.id, chartId: raw.chartId, chartTimeframe: 5,
+      tabId: "background-proof-tab", cacheId: seeded.headers.get("X-QG-Cache-Id") });
+    const readCache = async () => (await fetch(`${server.origin}/api/reactions/cached?${cacheQuery}`)).json();
+    const publicationDeadline = Date.now() + 10_000;
+    for (let cache = await readCache(); (cache.snapshot?.calculation.to ?? 0) < first; cache = await readCache()) {
+      assert.ok(Date.now() < publicationDeadline, `Expected a background indicator publication: ${observations.join(", ")}`);
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.equal(await page.locator("#liveCalculationStatusFooter").getAttribute("data-state"), "active");
+  } finally {
+    if (browser) await browser.close();
+    if (server) await server.stop();
+    assert.equal(path.dirname(stateRoot), directory);
+    await fs.rm(stateRoot, { recursive: true, force: true });
+  }
+});
+
 function withoutTimings(payload) {
   const { timings, ...output } = payload;
   return output;
@@ -194,7 +297,7 @@ test("Apply and Live recover when Engine source changes before publication", {
   });
   const store = createRawResourceStore({ rootDir: path.join(stateRoot, "data", "raw") });
   const raw = store.write({ broker: "TEST", symbol: "SOURCE", timeframe: "5S", candles });
-  server = await launch(stateRoot, "", raw.dataPath, 2, copiedChart);
+  server = await launch(stateRoot, "", raw.dataPath, 1, copiedChart);
   const fingerprint = async () => (await (await fetch(`${server.origin}/api/reactions/source`)).json()).sourceFingerprint;
   const readCount = async () => (await server.rawReadGate()).reads;
 
@@ -218,8 +321,8 @@ test("Apply and Live recover when Engine source changes before publication", {
   }
 
   for (const direction of ["bullish", "bearish"]) {
-    // A complete Apply streams RAW before it starts and after it finishes.
-    const heldRead = (await server.rawReadGate("PUT", 2)).reads + 2;
+    // A complete Apply captures its RAW bytes and streams the final identity check.
+    const heldRead = (await server.rawReadGate("PUT")).reads + 1;
     const request = { id: raw.id, chartId: raw.chartId, tabId: `${direction}-source-tab`,
       timeframe: 30, chartTimeframe: 30, from, to, direction, blueLines: true, liveSession: true };
     const apply = server.post("", request);
@@ -252,11 +355,11 @@ test("Apply and Live recover when Engine source changes before publication", {
 
   const cache = path.join(stateRoot, "cache", "indicator-calculations");
   const records = (await fs.readdir(cache, { recursive: true })).sort();
-  const heldRead = (await server.rawReadGate("PUT", 2)).reads + 2;
+  const heldRead = (await server.rawReadGate("PUT")).reads + 1;
   const unstableApply = server.post("", { id: raw.id, chartId: raw.chartId, timeframe: 30, chartTimeframe: 30,
     direction: "bullish", from, to, blueLines: true });
-  await changeWhileVerifying(unstableApply, heldRead, 2);
-  await changeWhileVerifying(unstableApply, heldRead + 2);
+  await changeWhileVerifying(unstableApply, heldRead, 1);
+  await changeWhileVerifying(unstableApply, heldRead + 1);
   const conflict = await unstableApply;
   assert.equal(conflict.status, 409);
   assert.equal((await conflict.json()).code, "ENGINE_CHANGED");
@@ -1134,12 +1237,12 @@ test("a confirmed realtime append continues in the same worker and matches a fre
     timeframe: 30, chartTimeframe: 30, from: first, to: Math.floor(raw.to / 30) * 30, blueLines: true };
   let server;
   try {
-    server = await launch(stateRoot, marketFixture, raw.dataPath, 2);
+    server = await launch(stateRoot, marketFixture, "", 0, chart, true);
     const pendingSeed = server.post("", { ...request, liveSession: true });
     pendingSeed.catch(() => {});
     const readDeadline = Date.now() + 10_000;
-    while ((await server.rawReadGate()).reads < 2) {
-      assert.ok(Date.now() < readDeadline, "Apply did not reach final RAW verification");
+    while ((await server.rawReadGate()).reads < 1) {
+      assert.ok(Date.now() < readDeadline, "Apply did not pin the input before starting Python");
       await new Promise(resolve => setTimeout(resolve, 20));
     }
     let response, updated;
@@ -1147,6 +1250,8 @@ test("a confirmed realtime append continues in the same worker and matches a fre
       response = await server.update({ id: raw.id, chartId: raw.chartId, lastCandleTime: raw.to,
         baseSha256: raw.metadata.dataSha256, phase: "latest" });
       updated = await response.json();
+      assert.notEqual(updated.file?.id, raw.id);
+      await assert.rejects(fs.stat(raw.dataPath), { code: "ENOENT" });
     } finally {
       await server.rawReadGate("POST");
     }
@@ -1165,6 +1270,13 @@ test("a confirmed realtime append continues in the same worker and matches a fre
     assert.equal(replayResponse.status, 200, JSON.stringify(replayed));
     assert.deepEqual(replayed.candles, updated.candles);
     assert.equal(replayed.file.metadata.dataSha256, updated.file.metadata.dataSha256);
+    const cacheQuery = new URLSearchParams({ id: raw.id, chartId: raw.chartId,
+      chartTimeframe: request.chartTimeframe, tabId: request.tabId, cacheId: seed.headers.get("X-QG-Cache-Id") });
+    const afterRename = await fetch(`${server.origin}/api/reactions/cached?${cacheQuery}`);
+    assert.equal(afterRename.status, 200, "A concurrent RAW rename must not hide a saved calculation");
+    const restored = await afterRename.json();
+    assert.equal(restored.proof.cacheId, cacheQuery.get("cacheId"));
+    assert.equal(restored.proof.rawSha256, raw.metadata.dataSha256);
     const recentResponse = await server.update({ id: replayed.file.id, chartId: raw.chartId,
       lastCandleTime: replayed.file.to, baseSha256: replayed.file.metadata.dataSha256, phase: "recent", previousTail: raw.to });
     const recent = await recentResponse.json();
@@ -1205,6 +1317,11 @@ test("a confirmed realtime append continues in the same worker and matches a fre
     const superseded = await server.post("/continue", { ...requestForTab, requestId: "superseded-tab-snapshot" });
     assert.equal(superseded.status, 409);
     assert.equal((await superseded.json()).code, "RAW_SNAPSHOT_SUPERSEDED");
+    const syncHeaders = { "X-QG-Realtime-Sync": "1" };
+    const browserSync = await server.post("/continue", requestForTab, undefined, syncHeaders);
+    assert.equal(browserSync.status, 200);
+    assert.equal(browserSync.headers.get("X-QG-Realtime-Sync"), "1");
+    assert.equal((await browserSync.json()).code, "RAW_SNAPSHOT_SUPERSEDED");
     const advanced = await indicator(await server.post("/continue", {
       ...requestForTab, rawSha256: repaired.metadata.dataSha256,
       proof: JSON.parse(continued.headers.get("X-QG-Live-Proof")),
@@ -1214,6 +1331,43 @@ test("a confirmed realtime append continues in the same worker and matches a fre
     })));
     const journal = await (await fetch(`${server.origin}/api/error-journal`)).json();
     assert.ok(!journal.entries.some(entry => entry.requestId === "superseded-tab-snapshot"));
+
+    const repairRange = { ...request, id: repaired.id, from: first + 30,
+      to: Math.floor(repaired.to / 30) * 30 };
+    const expectedRepair = await indicator(await server.post("", repairRange));
+    const priorReads = (await server.rawReadGate("PUT")).reads;
+    const rebuilding = server.post("", { ...repairRange, liveSession: true,
+      rawSha256: repaired.metadata.dataSha256 }, undefined, syncHeaders);
+    rebuilding.catch(() => {});
+    const cursor = { id: repaired.id, chartId: repaired.chartId, lastCandleTime: repaired.to,
+      baseSha256: repaired.metadata.dataSha256 };
+    const streamHeaders = { Accept: "application/x-ndjson" };
+    const nextCandle = { ...rows.at(-1), time: repaired.to + 5 };
+    let updatedCursor;
+    try {
+      const deadline = Date.now() + 10_000;
+      while ((await server.rawReadGate()).reads === priorReads) {
+        assert.ok(Date.now() < deadline, "The automatic repair did not start");
+        await new Promise(resolve => setTimeout(resolve, 20));
+      }
+      const competing = await server.update({ ...cursor, phase: "recent", previousTail: raw.to }, streamHeaders);
+      assert.equal(competing.status, 200);
+      const deferred = await readRealtimeUpdate(competing);
+      assert.equal(deferred.status, 409);
+      assert.equal(deferred.result.code, "RAW_HISTORY_REPAIR");
+      await fs.writeFile(marketFixture, JSON.stringify([...rows, nextCandle]));
+      const latest = await readRealtimeUpdate(await server.update({ ...cursor, phase: "latest" }, streamHeaders));
+      assert.equal(latest.status, 200);
+      assert.deepEqual(latest.result.candles, [nextCandle]);
+      updatedCursor = { ...cursor, id: latest.result.file.id, lastCandleTime: nextCandle.time,
+        baseSha256: latest.result.file.metadata.dataSha256 };
+    } finally {
+      await server.rawReadGate("POST");
+    }
+    const rebuilt = await indicator(await rebuilding);
+    assert.deepEqual(rebuilt, expectedRepair);
+    const resumed = await server.update({ ...updatedCursor, phase: "recent", previousTail: raw.to }, streamHeaders);
+    assert.equal((await readRealtimeUpdate(resumed)).status, 200);
   } finally {
     if (server) await server.stop();
     assert.equal(path.dirname(stateRoot), directory);

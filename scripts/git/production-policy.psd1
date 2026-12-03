@@ -152,11 +152,14 @@
       'apps/chart/scripts/dev-server.mjs',
       'engine/__init__.py',
       'engine/bridge/trading_pipeline.py',
-      'engine/bridge/live_pipeline.py'
+      'engine/bridge/live_pipeline.py',
+      'engine/bridge/cooking_conditions.py',
+      'engine/bridge/cooking_catalog.json'
     )
     PythonEntrypoints = @(
       'engine/bridge/trading_pipeline.py',
-      'engine/bridge/live_pipeline.py'
+      'engine/bridge/live_pipeline.py',
+      'engine/bridge/cooking_conditions.py'
     )
     RuntimeRoots = @(
       'apps/chart/',

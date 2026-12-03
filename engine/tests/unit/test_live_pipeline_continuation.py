@@ -74,10 +74,14 @@ def test_failed_full_replay_leaves_the_raw_append_retryable(monkeypatch, tmp_pat
     monkeypatch.setattr(live_pipeline, "calculate_live_from_buckets", calculate)
     first = dict(time=100, open=1, high=2, low=0, close=1)
     second = dict(first, time=105, high=3)
-    assert worker.append([first]) == {"times": [100]}
+    seed = [first]
+    assert worker.append(seed, consume_rows=True) == {"times": [100]}
+    assert seed == []
+    delta = [second]
     with pytest.raises(ValueError, match="Calculation failed"):
-        worker.append([second])
-    assert worker.append([second]) == {"times": [100, 105]}
+        worker.append(delta)
+    assert worker.append(delta) == {"times": [100, 105]}
+    assert delta == [second]
     assert worker.append([]) == {"times": [100, 105]}
     assert attempts == [[100], [100, 105], [100, 105], [100, 105]]
 
@@ -151,7 +155,8 @@ def test_worker_rejects_a_path_supplied_over_stdin(tmp_path, monkeypatch, capsys
         def __init__(self, *_):
             pass
 
-        def append(self, rows):
+        def append(self, rows, *, consume_rows):
+            assert consume_rows is True
             return rows
 
     monkeypatch.setattr(live_pipeline, "LivePipelineContinuation", Engine)

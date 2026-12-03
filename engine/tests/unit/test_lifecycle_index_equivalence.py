@@ -11,8 +11,36 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pipeline"))
 from order_audit_engine import dominant_post_behavior_stops, PostBehaviorStop
 from lifecycle_engine import s_zones_for_module_engines, module_priority, strictly_beyond_boundary
+from lifecycle_engine import blocked_orders_while_invalid_leg_heads_are_live, visible_a_zones_after_module_boundaries
 
 BASE = datetime(2026, 1, 1)
+
+
+def test_module_boundaries_keep_first_equal_owner_when_it_stops_later():
+    def time(seconds):
+        return BASE + timedelta(seconds=seconds)
+
+    common = dict(color="red", number=1, source_time=time(10), source_index=1, a_source_time=BASE)
+    modules = [SimpleNamespace(**common, stop_event_time=time(value)) for value in (40, 30)]
+    zones = [
+        SimpleNamespace(source_time=time(source), source_index=index,
+                        blue_1_source_time=time(provenance), blue_2_source_time=time(provenance),
+                        continuation_source_time=time(provenance), reaction_first_time=time(provenance))
+        for index, (source, provenance) in enumerate(((29, 0), (30, 29), (40, 35), (41, 40)))
+    ]
+    assert visible_a_zones_after_module_boundaries(zones, modules, [], "bullish") == [zones[0], zones[3]]
+
+
+def test_invalid_leg_first_lookup_unions_overlapping_intervals_with_exact_endpoints():
+    times = [BASE + timedelta(seconds=value) for value in (10, 20, 30, 40, 50, 60)]
+    candles = [SimpleNamespace(timestamp=time) for time in times]
+    reactions = [SimpleNamespace(first_idx=index) for index in (4, 1, 3, 0, 2, 5, 2)]
+    zones = [SimpleNamespace(source_time=times[left], stop=times[right])
+             for left, right in ((2, 4), (0, 3), (5, 5))]
+    blocked = blocked_orders_while_invalid_leg_heads_are_live(
+        zones, reactions, candles, "bullish", lambda zone: (0, 0, zone.stop),
+    )
+    assert blocked == set(times[:4])
 
 
 class Chronology:

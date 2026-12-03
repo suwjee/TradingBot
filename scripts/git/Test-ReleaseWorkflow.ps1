@@ -142,6 +142,8 @@ function New-ProductionFixture {
   Write-FixtureFile $fixture 'apps/chart/server/unused.js'
   Write-FixtureFile $fixture 'engine/bridge/trading_pipeline.py' "from core_utils import helper\n"
   Write-FixtureFile $fixture 'engine/bridge/live_pipeline.py' '# live worker entry point'
+  Write-FixtureFile $fixture 'engine/bridge/cooking_conditions.py' '# Cooking conditions entry point'
+  Write-FixtureFile $fixture 'engine/bridge/cooking_catalog.json' '{}'
   Write-FixtureFile $fixture 'engine/pipeline/detector.py' "from helper_module import helper\n"
   Write-FixtureFile $fixture 'engine/pipeline/core_utils.py' "def helper(): pass\n"
   Write-FixtureFile $fixture 'engine/pipeline/helper_module.py' "def helper(): pass\n"
@@ -299,7 +301,7 @@ function Invoke-ProductionClosureTests {
     $currentPolicy = Import-PowerShellDataFile (Join-Path $PSScriptRoot 'production-policy.psd1')
     $currentSet = Get-ProductionFileSet -Root $fixture.Root -MainSha $fixture.Sha -Policy $currentPolicy
     foreach ($path in @('.gitattributes', 'engine/bridge/__init__.py', 'engine/bridge/live_pipeline.py', 'apps/chart/server/raw-integrity.js',
-        'scripts/launch.bat', 'scripts/start.ps1')) {
+        'engine/bridge/cooking_conditions.py', 'engine/bridge/cooking_catalog.json', 'scripts/launch.bat', 'scripts/start.ps1')) {
       Assert-True ($currentSet.Paths -contains $path) "maintained policy includes runtime-owned package markers and helpers: $path"
     }
     Assert-True ($currentSet.Errors.Count -eq 0) 'maintained policy fixture has no missing runtime dependencies'
@@ -344,10 +346,11 @@ function Invoke-ProductionClosureTests {
       Assert-True ($legacyPaths -contains $path -and $legacyRuntime.Paths -notcontains $path) "production excludes a tracked local launcher preview: $path"
     }
 
-    & git -C $fixture.Root rm --quiet -- engine/bridge/live_pipeline.py
+    & git -C $fixture.Root rm --quiet -- engine/bridge/live_pipeline.py engine/bridge/cooking_catalog.json
     $withoutWorker = Commit-Fixture $fixture.Root
     $invalid = Get-ProductionFileSet -Root $fixture.Root -MainSha $withoutWorker -Policy $currentPolicy
     Assert-True ($invalid.Errors -contains 'Required production seed is missing: engine/bridge/live_pipeline.py') 'a missing Vite-spawned Engine worker blocks production'
+    Assert-True ($invalid.Errors -contains 'Required production seed is missing: engine/bridge/cooking_catalog.json') 'a missing Cooking field catalog blocks production'
   } finally {
     Remove-TestFixturePath $fixture.Root
   }

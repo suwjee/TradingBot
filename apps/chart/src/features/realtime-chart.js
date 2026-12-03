@@ -40,7 +40,8 @@ function candleCoverage(verification) {
   return Math.max(0, Math.min(99, Math.round(verifiedCount / totalCount * 100)));
 }
 
-export function createRealtimeChartScheduler({ runUpdate, render, onVerificationComplete, now = Date.now }) {
+export function createRealtimeChartScheduler({ runUpdate, render, onVerificationComplete, connectBackgroundClock,
+  now = Date.now }) {
   let chartId = null;
   let enabled = false;
   let minimumIntervalMs = 0;
@@ -69,6 +70,39 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
   let nextDue = null;
   let nextFullVerification = null;
   let timer;
+  let hidden = false;
+  let backgroundClock = null;
+
+  function closeBackgroundClock() {
+    const clock = backgroundClock;
+    backgroundClock = null;
+    clock?.close();
+  }
+
+  function syncBackgroundClock() {
+    if (!enabled || !hidden) {
+      closeBackgroundClock();
+      return;
+    }
+    if (backgroundClock || !connectBackgroundClock) return;
+    const clock = { driving: false };
+    backgroundClock = clock;
+    clock.close = connectBackgroundClock(active => {
+      if (backgroundClock !== clock) return;
+      clock.driving = active;
+      wake();
+    });
+  }
+
+  function setHidden(nextHidden) {
+    hidden = nextHidden;
+    syncBackgroundClock();
+    wake();
+  }
+
+  function armTimer(delay) {
+    if (!backgroundClock?.driving) timer = setTimeout(wake, delay);
+  }
 
   function nextBoundary(time) {
     const offset = new Date(time).getTimezoneOffset() * 60_000;
@@ -108,7 +142,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     if (active) {
       notify();
       if (time < nextFullVerification)
-        timer = setTimeout(wake, Math.min(1000, nextFullVerification - time));
+        armTimer(Math.min(1000, nextFullVerification - time));
       return;
     }
     const verificationDue = verificationRetry?.due ?? nextFullVerification ?? Infinity;
@@ -127,7 +161,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
       return;
     }
     notify();
-    timer = setTimeout(wake, Math.min(remainingMs, verificationDue - time, 1000));
+    armTimer(Math.min(remainingMs, verificationDue - time, 1000));
   }
 
   function scheduleNext() {
@@ -225,7 +259,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     status = verifyAll ? "Verifying all candles…" : kind === "indicator" ? "Updating indicator…" : "Checking for new candles…";
     failed = false;
     notify();
-    if (enabled) timer = setTimeout(wake, Math.min(1000, nextFullVerification - now()));
+    if (enabled) armTimer(Math.min(1000, nextFullVerification - now()));
     function scheduleVerificationRetry() {
       const retries = retry?.count ?? 0;
       if (retries < FULL_VERIFICATION_RETRIES) {
@@ -302,12 +336,14 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     if (enabled || !chartId) return;
     enabled = true;
     nextFullVerification = now() + FULL_VERIFICATION_INTERVAL_MS;
+    syncBackgroundClock();
     if (active) { wake(); return; }
     scheduleNext();
   }
 
   function stop() {
     enabled = false;
+    closeBackgroundClock();
     queued = false;
     verifyAllQueued = false;
     verificationRetry = null;
@@ -404,7 +440,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     notify();
   }
 
-  return { enable, stop, contextChanged, setInterval, setIndicatorCalculation, verifyAll, wake, getIndicatorSignal,
+  return { enable, stop, contextChanged, setInterval, setIndicatorCalculation, verifyAll, wake, setHidden, getIndicatorSignal,
     requestIndicatorUpdate, useStoredVerification };
 }
 
@@ -632,6 +668,12 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
   const scheduler = createRealtimeChartScheduler({
     runUpdate,
     onVerificationComplete,
+    connectBackgroundClock: typeof window.EventSource === "function" ? onWake => {
+      const source = new window.EventSource("/api/candle-files/clock");
+      source.onmessage = () => onWake(true);
+      source.onerror = () => onWake(false);
+      return () => source.close();
+    } : undefined,
     render(view) {
       currentPreferences = { enabled: view.enabled, intervalMs: view.intervalMs };
       enabled = view.enabled;
@@ -771,9 +813,9 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
     setOpen(false);
     hidePreview();
   });
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) scheduler.wake();
-  });
+  const updateVisibility = () => scheduler.setHidden(document.hidden);
+  document.addEventListener("visibilitychange", updateVisibility);
+  updateVisibility();
 
   function contextChanged(resumeLive) {
     const chartId = getChartId();

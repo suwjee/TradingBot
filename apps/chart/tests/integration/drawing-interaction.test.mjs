@@ -470,13 +470,21 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
 
     const handles = (await paint()).handles;
     assert.equal(handles.length, 6);
-    const rightEntry = handles.at(-1);
-    await drag(rightEntry, 34, 0);
+    const [leftEntry, rightEntry] = handles.slice(-2);
+    const pixelsPerBar = (rightEntry.x - leftEntry.x) / moved.bars;
+    await drag(leftEntry, -(205 - moved.bars) * pixelsPerBar, 0);
+    const leftResized = (await readOverride()).positionEdit;
+    const rightAfterLeftDrag = (await paint()).handles.at(-1);
+    assert.ok(leftResized.bars > 200);
+    assert.ok(leftResized.time < moved.time);
+    assert.ok(Math.abs(rightAfterLeftDrag.x - rightEntry.x) < 1);
+    await drag(rightAfterLeftDrag, 34, 0);
     const resized = (await readOverride()).positionEdit;
-    assert.ok(resized.bars > moved.bars);
+    assert.ok(resized.bars > leftResized.bars);
+    assert.equal(resized.time, leftResized.time);
     assert.equal(resized.entry, moved.entry);
     await page.locator("#undoBtn").click();
-    assert.deepEqual((await readOverride()).positionEdit, moved);
+    assert.deepEqual((await readOverride()).positionEdit, leftResized);
     await page.locator("#redoBtn").click();
     assert.deepEqual((await readOverride()).positionEdit, resized);
 

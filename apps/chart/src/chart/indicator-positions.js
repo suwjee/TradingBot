@@ -3,7 +3,7 @@ import {
 } from "../drawings/drawing-math.js";
 import { lowerBoundTime } from "./lod.js";
 
-const POSITION_WIDTH_BARS = 200;
+const MAX_AUTOMATIC_POSITION_BARS = 200;
 const POSITION_TYPES = ["1.1", "1.2", "1.3", "2.1", "2.2", "2.3", "3.1", "3.2", "3.3"];
 export const POSITION_VISIBILITY_GROUPS = [
   ["Buy", POSITION_TYPES.map(type => `${type}B`)],
@@ -64,11 +64,12 @@ export function indicatorPositionDrawing(item, candles, timeframe) {
     locked: item.locked,
     a: { time, price: edit?.entry ?? item.price },
     b: {
-      time: positionEndTime(candles, time, timeframe, Math.min(edit?.bars ?? POSITION_WIDTH_BARS, POSITION_WIDTH_BARS)),
+      time: positionEndTime(candles, time, timeframe, edit?.bars ?? MAX_AUTOMATIC_POSITION_BARS),
       price: edit?.target ?? item.targetPrice,
     },
     stopPrice: edit?.stop ?? item.stopPrice,
   };
+  if (edit?.bars != null) return drawing;
   const levels = positionLevels(drawing);
   if (!levels) return drawing;
   const buy = item.side === "buy";
@@ -96,7 +97,7 @@ export function saveIndicatorPositionEdit(item, previous, edited, candles, timef
   if (previous.a.time !== edited.a.time || previous.b.time !== edited.b.time) {
     const oldBars = positionWidthBars(candles, previous.a.time, previous.b.time, timeframe);
     const newBars = positionWidthBars(candles, edited.a.time, edited.b.time, timeframe);
-    if (Math.abs(oldBars - newBars) > 1e-6) edit.bars = Math.min(newBars, POSITION_WIDTH_BARS);
+    if (Math.abs(oldBars - newBars) > 1e-6) edit.bars = newBars;
   }
   item.positionEdit = edit;
 }

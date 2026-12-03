@@ -76,7 +76,7 @@ test("chart tab URL preserves unrelated query values and the workspace hash", ()
 });
 
 test("workspace URLs retain chart identity and retire legacy Algorithm links", () => {
-  for (const workspace of ["chart", "faraz", "alert"]) {
+  for (const workspace of ["chart", "faraz", "alert", "cooking"]) {
     const url = workspaceTabUrl("/?chartId=chart-a&tf=30", workspace);
     assert.equal(url, `/${workspace}?chartId=chart-a&tf=30`);
     assert.equal(workspaceFromUrl(url), workspace);

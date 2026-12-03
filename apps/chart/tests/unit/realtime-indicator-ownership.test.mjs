@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
-import { requestRealtimeUpdate } from "../../src/features/realtime-chart.js";
+import { readRealtimeUpdate, requestRealtimeUpdate } from "../../src/features/realtime-chart.js";
 import { errorDetails } from "../../src/features/diagnostic-details.js";
 import { startLiveIndicatorProgress } from "../../src/features/indicator-live-progress.js";
 import { engineCalculationDuration } from "../../src/features/indicator-lifecycle.js";
@@ -142,7 +142,7 @@ test("inventory applies a proven RAW rename as an append and immediately request
   const state = { file: previous, raw: [{ time: 300 }], inventory: [previous] };
   const requests = [], actions = [];
   const sandbox = vm.createContext({
-    state, AbortController, AbortSignal, setTimeout, clearTimeout, inventoryRefreshPromise: null,
+    state, AbortController, AbortSignal, setTimeout, clearTimeout, inventoryRefreshPromise: null, readRealtimeUpdate,
     realtimeUpdateOwner: null, indicatorCalculationOwner: null, realtimePublicationRevision: 0,
     symbolLoadRevision: 0, symbolLoadController: null, inventorySignature: JSON.stringify, candleExportController: null,
     renderSymbolList() {}, log: { chart: { info() {}, warn() {} } },
@@ -153,7 +153,7 @@ test("inventory applies a proven RAW rename as an append and immediately request
     fetch: async (url, options) => {
       if (url === "/api/symbols") return { ok: true, json: async () => [updated] };
       requests.push([url, JSON.parse(options.body)]);
-      return { ok: true, json: async () => ({ file: updated, candles: [{ time: 330 }] }) };
+      return { ok: true, status: 200, json: async () => ({ file: updated, candles: [{ time: 330 }] }) };
     },
   });
   vm.runInContext(inventoryFlow, sandbox);
@@ -247,16 +247,19 @@ test("indicator-only activation leaves the candle acquisition clock untouched", 
   assert.deepEqual(chart.requests.map(([url]) => url), ["/api/reactions/continue"]);
 });
 
-test("a superseded continuation refreshes the RAW without clearing the applied result or logging a warning", async () => {
+test("a superseded continuation refreshes RAW without clearing the applied result or logging a warning", async () => {
   let refreshed = 0;
-  const chart = fixture({ refreshInventory: () => { refreshed += 1; }, onContinue: async () => ({
-    ok: false, status: 409, json: async () => ({ code: "RAW_SNAPSHOT_SUPERSEDED" }),
-  }) });
-  const status = await chart.update({ indicatorOnly: true });
-  assert.match(status, /Synchronizing/);
-  assert.equal(refreshed, 1);
-  assert.equal(chart.state.indicator.results, chart.originalResult);
-  assert.deepEqual(chart.failures, []);
+  for (const transport of [{ ok: false, status: 409 }, { ok: true, status: 200,
+    headers: new Map([["X-QG-Realtime-Sync", "1"]]) }]) {
+    const chart = fixture({ refreshInventory: () => { refreshed += 1; }, onContinue: async () => ({
+      ...transport, json: async () => ({ code: "RAW_SNAPSHOT_SUPERSEDED" }),
+    }) });
+    const status = await chart.update({ indicatorOnly: true });
+    assert.match(status, /Synchronizing/);
+    assert.equal(chart.state.indicator.results, chart.originalResult);
+    assert.deepEqual(chart.failures, []);
+  }
+  assert.equal(refreshed, 2);
 });
 
 test("Live reconnects with the same checkpoint after a dropped request or response body", async () => {
@@ -644,6 +647,35 @@ test("successive RAW polls commit their candles while one continuation is blocke
   complete(advances[1], 390);
   await Promise.all([first, second, third]);
   assert.deepEqual(chart.alertPublications.map(event => event.time), [330, 390]);
+});
+
+test("new candles reach the chart while recent verification waits for the history repair", async () => {
+  let releaseRepair;
+  const chart = fixture({
+    onContinue(url, options) {
+      const request = JSON.parse(options.body);
+      const complete = () => ({ ok: true, status: 200, json: async () => chart.payload,
+        headers: new Map([["X-QG-Source-Fingerprint", "source"],
+          ["X-QG-Live-Proof", JSON.stringify(proof(url === "/api/reactions" ? request.to : 330))]]) });
+      if (url !== "/api/reactions") return complete();
+      return new Promise(resolve => { releaseRepair = () => resolve(complete()); });
+    },
+  });
+  chart.state.indicator.resultContext.needsCandleRepair = true;
+  const repair = chart.update({ indicatorOnly: true });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(releaseRepair);
+
+  const scheduledPoll = chart.update();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(chart.requests.map(([url, request]) => [url, request.phase]),
+    [["/api/reactions", undefined], ["/api/candle-files/realtime", "latest"]]);
+  assert.equal(chart.state.raw.at(-1).time, 330, "Latest candles are visible before the repair publishes.");
+  assert.equal(chart.state.indicator.results, chart.originalResult);
+  releaseRepair();
+  await Promise.all([repair, scheduledPoll]);
+  assert.equal(chart.state.indicator.resultContext.needsCandleRepair, undefined);
+  assert.equal(chart.state.indicator.resultContext.to, 330);
 });
 
 test("a continuation waits for an overlapping verification and cannot publish superseded prices", async () => {

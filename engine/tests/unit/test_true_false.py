@@ -331,7 +331,7 @@ def test_live_stopall_repeats_only_after_the_confirmation_candle_closes(tmp_path
                 for offset, number, decision in [(0, 1, 30), (30, 2, 60), (60, 3, 90),
                                                   (90, 1, 120), (120, 2, 150), (150, 3, 180)]]
     group = {"stopAlls": stopalls}
-    monkeypatch.setattr(pipeline, "build_direction_output", lambda *_: deepcopy(group))
+    monkeypatch.setattr(pipeline, "build_direction_output", lambda *_, **_options: deepcopy(group))
     rows = [dict(time=start + offset, low=100, high=101, open=100, close=101)
             for offset in range(0, 210, 5)]
     before = worker.append(rows[:-1])["directions"]["bullish"]["stopAlls"]
@@ -508,7 +508,7 @@ def test_repair_uses_lower_raw_inside_last_visible_candle(tmp_path, monkeypatch)
             behavior(start + 90, number=1, family="blue", parent=start + 60),
         ],
     }
-    monkeypatch.setattr(pipeline, "build_direction_output", lambda *_: deepcopy(group))
+    monkeypatch.setattr(pipeline, "build_direction_output", lambda *_, **_options: deepcopy(group))
     state = SimpleNamespace(directions=("bullish",), primary_result=None)
     result = pipeline.build_response_payload(args, engines, market, state, {}, 0)
     assert result["actualTo"] == start + 120

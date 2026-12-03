@@ -11,7 +11,7 @@ scope:
   - manual-review
   - faraz-ui
   - responsive-accessibility
-last_modified_at: 2026-12-03T08:44:47+03:30
+last_modified_at: 2026-12-03T11:11:15+03:30
 ---
 
 # TradingBot UI/UX Reference
@@ -44,7 +44,7 @@ The maintained UI follows these durable principles:
 
 1. **Chart-first workstation.** Market data, chart interaction, drawings, calculation controls, and finalized result overlays share one workstation shell.
 2. **Presentation is not trading authority.** Chart displays finalized Engine results; it does not independently repair or recreate trading decisions.
-3. **Workspace ownership is explicit.** Chart, FARAZ, Algorithm, and Alert modes reveal the controls relevant to the active workspace.
+3. **Workspace ownership is explicit.** Chart, FARAZ, Cooking, and Advanced Alert modes reveal the controls relevant to the active workspace.
 4. **User intent is visible.** Long operations expose progress or status; destructive operations require explicit user action; failures remain observable.
 5. **Presentation state is separate from calculation truth.** Colors, visibility, offsets, filters and panels may change without rewriting Engine state.
 6. **Responsive behavior preserves access.** Narrow layouts reflow, scroll, or overlay controls instead of defining a separate mobile product.
@@ -73,9 +73,11 @@ Chart is the primary market workspace. It contains the candle surface, drawing l
 
 FARAZ is a dedicated acquisition workspace inside the workstation shell. It owns sign-in/session-facing UI, extraction configuration, acquisition progress, local RAW inventory presentation, coverage decisions, and related success/error feedback.
 
-### 4.4 Algorithm sidebar icon
+### 4.4 Cooking workspace
 
-The Algorithm icon is disabled in the sidebar.
+Cooking opens from the cloche icon. The text editor uses the currently open RAW resource and retains its draft in the browser. The `Stage-1` block sets a Tehran date range, the analysis timeframe, and the trend. The end includes the last RAW candle opening within the bound. The analysis timeframe must be a multiple of the RAW interval. The wildcard uses the active file bounds for dates, all eligible chart timeframes for `tf`, and both directions for `direction`.
+
+The `Stage-2` block accepts selectors such as `a AND red.s OR blue.e1`. AND and THEN advance in strict confirmation order. OR offers alternatives, and parentheses change the grouping. Conditions in brackets filter one behavior, and AS names a matched occurrence. The optional `Stage-3` block sets `ep`, `sl`, and `tp` using price fields from the matched sequence or literal prices. The syntax reference lists the supported fields and the wildcard rules. Results include the finalized historical match count, confirmation evidence, and trade outcome counts. A wildcard target sweeps whole R multiples from 1R and groups consecutive rows with the same counts, including the remaining range.
 
 ### 4.5 Manual Review
 
@@ -85,11 +87,11 @@ Manual Review is a separate report document opened from a persisted calculation 
 
 Full-screen Chart suppresses normal workstation chrome so the chart surface can occupy the available viewport. Leaving full screen restores the normal workspace contract.
 
-### 4.7 Alert workspace
+### 4.7 Advanced Alert workspace
 
-Alert lists saved rules alongside an editor. Each rule can be enabled independently and contains one or more ordered steps. Within each step, any of the selected event alternatives can match. The following step must match at a strictly later event time. A completed rule starts again at its first step.
+Advanced Alert lists saved rules alongside an editor. A rule can be saved with a single condition, and each rule can be enabled independently. For a sequence, any condition within a step can match. The following step must match at a strictly later event time. A completed rule starts again at its first step.
 
-The picker groups Reaction, Blue Line and A under Base behaviors. S Blue, S Red, the two E families and numbered StopAll events are Secondary behaviors. Both groups offer Bullish and Bearish options for each event. Primary structure offers numbered PH and PL. A rule can use more than one direction by choosing the direction of each applicable event.
+The behavior menu offers A, S Red, S Blue, E Red, E Blue, StopAll, PH and PL. For E, StopAll, PH and PL, leave Number blank to match any number or enter a positive whole number to match that number exactly. For behaviors other than A, Verdict defaults to Any, which also accepts rows with a neutral or absent verdict. Selecting T or F requires that exact verdict from the native Engine result. A, S, E and StopAll can match either direction or a selected direction. Existing saved conditions retain their original matching scope, including Reaction, Blue Line and conditions saved before verdict selection was available.
 
 Monitoring runs in the open TradingBot tab across workspaces. Apply the indicator to the chart and enable Indicator Calculation in Real-time Chart. The monitor observes the events published by that live indicator, including its directional transitions. An event uses the published confirmation time at the finest available resolution. Monitoring starts at the current RAW tail. Applying a new calculation establishes a new baseline. A historical repair alone does not trigger an alert.
 
@@ -287,7 +289,7 @@ The Object Tree provides a shared inspection/selection surface for user drawings
 
 Selecting an object can focus it in the Chart context. Object visibility, locking, grouping/organization, and deletion actions remain UI concerns.
 
-Finalized Buy and Sell positions appear in the Object Tree under their compact type labels. The position object supports selection, locking, visibility and deletion through the same Chart controls. Unlock the object to move its time and price coordinates or adjust its stop, target and width. Configuration includes a Positions section with separate Buy and Sell lists and one visibility switch per type. The type switch acts on the whole type, and the Object Tree acts on one drawing.
+Finalized Buy and Sell positions appear in the Object Tree under their compact type labels. The position object supports selection, locking, visibility and deletion through the same Chart controls. Chart draws the position to the first later candle that reaches the stop or target, up to 200 chart candles from entry. Unlock the object to move its time and price coordinates or adjust its stop, target and width. Drag either horizontal handle or edit the Bars field to set a custom width without a maximum candle count. Configuration includes a Positions section with separate Buy and Sell lists and one visibility switch per type. The type switch acts on the whole type, and the Object Tree acts on one drawing.
 
 The 2.3 visibility controls also toggle the corresponding dashed purple breakout reference and its position-related N/A labels. Those labels follow the existing StopAll and secondary verdict settings. Chart retains position edits and deletions by the finalized position ID. They are applied when the same position is available on a subsequent Apply, Live update or chart reload. Editing the chart changes its presentation geometry. The Engine result and Manual Review evidence keep the finalized values. See the [position algorithm reference](../../../engine/algorithms/TradingBot_Position_Algorithm_Reference.md) for the Engine contract.
 
@@ -482,7 +484,7 @@ Find the accepted Algorithm References through the [Engineering documentation in
 | UI-relevant state | Primary owner | User contract |
 | --- | --- | --- |
 | Active workspace | Browser UI + URL | `/chart`, `/faraz`, and `/alert` support direct navigation and browser history. |
-| Alert rules | Browser UI | Rule definitions persist locally. In-progress sequences belong to the open tab and current live calculation. |
+| Advanced Alert rules | Browser UI | Rule definitions persist locally. In-progress sequences belong to the open tab and current live calculation. |
 | Selected chart/timeframe | Browser UI + tab URL | Valid chart identity/timeframe can survive refresh; explicit tab URL state takes precedence where present. |
 | Visible pan/zoom range | Chart runtime | Presentation state; not the calculation-range authority. |
 | Indicator form/range preferences | Local preferences file and browser fallback | The form, including the indicator switch, restores for the same chart context. A cached result restores independently of those inputs. |
@@ -515,7 +517,7 @@ Operational directory details are intentionally delegated to [Local State](../op
 
 ## 16. Navigation and routing
 
-The primary in-application navigation model switches among Chart, FARAZ, and Alert workspaces inside one workstation shell.
+The primary in-application navigation model switches among Chart, FARAZ, Cooking, and Advanced Alert workspaces inside one workstation shell.
 
 Routing/state behavior includes:
 

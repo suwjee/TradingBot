@@ -226,7 +226,7 @@ class LiveMarketBuckets:
         self.second_buckets: list[dict] = []
         self.main_buckets: list[dict] = self.second_buckets if timeframe == 1 else []
         self.last_raw_time: int | None = None
-        self._prices: dict[tuple[type, object], Decimal] = {}
+        self._prices: dict[type, dict[object, Decimal]] = {}
 
     def append(self, rows: Sequence[dict]) -> BucketAppend:
         with self.stage_append(rows) as delta:
@@ -256,7 +256,7 @@ class LiveMarketBuckets:
         if shared_main:
             dirty_main = dirty_second
         previous_time = self.last_raw_time
-        new_prices: dict[tuple[type, object], Decimal] = {}
+        new_prices: dict[type, dict[object, Decimal]] = {}
 
         def checked_rows():
             nonlocal previous_time
@@ -270,12 +270,19 @@ class LiveMarketBuckets:
                 yield row
 
         def cached_decimal(value: object) -> Decimal:
-            key = (type(value), value)
-            if key in self._prices:
-                return self._prices[key]
-            if key not in new_prices:
-                new_prices[key] = as_decimal(value)
-            return new_prices[key]
+            kind = type(value)
+            prices = self._prices.get(kind)
+            if prices is not None:
+                saved = prices.get(value)
+                if saved is not None:
+                    return saved
+            staged = new_prices.get(kind)
+            if staged is None:
+                staged = new_prices[kind] = {}
+            saved = staged.get(value)
+            if saved is None:
+                saved = staged[value] = as_decimal(value)
+            return saved
 
         seconds, main = _aggregate_candle_buckets(
             checked_rows(), self.timeframe, cached_decimal,
@@ -284,7 +291,8 @@ class LiveMarketBuckets:
         old_second_suffix = self.second_buckets[dirty_second:]
         old_main_suffix = self.main_buckets[dirty_main:] if not shared_main else []
         old_last_time = self.last_raw_time
-        self._prices.update(new_prices)
+        for kind, prices in new_prices.items():
+            self._prices.setdefault(kind, {}).update(prices)
         self.second_buckets[dirty_second:] = seconds
         if not shared_main:
             self.main_buckets[dirty_main:] = main
@@ -296,8 +304,12 @@ class LiveMarketBuckets:
             if not shared_main:
                 self.main_buckets[dirty_main:] = old_main_suffix
             self.last_raw_time = old_last_time
-            for value in new_prices:
-                del self._prices[value]
+            for kind, prices in new_prices.items():
+                committed = self._prices[kind]
+                for value in prices:
+                    del committed[value]
+                if not committed:
+                    del self._prices[kind]
             raise
 
     def _delta(self, dirty_second: int, dirty_main: int) -> BucketAppend:
@@ -823,6 +835,17 @@ class BridgeProjection:
             ): item
             for item in prepared_order_audit
         }
+        self._stop_causes = {}
+        for identity, prepared in self.audit_by_identity.items():
+            for cause in prepared["causes"]:
+                kind = cause.get("kind")
+                if kind == "parent-stop":
+                    key = cause.get("parentSourceTime"), cause.get("eventTime")
+                elif kind == "reset-leg":
+                    key = cause.get("postBehaviorSourceTime"), cause.get("postBehaviorStopTime")
+                else:
+                    continue
+                self._stop_causes.setdefault(key, []).append((identity, prepared, cause))
 
     def physical_order(self, prepared: object | None) -> dict[str, object] | None:
         """Project one final accepted physical Order by canonical identity."""
@@ -895,38 +918,23 @@ class BridgeProjection:
         if source_time is None:
             return None
         matching: dict[tuple[int, int], object] = {}
-        for identity, prepared in self.audit_by_identity.items():
-            for cause in prepared["causes"]:
-                kind = cause.get("kind")
-                if kind == "parent-stop":
-                    if (
-                        cause.get("parentType") != parent_type
-                        or cause.get("parentSourceTime") != source_time
-                        or cause.get("eventTime") != strict_stop_event
-                    ):
-                        continue
-                    recorded_family = cause.get("parentFamily")
-                    if parent_family is None:
-                        if recorded_family not in (None, ""):
-                            continue
-                    elif recorded_family != parent_family:
-                        continue
-                elif kind == "reset-leg":
-                    post_type = cause.get("postBehaviorType")
-                    matches_type = (
-                        post_type == parent_type
-                        or post_type == "E" and parent_type.startswith("E")
-                        or post_type == "StopAll" and parent_type.startswith("StopAll")
-                    )
-                    if (
-                        not matches_type
-                        or cause.get("postBehaviorSourceTime") != source_time
-                        or cause.get("postBehaviorStopTime") != strict_stop_event
-                    ):
-                        continue
-                else:
+        for identity, prepared, cause in self._stop_causes.get((source_time, strict_stop_event), ()):
+            if cause.get("kind") == "parent-stop":
+                if cause.get("parentType") != parent_type:
                     continue
-                matching[identity] = prepared
+                recorded_family = cause.get("parentFamily")
+                if parent_family is None:
+                    if recorded_family not in (None, ""):
+                        continue
+                elif recorded_family != parent_family:
+                    continue
+            else:
+                post_type = cause.get("postBehaviorType")
+                if not (post_type == parent_type
+                        or post_type == "E" and parent_type.startswith("E")
+                        or post_type == "StopAll" and parent_type.startswith("StopAll")):
+                    continue
+            matching[identity] = prepared
         if len(matching) != 1:
             return None
         return self.physical_order(next(iter(matching.values())))
@@ -3471,6 +3479,7 @@ def build_direction_output(
     market: MarketContext,
     state: PipelineState,
     timings: dict[str, float],
+    *, omit_replaced=False,
 ):
     """Calculate, finalize and serialize one requested trend direction."""
     direction_state = calculate_direction_range_state(
@@ -3498,6 +3507,9 @@ def build_direction_output(
             visibility.prepared_order_audit, visibility.s_zones,
             visibility.e_zones, visibility.stopalls,
         )
+        transition = primary.transition
+        if omit_replaced and transition is not None and transition.index <= market.end_index:
+            return {}
     payload = serialize_direction_payload(
         direction, args, engines, market, state, visibility, timings
     )
@@ -3545,14 +3557,15 @@ def build_reversed_trend_outputs(args, engines, market, transition, timings, *,
     indexed_reaction = engines.reaction if closed_regime is not None else None
     resolve_closed = live.closed_regime if live is not None else closed_regime
 
-    def calculate(context, direction, continuation=None):
+    def calculate(context, direction, continuation=None, *, omit_replaced=False):
         local_args = copy(args)
         local_args.direction = direction
         if continuation is None:
             local_state = prepare_pipeline_state(local_args, engines, context, timings)
         else:
             local_state = prepare_pipeline_state(local_args, engines, context, timings, live=continuation)
-        group = build_direction_output(direction, local_args, engines, context, local_state, timings)
+        projection = {"omit_replaced": True} if omit_replaced else {}
+        group = build_direction_output(direction, local_args, engines, context, local_state, timings, **projection)
         return group, local_state
 
     def publish(group, index_offset, first_time, *, stopped=False):
@@ -3621,7 +3634,8 @@ def build_reversed_trend_outputs(args, engines, market, transition, timings, *,
         current_direction = target
         try:
             continuation = live.active_regime(current, current_direction) if live is not None else None
-            group, state = calculate(current, current_direction, continuation)
+            group, state = calculate(current, current_direction, continuation,
+                                     omit_replaced=closed_regime is not None)
         finally:
             if release_indexes is not None:
                 release_indexes(current.candles, current.seconds)
@@ -3680,8 +3694,9 @@ def build_response_payload(
     direction_payloads = payload["directions"]
     assert isinstance(direction_payloads, dict)
     for direction in state.directions:
+        projection = {"omit_replaced": True} if closed_regime is not None else {}
         direction_payloads[direction] = build_direction_output(
-            direction, args, engines, market, state, timings
+            direction, args, engines, market, state, timings, **projection
         )
     transition = getattr(state.primary_result,"transition",None)
     if transition is not None and transition.index <= market.end_index:

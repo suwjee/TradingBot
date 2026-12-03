@@ -32,7 +32,8 @@ class LivePipelineContinuation:
         self._buckets = LiveMarketBuckets(args.timeframe)
         self._market_views = LiveMarketViews()
 
-    def append(self, rows: list[dict]) -> dict[str, object]:
+    def append(self, rows: list[dict], *, consume_rows: bool = False) -> dict[str, object]:
+        """Calculate from appended rows, optionally releasing a worker-owned input list."""
         previous_time = self._buckets.last_raw_time
         for row in rows:
             event_time = int(row["time"])
@@ -58,6 +59,8 @@ class LivePipelineContinuation:
         emit_progress("started", "Build live market chronology", liveProgress=True)
         try:
             with self._buckets.stage_append(rows) as delta:
+                if consume_rows:
+                    rows.clear()
                 payload = calculate_live_from_buckets(
                     args, self.engines, self._buckets, live_views=self._market_views, bucket_delta=delta,
                     report_stage=report_stage,
@@ -183,7 +186,7 @@ def main():
         seed_progress = _send_worker_progress if os.environ.get("TRADINGBOT_LIVE_SEED_PROGRESS") == "1" else None
         with progress_events_to(seed_progress):
             pipeline = LivePipelineContinuation(args, load_engines(args, {}))
-            payload = pipeline.append(selected)
+            payload = pipeline.append(selected, consume_rows=True)
         _send_worker_message("seed", ready=True, payload=payload)
         del selected, payload
         # The server supplies exact append bytes when it owns the commit lineage.

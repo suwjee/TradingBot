@@ -1,26 +1,21 @@
 import { icon } from "../../ui/icons.js";
 import { mountWorkspaceHeader, restoreWorkspaceHeader } from "../../ui/workspace-state.js";
-import { ALERT_DIRECTIONS, alertEventLabel, createAlertMonitor, DEFAULT_ALERT_SECONDS, MAX_ALERT_SECONDS, normalizeAlertRule } from "./rules.js";
+import {
+  ALERT_BEHAVIORS, alertEventLabel, alertObservedEventLabel, createAlertMonitor,
+  DEFAULT_ALERT_SECONDS, MAX_ALERT_SECONDS, normalizeAlertRule,
+} from "./rules.js";
 import { createAlertSound } from "./sound.js";
 
 const STORAGE_KEY = "qg:alert-rules:v1";
-const EVENT_GROUPS = [
-  ["Base behaviors", ["reaction", "blue-line", "a"]],
-  ["Secondary behaviors", ["s-blue", "s-red", "e-red", "e-blue", "stopall-1", "stopall-2", "stopall-3", "stopall-4", "stopall-5", "stopall-6", "stopall"]],
-  ["Primary structure", ["ph-1", "ph-2", "ph-3", "ph", "pl-1", "pl-2", "pl-3", "pl"]],
-];
-const CUSTOM_EVENT_LABELS = { stopall: "Other StopAll number…", ph: "Other PH number…", pl: "Other PL number…" };
+function editorStep(choices = []) {
+  return { choices: [...choices], behavior: "", number: "", verdict: "", direction: "" };
+}
 
-function eventOptions(choices) {
-  return EVENT_GROUPS.map(([label, entries], index) => {
-    const directions = index < 2 ? ALERT_DIRECTIONS : [null];
-    const options = directions.flatMap(direction => entries.map(entry => {
-      const type = direction ? `${direction}:${entry}` : entry;
-      const label = alertEventLabel(type) || `${direction ? `${direction === "bullish" ? "Bullish" : "Bearish"} ` : ""}${CUSTOM_EVENT_LABELS[entry]}`;
-      return choices.includes(type) ? "" : `<option value="${type}">${label}</option>`;
-    }));
-    return `<optgroup label="${label}">${options.join("")}</optgroup>`;
-  }).join("");
+function selectedCondition({ behavior, number, verdict, direction }) {
+  if (!behavior) return null;
+  const scope = direction ? `${direction}:` : "";
+  const suffix = number ? `-${Number(number)}` : "";
+  return `${scope}${behavior}${suffix}${verdict ? `@${verdict}` : ""}`;
 }
 
 function readRules(window) {
@@ -51,7 +46,7 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime }) {
   view.innerHTML = `
     <header class="alert-workspace-header">
       <span class="alert-title-icon">${icon("bell", 18)}</span>
-      <h1 id="alertWorkspaceTitle">Alert</h1>
+      <h1 id="alertWorkspaceTitle">Advanced Alert</h1>
     </header>
     <div class="alert-scroll">
       <div class="alert-layout">
@@ -75,8 +70,7 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime }) {
           <header class="alert-panel-head"><h2 id="alertEditorTitle" tabindex="-1">Rule editor</h2></header>
           <div class="alert-empty" data-editor-empty>
             <span class="alert-empty-icon">${icon("account_tree", 21)}</span>
-            <strong>Build an alert sequence</strong>
-            <p>Create a rule or choose a saved rule to edit its steps.</p>
+            <p>Create a rule or select a saved rule to edit it.</p>
           </div>
           <form data-editor hidden>
             <div class="alert-form-intro">
@@ -84,8 +78,8 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime }) {
               <label class="alert-toggle"><span>Rule enabled</span><span class="master-switch"><input name="enabled" type="checkbox" role="switch"><span aria-hidden="true"></span></span></label>
             </div>
             <section class="alert-form-section" aria-labelledby="alertSequenceTitle">
-              <h3 id="alertSequenceTitle">Event sequence</h3>
-              <p class="alert-help">Any event in a step can match. Each next step must occur later.</p>
+              <h3 id="alertSequenceTitle">Trigger conditions</h3>
+              <p class="alert-help">Save a rule with one condition or add alternatives and later steps.</p>
               <ol class="alert-steps" data-steps></ol>
               <button type="button" class="btn" data-action="add-step">${icon("plus", 15)} Add step</button>
             </section>
@@ -153,7 +147,7 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime }) {
   }
 
   function renderSteps() {
-    steps.innerHTML = draft.steps.map((choices, index) => `
+    steps.innerHTML = draft.steps.map(({ choices }, index) => `
       <li class="alert-step" data-step="${index}">
         <span class="alert-step-number" aria-hidden="true">${index + 1}</span>
         <div class="alert-step-body">
@@ -163,18 +157,44 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime }) {
             <button class="icon-btn danger" type="button" data-action="remove-step" ${draft.steps.length === 1 ? "disabled" : ""} aria-label="Remove step ${index + 1}" title="Remove step">${icon("trash", 16)}</button>
           </div></div>
           <div class="alert-choices">${choices.map((type, choice) => `${choice ? '<span class="alert-or">OR</span>' : ""}<span class="alert-choice" data-event="${type}">${alertEventLabel(type)}<button type="button" data-action="remove-event" data-choice="${choice}" aria-label="Remove ${alertEventLabel(type)} from step ${index + 1}">${icon("close", 14)}</button></span>`).join("")}</div>
-          <div class="alert-event-picker">
-            <select aria-label="Add event to step ${index + 1}" data-event-picker>
-              <option value="">Add an event…</option>
-              ${eventOptions(choices)}
-            </select>
-            <div class="alert-custom-event" data-custom-event hidden>
-              <input type="number" min="1" step="1" aria-label="Event number for step ${index + 1}" placeholder="Number" disabled>
-              <button class="btn" type="button" data-action="add-custom-event">Add</button>
-            </div>
+          <div class="alert-condition">
+            <label class="alert-field">Behavior<select data-condition-field="behavior">
+              <option value="">Select behavior…</option>
+              ${[...ALERT_BEHAVIORS].map(([value, { label }]) => `<option value="${value}">${label}</option>`).join("")}
+            </select></label>
+            <label class="alert-field" hidden>Number<input data-condition-field="number" type="number" min="1" max="${Number.MAX_SAFE_INTEGER}" step="1" inputmode="numeric" placeholder="Any"></label>
+            <label class="alert-field" hidden>Verdict (T/F)<select data-condition-field="verdict">
+              <option value="">Any</option>
+              <option value="T">T</option>
+              <option value="F">F</option>
+            </select></label>
+            <label class="alert-field" hidden>Direction<select data-condition-field="direction">
+              <option value="">Either direction</option>
+              <option value="bullish">Bullish</option>
+              <option value="bearish">Bearish</option>
+            </select></label>
+            <button class="btn" type="button" data-action="add-condition" hidden>Add condition</button>
           </div>
         </div>
       </li>`).join("");
+    [...steps.children].forEach((row, index) => updateConditionFields(row, draft.steps[index]));
+  }
+
+  function updateConditionFields(row, step) {
+    const behavior = row.querySelector('[data-condition-field="behavior"]');
+    behavior.value = step.behavior;
+    behavior.required = step.choices.length === 0;
+    const shown = {
+      number: ALERT_BEHAVIORS.get(step.behavior)?.numbered === true,
+      verdict: Boolean(step.behavior && step.behavior !== "a"),
+      direction: Boolean(step.behavior && step.behavior !== "ph" && step.behavior !== "pl"),
+    };
+    for (const [field, visible] of Object.entries(shown)) {
+      const input = row.querySelector(`[data-condition-field="${field}"]`);
+      input.closest("label").hidden = input.disabled = !visible;
+      input.value = step[field];
+    }
+    row.querySelector('[data-action="add-condition"]').hidden = !step.behavior;
   }
 
   function setError(message = "") {
@@ -185,8 +205,8 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime }) {
 
   function showEditor(rule) {
     editing = Boolean(rule);
-    draft = rule ? { ...rule, steps: rule.steps.map(step => [...step]) } : {
-      id: createId(), name: "", enabled: true, sound: true, seconds: DEFAULT_ALERT_SECONDS, steps: [[]],
+    draft = rule ? { ...rule, steps: rule.steps.map(editorStep) } : {
+      id: createId(), name: "", enabled: true, sound: true, seconds: DEFAULT_ALERT_SECONDS, steps: [editorStep()],
     };
     find("#alertEditorTitle").textContent = editing ? "Edit rule" : "New rule";
     find("[data-editor-empty]").hidden = true;
@@ -239,24 +259,21 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime }) {
   }
 
   function focusPicker(index) {
-    steps.querySelector(`[data-step="${index}"] [data-event-picker]`)?.focus();
-  }
-
-  function addEvent(index, type) {
-    if (!draft.steps[index].includes(type)) draft.steps[index].push(type);
-    setError();
-    renderSteps();
-    focusPicker(index);
+    steps.querySelector(`[data-step="${index}"] [data-condition-field="behavior"]`)?.focus();
   }
 
   form.addEventListener("submit", event => {
     event.preventDefault();
+    const conditions = draft.steps.map(step => {
+      const condition = selectedCondition(step);
+      return condition ? [...step.choices, condition] : step.choices;
+    });
     const rule = normalizeAlertRule({ ...draft, name: fields.ruleName.value, enabled: fields.enabled.checked,
-      sound: fields.sound.checked, seconds: fields.sound.checked ? fields.seconds.value : draft.seconds });
+      sound: fields.sound.checked, seconds: fields.sound.checked ? fields.seconds.value : draft.seconds, steps: conditions });
     if (!rule) {
       setError(fields.ruleName.value.trim() ? "Add at least one event to every step." : "Enter a rule name.");
       if (!fields.ruleName.value.trim()) fields.ruleName.focus();
-      else focusPicker(draft.steps.findIndex(step => !step.length));
+      else focusPicker(conditions.findIndex(step => !step.length));
       return;
     }
     if (!persist(rule.id, rule)) return;
@@ -267,22 +284,21 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime }) {
   });
 
   view.addEventListener("change", event => {
-    const select = event.target;
-    if (select === fields.sound) updateSoundFields();
-    if (!select.matches("[data-event-picker]")) return;
-    const step = select.closest("[data-step]");
-    const custom = step.querySelector("[data-custom-event]");
-    const number = custom.querySelector("input");
-    const needsNumber = Boolean(select.value && !alertEventLabel(select.value));
-    custom.hidden = number.disabled = !needsNumber;
-    if (needsNumber) number.focus();
-    else if (select.value) addEvent(Number(step.dataset.step), select.value);
+    if (event.target === fields.sound) updateSoundFields();
   });
 
-  view.addEventListener("keydown", event => {
-    if (event.key !== "Enter" || !event.target.matches("[data-custom-event] input")) return;
-    event.preventDefault();
-    event.target.nextElementSibling.click();
+  steps.addEventListener("input", event => {
+    const field = event.target.dataset.conditionField;
+    if (!field) return;
+    const row = event.target.closest("[data-step]");
+    const step = draft.steps[Number(row.dataset.step)];
+    if (field === "behavior") {
+      Object.assign(step, editorStep(step.choices), { behavior: event.target.value });
+      updateConditionFields(row, step);
+    } else {
+      step[field] = event.target.value;
+    }
+    setError();
   });
 
   view.addEventListener("click", async event => {
@@ -301,7 +317,7 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime }) {
           closeEditor();
         }
         break;
-      case "add-step": draft.steps.push([]); renderSteps(); focusPicker(draft.steps.length - 1); break;
+      case "add-step": draft.steps.push(editorStep()); renderSteps(); focusPicker(draft.steps.length - 1); break;
       case "remove-step": draft.steps.splice(index, 1); renderSteps(); focusPicker(Math.min(index, draft.steps.length - 1)); break;
       case "move-up":
       case "move-down": {
@@ -312,12 +328,14 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime }) {
         focusPicker(destination);
         break;
       }
-      case "remove-event": draft.steps[index].splice(Number(button.dataset.choice), 1); renderSteps(); focusPicker(index); break;
-      case "add-custom-event": {
-        const input = row.querySelector("[data-custom-event] input");
-        const type = `${row.querySelector("[data-event-picker]").value}-${input.valueAsNumber}`;
-        if (alertEventLabel(type)) addEvent(index, type);
-        else { setError("Enter a positive whole event number."); input.focus(); }
+      case "remove-event": draft.steps[index].choices.splice(Number(button.dataset.choice), 1); renderSteps(); focusPicker(index); break;
+      case "add-condition": {
+        if ([...row.querySelectorAll("[data-condition-field]")].some(input => !input.reportValidity())) break;
+        const step = draft.steps[index];
+        const type = selectedCondition(step);
+        if (type) draft.steps[index] = editorStep([...new Set([...step.choices, type])]);
+        renderSteps();
+        focusPicker(index);
         break;
       }
       case "stop-sound": sound.stop(); break;
@@ -385,7 +403,7 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime }) {
         const last = events.at(-1);
         const timestamp = formatTime(last.time);
         lastMatch.set(rule.id, timestamp);
-        const details = `${symbol} · ${events.map(({ type, direction }) => alertEventLabel(`${direction}:${type}`) ?? alertEventLabel(type)).join(" → ")}`;
+        const details = `${symbol} · ${events.map(alertObservedEventLabel).join(" → ")}`;
         if (window.Notification?.permission === "granted") {
           try { new window.Notification(`TradingBot · ${rule.name}`, { body: details, silent: true }); } catch {}
         }

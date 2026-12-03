@@ -7,6 +7,8 @@ import * as lifecycle from "../../src/features/indicator-lifecycle.js";
 const main = await readFile(new URL("../../src/main.js", import.meta.url), "utf8");
 const functionStart = main.indexOf("async function calculateIndicator() {");
 const actualCalculate = main.slice(functionStart, main.indexOf('\n$("#indicatorBtn").onclick = openIndicator;', functionStart));
+const sessionStart = main.indexOf("function replaceIndicatorResultContext(");
+const sessionHelpers = main.slice(sessionStart, main.indexOf("\nfunction invalidateRealtimeIndicatorHistory(", sessionStart));
 
 function harness() {
   const controls = { indicatorFrom: { value: "100" }, indicatorTo: { value: "200" },
@@ -18,7 +20,7 @@ function harness() {
   const state = { file: { id: "A.json", chartId: "A", symbol: "A" }, tf: 30,
     raw: [{ time: 0 }, { time: 300 }], data: [],
     indicator: { loading: false, results: {}, resultContext: context }, indicatorRange: {} };
-  const posts = [], replies = [], applied = [];
+  const posts = [], replies = [], applied = [], releases = [];
   const noop = () => {};
   const sandbox = { ...lifecycle, state, inputs, controls, posts, performance, AbortController, setTimeout, clearTimeout, clearInterval,
     liveIndicatorTabId: "manual-apply-tab",
@@ -32,13 +34,19 @@ function harness() {
     removeInvalidIndicatorCalculations: value => { applied.push(value); return value; },
     localStorage: { setItem: noop },
     rebuildIndicatorObjects: noop, drawAll: noop, syncAlertMonitoring: noop,
-    alertLiveReady: false, renderIndicatorInfo: noop, setFooterCacheStatus: noop, window: {},
+    alertLiveReady: false, alertLiveView: { enabled: true, indicatorCalculation: true },
+    renderIndicatorInfo: noop, setFooterCacheStatus: noop, window: {},
     pushIndicatorActivity: noop, createUniqueId: () => "request", formatTehran: String,
     startCalculationProgress: () => ({ events: [], recordEvent: noop, lockCancellation: noop, waitForServer: async () => {}, close: noop }),
     stopCalculationProgress: noop,
     setCalculationProgress: noop,
     buildIndicatorCalculationRequest: value => value,
     fetch: (url, options) => {
+      if (url === "/api/reactions/release") {
+        assert.equal(options.keepalive, true);
+        releases.push(JSON.parse(options.body));
+        return Promise.resolve({ status: 204 });
+      }
       assert.equal(url, "/api/reactions");
       assert.equal(options.cache, "no-store");
       posts.push(JSON.parse(options.body));
@@ -54,11 +62,11 @@ let symbolLoadRevision = 0;
 let symbolLoadController = null;
 let indicatorRestoreController = null;
 let indicatorCacheClearing = false;
-${invalidate}\n${actualCalculate}`, runtime);
-  return { state, controls, inputs, posts, applied, runtime,
+${invalidate}\n${sessionHelpers}\n${actualCalculate}`, runtime);
+  return { state, controls, inputs, posts, applied, releases, runtime,
     calculate: () => vm.runInContext("calculateIndicator()", runtime),
-    resolve: (index = 0) => replies[index]({ ok: true,
-      headers: new Headers(), json: async () => ({ directions: {}, timings: { bridgeTotalMs: 61_250 } }) }),
+    resolve: (index = 0, headers = new Headers()) => replies[index]({ ok: true,
+      headers, json: async () => ({ directions: {}, timings: { bridgeTotalMs: 61_250 } }) }),
   };
 }
 
@@ -95,6 +103,22 @@ test("Apply requests a fresh calculation even when its existing result matches",
   assert.equal(h.applied.length, 1);
   assert.equal(h.state.indicator.lastCalculation.durationMs, 61_250);
   assert.equal(h.state.indicator.loading, false);
+});
+
+test("Apply retires its previous worker and records a checkpoint at the verified RAW tail", async () => {
+  const h = harness();
+  h.controls.indicatorTo.value = "300";
+  h.state.file.metadata = { dataSha256: "raw-digest" };
+  h.state.indicator.resultContext.cacheId = "previous-cache";
+  const proof = { to: 300, rawSha256: "raw-digest" };
+  const run = h.calculate();
+  h.resolve(0, new Headers({ "X-QG-Live-Session": "new-worker", "X-QG-Cache-Id": "new-cache",
+    "X-QG-Live-Proof": JSON.stringify(proof) }));
+  assert.equal(await run, true);
+  assert.deepEqual(h.releases, [{ sessionId: "checkpoint", chartId: "A", cacheId: "previous-cache", tabId: "manual-apply-tab" }]);
+  assert.equal(h.state.indicator.resultContext.liveSessionId, "new-worker");
+  assert.equal(h.state.indicator.resultContext.liveRawTo, 300);
+  assert.ok(Number.isFinite(h.state.indicator.resultContext.liveContactAt));
 });
 
 test("an older response cannot clear a newer operation's loading state", async () => {

@@ -1,5 +1,8 @@
 import net from "node:net";
 import { randomUUID } from "node:crypto";
+import { mkdtemp, rmdir, unlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 function bucketTime(value, timeframeSeconds) {
   return Math.floor(Number(value) / timeframeSeconds) * timeframeSeconds;
@@ -57,6 +60,21 @@ export function prepareIndicatorRangeInput(rows, { from, to, chartTimeframeSecon
 export async function withIndicatorRangePipe(rows, consume, options) {
   if (!Array.isArray(rows) || !rows.length) throw new Error("A non-empty indicator range is required.");
   return withIndicatorInputPipe(Buffer.from(JSON.stringify(rows), "utf8"), consume, options);
+}
+
+export async function withIndicatorRawSnapshot(bytes, consume, { signal } = {}) {
+  if (process.platform === "win32") return withIndicatorInputPipe(bytes, consume, { signal });
+  signal?.throwIfAborted();
+  const directory = await mkdtemp(path.join(tmpdir(), "tradingbot-indicator-"));
+  const snapshot = path.join(directory, "raw.json");
+  try {
+    await writeFile(snapshot, bytes, { flag: "wx", signal });
+    return await consume(snapshot, signal);
+  } finally {
+    try { await unlink(snapshot); }
+    catch (error) { if (error.code !== "ENOENT") throw error; }
+    await rmdir(directory);
+  }
 }
 
 export async function withIndicatorInputPipe(payload, consume, { signal } = {}) {

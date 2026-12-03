@@ -2,11 +2,24 @@ import { scrubDiagnostic } from "./diagnostic-details.js";
 
 const API = "/api/error-journal";
 const KEY = "tradingbot:error-outbox:";
+const REQUEST_TIMEOUT_MS = 5_000;
+const RETRY_DELAY_MS = 300;
+
+async function retryTransport(request) {
+  try {
+    return await request();
+  } catch (error) {
+    if (!(error instanceof TypeError) && error?.name !== "TimeoutError") throw error;
+    await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
+    return request();
+  }
+}
 
 export function createErrorJournalClient({ storage, fetcher = globalThis.fetch, changed }) {
   const pending = new Map();
   const saved = new Map();
   let queue = Promise.resolve();
+  let reloading = null;
 
   function notify() {
     const entries = new Map([...pending, ...saved]);
@@ -26,8 +39,10 @@ export function createErrorJournalClient({ storage, fetcher = globalThis.fetch, 
 
   async function flush() {
     for (const [id, entry] of pending) {
-      const response = await fetcher(API, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(entry), signal: AbortSignal.timeout(5_000) });
+      const body = JSON.stringify(entry);
+      // The server deduplicates diagnostic writes by ID when a response is lost.
+      const response = await retryTransport(() => fetcher(API, { method: "POST",
+        headers: { "Content-Type": "application/json" }, body, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }));
       if (!response.ok) throw new Error(`Error journal save HTTP ${response.status}`);
       pending.delete(id);
       saved.set(id, entry);
@@ -44,7 +59,8 @@ export function createErrorJournalClient({ storage, fetcher = globalThis.fetch, 
   }
 
   function reload() {
-    return enqueue(async () => {
+    if (reloading) return reloading;
+    const operation = enqueue(async () => {
       for (const key of storageKeys()) {
         try {
           const entry = JSON.parse(storage.getItem(key));
@@ -52,19 +68,27 @@ export function createErrorJournalClient({ storage, fetcher = globalThis.fetch, 
         } catch { /* preserve the outbox entry */ }
       }
       notify();
-      const response = await fetcher(API, { cache: "no-store", signal: AbortSignal.timeout(5_000) });
-      if (!response.ok) throw new Error(`Error journal load HTTP ${response.status}`);
-      const { entries } = await response.json();
+      const { entries } = await retryTransport(async () => {
+        const response = await fetcher(API, { cache: "no-store", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+        if (!response.ok) throw new Error(`Error journal load HTTP ${response.status}`);
+        return response.json();
+      });
       saved.clear();
       for (const entry of entries) saved.set(entry.id, entry);
       notify();
       await flush();
     });
+    const shared = operation.finally(() => {
+      if (reloading === shared) reloading = null;
+    });
+    reloading = shared;
+    return shared;
   }
 
   function clear() {
+    reloading = null;
     return enqueue(async () => {
-      const response = await fetcher(API, { method: "DELETE", signal: AbortSignal.timeout(5_000) });
+      const response = await fetcher(API, { method: "DELETE", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
       if (!response.ok) throw new Error(`Error journal clear HTTP ${response.status}`);
       for (const key of storageKeys()) {
         try { storage.removeItem(key); } catch { /* reachable records can be cleared */ }

@@ -9,6 +9,7 @@ paths.chartSettings = paths.settings;
 paths.dashboard = 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z';
 paths.chart = 'M4 18V8m5 10V4m5 14v-7m5 7V6';
 paths.bell = 'M6 17h12l-1.5-2.4V10a4.5 4.5 0 0 0-9 0v4.6L6 17zm4 3h4';
+paths.cooking = 'M3 19a1.5 1.5 0 0 0 0 3h18a1.5 1.5 0 0 0 0-3H3zM4 19a8 8 0 0 1 16 0M12 11V9m-1 0h2M8 3c-1.8 1.8 1.8 2.2 0 4m4-5c-1.8 1.8 1.8 2.2 0 4m4-3c-1.8 1.8 1.8 2.2 0 4';
 paths.telegram = 'M3 10.5 21 4l-3.5 16-6-4-3 3v-6l8.5-5-10 4.5L3 10.5z';
 paths.sms = 'M4 5h16v12H9l-5 4V5zm4 6h.01m4 0h.01m4 0h.01';
 paths.desktop = 'M3 4h18v13H3zM12 17v4m-4 0h8';

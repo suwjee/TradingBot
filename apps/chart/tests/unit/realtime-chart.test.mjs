@@ -9,6 +9,7 @@ function createScheduler(t, options = {}) {
   const scheduler = createRealtimeChartScheduler({
     now: options.now ?? Date.now,
     onVerificationComplete: options.onVerificationComplete,
+    connectBackgroundClock: options.connectBackgroundClock,
     async runUpdate(request) {
       requests.push(request);
       return options.runUpdate ? options.runUpdate(request) : "Checked for new candles.";
@@ -21,6 +22,43 @@ function createScheduler(t, options = {}) {
 }
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test("the server clock keeps five-second polls and Live enabled without hidden browser timers", async t => {
+  let time = 0;
+  let tick;
+  let closed = 0;
+  const { scheduler, requests } = createScheduler(t, {
+    now: () => time, sourceTimeframeSeconds: 5,
+    connectBackgroundClock(onWake) {
+      tick = onWake;
+      return () => { closed++; };
+    },
+  });
+  scheduler.setInterval(5_000);
+  scheduler.setIndicatorCalculation(true);
+  await settle();
+  scheduler.setHidden(true);
+  tick(true);
+  for (const boundary of [2_000, 7_000, 12_000]) {
+    time = boundary - 1;
+    tick(true);
+    assert.equal(requests.filter(request => !request.indicatorOnly).length, (boundary - 2_000) / 5_000);
+    time = boundary;
+    tick(true);
+    tick(true);
+    await settle();
+  }
+  assert.deepEqual(requests.filter(request => !request.indicatorOnly).map(request => request.pollDeadline),
+    [7_000, 12_000, 17_000]);
+  assert.ok(requests.every(request => request.indicatorCalculation));
+  scheduler.setHidden(false);
+  assert.equal(closed, 1);
+  time = 17_000;
+  tick(true);
+  assert.equal(requests.length, 4, "A detached clock cannot wake the scheduler");
+  scheduler.wake();
+  assert.equal(requests.length, 5);
+});
 
 test("restoring polling preferences respects pause, indicator choice and native RAW interval", (t) => {
   const fixture = createScheduler(t);

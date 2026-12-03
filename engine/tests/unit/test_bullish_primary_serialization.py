@@ -96,6 +96,29 @@ def test_absolute_projection_translates_order_identity_pairs_without_changing_ot
         "values": [0, 2], "stopIndex": -1}
 
 
+def test_bridge_current_order_does_not_rescan_unrelated_audit_causes():
+    from datetime import datetime, timedelta
+
+    class Causes(list):
+        scans = 0
+
+        def __iter__(self):
+            self.scans += 1
+            return super().__iter__()
+
+    first = datetime(2026, 1, 1)
+    causes = Causes([{"kind": "parent-stop", "parentType": "S", "parentFamily": "blue",
+                     "parentSourceTime": first, "eventTime": first}])
+    projection = bridge.BridgeProjection(
+        direction="bullish", market=None, order_direction="bearish",
+        prepared_order_audit=[{"reaction": NS(first_idx=1, break_idx=2), "causes": causes}],
+    )
+    for offset in range(1, 20):
+        source = first + timedelta(seconds=offset)
+        assert projection.current_order(NS(source_time=source), "S", "blue", source) is None
+    assert causes.scans <= 1
+
+
 def test_repeated_reversals_rebuild_each_direction_from_its_whole_start_candle(monkeypatch):
     from test_bullish_trend_start import candles
     from reaction_engine import MarketChronology

@@ -273,6 +273,161 @@ test("keep-alive detects a worker that stopped while the market was idle", async
   assert.equal(f.closes, 1);
 });
 
+test("releasing an idle worker requires its tab, chart and cache identity", async t => {
+  const f = fixture(t);
+  const owner = { tabId: "owner-tab", cacheId: "owner-cache" };
+  const first = await f.sessions.seed({ ...seedArgs, ...owner }, f.worker);
+  const other = { ...owner, tabId: "other-tab" };
+  const second = await f.sessions.seed({ ...seedArgs, ...other }, f.worker);
+  const request = snapshot(first.sessionId, owner);
+  for (const mismatch of [{ tabId: other.tabId }, { chartId: "other-chart" }, { cacheId: "other-cache" }]) {
+    f.sessions.release({ ...request, ...mismatch });
+  }
+  assert.equal(f.closes, 0);
+  f.sessions.release(request);
+  f.sessions.release(request);
+  assert.equal(f.closes, 1);
+  assert.throws(() => f.sessions.keepAlive(request), { code: "LIVE_SESSION_EXPIRED" });
+  assert.doesNotThrow(() => f.sessions.keepAlive(snapshot(second.sessionId, other)));
+});
+
+test("releasing a busy worker lets its admitted update publish once before closing", async t => {
+  const f = fixture(t);
+  const owner = { tabId: "owner-tab", cacheId: "owner-cache" };
+  let started, complete;
+  const updating = new Promise(resolve => { started = resolve; });
+  const worker = { ...f.worker(), update() {
+    started();
+    return new Promise(resolve => { complete = () => resolve(indicator("final")); });
+  } };
+  const { sessionId } = await f.sessions.seed({ ...seedArgs, ...owner }, () => worker);
+  const request = snapshot(sessionId, owner);
+  const pending = f.sessions.advance(request, defaultHooks);
+  await updating;
+  f.sessions.release(request);
+  assert.equal(f.closes, 0);
+  await assert.rejects(f.sessions.advance(request, defaultHooks), { code: "LIVE_SESSION_EXPIRED" });
+  complete();
+  assert.deepEqual((await pending).payload, indicator("final"));
+  assert.equal(f.closes, 1);
+});
+
+test("compatible tabs calculate one verified RAW revision and publish separately", async t => {
+  const f = fixture(t);
+  const left = { tabId: "left-tab", cacheId: "left-cache" };
+  const right = { tabId: "right-tab", cacheId: "right-cache" };
+  const sharingKey = "same-verified-scope";
+  const first = await f.sessions.seed({ ...seedArgs, ...left, sharingKey, rawSha256: "old-left" }, f.worker);
+  const second = await f.sessions.seed({ ...seedArgs, ...right, sharingKey, rawSha256: "old-right" }, f.worker);
+  const input = { rawSha256: "next", rawTo: 110, data: "next.json" };
+  const request = (sessionId, owner, revision = input) => snapshot(sessionId, { ...owner, ...revision });
+  const validations = [];
+  const hooks = name => ({
+    readAppend: base => Buffer.from(`append from ${base}`),
+    validate: async (bytes, delta) => validations.push([name, bytes, delta]),
+    publish: payload => ({ name, payload }),
+  });
+  const [a, b] = await Promise.all([
+    f.sessions.advance(request(first.sessionId, left), hooks("left")),
+    f.sessions.advance(request(second.sessionId, right), hooks("right")),
+  ]);
+  assert.deepEqual(f.paths, ["append from old-left"]);
+  assert.deepEqual(a, { name: "left", payload: indicator("append from old-left") });
+  assert.deepEqual(b, { name: "right", payload: a.payload });
+  assert.deepEqual(validations, [["left", false, true], ["left", false, true], ["right", false, true]]);
+  assert.equal(f.closes, 1);
+  f.sessions.release(request(first.sessionId, left));
+  assert.equal(f.closes, 1, "the second tab still owns the worker");
+  await f.sessions.advance(request(second.sessionId, right, { ...input, rawSha256: "after", rawTo: 115 }), hooks("right"));
+  assert.deepEqual(f.paths, ["append from old-left", "append from next"]);
+  f.sessions.release(request(second.sessionId, right));
+  assert.equal(f.closes, 2);
+});
+
+test("a later tab reuses the exact completed result while same-tab requests still run", async t => {
+  const f = fixture(t);
+  const left = { tabId: "left-tab", cacheId: "left-cache" };
+  const right = { tabId: "right-tab", cacheId: "right-cache" };
+  const first = await f.sessions.seed({ ...seedArgs, ...left, sharingKey: "range", rawSha256: "older" }, f.worker);
+  const second = await f.sessions.seed({ ...seedArgs, ...right, sharingKey: "range", rawSha256: "older" }, f.worker);
+  const run = (sessionId, owner) => f.sessions.advance(snapshot(sessionId, owner), defaultHooks);
+  const saved = await run(first.sessionId, left);
+  assert.deepEqual(await run(second.sessionId, right), saved);
+  assert.deepEqual(f.paths, ["current.json"]);
+  await run(second.sessionId, right);
+  assert.deepEqual(f.paths, ["current.json", "current.json"]);
+});
+
+test("a shared worker calculates later revisions in order and rejects older snapshots", async t => {
+  const f = fixture(t);
+  const left = { tabId: "left-tab", cacheId: "left-cache" };
+  const right = { tabId: "right-tab", cacheId: "right-cache" };
+  const digest = "initial";
+  const first = await f.sessions.seed({ ...seedArgs, ...left, sharingKey: "range", rawSha256: digest }, f.worker);
+  const second = await f.sessions.seed({ ...seedArgs, ...right, sharingKey: "range", rawSha256: digest }, f.worker);
+  const run = (sessionId, owner, rawTo, hooks = defaultHooks) => f.sessions.advance(
+    snapshot(sessionId, { ...owner, rawSha256: String(rawTo), rawTo, data: `${rawTo}.json` }), hooks);
+  await Promise.all([run(first.sessionId, left, 110), run(second.sessionId, right, 110)]);
+  assert.equal(f.closes, 1);
+  let admit;
+  const held = run(first.sessionId, left, 120, { ...defaultHooks, schedule: execute =>
+    new Promise(resolve => { admit = () => resolve(execute()); }) });
+  const next = run(second.sessionId, right, 130);
+  assert.equal(f.paths.length, 1);
+  admit();
+  await Promise.all([held, next]);
+  assert.equal(f.paths.length, 3);
+  await assert.rejects(run(first.sessionId, left, 125), { code: "RAW_SNAPSHOT_SUPERSEDED", status: 409 });
+  assert.equal(f.paths.length, 3);
+});
+
+test("different settings or unproven RAW histories keep their own workers", async t => {
+  const f = fixture(t);
+  const cases = [
+    { tabId: "one", sharingKey: "range A" },
+    { tabId: "two", sharingKey: "range B" },
+    { tabId: "three", sharingKey: "range A" },
+  ];
+  const seeds = await Promise.all(cases.map(owner =>
+    f.sessions.seed({ ...seedArgs, ...owner, rawSha256: `older-${owner.tabId}` }, f.worker)));
+  await Promise.all(seeds.map(({ sessionId }, index) => {
+    const { tabId } = cases[index];
+    return f.sessions.advance(snapshot(sessionId, { tabId }), {
+      ...defaultHooks, readAppend: index === 2 ? () => null : () => Buffer.from("suffix"),
+    });
+  }));
+  assert.deepEqual(f.paths.sort(), ["current.json", "suffix", "suffix"]);
+  assert.equal(f.closes, 0);
+});
+
+test("a canceled tab does not cancel the shared calculation needed by another tab", async t => {
+  const f = fixture(t);
+  const controller = new AbortController();
+  const left = { tabId: "left-tab", cacheId: "left-cache" };
+  const right = { tabId: "right-tab", cacheId: "right-cache" };
+  let started, complete, workerSignal;
+  const updating = new Promise(resolve => { started = resolve; });
+  const first = await f.sessions.seed({ ...seedArgs, ...left, sharingKey: "range", rawSha256: "older" }, () => ({
+    ...f.worker(), update(_bytes, _digest, _base, _report, signal) {
+      workerSignal = signal;
+      started();
+      return new Promise(resolve => { complete = () => resolve(indicator("shared")); });
+    },
+  }));
+  const second = await f.sessions.seed({ ...seedArgs, ...right, sharingKey: "range", rawSha256: "older" }, f.worker);
+  const hooks = { ...defaultHooks, readAppend: () => Buffer.from("suffix") };
+  const stopped = f.sessions.advance(snapshot(first.sessionId, left), { ...hooks, signal: controller.signal });
+  const stoppedResult = assert.rejects(stopped, { name: "AbortError" });
+  await updating;
+  const continuing = f.sessions.advance(snapshot(second.sessionId, right), hooks);
+  controller.abort();
+  await stoppedResult;
+  assert.equal(workerSignal.aborted, false);
+  complete();
+  assert.deepEqual((await continuing).payload, indicator("shared"));
+  assert.deepEqual(f.paths, []);
+});
+
 test("the worker delivers seed progress before the result and updates with exact RAW bytes", async t => {
   const source = `
     const emit = payload => console.log(JSON.stringify(payload));

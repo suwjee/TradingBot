@@ -155,7 +155,7 @@
 .alert-step-head .alert-actions { gap: 0; }
 .alert-step-head .icon-btn { display: grid; place-items: center; }
 .alert-step-head [data-action="move-up"] svg { transform: rotate(180deg); }
-.alert-choices, .alert-event-picker, .alert-custom-event { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ui-space-2); min-width: 0; }
+.alert-choices, .alert-condition { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ui-space-2); min-width: 0; }
 .alert-choices:empty { display: none; }
 .alert-choice {
   min-height: 26px;
@@ -168,13 +168,14 @@
   border-radius: var(--ui-radius-sm);
   font-weight: var(--ui-weight-medium);
 }
-.alert-choice:is([data-event$="s-blue"], [data-event$="e-blue"]) { color: var(--ui-accent-active); background: var(--ui-accent-soft); border-color: var(--ui-border-selected); }
-.alert-choice:is([data-event$="s-red"], [data-event$="e-red"]) { color: var(--ui-danger); background: var(--ui-danger-soft); }
+.alert-choice:is([data-event*="s-blue"], [data-event*="e-blue"]) { color: var(--ui-accent-active); background: var(--ui-accent-soft); border-color: var(--ui-border-selected); }
+.alert-choice:is([data-event*="s-red"], [data-event*="e-red"]) { color: var(--ui-danger); background: var(--ui-danger-soft); }
 .alert-choice button { display: grid; place-items: center; padding: 0; width: 20px; height: 20px; border: 0; border-radius: var(--ui-radius-xs); background: transparent; }
 .alert-choice button:hover { background: var(--ui-bg-hover); }
 .alert-or { color: var(--ui-text-secondary); font-size: var(--ui-text-2xs); font-weight: var(--ui-weight-semibold); }
-.alert-event-picker select { max-width: 100%; }
-.alert-custom-event input { width: 98px; }
+.alert-condition { align-items: end; }
+.alert-condition .alert-field { min-width: 0; max-width: 100%; }
+.alert-condition [data-condition-field="number"] { width: 6rem; }
 .alert-duration input { width: 100%; }
 .alert-sound { border-top: 1px solid var(--ui-border-subtle); padding-top: var(--ui-space-4); }
 .alert-sound-controls { justify-content: start; }

@@ -10,6 +10,7 @@ import { Readable } from "node:stream";
 
 import { buildCandleFilename, buildCoverageRecoveryChunks, createFarazCandleApi as createProductionFarazCandleApi, findCandleCoverageGaps, normalizeClearTextSession } from "../../server/faraz-candle-api.js";
 import { buildChartVerificationRanges } from "../../src/features/candle-update.js";
+import { readRealtimeUpdate } from "../../src/features/realtime-chart.js";
 import { createRawResourceStore } from "../../server/raw-resource-store.js";
 
 function createFarazCandleApi(options) {
@@ -273,6 +274,12 @@ test("another tab receives the committed append from its exact RAW cursor withou
   const afterHistoricalCorrection = await post({ phase: "replay" });
   assert.equal(afterHistoricalCorrection.status, 409);
   assert.equal((await afterHistoricalCorrection.json()).code, "RAW_CHANGED");
+  const browserReplay = await post({ phase: "replay",
+    headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" } });
+  assert.equal(browserReplay.status, 200);
+  const sync = await readRealtimeUpdate(browserReplay);
+  assert.equal(sync.status, 409);
+  assert.equal(sync.result.code, "RAW_CHANGED");
   assert.equal(requests, 2);
 });
 
@@ -621,6 +628,12 @@ test("real-time catch-up rejects a competing request and discards data after the
     const competing = await post();
     assert.equal(competing.status, 409);
     assert.equal((await competing.json()).code, "RAW_BUSY");
+    const browserPoll = await post({ phase: "latest",
+      headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" } });
+    assert.equal(browserPoll.status, 200);
+    const sync = await readRealtimeUpdate(browserPoll);
+    assert.equal(sync.status, 409);
+    assert.equal(sync.result.code, "RAW_BUSY");
     assert.equal(rawStore.remove(old.id), true);
   } finally {
     finish.resolve();

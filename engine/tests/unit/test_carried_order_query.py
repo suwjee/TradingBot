@@ -193,6 +193,40 @@ def test_new_physical_order_extends_carried_creation_index(direction, monkeypatc
     assert validated_sizes == [1, 1]
 
 
+def test_earlier_creation_and_new_rows_refresh_only_changed_ledger_ordinals(monkeypatch):
+    from order_audit_engine import OrderAuditEngineMixin
+
+    detector, parent, first = detector_state("bullish")
+    second = candidate(first.first_idx, first.break_idx + 1)
+    third = candidate(first.first_idx, first.break_idx + 2)
+    rows_validated = []
+    validate = OrderAuditEngineMixin._validated_carried_creation_index
+
+    def track(instance, entries):
+        rows_validated.append([entry["reaction"] for entry in entries])
+        return validate(instance, entries)
+
+    match = None
+    monkeypatch.setattr(OrderAuditEngineMixin, "_validated_carried_creation_index", track)
+    monkeypatch.setattr(detector, "order_candidates", lambda *_args, **_kwargs: [match])
+    monkeypatch.setattr(detector, "_direct_parent_stop_order", lambda *_args, **_kwargs: None)
+
+    def register(number, reaction, time):
+        nonlocal match
+        match = (number, reaction, moment(190), "120.00", 4, moment(120),
+                 (7, moment(210), moment(215)), ("parent-stop",), moment(time))
+        detector._register_order_audit("S", parent, moment(time))
+
+    register(1, first, 140)
+    register(2, second, 145)
+    visible = SimpleNamespace(decision_event_time=moment(122))
+    assert [row[1] for row in detector._carried_orders_for_parent(visible, moment(205))] == [first, second]
+    register(1, first, 120)
+    register(3, third, 130)
+    assert [row[1] for row in detector._carried_orders_for_parent(visible, moment(205))] == [second, third]
+    assert rows_validated == [[first, second], [first, third]]
+
+
 @pytest.mark.parametrize("direction", ("bullish", "bearish"))
 def test_lazy_post_stop_stream_matches_complete_query_across_mutation_and_reset(direction):
     detector, parent, physical = detector_state(direction)

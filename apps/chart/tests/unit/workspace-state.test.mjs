@@ -20,6 +20,7 @@ test("workspace contracts keep chart controls exclusive to chart states", async 
   assert.deepEqual(workspaceContract("fullscreen-chart").headerGroups, []);
   assert.deepEqual(workspaceContract("faraz").headerGroups, ["workspace"]);
   assert.deepEqual(workspaceContract("alert").footerGroups, ["runtime", "clock"]);
+  assert.deepEqual(workspaceContract("cooking"), workspaceContract("alert"));
 });
 
 test("unknown workspace names are rejected instead of leaking chart controls", async () => {
