@@ -3,7 +3,7 @@ title: TradingBot
 document_role: reference
 lifecycle: maintained
 owner: project-navigation
-last_modified_at: 2026-12-02T22:29:47+03:30
+last_modified_at: 2026-12-03T08:55:34+03:30
 ---
 
 # TradingBot
@@ -29,11 +29,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
 
 Use `pwsh -NoProfile -File ./scripts/start.ps1` with PowerShell 7 on Linux. Press **C** to copy the actual local address, **H** to check the Chart HTTP response, **R** to restart Chart, or **Q / Ctrl+C** to quit. The server prefers port 5173, and browser storage is specific to the URL origin.
 
-The launcher starts Chart offline when the required runtimes and packages are installed. After Chart responds over HTTP, the launcher probes internet reachability every three seconds and checks the published `production` revision in the background when a connection is available. An available update highlights the GitHub version in bold red with a warning icon. Press **Esc** to dismiss the warning. On a `production` checkout, **U** downloads and validates the current branch tip before installing it and restarting Chart in the same terminal. Activity shows download and installation progress, messages, warnings, and errors. The progress reaches 100% after HTTP readiness. An offline **U** reports the disconnected state in Activity. Development checkouts report the production version and preserve their working files. The updater checks for local conflicts and advances only to a descendant revision while preserving workstation state.
+The launcher starts Chart offline when the required runtimes and packages are installed. After Chart responds over HTTP, the launcher probes internet reachability every three seconds. It checks the published `production` revision in the background on connection and repeats the check every five minutes while the launcher is open and online.
+
+An available update appears in Activity and highlights the GitHub version in bold red with a warning icon. Press **Esc** to dismiss that release's warning. In an extracted GitHub production release ZIP, **U** reads the installed version from `readme.md` and checks the published version over HTTPS. The launcher checks both tagged archives before applying source changes and restarting Chart in the same terminal. Git, GitHub CLI, and a `.git` directory are unnecessary on the workstation. If installed source differs from the tagged release, the launcher defers the update and preserves the local files. Workstation state stays in place. Development checkouts report the production version without applying archive updates.
 
 Chart listens on all network interfaces by default, using IPv4 and IPv6 when the host supports dual-stack binding. Use `-Console` for plain, scrollable output, `-Loopback` to restrict Chart to this computer, or `-SkipUpdateCheck` to start without checking the published production version. On Windows, the launcher opens the dashboard at 132 columns by 36 rows when the current window is smaller and Windows Terminal is available. Use `-CurrentWindow` to keep the current window size. The dashboard redraws when the window is resized.
 
-Startup shows numbered dependency checks and installer output in Activity before entering the main dashboard. On Windows, WinGet can provision supported Node.js, npm, and Python during setup. Pressing **U** online can also install missing Git for a Git checkout. App Installer must be available, and Windows may ask for administrator approval. Python package repair uses a project-local virtual environment. Chart packages are restored from the npm lockfile when needed. On Linux, install the host runtimes before starting the launcher.
+Startup shows numbered dependency checks and installer output in Activity before entering the main dashboard. On Windows, WinGet can provision supported Node.js, npm, and Python during setup. App Installer must be available, and Windows may ask for administrator approval. Python package repair uses a project-local virtual environment. Chart packages are restored from the npm lockfile when needed. On Linux, install the host runtimes before starting the launcher.
 
 Press **H** to check local tool versions, package imports, installed Chart packages, the FARAZ browser path, and the Chart HTTP response. Health looks for available tool and Python package upgrades only while Health is open and internet access is available. Press **U** within Health to apply supported WinGet upgrades and project Python updates, or restore Chart dependencies to the project's locked versions. The launcher logs each step in Activity and restarts Chart after maintenance. Tools outside the supported installation channels are maintained through their own package manager.
 

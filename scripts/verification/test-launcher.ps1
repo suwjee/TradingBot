@@ -5,6 +5,8 @@ $Root = $fixture
 $ChartRoot = Join-Path $fixture 'apps\chart'
 $ViteCommand = Join-Path $ChartRoot 'node_modules\vite\bin\vite.js'
 $script:installCalls = [Collections.Generic.List[string]]::new()
+$script:productionCheckInterval = [TimeSpan]::FromMinutes(5)
+$script:ignoredProduction = $null
 
 function Assert-Launcher([bool]$Condition, [string]$Message) {
   if (-not $Condition) { throw $Message }
@@ -61,11 +63,7 @@ function Invoke-FakeNpm {
 
 function Test-LauncherRuntimeBootstrap {
   $Root = Join-Path $fixture 'bootstrap'
-  [void][IO.Directory]::CreateDirectory((Join-Path $Root '.git'))
   $installedTools = [Collections.Generic.List[string]]::new()
-  function Find-Command([string[]]$Names) {
-    if ($Names[0] -eq 'git.exe' -and $installedTools.Contains('Git.Git')) { return 'git.exe' }
-  }
   function Install-Winget([string]$Id, [string]$Label) { $installedTools.Add($Id) }
   function Find-SupportedNode {
     if ($installedTools.Contains('OpenJS.NodeJS.LTS')) {
@@ -80,13 +78,11 @@ function Test-LauncherRuntimeBootstrap {
     $installedTools.Add('Python packages')
     return 'project-python.exe'
   }
-  Ensure-LauncherGit
   $tools = Ensure-Runtimes
-  Assert-Launcher (($installedTools -join ',') -eq 'Git.Git,OpenJS.NodeJS.LTS,Python.Python.3.12,Python packages' -and
+  Assert-Launcher (($installedTools -join ',') -eq 'OpenJS.NodeJS.LTS,Python.Python.3.12,Python packages' -and
     $tools.Npm -eq 'npm.cmd' -and $tools.Python -eq 'project-python.exe') 'An empty Windows checkout must provision tools in dependency order and use the selected environment.'
-  Ensure-LauncherGit
   $null = Ensure-Runtimes
-  Assert-Launcher ($installedTools.Count -eq 5) 'A warm startup must reuse healthy Git, Node and Python.'
+  Assert-Launcher (($installedTools -join ',') -eq 'OpenJS.NodeJS.LTS,Python.Python.3.12,Python packages,Python packages') 'A warm startup must reuse healthy Node and Python.'
 }
 
 $script:OnWindows = [Environment]::OSVersion.Platform -eq 'Win32NT'
@@ -102,9 +98,14 @@ $script:runner = @{
 }
 
 function Invoke-FixtureGit([string]$Directory, [string[]]$Arguments) {
-  $result = Invoke-LauncherGit $Directory $Arguments
-  Assert-Launcher ($result.ExitCode -eq 0) "Fixture Git failed: $($Arguments -join ' ') $($result.Error)"
-  return $result.Output.Trim()
+  $git = (Get-Command git -CommandType Application | Select-Object -First 1).Source
+  $process = [Diagnostics.Process]::Start((New-LauncherProcessInfo $git $Directory $Arguments))
+  try {
+    $out = $process.StandardOutput.ReadToEndAsync()
+    $err = $process.StandardError.ReadToEndAsync()
+    Assert-Launcher ($process.WaitForExit(12000) -and $process.ExitCode -eq 0) "Fixture Git failed: $($Arguments -join ' ') $($err.Result)"
+    return $out.Result.Trim()
+  } finally { $process.Dispose() }
 }
 
 function Test-LauncherUpdateShortcut([string]$Node) {
@@ -159,9 +160,7 @@ process.stdin.resume();
 
 function Test-UnavailableProduction {
   function Test-LauncherConnection { $true }
-  function Get-LauncherCheckout { [pscustomobject]@{ Branch = 'production'; GitHub = $true; Version = 'v1.0.0' } }
-  function Get-ProductionCandidate { throw 'Fixture GitHub unavailable.' }
-  function Get-PublicProductionCandidate { throw 'Fixture public GitHub unavailable.' }
+  function Get-GitHubProductionApi { throw 'Fixture GitHub unavailable.' }
   $script:pendingUpdate = @{ Candidate = 'stale' }
   $script:runner.UpdateNotice = 'UPDATE AVAILABLE'
   Invoke-LauncherUpdate -Manual
@@ -171,9 +170,7 @@ function Test-UnavailableProduction {
 
 function Test-LauncherOfflineUpdate {
   function Test-LauncherConnection { $false }
-  function Get-LauncherCheckout { [pscustomobject]@{ Branch = 'production'; GitHub = $true; Version = 'v1.0.0' } }
-  function Get-ProductionCandidate { $lookups.Add('origin') }
-  function Get-PublicProductionCandidate { $lookups.Add('public') }
+  function Get-GitHubProductionApi { $lookups.Add('api') }
   function Write-Step([string]$Text, [ConsoleColor]$Color = 'Gray') { [void]$messages.Add(@{ Text = $Text; Color = $Color }) }
   $messages = [Collections.Generic.List[object]]::new()
   $lookups = [Collections.Generic.List[string]]::new()
@@ -184,26 +181,108 @@ function Test-LauncherOfflineUpdate {
 
 function Test-LauncherIndependentVersionLookup {
   function Test-LauncherConnection { $true }
-  function Get-LauncherCheckout { return }
-  function Get-ProductionCandidate { throw 'No checkout origin should be queried.' }
-  function Get-PublicProductionCandidate { [pscustomobject]@{ Commit = ('a' * 40); Version = 'v9.8.7' } }
+  function Get-GitHubProductionApi { [pscustomobject]@{ Commit = ('a' * 40); Version = 'v9.8.7' } }
   $Root = Join-Path $fixture 'TradingBot-9.8.6'
   $script:pendingUpdate = @{ Candidate = 'stale' }
   Invoke-LauncherUpdate
   Assert-Launcher ($script:runner.Version -eq 'v9.8.6 (folder)' -and $script:runner.Latest -eq 'v9.8.7' -and
-    $script:runner.Internet -eq 'Online' -and $script:runner.Update -eq 'GitHub checkout required' -and !$script:pendingUpdate) 'Source archive lookup must be independent of Git and must never authorize an update.'
+    $script:runner.Internet -eq 'Online' -and $script:runner.Update -eq 'Production README required' -and !$script:pendingUpdate) 'Source archive lookup must be independent of Git and must never authorize an update.'
   $Root = Join-Path $fixture 'renamed-source'
   Invoke-LauncherUpdate
   Assert-Launcher ($script:runner.Version -eq 'Unknown' -and $script:runner.Latest -eq 'v9.8.7' -and !$script:pendingUpdate) 'A renamed archive must never pretend the Chart version is the TradingBot release.'
 }
 
-function Test-LauncherPublicFallbackReadOnly {
-  function Test-LauncherConnection { $true }
-  function Get-LauncherCheckout { [pscustomobject]@{ Head = ('b' * 40); Branch = 'production'; GitHub = $true; Version = 'v9.8.6' } }
-  function Get-ProductionCandidate { throw 'Origin unreachable.' }
-  function Get-PublicProductionCandidate { [pscustomobject]@{ Commit = ('a' * 40); Version = 'v9.8.7' } }
-  Invoke-LauncherUpdate
-  Assert-Launcher ($script:runner.Latest -eq 'v9.8.7' -and $script:runner.Update -eq 'Check deferred' -and !$script:pendingUpdate) 'A public fallback must display the verified version without authorizing an origin update.'
+function Test-LauncherDevelopmentCheckout {
+  $Root = Join-Path $fixture 'development-project'
+  [void][IO.Directory]::CreateDirectory((Join-Path $Root '.git'))
+  [IO.File]::WriteAllText((Join-Path $Root 'readme.md'), ("# TradingBot production release" + [char]10 + "Release-Tag: v1.0.0" + [char]10))
+  function Get-GitHubProductionApi { [pscustomobject]@{ Commit = ('a' * 40); Version = 'v1.1.0' } }
+  function Get-PublishedReleaseMetadata {}
+  Invoke-LauncherUpdate -Manual -ConnectionVerified
+  Assert-Launcher ($script:runner.Latest -eq 'v1.1.0' -and $script:runner.Update -eq 'Development checkout' -and
+    !$script:pendingUpdate) 'The launcher must not replace files in a checkout managed by Git.'
+}
+
+function Test-LauncherSourceArchiveUpdate {
+  $upstream = Join-Path $fixture 'archive-upstream'
+  $archive = Join-Path $fixture 'official-source-zip'
+  $zip = Join-Path $fixture 'release-source.zip'
+  $candidateZip = Join-Path $fixture 'candidate-source.zip'
+  $archiveTag = 'v1.0.0'
+  $candidateTag = 'v1.1.0'
+  $readme = "# TradingBot production release`n`nRelease-Tag: "
+  [void][IO.Directory]::CreateDirectory((Join-Path $upstream 'scripts'))
+  [void](Invoke-FixtureGit $upstream @('init', '-b', 'production'))
+  [IO.File]::WriteAllText((Join-Path $upstream 'scripts/test-source.ps1'), '# installed runtime')
+  [IO.File]::WriteAllText((Join-Path $upstream 'scripts/obsolete.ps1'), '# obsolete runtime')
+  [IO.File]::WriteAllText((Join-Path $upstream 'readme.md'), "$readme$archiveTag`n")
+  [void](Invoke-FixtureGit $upstream @('add', '.'))
+  [void](Invoke-FixtureGit $upstream @('-c', 'user.name=Launcher Test', '-c', 'user.email=test@invalid', 'commit', '-m', 'Initial production'))
+  [void](Invoke-FixtureGit $upstream @('-c', 'user.name=Launcher Test', '-c', 'user.email=test@invalid', 'tag', '-am', 'Initial release', $archiveTag))
+  $installed = Invoke-FixtureGit $upstream @('rev-parse', 'HEAD')
+  [void](Invoke-FixtureGit $upstream @('archive', '--format=zip', "--prefix=TradingBot-$installed/", "--output=$zip", $installed))
+  Expand-Archive -LiteralPath $zip -DestinationPath $archive
+  $archive = Join-Path $archive "TradingBot-$installed"
+  $state = Join-Path $archive 'apps/chart/state/data'
+  [void][IO.Directory]::CreateDirectory($state)
+  $stateFile = Join-Path $state 'workstation.json'
+  [IO.File]::WriteAllText($stateFile, 'local workstation state')
+  [IO.File]::WriteAllText((Join-Path $upstream 'scripts/test-source.ps1'), '# updated runtime')
+  [IO.File]::WriteAllText((Join-Path $upstream 'scripts/new-source.ps1'), '# new runtime')
+  [IO.File]::Delete((Join-Path $upstream 'scripts/obsolete.ps1'))
+  [IO.File]::WriteAllText((Join-Path $upstream 'readme.md'), "$readme$candidateTag`n")
+  [void](Invoke-FixtureGit $upstream @('add', '-A'))
+  [void](Invoke-FixtureGit $upstream @('-c', 'user.name=Launcher Test', '-c', 'user.email=test@invalid', 'commit', '-m', 'New production'))
+  $candidate = Invoke-FixtureGit $upstream @('rev-parse', 'HEAD')
+  [void](Invoke-FixtureGit $upstream @('archive', '--format=zip', "--prefix=TradingBot-$candidate/", "--output=$candidateZip", $candidate))
+
+  function Ensure-LauncherGit { throw 'ZIP updates must not install Git.' }
+  function Invoke-LauncherGit { throw 'ZIP updates must not invoke Git.' }
+  function Get-GitHubProductionApi { [pscustomobject]@{ Commit = $candidate; Version = $candidateTag } }
+  function Resolve-GitHubArchiveBase { $installed }
+  function Save-GitHubProductionArchive($Commit, $Destination) {
+    [IO.File]::Copy($(if ($Commit -eq $installed) { $zip } else { $candidateZip }), $Destination)
+  }
+  function Get-PublishedReleaseMetadata { return }
+  function Write-UpdateProgress {}
+  $Root = $archive
+  Invoke-LauncherUpdate -ConnectionVerified
+  Assert-Launcher ($script:runner.UpdateNotice -eq 'UPDATE AVAILABLE' -and !$script:pendingUpdate -and
+    !(Test-Path -LiteralPath (Join-Path $Root '.git'))) 'The automatic check must report an official source ZIP update without initializing Git metadata.'
+
+  Invoke-LauncherUpdate -Manual -ConnectionVerified
+  Assert-Launcher ($script:pendingUpdate.ArchiveTag -eq $archiveTag -and $script:pendingUpdate.Candidate -eq $candidate -and
+    (Get-Content -LiteralPath (Join-Path $Root 'scripts/test-source.ps1') -Raw) -eq '# installed runtime') 'U must verify the tagged source ZIP and stage the normal production update.'
+  Assert-Launcher ((Prepare-LauncherPendingUpdate) -and $script:pendingUpdate.Paths.Count -eq 4) 'The archive plan downloads and validates the update without Git.'
+  $staging = $script:pendingUpdate.Staging
+  Install-LauncherPendingUpdate
+  Assert-Launcher ((Read-LauncherReleaseMetadata $Root).ReleaseTag -eq $candidateTag -and
+    !(Test-Path -LiteralPath (Join-Path $Root '.git')) -and
+    (Get-Content -LiteralPath (Join-Path $Root 'scripts/test-source.ps1') -Raw) -eq '# updated runtime' -and
+    (Test-Path -LiteralPath (Join-Path $Root 'scripts/new-source.ps1')) -and
+    !(Test-Path -LiteralPath (Join-Path $Root 'scripts/obsolete.ps1')) -and !(Test-Path -LiteralPath $staging) -and
+    (Get-Content -LiteralPath $stateFile -Raw) -eq 'local workstation state') 'Updating a verified ZIP must advance production and keep workstation state.'
+
+  $Root = Join-Path $fixture 'modified-source-zip'
+  Expand-Archive -LiteralPath $zip -DestinationPath $Root
+  $Root = Join-Path $Root "TradingBot-$installed"
+  $editedFile = Join-Path $Root 'scripts/test-source.ps1'
+  [IO.File]::WriteAllText($editedFile, '# local source edit')
+  Invoke-LauncherUpdate -Manual -ConnectionVerified
+  Assert-Launcher (!(Prepare-LauncherPendingUpdate) -and $script:runner.Update -eq 'Installation deferred' -and
+    !(Test-Path -LiteralPath (Join-Path $Root '.git')) -and
+    (Get-Content -LiteralPath $editedFile -Raw) -eq '# local source edit') 'U must preserve edited source ZIPs and leave them unlinked.'
+
+  [IO.File]::WriteAllText($editedFile, '# installed runtime')
+  Invoke-LauncherUpdate -Manual -ConnectionVerified
+  Assert-Launcher (Prepare-LauncherPendingUpdate) 'The ZIP must be ready before simulating an interrupted installation.'
+  $staging = $script:pendingUpdate.Staging
+  [IO.File]::Delete((Join-Path $staging 'candidate/readme.md'))
+  $failure = try { Install-LauncherPendingUpdate } catch { $_ }
+  Assert-Launcher ($failure -and (Read-LauncherReleaseMetadata $Root).ReleaseTag -eq $archiveTag -and
+    (Get-Content -LiteralPath $editedFile -Raw) -eq '# installed runtime' -and
+    (Test-Path -LiteralPath (Join-Path $Root 'scripts/obsolete.ps1')) -and
+    !(Test-Path -LiteralPath (Join-Path $Root 'scripts/new-source.ps1')) -and !(Test-Path -LiteralPath $staging)) 'A failed ZIP install rolls back applied files and keeps the installed version.'
 }
 
 function Test-LauncherBackgroundUpdate([string]$Node) {
@@ -216,13 +295,12 @@ function Test-LauncherBackgroundUpdate([string]$Node) {
   function Resolve-LocalState {}
   function Ensure-Directories {}
   function Test-LauncherConnection { throw 'Startup must not wait on a synchronous probe.' }
-  function Get-LauncherCheckout { [pscustomobject]@{ Head = ('a' * 40); Branch = 'production'; GitHub = $true; Version = 'v1.0.0' } }
-  function Get-ProductionCandidate {
+  function Read-LauncherReleaseMetadata { [pscustomobject]@{ ReleaseTag = 'v1.0.0' } }
+  function Get-GitHubProductionApi {
     Start-Sleep -Milliseconds 500
     [pscustomobject]@{ Commit = ('b' * 40); Version = 'v1.1.0' }
   }
   function Get-PublishedReleaseMetadata {}
-  function Invoke-LauncherGit { [pscustomobject]@{ ExitCode = 1 } }
   function Start-LauncherInternetProbe {
     Assert-Launcher $ready 'Only start a connectivity probe once the server reports readiness.'
     Assert-Launcher ($script:runner.Version -eq 'v1.0.0') 'Show the installed version before checking connectivity.'
@@ -255,10 +333,90 @@ function Test-LauncherBackgroundUpdate([string]$Node) {
     Assert-Launcher ($script:readyPort -eq '5188' -and $probeCalls.Count -ge 1) 'Only check connectivity after Chart becomes ready.'
     if ($scenario -in @('Online', 'Reconnect')) {
       Assert-Launcher ($pendingTicks.Count -ge 1 -and $script:runner.Latest -eq 'v1.1.0' -and
-        $script:pendingUpdate.Candidate -eq ('b' * 40)) 'An online GitHub check must publish the verified candidate while keeping Chart responsive.'
+        $script:runner.ProductionCommit -eq ('b' * 40) -and !$script:pendingUpdate) 'An online GitHub check must publish the verified candidate while keeping Chart responsive.'
     } else {
       Assert-Launcher (!$pendingTicks.Count -and !$script:pendingUpdate) 'Offline and skipped startup must not start a production lookup.'
     }
+  }
+}
+
+function Test-LauncherRecurringProductionCheck([string]$Node) {
+  $Root = Join-Path $fixture 'recurring production'
+  [void][IO.Directory]::CreateDirectory($Root)
+  $ServerProgram = "console.log('TRADINGBOT_VITE_READY 5188'); process.stdin.resume();"
+  $script:productionCheckInterval = [TimeSpan]::FromMilliseconds(250)
+  $script:runner.Internet = 'Checking'
+  $script:runner.Update = 'Checking'
+  $script:runner.UpdateNotice = ''
+  $script:pendingUpdate = $null
+  $script:ignoredProduction = $null
+  $messages = [Collections.Generic.List[string]]::new()
+  $flow = @{ Stage = 0; ServerPid = $null }
+  $deadline = [DateTime]::UtcNow.AddSeconds(12)
+  $pollPath = Join-Path $Root 'polls.txt'
+  $candidatePath = Join-Path $Root 'candidate.json'
+
+  function Publish-FixtureCandidate([string]$Version, [string]$Commit) {
+    [IO.File]::WriteAllText($candidatePath, (@{ Version = $Version; Commit = $Commit } | ConvertTo-Json -Compress))
+  }
+  function Start-LauncherInternetProbe { [Threading.Tasks.Task]::FromResult($true) }
+  function Complete-LauncherInternetProbe([object[]]$Tasks) { $Tasks[0].Result }
+  function Read-LauncherReleaseMetadata { [pscustomobject]@{ ReleaseTag = 'v1.0.0' } }
+  function Get-GitHubProductionApi {
+    $Directory = $Root
+    $candidate = [IO.File]::ReadAllText((Join-Path $Directory 'candidate.json')) | ConvertFrom-Json
+    [IO.File]::AppendAllText((Join-Path $Directory 'polls.txt'), $candidate.Version + [Environment]::NewLine)
+    if ($candidate.Version -eq 'Unavailable') { throw 'Fixture GitHub unavailable.' }
+    return $candidate
+  }
+  function Get-PublishedReleaseMetadata {}
+  function Write-Step([string]$Text, [ConsoleColor]$Color = 'Gray') { $messages.Add($Text) }
+  function Read-LauncherKey {
+    Assert-Launcher ([DateTime]::UtcNow -lt $deadline) "The recurring production check stopped at stage $($flow.Stage)."
+    if (!$ready -or $productionCheck -or !(Test-Path -LiteralPath $pollPath)) { return }
+    $attempts = [IO.File]::ReadAllLines($pollPath).Count
+    switch ($flow.Stage) {
+      0 {
+        Assert-Launcher ($attempts -eq 1 -and $script:runner.Update -eq 'Up to date') 'The first lookup should find the installed release.'
+        $flow.ServerPid = $script:runner.ServerPid
+        Publish-FixtureCandidate 'v1.1.0' ('b' * 40)
+        $flow.Stage = 1
+      }
+      1 {
+        if ($attempts -lt 3) { return }
+        Assert-Launcher ($script:runner.Latest -eq 'v1.1.0' -and $script:runner.UpdateNotice -eq 'UPDATE AVAILABLE' -and
+          $script:runner.ProductionCommit -eq ('b' * 40) -and !$script:pendingUpdate) 'A release published after startup should enable the existing update action.'
+        Assert-Launcher (@($messages | Where-Object { $_ -match 'available.*v1\.1\.0' }).Count -eq 1) 'The same available release should be logged once.'
+        $flow.Stage = 2
+        return 'Escape'
+      }
+      2 {
+        if ($attempts -lt 4) { return }
+        Assert-Launcher (!$script:runner.UpdateNotice -and $script:runner.Update -eq 'Update ignored') 'Polling should respect an Escape dismissal for the same release.'
+        Publish-FixtureCandidate 'Unavailable' ('b' * 40)
+        $flow.Stage = 3
+      }
+      3 {
+        if ($attempts -lt 5) { return }
+        Assert-Launcher ($script:runner.Update -eq 'Check deferred' -and !$script:pendingUpdate) 'A failed check should defer the pending update.'
+        Publish-FixtureCandidate 'v1.2.0' ('c' * 40)
+        $flow.Stage = 4
+      }
+      4 {
+        if ($attempts -lt 6) { return }
+        Assert-Launcher ($script:runner.ServerPid -eq $flow.ServerPid -and $script:runner.Latest -eq 'v1.2.0' -and
+          $script:runner.UpdateNotice -eq 'UPDATE AVAILABLE' -and $script:runner.ProductionCommit -eq ('c' * 40) -and !$script:pendingUpdate) 'Polling must recover online and announce a new revision without restarting Chart.'
+        Assert-Launcher (@($messages | Where-Object { $_ -match 'available.*v1\.2\.0' }).Count -eq 1) 'The newer release should appear in Activity.'
+        return 'Q'
+      }
+    }
+  }
+
+  Publish-FixtureCandidate 'v1.0.0' ('a' * 40)
+  try { Assert-Launcher ((Start-DevServer $Node 'fixture python.exe') -eq 'Stopped') 'The periodic fixture should stop only after detecting the new release.' }
+  finally {
+    $script:productionCheckInterval = [TimeSpan]::FromMinutes(5)
+    $script:ignoredProduction = $null
   }
 }
 
@@ -266,6 +424,7 @@ function Test-LauncherProductionApiTag {
   $commit = 'a' * 40
   $tagObject = 'b' * 40
   $tagTarget = $commit
+  $comparisonStatus = 'diverged'
   function Invoke-RestMethod {
     param($Uri, $Headers, [switch]$UseBasicParsing, $TimeoutSec)
     switch -Wildcard ($Uri) {
@@ -273,6 +432,7 @@ function Test-LauncherProductionApiTag {
       '*/releases/latest' { return @{ tag_name = 'v9.8.7'; target_commitish = 'production' } }
       '*/git/ref/tags/v9.8.7' { return @{ ref = 'refs/tags/v9.8.7'; object = @{ sha = $tagObject; type = 'tag' } } }
       "*/git/tags/$tagObject" { return @{ object = @{ sha = $tagTarget; type = 'commit' } } }
+      '*/compare/*' { return @{ status = $comparisonStatus; merge_base_commit = @{ sha = $tagTarget } } }
       default { throw 'Unexpected API request.' }
     }
   }
@@ -281,6 +441,10 @@ function Test-LauncherProductionApiTag {
   $tagTarget = 'c' * 40
   $candidate = Get-GitHubProductionApi
   Assert-Launcher ($candidate.Version -eq 'Revision aaaaaaaa') 'A release tag on another commit must never label the production tip.'
+  $comparisonStatus = 'ahead'
+  $candidate = Get-GitHubProductionApi
+  Assert-Launcher ($candidate.Version -eq 'v9.8.7' -and $candidate.Commit -ceq $tagTarget) 'An untagged production tip must not hide the latest published production release.'
+  Assert-Launcher ((Resolve-GitHubArchiveBase 'v9.8.7' $commit) -ceq $tagTarget) 'The installed release resolves through the same HTTPS tag and ancestry checks.'
 }
 
 function Test-LauncherHealthUpdateShortcut([string]$Node) {
@@ -309,7 +473,7 @@ function Test-LauncherHealthUpdateShortcut([string]$Node) {
 }
 
 function Test-LauncherHealthPackages {
-  function Find-Command { 'git.exe' }
+  function Find-Command {}
   function Find-SupportedNode { @{ Node = 'node.exe'; NodeVersion = 'v24.13.0'; NpmVersion = '11.0.0' } }
   function Invoke-LauncherToolProbe([string]$Executable, [string[]]$Arguments) {
     if ($Arguments[0] -eq '--input-type=module' -and $Arguments[2] -match 'package-lock') {
@@ -342,21 +506,8 @@ function Test-LauncherWindowPolicy {
   } finally { $script:OnWindows = $previous }
 }
 
-function Test-ProductionUpdate {
-  $upstream = Join-Path $fixture 'upstream'
-  $installed = Join-Path $fixture 'installed'
-  [void][IO.Directory]::CreateDirectory((Join-Path $upstream 'apps\chart\src'))
-  $source = Join-Path $upstream 'apps\chart\src'
-  $original = Join-Path $source 'old.js'
-  [IO.File]::WriteAllText($original, 'before')
-  [IO.File]::WriteAllText((Join-Path $source 'obsolete.js'), 'obsolete')
-  [void](Invoke-FixtureGit $upstream @('init', '-b', 'production'))
-  [void](Invoke-FixtureGit $upstream @('add', '.'))
-  [void](Invoke-FixtureGit $upstream @('-c', 'user.name=Launcher Test', '-c', 'user.email=test@invalid', 'commit', '-m', 'Release v1.0.0'))
-  [void](Invoke-FixtureGit $fixture @('clone', '--branch', 'production', $upstream, $installed))
-  $before = Invoke-FixtureGit $installed @('rev-parse', 'HEAD')
-  [IO.File]::WriteAllText($original, 'after')
-  [IO.File]::WriteAllText((Join-Path $source 'new.js'), 'new')
+function Test-LauncherReleaseMetadata {
+  $commit = 'a' * 40
   $releaseReadme = @'
 # TradingBot production release
 
@@ -368,74 +519,12 @@ Release-Tag: v1.1.0
 {"schemaVersion":1,"branch":"production","releaseTag":"v1.1.0","chartVersion":"3.4.1","preparedAt":"2026-12-01T05:30:00+03:30"}
 ```
 '@
-  [IO.File]::WriteAllText((Join-Path $upstream 'readme.md'), $releaseReadme)
-  Remove-Item -LiteralPath (Join-Path $source 'obsolete.js')
-  [void](Invoke-FixtureGit $upstream @('add', '-A'))
-  [void](Invoke-FixtureGit $upstream @('-c', 'user.name=Launcher Test', '-c', 'user.email=test@invalid', 'commit', '-m', 'Release v1.1.0'))
-  [void](Invoke-FixtureGit $upstream @('-c', 'user.name=Launcher Test', '-c', 'user.email=test@invalid', 'tag', '-a', 'v1.1.0', '-m', 'Release'))
-
-  $state = Join-Path $installed 'apps\chart\state'
-  foreach ($relative in @('data\raw\fixture.csv', 'secret\session.json', 'cache\saved.json', 'logs\launcher.log')) {
-    $file = Join-Path $state $relative
-    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $file))
-    [IO.File]::WriteAllText($file, $relative)
-  }
-  $candidate = Get-ProductionCandidate $installed
   $script:publishedReadme = $releaseReadme
-  $remoteMetadata = Get-PublishedReleaseMetadata $candidate.Commit
+  $remoteMetadata = Get-PublishedReleaseMetadata $commit
   Assert-Launcher ($remoteMetadata.chartVersion -eq '3.4.1' -and
-    $script:metadataProbeUrl -ceq "https://raw.githubusercontent.com/suwjee/TradingBot/$($candidate.Commit)/readme.md") 'The published README is fetched from the verified commit.'
+    $script:metadataProbeUrl -ceq "https://raw.githubusercontent.com/suwjee/TradingBot/$commit/readme.md") 'The published README is fetched from the verified commit.'
   Assert-Launcher (-not (ConvertFrom-LauncherReleaseReadme ($releaseReadme.Replace('"schemaVersion":1','"schemaVersion":2')))) 'Unsupported JSON cannot silently fall back to the legacy marker.'
   Assert-Launcher ((ConvertFrom-LauncherReleaseReadme "# TradingBot production release`nRelease-Tag: v1.0.0`n").releaseTag -eq 'v1.0.0') 'Older production READMEs remain readable.'
-  Assert-Launcher ($candidate.Version -eq 'v1.1.0' -and $candidate.Commit -ne $before) 'The candidate must come from the production tip and its exact tag.'
-  Assert-Launcher ((Get-LauncherCheckout $installed).Version -eq 'v1.0.0') 'The installed release may be identified from its release commit before tags are downloaded.'
-  Assert-Launcher ((Invoke-FixtureGit $installed @('rev-parse', 'HEAD')) -eq $before) 'Checking or declining an update must leave the installed version intact.'
-
-  $localSource = Join-Path $installed 'apps\chart\src'
-  $localOld = Join-Path $localSource 'old.js'
-  [IO.File]::WriteAllText($localOld, 'local edit')
-  $failure = try { $null = Get-ProductionUpdatePlan $installed $before $candidate.Commit } catch { $_ }
-  Assert-Launcher ($failure.Exception.Message -match 'local changes' -and [IO.File]::ReadAllText($localOld) -eq 'local edit') 'The updater must keep local source edits intact.'
-  [IO.File]::WriteAllText($localOld, 'before')
-
-  $collision = Join-Path $localSource 'new.js'
-  [IO.File]::WriteAllText($collision, 'local file')
-  [IO.File]::WriteAllText((Join-Path $installed '.git\info\exclude'), "apps/chart/src/new.js`n")
-  $failure = try { $null = Get-ProductionUpdatePlan $installed $before $candidate.Commit } catch { $_ }
-  Assert-Launcher ($failure.Exception.Message -match 'local path' -and [IO.File]::ReadAllText($collision) -eq 'local file') 'The updater must keep ignored files at incoming source paths.'
-  Remove-Item -LiteralPath $collision
-
-  $plan = Get-ProductionUpdatePlan $installed $before $candidate.Commit
-  Assert-Launcher ($plan.Count -eq 4 -and $plan -ccontains 'readme.md') 'The plan must cover additions, modifications, deletions, and generated release metadata.'
-  Install-ProductionUpdate $installed $before $candidate.Commit
-  Assert-Launcher ((Invoke-FixtureGit $installed @('rev-parse', 'HEAD')) -eq $candidate.Commit) 'An accepted update must advance production to the reviewed commit.'
-  $updated = Get-LauncherCheckout $installed
-  Assert-Launcher ($updated.Version -eq 'v1.1.0' -and $updated.Metadata.chartVersion -eq '3.4.1') 'Installed release metadata identifies the tag and Chart version even when the update skips tag downloads.'
-  Assert-Launcher ([IO.File]::ReadAllText($localOld) -eq 'after' -and [IO.File]::ReadAllText($collision) -eq 'new' -and
-    -not (Test-Path -LiteralPath (Join-Path $localSource 'obsolete.js'))) 'The installed source files must match the updated release.'
-  foreach ($relative in @('data\raw\fixture.csv', 'secret\session.json', 'cache\saved.json', 'logs\launcher.log')) {
-    Assert-Launcher ([IO.File]::ReadAllText((Join-Path $state $relative)) -eq $relative) "The update changed workstation data at $relative."
-  }
-
-  [IO.File]::WriteAllText($original, 'after untagged update')
-  Remove-Item -LiteralPath (Join-Path $upstream 'readme.md')
-  [void](Invoke-FixtureGit $upstream @('add', '.'))
-  [void](Invoke-FixtureGit $upstream @('-c', 'user.name=Launcher Test', '-c', 'user.email=test@invalid', 'commit', '-m', 'Update production without a tag'))
-  $untagged = Get-ProductionCandidate $installed
-  $untaggedPlan = @(Get-ProductionUpdatePlan $installed $candidate.Commit $untagged.Commit)
-  Assert-Launcher ($untaggedPlan.Count -eq 2 -and $untagged.Version -like 'Revision *') 'The production tip must be available before it receives a release tag.'
-  Install-ProductionUpdate $installed $candidate.Commit $untagged.Commit
-  Assert-Launcher ((Get-LauncherCheckout $installed).Version -eq $untagged.Version) 'The installed version must identify the untagged HEAD instead of its previous release.'
-
-  $unexpectedState = Join-Path $upstream 'apps\chart\state\cache'
-  [void][IO.Directory]::CreateDirectory($unexpectedState)
-  [IO.File]::WriteAllText((Join-Path $unexpectedState 'incoming.json'), 'must not install')
-  [void](Invoke-FixtureGit $upstream @('add', '.'))
-  [void](Invoke-FixtureGit $upstream @('-c', 'user.name=Launcher Test', '-c', 'user.email=test@invalid', 'commit', '-m', 'Invalid release'))
-  $unsafe = Get-ProductionCandidate $installed
-  $failure = try { $null = Get-ProductionUpdatePlan $installed $untagged.Commit $unsafe.Commit } catch { $_ }
-  Assert-Launcher ($failure.Exception.Message -match 'protected' -and
-    -not (Test-Path -LiteralPath (Join-Path $state 'cache\incoming.json'))) 'The updater must reject incoming files anywhere under workstation state.'
 }
 
 $tokens = $null
@@ -449,9 +538,12 @@ foreach ($name in @('Get-LauncherLayout', 'Get-LauncherShortcutRows', 'Format-La
     'Get-LauncherResourceUsage', 'Get-LauncherResourceRows', 'Get-LauncherNetworkRows', 'Join-LauncherPanels',
     'Get-LauncherProgressRows', 'Get-LauncherWingetCandidates', 'Set-LauncherHealth', 'Test-LauncherWindowStartup',
     'Get-LauncherAddresses', 'Copy-LauncherLocalUrl', 'Get-LauncherHttpHealth', 'Get-LauncherKeyName', 'Read-LauncherKey', 'Set-LauncherViewKey', 'Ignore-LauncherUpdate', 'Write-NativeLog',
-    'New-LauncherProcessInfo', 'Stop-LauncherProcess', 'Ensure-NpmDependencies', 'Ensure-LauncherGit', 'Ensure-Runtimes', 'Start-DevServer',
-    'Find-SupportedPython', 'ConvertTo-LauncherProcessArguments', 'Invoke-LauncherGit', 'Get-ProductionCandidate', 'Get-LauncherCheckout', 'Get-LauncherBundleVersion', 'Get-GitHubProductionApi', 'Get-PublicProductionCandidate',
-    'Assert-ProductionCheckout', 'Get-ProductionUpdatePlan', 'Install-ProductionUpdate', 'Set-LauncherInstalledRelease', 'Invoke-LauncherUpdate',
+    'New-LauncherProcessInfo', 'Stop-LauncherProcess', 'Ensure-NpmDependencies', 'Ensure-Runtimes', 'Start-DevServer',
+    'Find-SupportedPython', 'ConvertTo-LauncherProcessArguments', 'Get-LauncherBundleVersion', 'Get-GitHubProductionApi',
+    'Invoke-LauncherGitHubApi', 'Get-GitHubProductionTagCommit', 'Test-GitHubProductionAncestor', 'Resolve-GitHubArchiveBase', 'Save-GitHubProductionArchive',
+    'Read-ProductionArchive', 'Assert-LauncherArchiveFile', 'Clear-LauncherArchiveStaging', 'Get-ProductionArchiveUpdatePlan',
+    'Install-ProductionArchiveUpdate', 'Prepare-LauncherPendingUpdate', 'Install-LauncherPendingUpdate',
+    'Set-LauncherInstalledRelease', 'Invoke-LauncherUpdate',
     'Start-LauncherProductionCheck', 'Complete-LauncherProductionCheck', 'Initialize-LauncherDependencies', 'Invoke-LauncherStartup')) {
   $functionDefinition = $ast.Find({
     param($node)
@@ -585,7 +677,7 @@ try {
   Assert-Launcher (!($parts | Where-Object { $_.Text.Trim() -ceq 'IPv4' -and $_.Tone -ne 'AddressLabel' })) 'All visible IPv4 labels must use the white foreground.'
   $script:updateProgress = @{ Stage = 'Downloading production'; Complete = 0; Download = 45 }
   $transferRows = @(Get-LauncherLayout 23 @('Local http://localhost:5188/') @() 'U  Update')
-  Assert-Launcher (($transferRows.Text -match 'Download\s+\[={9}-{11}\]\s+45%.*Git objects') -and
+  Assert-Launcher (($transferRows.Text -match 'Download\s+\[={9}-{11}\]\s+45%.*ZIP archives') -and
     (($transferRows.Text -join "`n") -match '(?s)ACTIVITY.*Update\s+\[-{20}\]\s+0%.*Downloading production')) 'Both progress bars must render inside Activity.'
   $script:preparing = $true
   $script:setupProgress = @{ Label = 'Setup'; Stage = '3/7 Node.js and npm'; Percent = 28 }
@@ -614,8 +706,8 @@ try {
   Assert-Launcher ([bool]($healthRows.Text -match 'lightweight-charts\s{2,}5\.2\.1')) 'Long dependency names must leave a gutter before their versions.'
   Set-LauncherViewKey 'Escape'
   Assert-Launcher ($script:screenView.Mode -eq 'Activity') 'Escape takes a Health visitor back to Activity.'
-  $candidates = @(Get-LauncherWingetCandidates "Git  Git.Git  2.53.0  2.54.0  winget`nOther  Other.Sample  1.0  2.0  winget")
-  Assert-Launcher ($candidates.Count -eq 1 -and $candidates[0].Id -eq 'Git.Git') 'Health must exclude unrelated system applications from the upgrade plan.'
+  $candidates = @(Get-LauncherWingetCandidates "Node  OpenJS.NodeJS.LTS  22.12.0  22.13.0  winget`nGit  Git.Git  2.53.0  2.54.0  winget")
+  Assert-Launcher ($candidates.Count -eq 1 -and $candidates[0].Id -eq 'OpenJS.NodeJS.LTS') 'Health must exclude Git from the runtime upgrade plan.'
   $events = @(
     @{ Text = 'regular message'; Time = '10:10:00'; Level = 'INFO'; IsIssue = $false }
     @{ Text = 'fixture warning'; Time = '10:10:01'; Level = 'WARN'; IsIssue = $true }
@@ -666,7 +758,7 @@ try {
     $inputKey = [ConsoleKeyInfo]::new([char]$letter, [Enum]::ToObject([ConsoleKey], 0), $false, $false, $false)
     Assert-Launcher ((Get-LauncherKeyName $inputKey) -ceq $letter.ToUpperInvariant()) 'Printable terminal input must work without a virtual-key code.'
   }
-  Test-ProductionUpdate
+  Test-LauncherReleaseMetadata
   $fixtureBin = Join-Path $fixture 'runtime-bin'
   [void][IO.Directory]::CreateDirectory($fixtureBin)
   [IO.File]::WriteAllLines((Join-Path $fixtureBin 'python.cmd'), @('@echo off', 'echo Python was not found 1>&2', 'exit /b 9'))
@@ -724,8 +816,10 @@ console.log('TRADINGBOT_VITE_READY 5188');
     Test-UnavailableProduction
     Test-LauncherOfflineUpdate
     Test-LauncherBackgroundUpdate $nodePath
+    Test-LauncherRecurringProductionCheck $nodePath
     Test-LauncherIndependentVersionLookup
-    Test-LauncherPublicFallbackReadOnly
+    Test-LauncherDevelopmentCheckout
+    Test-LauncherSourceArchiveUpdate
     Test-LauncherProductionApiTag
     Test-LauncherHealthUpdateShortcut $nodePath
     Test-LauncherHealthPackages

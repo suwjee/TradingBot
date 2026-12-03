@@ -132,7 +132,7 @@ test("Verify All retries unavailable connections three times even with polling o
   assert.equal(fixture.view.verifyingAll, true);
   await settle();
   for (let attempt = 1; attempt <= 3; attempt++) {
-    t.mock.timers.tick(2_999);
+    t.mock.timers.tick(9_999);
     assert.equal(fixture.requests.length, attempt);
     t.mock.timers.tick(1);
     assert.equal(fixture.requests.length, attempt + 1);
@@ -160,12 +160,15 @@ test("an automatic verification retry leaves the next five-second poll available
   t.mock.timers.tick(2_000);
   await settle();
   assert.deepEqual(attempts.at(-1), [602_000, false]);
-  t.mock.timers.tick(1_000);
-  await settle();
-  assert.deepEqual(attempts.at(-1), [603_000, true]);
-  t.mock.timers.tick(4_000);
+  t.mock.timers.tick(5_000);
   await settle();
   assert.deepEqual(attempts.at(-1), [607_000, false]);
+  t.mock.timers.tick(3_000);
+  await settle();
+  assert.deepEqual(attempts.at(-1), [610_000, true]);
+  t.mock.timers.tick(2_000);
+  await settle();
+  assert.deepEqual(attempts.at(-1), [612_000, false]);
   assert.equal(attempts.filter(([, full]) => full).length, 2);
 });
 
@@ -178,25 +181,92 @@ test("changing charts cancels a scheduled verification retry", async (t) => {
   assert.deepEqual(fixture.requests.map(({ chartId }) => chartId), ["raw-chart-a"]);
 });
 
-test("exhausted automatic Full verification retries wait for the next ten-minute cycle", async (t) => {
-  const fixture = createScheduler(t, { runUpdate({ verifyAll }) {
-    if (verifyAll) throw new Error("Temporary RAW error");
+test("verification retries use the failure time and go first when a candle poll is also due", async (t) => {
+  const attempts = [];
+  let finishVerification;
+  const fixture = createScheduler(t, { sourceTimeframeSeconds: 5, runUpdate({ verifyAll }) {
+    attempts.push([Date.now(), Boolean(verifyAll)]);
+    if (verifyAll && Date.now() === 600_000) return new Promise(resolve => { finishVerification = resolve; });
     return { verification: { status: "verified" } };
+  } });
+  fixture.scheduler.setInterval(5_000);
+  t.mock.timers.tick(600_000);
+  await settle();
+  t.mock.timers.tick(2_000);
+  finishVerification({ verification: { status: "unavailable" } });
+  await settle();
+  t.mock.timers.tick(5_000);
+  await settle();
+  t.mock.timers.tick(4_999);
+  assert.deepEqual(attempts.at(-1), [607_000, false]);
+  t.mock.timers.tick(1);
+  await settle();
+  assert.deepEqual(attempts.slice(-2), [[612_000, true], [612_000, false]]);
+});
+
+test("Offline from candle polling starts one verification retry sequence and respects its cooldown", async (t) => {
+  const attempts = [];
+  const fixture = createScheduler(t, { sourceTimeframeSeconds: 5, runUpdate({ verifyAll }) {
+    if (verifyAll) attempts.push(Date.now());
+    return { verification: { status: "unavailable", verifiedCount: 2_000, totalCount: 2_000 } };
+  } });
+  fixture.scheduler.setInterval(5_000);
+  t.mock.timers.tick(2_000);
+  await settle();
+  assert.equal(fixture.view.verificationPercent, 100);
+  assert.equal(fixture.view.verifyAllState, "retrying");
+  assert.equal(fixture.view.verifyAllRemainingMs, 10_000);
+  for (let poll = 0; poll < 6; poll++) {
+    t.mock.timers.tick(5_000);
+    await settle();
+  }
+  assert.deepEqual(attempts, [12_000, 22_000, 32_000]);
+  assert.equal(fixture.view.verifyAllRemainingMs, 600_000);
+  t.mock.timers.tick(5_000);
+  await settle();
+  assert.equal(fixture.view.verifyAllState, "offline");
+  assert.equal(fixture.view.verifyAllRemainingMs, 595_000);
+  t.mock.timers.tick(594_999);
+  await settle();
+  assert.deepEqual(attempts, [12_000, 22_000, 32_000]);
+  t.mock.timers.tick(1);
+  await settle();
+  assert.deepEqual(attempts, [12_000, 22_000, 32_000, 632_000]);
+});
+
+test("100% Offline retries three times, then waits ten minutes after the last failure in each cycle", async (t) => {
+  const attempts = [];
+  const fixture = createScheduler(t, { runUpdate({ verifyAll, finalVerificationAttempt }) {
+    if (verifyAll) attempts.push([Date.now(), finalVerificationAttempt]);
+    return { verification: { status: verifyAll ? "unavailable" : "verified", verifiedCount: 2_000, totalCount: 2_000 } };
   } });
   t.mock.timers.tick(600_000);
   await settle();
-  for (let attempt = 0; attempt < 3; attempt++) {
-    t.mock.timers.tick(3_000);
+  for (const start of [600_000, 1_230_000]) {
+    assert.deepEqual(attempts.at(-1), [start, false]);
+    for (let retry = 1; retry <= 3; retry++) {
+      assert.equal(fixture.view.verifyAllState, "retrying");
+      assert.equal(fixture.view.verifyAllRemainingMs, 10_000);
+      assert.equal(fixture.view.verificationPercent, 100);
+      assert.equal(fixture.view.verification.status, "unavailable");
+      const count = attempts.length;
+      t.mock.timers.tick(9_999);
+      await settle();
+      assert.equal(attempts.length, count);
+      t.mock.timers.tick(1);
+      await settle();
+      assert.deepEqual(attempts.at(-1), [start + retry * 10_000, retry === 3]);
+    }
+    assert.equal(fixture.view.verifyAllState, "offline");
+    assert.equal(fixture.view.verifyAllRemainingMs, 600_000);
+    const count = attempts.length;
+    t.mock.timers.tick(599_999);
+    await settle();
+    assert.equal(attempts.length, count);
+    t.mock.timers.tick(1);
     await settle();
   }
-  assert.equal(fixture.requests.filter(({ verifyAll }) => verifyAll).length, 4);
-  assert.equal(fixture.view.verifyAllState, "failed");
-  t.mock.timers.tick(590_999);
-  await settle();
-  assert.equal(fixture.requests.filter(({ verifyAll }) => verifyAll).length, 4);
-  t.mock.timers.tick(1);
-  await settle();
-  assert.equal(fixture.requests.filter(({ verifyAll }) => verifyAll).length, 5);
+  assert.deepEqual(attempts.at(-1), [1_860_000, false]);
 });
 
 test("live calculation failures are tracked independently and clear after the next successful update", async (t) => {
@@ -387,7 +457,7 @@ test("coverage follows verified candles independently of completed request packe
   assert.equal(fixture.view.progress, 100);
   assert.equal(fixture.view.verifyAllProgress, null);
   assert.equal(fixture.view.verifyAllState, "retrying");
-  t.mock.timers.tick(3_000);
+  t.mock.timers.tick(10_000);
   finish({ verification: { status: "verified", verifiedCount: 0, totalCount: 0 } });
   await settle();
   assert.equal(fixture.view.verificationPercent, null);

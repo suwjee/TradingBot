@@ -11,7 +11,7 @@ scope:
   - manual-review
   - faraz-ui
   - responsive-accessibility
-last_modified_at: 2026-12-03T07:16:41+03:30
+last_modified_at: 2026-12-03T08:44:47+03:30
 ---
 
 # TradingBot UI/UX Reference
@@ -463,7 +463,7 @@ FARAZ acquisition and Chart update affect input data availability. They do not d
 
 The Real-time Chart control sits before Cut Candles. Opening a RAW chart starts Real-time Chart by default. The polling menu includes 1s and 5s and disables intervals shorter than the RAW candle timeframe. The menu also offers the exact RAW timeframe when it falls between or exceeds the presets. The default is 1m when allowed and the RAW timeframe otherwise. The timer schedules checks at local system-clock boundaries for the selected interval plus two seconds. After a delayed wake, one immediate check catches up and later checks resume that alignment. A running candle check finishes before another starts. The green ring fills until the next check. Disable stops the timer and disables the other options. Loading another chart changes the live session. Appends, gap fills and corrections published by another tab on the same chart can be reconciled with the current session. When verification requires a rebuild, the chart keeps displaying the last successful indicator result until the rebuild succeeds. New candles retain the RAW source timeframe and are displayed using the current chart timeframe. The chart follows incoming candles when already at the latest edge and preserves a historical viewport when browsing older candles.
 
-While Real-time Chart is enabled, Verify All runs every ten minutes independently of the candle polling interval. If another check is active, the scheduled scan waits for it to finish. A failed manual or scheduled scan is retried up to three times, with each retry due three seconds after the preceding failure. Candle polls can run between attempts. After the last failure, automatic verification waits until the next regular cycle.
+While Real-time Chart is enabled, Verify All runs every ten minutes independently of the candle polling interval. If another check is active, the scheduled scan waits for it to finish. An offline or failed full scan starts up to three full verification retries, each due ten seconds after the preceding failure. A candle poll that reports Offline also starts this retry sequence when one is not already scheduled or cooling down. A successful retry ends the sequence. Candle polls can run between attempts. If all three retries fail, the next automatic full verification is due ten minutes after the last failure.
 
 Verify All compares the complete closed RAW history and fills historical gaps with confirmed FARAZ candles. New closed candles are confirmed with a separate fresh FARAZ read before publishing. The server validates the local RAW snapshot while that confirmation runs. Once the new candles are visible, a separate check starts at the preceding candle and includes up to 1,000 earlier stored candles. One request covers overlapping windows for a batch, and short files start at their first candle. The recent check reads the required tail rows and yields if it would overrun the next scheduled candle poll. Checks use the RAW timeframe independently of the display timeframe.
 
