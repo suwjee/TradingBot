@@ -1,0 +1,107 @@
+.chart-shell.cooking-workspace-active > :not(.cooking-workspace) {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.cooking-workspace[hidden] { display: none; }
+.cooking-workspace {
+  position: absolute;
+  inset: 0;
+  z-index: var(--ui-z-chart-overlay);
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--ui-text-primary);
+  background: var(--ui-bg-canvas);
+}
+.cooking-header {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  padding-inline: var(--ui-space-2);
+  color: var(--ui-accent);
+  height: 100%;
+}
+.cooking-header h1 { margin: 0; color: var(--ui-text-primary); font-size: var(--ui-text-lg); }
+.cooking-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+  gap: var(--ui-space-4);
+  align-items: start;
+  padding: clamp(12px, 2.5vw, 32px);
+  max-width: 1440px;
+  margin-inline: auto;
+}
+.cooking-panel {
+  min-width: 0;
+  padding: var(--ui-space-4);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-lg);
+  background: var(--ui-bg-surface);
+  box-shadow: var(--ui-shadow-sm);
+  font-size: var(--ui-text-md);
+}
+.cooking-panel h2 { font-size: var(--ui-text-lg); margin: 0; }
+.cooking-heading, .cooking-actions {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+}
+.cooking-heading, .cooking-actions { justify-content: space-between; align-items: center; }
+.cooking-context { padding-block: var(--ui-space-2); border-bottom: 1px solid var(--ui-border); overflow-wrap: anywhere; }
+.cooking-help, .cooking-evidence-clock, .cooking-results [role="status"] { color: var(--ui-text-secondary); }
+.cooking-workspace label { display: block; margin-block-end: var(--ui-space-1); }
+.cooking-workspace textarea, .cooking-workspace button {
+  min-width: 0;
+  min-height: var(--ui-control-md);
+  max-width: 100%;
+  padding-inline: var(--ui-space-2);
+  font: inherit;
+  color: var(--ui-text-primary);
+  background: var(--ui-bg-canvas);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-md);
+}
+.cooking-workspace textarea {
+  display: block;
+  width: 100%;
+  min-height: 16rem;
+  padding: var(--ui-space-3);
+  resize: vertical;
+  font-family: var(--ui-font-mono, Consolas, monospace);
+  line-height: 1.65;
+  tab-size: 2;
+}
+.cooking-workspace textarea[aria-invalid="true"] { border-color: var(--ui-danger, #e06b6b); }
+.cooking-reference { margin-block-start: var(--ui-space-3); }
+.cooking-reference summary { cursor: pointer; }
+.cooking-reference dl { display: grid; gap: var(--ui-space-2); }
+.cooking-reference dd { margin-inline-start: 0; color: var(--ui-text-secondary); overflow-wrap: anywhere; }
+.cooking-workspace button:enabled { cursor: pointer; }
+.cooking-workspace button:disabled { opacity: .48; }
+.cooking-workspace .cooking-primary {
+  padding-inline: var(--ui-space-4);
+  background: var(--ui-accent);
+  border-color: var(--ui-accent);
+  color: var(--ui-text-inverse, #fff);
+  font-weight: var(--ui-weight-semibold);
+}
+.cooking-form [role="alert"] { color: var(--ui-danger, #e06b6b); margin-bottom: 0; }
+.cooking-form [role="alert"]:empty { display: none; }
+.cooking-results summary { cursor: pointer; overflow-wrap: anywhere; }
+.cooking-results time { color: var(--ui-text-secondary); }
+.cooking-results ol, .cooking-results ul { padding-inline-start: var(--ui-space-4); }
+.cooking-results li { margin-block: var(--ui-space-2); }
+.cooking-match-list > li { padding-block: var(--ui-space-2); border-top: 1px solid var(--ui-border); }
+.cooking-match-stages { list-style: none; }
+.cooking-results dl { margin-block: var(--ui-space-2); }
+.cooking-results dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--ui-space-2); }
+.cooking-results dt { color: var(--ui-text-secondary); overflow-wrap: anywhere; }
+.cooking-results dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.cooking-targets { overflow-x: auto; }
+.cooking-targets table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.cooking-targets th, .cooking-targets td { padding: var(--ui-space-2); border-bottom: 1px solid var(--ui-border); text-align: start; white-space: nowrap; }
+.cooking-targets thead th { color: var(--ui-text-secondary); }
+@media (max-width: 960px) {
+  .cooking-layout { grid-template-columns: minmax(0, 1fr); }
+}

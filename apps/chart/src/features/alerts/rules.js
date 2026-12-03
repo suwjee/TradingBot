@@ -4,26 +4,66 @@ export const DEFAULT_ALERT_SECONDS = 3;
 export const MAX_ALERT_SECONDS = 300;
 
 export const ALERT_DIRECTIONS = ["bullish", "bearish"];
-const LABELS = new Map([
-  ["reaction", "Reaction"], ["blue-line", "Blue Line"], ["a", "A"],
-  ["s-blue", "S Blue"], ["s-red", "S Red"], ["e-blue", "E Blue family"], ["e-red", "E Red family"],
+export const ALERT_BEHAVIORS = new Map([
+  ["a", { label: "A" }],
+  ["s-red", { label: "S Red" }],
+  ["s-blue", { label: "S Blue" }],
+  ["e-red", { label: "E Red", numbered: true }],
+  ["e-blue", { label: "E Blue", numbered: true }],
+  ["stopall", { label: "StopAll", numbered: true }],
+  ["ph", { label: "PH", numbered: true }],
+  ["pl", { label: "PL", numbered: true }],
 ]);
-const NUMBERED_LABELS = { stopall: "StopAll", ph: "PH", pl: "PL" };
+const LEGACY_LABELS = new Map([["reaction", "Reaction"], ["blue-line", "Blue Line"]]);
+const PRIMARY = new Set(["ph", "pl"]);
 
-function numberedType(kind, number) {
-  return Number.isSafeInteger(number) && number > 0 ? `${kind}-${number}` : null;
+function positiveNumber(number) {
+  return Number.isSafeInteger(number) && number > 0;
+}
+
+function parseCondition(type) {
+  if (typeof type !== "string") return null;
+  const parsed = /^(?:(bullish|bearish):)?([a-z-]+?)(?:-([1-9]\d*))?(?:@([TF]))?$/.exec(type);
+  if (!parsed || parsed[0] !== type) return null;
+  const [, direction, behavior, digits, verdict] = parsed;
+  const definition = ALERT_BEHAVIORS.get(behavior);
+  const label = definition?.label ?? LEGACY_LABELS.get(behavior);
+  const number = digits === undefined ? undefined : Number(digits);
+  if (!label || (direction && PRIMARY.has(behavior)) ||
+    (digits && (!definition?.numbered || !positiveNumber(number))) ||
+    (verdict && (!definition || behavior === "a"))) return null;
+  const anyNumber = definition?.numbered && number === undefined && Boolean(verdict);
+  return { direction, behavior, number, verdict, label, anyNumber };
 }
 
 export function alertEventLabel(type) {
-  if (typeof type !== "string") return null;
-  const [scope, qualified, extra] = type.split(":");
-  if (extra !== undefined || (qualified !== undefined && !ALERT_DIRECTIONS.includes(scope))) return null;
-  const event = qualified ?? scope;
-  const numbered = /^(stopall|ph|pl)-([1-9]\d*)$/.exec(event);
-  if (qualified !== undefined && numbered && numbered[1] !== "stopall") return null;
-  const label = numbered && Number.isSafeInteger(Number(numbered[2]))
-    ? `${NUMBERED_LABELS[numbered[1]]}-${numbered[2]}` : LABELS.get(event);
-  return label && qualified !== undefined ? `${scope === "bullish" ? "Bullish" : "Bearish"} ${label}` : label ?? null;
+  const condition = parseCondition(type);
+  return condition ? formatEventLabel(condition) : null;
+}
+
+export function alertObservedEventLabel(event) {
+  const { direction, behavior, number, verdict } = event;
+  const definition = ALERT_BEHAVIORS.get(behavior);
+  return formatEventLabel({
+    behavior, direction: PRIMARY.has(behavior) ? undefined : direction,
+    label: definition?.label ?? LEGACY_LABELS.get(behavior),
+    number: definition?.numbered ? number : undefined,
+    verdict: definition && behavior !== "a" && (verdict === "T" || verdict === "F") ? verdict : undefined,
+  });
+}
+
+function formatEventLabel({ direction, behavior, number, verdict, label }) {
+  const base = number ? `${label}${behavior.startsWith("e-") ? " " : "-"}${number}`
+    : behavior.startsWith("e-") && !verdict ? `${label} family` : label;
+  const scope = direction ? `${direction === "bullish" ? "Bullish" : "Bearish"} ` : "";
+  return `${scope}${base}${verdict ? ` (${verdict})` : ""}`;
+}
+
+function matchesStep(alternatives, event) {
+  return event && alternatives.some(({ direction, behavior, number, verdict, anyNumber }) =>
+    (!direction || direction === event.direction) && behavior === event.behavior &&
+    (!anyNumber || event.number !== undefined) &&
+    (number === undefined || number === event.number) && (!verdict || verdict === event.verdict));
 }
 
 export function normalizeAlertRule(rule) {
@@ -33,7 +73,7 @@ export function normalizeAlertRule(rule) {
   if (!id || !name || !Number.isInteger(seconds) || seconds < 1 || seconds > MAX_ALERT_SECONDS ||
     !Array.isArray(rule.steps) || !rule.steps.length ||
     rule.steps.some(step => !Array.isArray(step) || !step.length ||
-      step.some(type => typeof type !== "string" || !alertEventLabel(type)))) return null;
+      step.some(type => !parseCondition(type)))) return null;
   return {
     id, name, enabled: rule.enabled === true, sound: rule.sound === true, seconds,
     steps: rule.steps.map(step => [...new Set(step)]),
@@ -44,11 +84,15 @@ function alertEvents(payload, from, through) {
   const events = new Map();
   const firstBridgeTime = formatTehranMetadataTime(from).slice(0, 19);
   const resetKey = (index, time, level) => `${index}:${time}:${level}`;
-  function add(direction, type, row, sourceTime = row.sourceTime, time = row.decisionEventTime) {
-    if (!type || row.calculationValid === false || !Number.isSafeInteger(time) ||
+  function add(direction, behavior, row, sourceTime = row.sourceTime, time = row.decisionEventTime) {
+    if (row.calculationValid === false || !Number.isSafeInteger(time) ||
       time < from || time > through || !Number.isSafeInteger(sourceTime)) return;
+    const number = positiveNumber(row.number) ? row.number : undefined;
+    const hasNumberedType = behavior === "stopall" || PRIMARY.has(behavior);
+    if (hasNumberedType && number === undefined) return;
+    const type = hasNumberedType ? `${behavior}-${number}` : behavior;
     const key = JSON.stringify([direction, type, time, sourceTime, row.number ?? null]);
-    events.set(key, { key, direction, type, time });
+    events.set(key, { key, direction, type, time, behavior, number, verdict: row.trueFalse });
   }
   function formationTime(value, fallback) {
     if (!value) return fallback;
@@ -72,15 +116,15 @@ function alertEvents(payload, from, through) {
     });
     (group.aZones || []).forEach((row, index) => add(direction, "a", row, row.sourceTime,
       formationTime(bridge?.aZones?.[index]?.reaction?.confirmedAt?.eventTime, row.reactionBreakTime)));
-    for (const row of group.stopAlls || []) add(direction, numberedType("stopall", row.number), row);
+    for (const row of group.stopAlls || []) add(direction, "stopall", row);
     for (const row of group.sZones || []) {
       if (row.color === "blue" || row.color === "red") add(direction, `s-${row.color}`, row);
     }
     for (const row of group.eZones || []) {
       if (row.family === "blue" || row.family === "red") add(direction, `e-${row.family}`, row);
     }
-    for (const row of group.primaryHighs || []) add(direction, numberedType("ph", row.number), row);
-    for (const row of group.primaryLows || []) add(direction, numberedType("pl", row.number), row);
+    for (const row of group.primaryHighs || []) add(direction, "ph", row);
+    for (const row of group.primaryLows || []) add(direction, "pl", row);
   }
   return events;
 }
@@ -119,23 +163,22 @@ export function createAlertMonitor() {
       const matches = [];
       for (const rule of rules) {
         if (!rule.enabled) continue;
-        const directionalSteps = rule.steps.some(step => step.some(type => /:|^(ph|pl)-/.test(type)));
+        const steps = rule.steps.map(step => step.map(parseCondition));
+        const directionalSteps = steps.some(step => step.some(({ direction, behavior }) => direction || PRIMARY.has(behavior)));
         const byDirection = partial.get(rule.id) || new Map();
         partial.set(rule.id, byDirection);
         if (revalidateHistory) {
           for (const [direction, sequence] of byDirection) {
-            if (sequence.some(event => !current.has(event.key))) byDirection.delete(direction);
+            if (sequence.some((event, index) => !matchesStep(steps[index], current.get(event.key)))) byDirection.delete(direction);
           }
         }
         for (const event of events) {
           const lane = directionalSteps ? "sequence" : event.direction;
           const sequence = byDirection.get(lane) || [];
           const previousTime = sequence.at(-1)?.time ?? -Infinity;
-          const alternatives = rule.steps[sequence.length];
-          if (event.time <= previousTime ||
-            (!alternatives.includes(event.type) && !alternatives.includes(`${event.direction}:${event.type}`))) continue;
+          if (event.time <= previousTime || !matchesStep(steps[sequence.length], event)) continue;
           sequence.push(event);
-          if (sequence.length === rule.steps.length) {
+          if (sequence.length === steps.length) {
             matches.push({ rule, events: sequence });
             byDirection.delete(lane);
           } else {

@@ -112,13 +112,44 @@ export function startLiveEngineWorker({ command, args, env, onProgress, signal, 
 
 export function createLiveEngineSessions({ maxSessions = 4, idleTtlMs = 30 * 60_000, now = Date.now } = {}) {
   const sessions = new Map();
+  const engines = new Set();
   let closed = false;
+
+  function clearCompleted(engine) {
+    clearTimeout(engine.completedTimer);
+    engine.completed = null;
+  }
+
+  function closeEngine(engine) {
+    if (!engines.delete(engine)) return;
+    clearCompleted(engine);
+    for (const owner of engine.owners) sessions.delete(owner.id);
+    engine.owners.clear();
+    engine.worker.close();
+  }
+
+  function detach(session) {
+    const engine = session.engine;
+    engine.owners.delete(session);
+    if (!engine.owners.size && !engine.pending) closeEngine(engine);
+  }
 
   function discard(id) {
     const session = sessions.get(id);
     if (!session) return;
     sessions.delete(id);
-    session.worker.close();
+    detach(session);
+  }
+
+  function release({ sessionId, chartId, tabId, cacheId }) {
+    const session = sessions.get(sessionId);
+    if (!session || session.chartId !== chartId || session.tabId !== tabId || session.cacheId !== cacheId) return;
+    if (session.pending) {
+      // Let the already-admitted update finish its publication before closing.
+      session.retiring = true;
+    } else {
+      discard(sessionId);
+    }
   }
 
   function expire() {
@@ -130,19 +161,23 @@ export function createLiveEngineSessions({ maxSessions = 4, idleTtlMs = 30 * 60_
   const timer = setInterval(expire, Math.min(idleTtlMs, 60_000));
   timer.unref();
 
-  async function seed({ chartId, tabId, cacheId, sourceFingerprint, request, rawSha256 }, launch) {
+  async function seed({ chartId, tabId, cacheId, sourceFingerprint, request, rawSha256, sharingKey }, launch) {
     if (closed) throw new LiveEngineError(503, "The server is shutting down.");
     expire();
-    if (sessions.size >= maxSessions) {
-      const oldest = [...sessions].filter(([, session]) => !session.seeding && !session.pending)
-        .sort(([, a], [, b]) => a.touched - b.touched)[0];
+    if (engines.size >= maxSessions) {
+      const oldest = [...engines].filter(engine => !engine.pending &&
+        [...engine.owners].every(owner => !owner.seeding && !owner.pending))
+        .sort((a, b) => a.touched - b.touched)[0];
       if (!oldest) throw new LiveEngineError(429, "All live indicator sessions are busy.");
-      discard(oldest[0]);
+      closeEngine(oldest);
     }
     const id = randomBytes(16).toString("hex");
     const worker = launch();
-    const session = { worker, chartId, tabId, cacheId, sourceFingerprint, request, rawSha256,
+    const engine = { worker, rawSha256, owners: new Set(), touched: now() };
+    const session = { id, engine, chartId, tabId, cacheId, sourceFingerprint, request, sharingKey,
       seeding: true, touched: now() };
+    engine.owners.add(session);
+    engines.add(engine);
     sessions.set(id, session);
     try {
       const { payload, ready } = await worker.seed;
@@ -152,7 +187,7 @@ export function createLiveEngineSessions({ maxSessions = 4, idleTtlMs = 30 * 60_
       }
       if (closed || sessions.get(id) !== session) throw new LiveEngineError(503, "The server is shutting down.");
       session.seeding = false;
-      session.touched = now();
+      session.touched = engine.touched = now();
       return { payload, sessionId: id };
     } catch (error) {
       discard(id);
@@ -163,10 +198,10 @@ export function createLiveEngineSessions({ maxSessions = 4, idleTtlMs = 30 * 60_
   function activeSession(sessionId, chartId, tabId, cacheId, sourceFingerprint) {
     expire();
     const session = sessions.get(sessionId);
-    if (!session || session.seeding || session.chartId !== chartId || session.tabId !== tabId || session.cacheId !== cacheId)
+    if (!session || session.seeding || session.retiring || session.chartId !== chartId || session.tabId !== tabId || session.cacheId !== cacheId)
       throw new LiveEngineError(410, EXPIRED, "LIVE_SESSION_EXPIRED");
-    if (session.worker.closed) {
-      discard(sessionId);
+    if (session.engine.worker.closed) {
+      closeEngine(session.engine);
       throw new LiveEngineError(410, EXPIRED, "LIVE_SESSION_CLOSED");
     }
     if (session.sourceFingerprint !== sourceFingerprint) {
@@ -177,71 +212,67 @@ export function createLiveEngineSessions({ maxSessions = 4, idleTtlMs = 30 * 60_
   }
 
   function keepAlive({ sessionId, chartId, tabId, cacheId, sourceFingerprint }) {
-    activeSession(sessionId, chartId, tabId, cacheId, sourceFingerprint).touched = now();
+    const session = activeSession(sessionId, chartId, tabId, cacheId, sourceFingerprint);
+    session.touched = session.engine.touched = now();
   }
 
-  async function advance({ sessionId, chartId, tabId, cacheId, sourceFingerprint, rawSha256, data }, {
-    validate, publish, readAppend, reportProgress, signal, schedule = work => work(),
-  }) {
-    signal?.throwIfAborted();
-    const session = activeSession(sessionId, chartId, tabId, cacheId, sourceFingerprint);
-    const consumer = { signal, onProgress: reportProgress };
-    if (session.pending) {
-      const { work } = session.pending;
-      if (!work.controller.signal.aborted && session.pending.rawSha256 === rawSha256 && session.pending.data === data) {
-        session.pending.reportProgress ||= Boolean(reportProgress);
-        return work.subscribe(consumer);
-      }
-      throw new LiveEngineError(429, "The live indicator is already updating.");
-    }
+  function sameInput(candidate, input) {
+    return candidate.rawSha256 === input.rawSha256 && candidate.rawTo === input.rawTo && candidate.data === input.data;
+  }
 
+  function startUpdate(engine, session, input, hooks, relay, sharingKey) {
+    const { rawSha256, rawTo } = input;
+    const { validate, readAppend, schedule = work => work() } = hooks;
     const work = createCalculationWork();
-    const pending = { rawSha256, data, work, reportProgress: Boolean(reportProgress) };
-    session.pending = pending;
-    const result = work.subscribe(consumer);
+    let finished;
+    const pending = { ...input, baseSha256: engine.rawSha256, sharingKey, work, tabs: new Set([session.tabId]),
+      reportProgress: relay.reportProgress, done: new Promise(resolve => { finished = resolve; }) };
+    clearCompleted(engine);
+    engine.pending = pending;
+    const result = work.subscribe({ signal: relay.work.controller.signal, onProgress: relay.work.publish });
 
-    const isActive = () => {
-      if (sessions.get(sessionId) !== session) throw new LiveEngineError(410, EXPIRED, "LIVE_SESSION_EXPIRED");
-    };
     async function update(_progress, taskSignal = work.controller.signal) {
       taskSignal.throwIfAborted();
-      isActive();
-      const baseSha256 = session.rawSha256;
+      const { baseSha256 } = pending;
       let delta = baseSha256 && baseSha256 !== rawSha256 && readAppend?.(baseSha256);
       let bytes = await validate(!delta, Boolean(delta), taskSignal);
       taskSignal.throwIfAborted();
-      isActive();
-      const report = pending.reportProgress ? work.publish : undefined;
+      const report = pending.reportProgress || relay.reportProgress ? work.publish : undefined;
       let payload;
       try {
         if (delta) {
-          try { payload = await session.worker.update(delta, rawSha256, baseSha256, report, taskSignal); }
+          try { payload = await engine.worker.update(delta, rawSha256, baseSha256, report, taskSignal); }
           catch (error) {
             if (error.code !== "RAW_DELTA_MISMATCH") throw error;
             delta = null;
             bytes = await validate(true, false, taskSignal);
             taskSignal.throwIfAborted();
-            isActive();
           }
         }
-        if (!delta) payload = await session.worker.update(bytes, rawSha256, undefined, report, taskSignal);
+        if (!delta) payload = await engine.worker.update(bytes, rawSha256, undefined, report, taskSignal);
       } catch (error) {
-        if (error.code !== "RAW_RETRY") discard(sessionId);
+        if (error.code !== "RAW_RETRY") closeEngine(engine);
         throw error;
       }
-      // Only the input lineage survives publication failures, so retrying
-      // the same RAW starts a fresh Engine calculation.
-      session.rawSha256 = rawSha256;
+      engine.rawSha256 = rawSha256;
+      engine.rawTo = rawTo;
       await validate(false, Boolean(delta), taskSignal);
       taskSignal.throwIfAborted();
-      isActive();
-      return publish(payload, session.request);
+      return payload;
     }
 
     function finish(succeeded, value) {
-      session.pending = null;
-      session.touched = now();
+      engine.pending = null;
+      if (succeeded && sharingKey && engine.owners.size && [...sessions.values()].some(owner =>
+        owner.sharingKey === sharingKey && !pending.tabs.has(owner.tabId) && !owner.seeding && !owner.retiring)) {
+        engine.completed = { ...input, baseSha256: pending.baseSha256, sharingKey, tabs: pending.tabs, payload: value };
+        // One result per worker bridges slight differences in tab polling.
+        engine.completedTimer = setTimeout(() => clearCompleted(engine), 10_000);
+        engine.completedTimer.unref();
+      }
+      if (!engine.owners.size) closeEngine(engine);
       work.settle(succeeded, value);
+      finished();
     }
     try {
       Promise.resolve(schedule(update, { signal: work.controller.signal }))
@@ -252,11 +283,109 @@ export function createLiveEngineSessions({ maxSessions = 4, idleTtlMs = 30 * 60_
     return result;
   }
 
+  function findReusable(session, input, readAppend) {
+    if (!session.sharingKey || !input.rawSha256) return null;
+    for (const engine of engines) {
+      const operation = engine.pending || engine.completed;
+      if (!operation || operation.sharingKey !== session.sharingKey || !sameInput(operation, input) ||
+          operation.tabs.has(session.tabId) || operation.work?.controller.signal.aborted || engine.worker.closed) continue;
+      // The producer validates its own prefix, which can also serve a tab
+      // with that exact checkpoint. A different prefix needs append proof.
+      const followerSha256 = session.engine.rawSha256;
+      if (engine !== session.engine && (!followerSha256 ||
+          (followerSha256 !== input.rawSha256 && followerSha256 !== operation.baseSha256 &&
+            !readAppend?.(followerSha256)))) continue;
+      return { engine, operation };
+    }
+    return null;
+  }
+
+  async function calculate(session, input, hooks, relay) {
+    const { allowSharing = true, readAppend } = hooks;
+    const signal = relay.work.controller.signal;
+    while (true) {
+      signal.throwIfAborted();
+      if (sessions.get(session.id) !== session) throw new LiveEngineError(410, EXPIRED, "LIVE_SESSION_EXPIRED");
+      const reusable = allowSharing && findReusable(session, input, readAppend);
+      if (reusable) {
+        const { engine, operation } = reusable;
+        operation.tabs.add(session.tabId);
+        operation.reportProgress ||= relay.reportProgress;
+        const payload = operation.work
+          ? await operation.work.subscribe({ signal, onProgress: relay.work.publish })
+          : operation.payload;
+        // The producer verified this exact input. The consumer must still
+        // check that it is publishable for its own request.
+        await hooks.validate(false, true, signal);
+        return { engine, payload };
+      }
+      const engine = session.engine;
+      if (Number.isSafeInteger(input.rawTo) && engine.rawTo > input.rawTo) {
+        throw new LiveEngineError(409, "A newer RAW revision is available. Synchronizing the indicator.", "RAW_SNAPSHOT_SUPERSEDED");
+      }
+      if (!engine.pending) {
+        return { engine, payload: await startUpdate(engine, session, input, hooks, relay,
+          allowSharing ? session.sharingKey : undefined) };
+      }
+      if (!allowSharing) throw new LiveEngineError(429, "The live indicator is already updating.");
+      // Different snapshots of a shared worker retain their existing order.
+      await new Promise((resolve, reject) => {
+        const abort = () => reject(signal.reason);
+        signal.addEventListener("abort", abort, { once: true });
+        engine.pending.done.then(() => {
+          signal.removeEventListener("abort", abort);
+          resolve();
+        });
+      });
+    }
+  }
+
+  async function advance({ sessionId, chartId, tabId, cacheId, sourceFingerprint, rawSha256, rawTo, data }, hooks) {
+    const { publish, reportProgress, signal } = hooks;
+    signal?.throwIfAborted();
+    const session = activeSession(sessionId, chartId, tabId, cacheId, sourceFingerprint);
+    const consumer = { signal, onProgress: reportProgress };
+    const input = { rawSha256, rawTo, data };
+    if (session.pending) {
+      const { work } = session.pending;
+      if (!work.controller.signal.aborted && sameInput(session.pending, input)) {
+        session.pending.reportProgress ||= Boolean(reportProgress);
+        return work.subscribe(consumer);
+      }
+      throw new LiveEngineError(429, "The live indicator is already updating.");
+    }
+    const work = createCalculationWork();
+    const pending = { ...input, work, reportProgress: Boolean(reportProgress) };
+    session.pending = pending;
+    const result = work.subscribe(consumer);
+    async function run() {
+      const { engine, payload } = await calculate(session, input, hooks, pending);
+      work.controller.signal.throwIfAborted();
+      if (sessions.get(sessionId) !== session) throw new LiveEngineError(410, EXPIRED, "LIVE_SESSION_EXPIRED");
+      const publication = await publish(payload, session.request);
+      if (engine !== session.engine && engines.has(engine) && engine.rawSha256 === rawSha256 &&
+          (!engine.pending || sameInput(engine.pending, input)) && sessions.get(sessionId) === session) {
+        detach(session);
+        session.engine = engine;
+        engine.owners.add(session);
+      }
+      return publication;
+    }
+    function finish(succeeded, value) {
+      session.pending = null;
+      session.touched = session.engine.touched = now();
+      if (session.retiring) discard(sessionId);
+      work.settle(succeeded, value);
+    }
+    void run().then(value => finish(true, value), error => finish(false, error));
+    return result;
+  }
+
   function close() {
     closed = true;
     clearInterval(timer);
-    for (const id of sessions.keys()) discard(id);
+    for (const engine of engines) closeEngine(engine);
   }
 
-  return { seed, advance, keepAlive, discard, close };
+  return { seed, advance, keepAlive, release, discard, close };
 }

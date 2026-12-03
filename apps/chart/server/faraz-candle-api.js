@@ -480,7 +480,8 @@ export function normalizeClearTextSession(value) {
   return { storageState, credentials, historyAuth };
 }
 
-export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", ".."), localStateRoot, launchBrowser, fetchImpl = globalThis.fetch, rawStore: sharedRawStore, now = Date.now } = {}) {
+export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", ".."), localStateRoot, launchBrowser, fetchImpl = globalThis.fetch, rawStore: sharedRawStore, now = Date.now,
+  isRealtimeHistoryRepairActive = () => false } = {}) {
   const localState = resolveLocalStatePaths(workspaceRoot, localStateRoot);
   const secretDir = localState.secret;
   const secretPath = path.join(secretDir, "faraz-session.dpapi.json");
@@ -1893,7 +1894,10 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
         const streamProgress = req.headers.accept === "application/x-ndjson";
         const sendResult = (status, result) => {
           if (status === 200) result = { ...result, supportsRecentVerification: true };
-          if (!res.headersSent) return json(res, status, result);
+          if (!res.headersSent) {
+            if (!streamProgress || status !== 409) return json(res, status, result);
+            res.writeHead(200, { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" });
+          }
           res.end(`${JSON.stringify({ status, result })}\n`);
         };
         let lastProgress = -1;
@@ -1935,9 +1939,8 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
             return json(res, 400, { error: "Recent verification requires the RAW tail before the append." });
           }
           if (shuttingDown) return json(res, 503, { error: "FARAZ service is shutting down." });
-          if (phase !== "replay" && realtimeUpdates.has(chartId)) {
-            return json(res, 409, { code: "RAW_BUSY", error: "This RAW file is already catching up." });
-          }
+          const busy = phase !== "replay" && realtimeUpdates.has(chartId);
+          const catchingUp = () => sendResult(409, { code: "RAW_BUSY", error: "This RAW file is already catching up." });
           const changed = (file) => sendResult(409, {
             code: "RAW_CHANGED", error: "The selected RAW file changed. Reload its current version before retrying.",
             ...(file?.chartId === chartId ? { file: publicRawFile(file) } : {}),
@@ -1955,10 +1958,14 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
                     totalCount: verification.totalCount, checkedCount: 0, correctedCount: 0, recoveredCount: 0 } });
               }
             }
-            return changed(latest);
+            return busy ? catchingUp() : changed(latest);
           }
           if (phase === "replay") return changed(file);
+          if (busy) return catchingUp();
           if (file.to !== lastCandleTime || file.metadata.dataSha256 !== baseSha256) return changed(file);
+          if (params.verifyAll !== true && (phase === "latest" || phase === "recent") && isRealtimeHistoryRepairActive(chartId, phase)) {
+            return sendResult(409, { code: "RAW_HISTORY_REPAIR", error: "An indicator is rebuilding from this RAW revision." });
+          }
           const timeframeSeconds = parseResolutionToSeconds(file.timeframe);
           const closedSteps = Math.floor((now() / 1000 - file.to) / timeframeSeconds) - 1;
           const to = file.to + closedSteps * timeframeSeconds;

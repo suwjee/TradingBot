@@ -585,6 +585,7 @@ class OrderAuditEngineMixin:
             datetime, datetime, int, object, Decimal, int, datetime,
             tuple[int, datetime, datetime] | None,
         ], ...]] | None = None
+        self._order_b_first_index = None
         self._order_candidates_cache: dict[
             tuple[datetime, datetime | None, bool, bool, bool], tuple[OrderMatch, ...]
         ] = {}
@@ -1021,28 +1022,38 @@ class OrderAuditEngineMixin:
 
         # Reset-leg provenance is independent of the one-Order-per-parent
         # parent-stop rule, but shares the canonical physical identity.
-        for leg in self.order_b_legs:
-            reaction = leg.physical_reaction
-            if self._reaction_first_time(reaction) <= start:
+        first_index = getattr(self, "_order_b_first_index", None)
+        if first_index is None or first_index[0] is not self.order_b_legs:
+            legs = self.order_b_legs
+            times = tuple(self._reaction_first_time(leg.physical_reaction) for leg in legs)
+            ordered = all(left <= right for left, right in zip(times, times[1:]))
+            first_index = self._order_b_first_index = (legs, times, ordered, {})
+        legs, first_times, ordered, reset_matches = first_index
+        first = bisect_right(first_times, start) if ordered else 0
+        for position in range(first, len(legs)):
+            if not ordered and first_times[position] <= start:
                 continue
-            identity = reaction_identity(reaction)
+            record = reset_matches.get(position)
+            leg = legs[position]
+            reaction = leg.physical_reaction
+            identity = record[0] if record is not None else reaction_identity(reaction)
             previous = by_geometry.get(identity)
             if previous is not None:
-                by_geometry[identity] = (
-                    *previous[:7],
-                    tuple(dict.fromkeys((*previous[7], "reset-leg"))),
-                    previous[8],
-                )
+                if "reset-leg" not in previous[7]:
+                    by_geometry[identity] = (*previous[:7], (*previous[7], "reset-leg"), previous[8])
                 continue
-            level, source, source_time = self._order_stop(
-                leg.reaction_number, reaction
-            )
-            by_geometry[identity] = (
-                leg.reaction_number, reaction, leg.physical_confirmation_time,
-                level, source, source_time,
-                self._cross_order(leg.physical_confirmation_time, level),
-                ("reset-leg",), None,
-            )
+            if record is None:
+                level, source, source_time = self._order_stop(leg.reaction_number, reaction)
+                match = (
+                    leg.reaction_number, reaction, leg.physical_confirmation_time,
+                    level, source, source_time,
+                    self._cross_order(leg.physical_confirmation_time, level),
+                    ("reset-leg",), None,
+                )
+                # Only an eligible first owner materializes the geometry. Its
+                # native stop and cross stay fixed for this detector's market.
+                record = reset_matches[position] = identity, match
+            by_geometry[identity] = record[1]
 
         # One exact parent stop may create only one physical Order_A.
         self._enforce_single_parent_stop_owner(by_geometry)
@@ -1369,11 +1380,13 @@ class OrderAuditEngineMixin:
                 ))
 
         ledger = self.order_audit
-        previous_index = None
-        if type(ledger) is dict and self._carried_orders_cache:
+        pending_creation = getattr(self, "_carried_creation_append", None)
+        if pending_creation is None and type(ledger) is dict and self._carried_orders_cache:
             previous_index = getattr(self, "_carried_creation_index", None)
+            if previous_index is not None and previous_index[2] is not None:
+                pending_creation = (previous_index, [], set())
         new_entries = []
-        earlier_existing_creation = False
+        earlier_entries = set()
         for match in matches:
             number, reaction, confirmation, level, source, source_time = match[:6]
             crossed, causes = match[6], match[7]
@@ -1423,14 +1436,16 @@ class OrderAuditEngineMixin:
                 # plus every B confirmation. Later/equal parent provenance
                 # remains in the ledger but cannot change this query's result.
                 if earlier_creation and not is_new:
-                    earlier_existing_creation = True
-        if new_entries or earlier_existing_creation:
+                    earlier_entries.add(id(entry))
+        if new_entries or earlier_entries:
             self._invalidate_carried_order_caches()
-            if (not earlier_existing_creation and previous_index is not None
-                    and previous_index[0] is ledger and previous_index[2] is not None
-                    and len(previous_index[1]) + len(new_entries) == len(ledger)):
-                # Validate the append at the next query, in its Decimal context.
-                self._carried_creation_append = previous_index, new_entries
+            if pending_creation is not None:
+                indexed, appended, changed = pending_creation
+                if indexed[0] is ledger and len(indexed[1]) + len(appended) + len(new_entries) == len(ledger):
+                    # Only these rows need revalidation at the next query.
+                    appended.extend(new_entries)
+                    changed.update(earlier_entries)
+                    self._carried_creation_append = pending_creation
 
 
     @staticmethod
@@ -1697,25 +1712,30 @@ class OrderAuditEngineMixin:
         return events, event_timezone
 
     def _extend_carried_creation_index(self):
-        """Extend the validated prefix while keeping original ledger ordinals."""
+        """Replace only changed creation rows and keep original ledger ordinals."""
         pending = getattr(self, "_carried_creation_append", None)
         self._carried_creation_append = None
         if pending is None:
             return None
-        (ledger, entries, (events, timezone)), new_entries = pending
+        (ledger, entries, (events, timezone)), new_entries, changed = pending
         if ledger is not self.order_audit or len(entries) + len(new_entries) != len(ledger):
             return None
-        appended = OrderAuditEngineMixin._validated_carried_creation_index(self, new_entries)
-        if appended is None:
+        changed_positions = [position for position, row in enumerate(entries) if id(row) in changed] if changed else []
+        positions = [*changed_positions, *range(len(entries), len(ledger))]
+        rows = [entries[position] for position in changed_positions] + new_entries
+        validated = OrderAuditEngineMixin._validated_carried_creation_index(self, rows)
+        if validated is None:
             return None
-        new_events, new_timezone = appended
+        new_events, new_timezone = validated
         if events and new_events and timezone is not new_timezone:
             return None
         if not events:
             timezone = new_timezone
-        offset = len(entries)
+        if changed_positions:
+            replaced = set(changed_positions)
+            events = [entry for entry in events if entry[1] not in replaced]
         for event, ordinal in new_events:
-            insort_right(events, (event, offset + ordinal))
+            insort_right(events, (event, positions[ordinal]))
         entries.extend(new_entries)
         return ledger, entries, (events, timezone)
 

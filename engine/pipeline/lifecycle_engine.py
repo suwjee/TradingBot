@@ -751,16 +751,17 @@ def strictly_beyond_boundary(
 ) -> bool:
     return policy_for(direction).strict_cross(price, boundary)
 
-def dominant_module(modules: Sequence[object]) -> object:
-    return max(
-        modules,
-        key=lambda item: (
-            module_priority(item),
-            int(getattr(item, "number", 0)),
-            getattr(item, "source_time"),
-            int(getattr(item, "source_index", -1)),
-        ),
+def _module_dominance_key(item: object) -> tuple:
+    return (
+        module_priority(item),
+        int(getattr(item, "number", 0)),
+        getattr(item, "source_time"),
+        int(getattr(item, "source_index", -1)),
     )
+
+
+def dominant_module(modules: Sequence[object]) -> object:
+    return max(modules, key=_module_dominance_key)
 
 
 def split_a_zones_by_dominant_stops(
@@ -979,17 +980,26 @@ def blocked_orders_while_invalid_leg_heads_are_live(
     making its A calculation-valid. Until that head itself stops, an internal
     opposite Reaction cannot take over the larger owner's resumed E space.
     """
-    blocked = set()
+    intervals = []
     for a_zone in invalid_a_zones:
         stop = stop_finder(a_zone)
-        if stop is None:
-            continue
-        stop_event = stop[2]
-        source_time = getattr(a_zone, "source_time")
-        for reaction in opposite_reactions:
-            first_time = getattr(candles[int(getattr(reaction, "first_idx"))], "timestamp")
-            if source_time <= first_time < stop_event:
-                blocked.add(first_time)
+        if stop is not None:
+            intervals.append((getattr(a_zone, "source_time"), stop[2]))
+    if not intervals:
+        return set()
+
+    first_times = sorted({
+        getattr(candles[int(getattr(reaction, "first_idx"))], "timestamp")
+        for reaction in opposite_reactions
+    })
+    blocked = set()
+    right = 0
+    for start, stop_event in sorted(intervals):
+        # Earlier intervals already consumed every qualifying First before
+        # right. The stop endpoint remains exclusive.
+        left = bisect_left(first_times, start, lo=right)
+        right = bisect_left(first_times, stop_event, lo=left)
+        blocked.update(first_times[left:right])
     return blocked
 
 
@@ -1426,25 +1436,33 @@ def visible_a_zones_after_module_boundaries(
             int(getattr(item, "source_index")),
         ),
     )
+    ordered_a = sorted(a_zones, key=lambda item: (item.source_time, int(item.source_index)))
+    if not ordered_a:
+        return []
+
+    boundaries = []
+    last_source = ordered_a[-1].source_time
+    for ordinal, module in enumerate(modules):
+        if module.source_time > last_source:
+            break
+        stop_event = module_stop_event(module, stop_event_finder)
+        if stop_event is not None:
+            activation = max(module.source_time, stop_event)
+            # Equal ranks retain the first module in original source order.
+            boundaries.append((activation, (*_module_dominance_key(module), -ordinal), stop_event))
+    boundaries.sort(key=lambda item: item[0])
+
     valid = []
-    for a_zone in sorted(
-        a_zones,
-        key=lambda item: (
-            getattr(item, "source_time"),
-            int(getattr(item, "source_index")),
-        ),
-    ):
-        stopped_prior = [
-            module for module in modules
-            if getattr(module, "source_time") <= getattr(a_zone, "source_time")
-            and (
-                stop_event := module_stop_event(module, stop_event_finder)
-            ) is not None
-            and stop_event <= getattr(a_zone, "source_time")
-        ]
-        if stopped_prior:
-            dominant = dominant_module(stopped_prior)
-            boundary_event = module_stop_event(dominant, stop_event_finder)
+    next_boundary = 0
+    dominant_rank = None
+    boundary_event = None
+    for a_zone in ordered_a:
+        while next_boundary < len(boundaries) and boundaries[next_boundary][0] <= a_zone.source_time:
+            _, rank, stop_event = boundaries[next_boundary]
+            if dominant_rank is None or rank > dominant_rank:
+                dominant_rank, boundary_event = rank, stop_event
+            next_boundary += 1
+        if boundary_event is not None:
             provenance_times = (
                 getattr(a_zone, "blue_1_source_time"),
                 getattr(a_zone, "blue_2_source_time"),

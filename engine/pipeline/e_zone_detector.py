@@ -10,7 +10,7 @@ from __future__ import annotations
 from heapq import merge
 from itertools import groupby
 
-from bisect import bisect_left, insort
+from bisect import bisect_left, bisect_right, insort
 from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
@@ -648,11 +648,11 @@ class EZoneDetector(OrderAuditEngineMixin):
             for _, group in groupby(post_stop_accepted, key=lambda item: item[6][2]):
                 yield from sorted(group, key=choice_key)
 
-        choices = merge(
-            *(sorted((item for item in route if item[6] is not None), key=choice_key)
-              for route in (direct, inherited, carried)),
-            post_stop_choices(), key=choice_key,
+        choices = sorted(
+            (item for route in (direct, inherited, carried) for item in route if item[6] is not None),
+            key=choice_key,
         )
+        choices = merge(choices, post_stop_choices(), key=choice_key)
         owned_sources = e_owned_source_times if e_owned_source_times is not None else {
             source_time for source_time, _index in self._accepted_e_source_identities
         }
@@ -1167,6 +1167,25 @@ class EZoneDetector(OrderAuditEngineMixin):
         s_by_source: dict[tuple[int, datetime], object] = {}
         for item in self.s_zones:
             s_by_source.setdefault((int(item.source_index), item.source_time), item)
+        red_s_sources = [
+            (item.source_time, (item.source_time, int(item.source_index)), item.decision_event_time)
+            for item in self.s_zones if str(item.color) == "red"
+        ]
+        red_s_sources.sort(key=lambda item: item[0])
+        # A source at or after the parent stop cannot qualify when every
+        # S decision is at or after its own source.
+        red_s_times = [source for source, _, _ in red_s_sources]
+        chronologically_formed = all(source <= decision for source, _, decision in red_s_sources)
+
+        def has_unconsumed_red_s(zone: EZone) -> bool:
+            left = bisect_right(red_s_times, zone.parent_source_time)
+            stop = zone.parent_stop_event_time
+            right = bisect_left(red_s_times, stop, lo=left) if chronologically_formed else len(red_s_sources)
+            return any(
+                red_s_sources[position][2] < stop and red_s_sources[position][1] not in accepted_sources
+                for position in range(left, right)
+            )
+
         numbered_by_source: dict[tuple[int, datetime], EZone] = {}
         first_numbered_at_time: dict[datetime, EZone] = {}
         numbered_times: list[datetime] = []
@@ -1348,16 +1367,7 @@ class EZoneDetector(OrderAuditEngineMixin):
                 if not (
                     item.parent_type == "E"
                     and item.family == "blue"
-                    and any(
-                        str(getattr(s_zone, "color")) == "red"
-                        and (s_zone.source_time, int(s_zone.source_index))
-                        not in accepted_sources
-                        and getattr(s_zone, "source_time")
-                        > item.parent_source_time
-                        and getattr(s_zone, "decision_event_time")
-                        < item.parent_stop_event_time
-                        for s_zone in self.s_zones
-                    )
+                    and has_unconsumed_red_s(item)
                 )
             ]
             if current_owners:

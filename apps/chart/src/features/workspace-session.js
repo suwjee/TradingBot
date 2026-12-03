@@ -1,4 +1,4 @@
-const WORKSPACES = new Set(["chart", "faraz", "alert"]);
+const WORKSPACES = new Set(["chart", "faraz", "alert", "cooking"]);
 const LEGACY_ALGORITHM_HASH = /^#algorithm-[a-z0-9_-]+$/i;
 
 export function workspaceFromUrl(currentUrl) {

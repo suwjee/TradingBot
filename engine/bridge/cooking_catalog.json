@@ -1,0 +1,49 @@
+{
+  "groups": {
+    "Reaction, Blue, A": {
+      "reaction": ["Reaction", "reactions", "structure.breakoutCandle", "firstTime", "mode boxTop boxBottom firstIndex breakIndex breakTime boxTopSourceIndex boxTopSourceTime boxBottomSourceIndex boxBottomSourceTime bridge.firstCandle.color"],
+      "reset": ["Reset", "resets", "occurredAt", "time", "brokenLevel index fromFirstIndex bridge.previousReaction.firstCandle.time"],
+      "blue": ["Blue", "blueLines", "formedAt", "sourceTime", "kind reactionNumber previousStrikeCount strikeCount fibonacciLevel sourceExtreme brokenLevel linePrice startTime endTime"],
+      "a": ["A", "aZones", "reaction.confirmedAt", "sourceTime", "sourceIndex price bridge.formation continuationLevel continuationSourceIndex continuationSourceTime blue1Ordinal blue2Ordinal blue1SourceTime blue2SourceTime blue1StopTime blue2StopTime blue1StopLevel blue2StopLevel triggerIndex triggerTime triggerEventTime reactionNumber reactionFirstTime reactionBreakTime lifecycle"]
+    },
+    "S and E": {
+      "s": ["S", "sZones", null, "sourceTime", "color formationType aOrdinal aSourceIndex aSourceTime aPrice aStopIndex aStopTime aStopEventTime resetTime resetReactionNumber order trueFalse lifecycle"],
+      "e": ["E", "eZones", null, "sourceTime", "color family number parentType parentSourceIndex parentSourceTime parentPrice parentStopIndex parentStopTime parentStopEventTime order trueFalse lifecycle"]
+    },
+    "StopAll": {
+      "stopall": ["StopAll", "stopAlls", null, "sourceTime", "number gateType gateEventTime stoppedBehaviorType stoppedBehaviorKey stoppedBehaviorCount underlyingEFamily underlyingENumber stopIndex stopTime stopEventTime order trueFalse lifecycle"]
+    },
+    "PH and PL": {
+      "ph": ["PH", "primaryHighs", null, "sourceTime", "number kind price triggerIndex triggerTime triggerEventTime cycleId primaryOrder trueFalse"],
+      "pl": ["PL", "primaryLows", null, "sourceTime", "number kind price triggerIndex triggerTime triggerEventTime cycleId primaryOrder trueFalse"]
+    }
+  },
+  "common": "direction sourceTime confirmedTime precision regimeStart regimeEnd candle.open candle.high candle.low candle.close candle.color confirmationCandle.open confirmationCandle.high confirmationCandle.low confirmationCandle.close confirmationCandle.color",
+  "nativeDecision": "sourceIndex price decisionIndex decisionTime decisionEventTime",
+  "expansions": {
+    "order": "orderDirection orderMode orderReactionNumber orderCauses orderParentStopCauseTime orderFirstIndex orderFirstTime orderBreakIndex orderBreakTime orderConfirmationTime orderBoxTop orderBoxTopSourceIndex orderBoxTopSourceTime orderBoxBottom orderBoxBottomSourceIndex orderBoxBottomSourceTime orderStopLevel orderStopSourceIndex orderStopSourceTime",
+    "primaryOrder": "order.direction order.ownerDirection order.reactionMode order.reactionNumber order.types order.causes order.firstIndex order.firstTime order.breakIndex order.breakTime order.confirmationEventTime order.boxTop order.boxBottom order.stopLevel order.stopSourceIndex order.stopSourceTime order.stopHitIndex order.stopHitTime order.stopHitEventTime",
+    "lifecycle": "bridge.stop.time bridge.stop.eventTime bridge.stop.price bridge.currentOrder.stop.time bridge.currentOrder.stop.eventTime bridge.currentOrder.stop.price",
+    "trueFalse": "trueFalse trueFalseRepairTime trueFalseRepeated trueFalseRepeatCount trueFalseRepeatF"
+  },
+  "options": {
+    "direction": ["bullish", "bearish"],
+    "orderDirection": ["bullish", "bearish"],
+    "order.direction": ["bullish", "bearish"],
+    "precision": ["raw-event", "raw-interval-close", "bar-close"],
+    "color": ["blue", "red"],
+    "candle.color": ["green", "red"],
+    "confirmationCandle.color": ["green", "red"],
+    "bridge.firstCandle.color": ["green", "red"],
+    "trueFalse": ["T", "F"],
+    "kind.blue": ["scale", "reset"],
+    "mode": ["A", "B"],
+    "bridge.formation": ["Type-1", "Type-2"]
+  },
+  "fieldTypes": {
+    "boolean": "^(?:trueFalseRepeated|trueFalseRepeatF|calculationValid)$",
+    "time": "(?:Time|\\.time|\\.eventTime|^regimeStart|^regimeEnd)$",
+    "list": "(?:Causes|\\.types|\\.causes)$",
+    "number": "(?:Price|Level|Extreme|Top|Bottom|Count|Index|Number|Ordinal|\\.(?:open|high|low|close|level|price)|^(?:number|price|index))$"
+  }
+}

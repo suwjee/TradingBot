@@ -20,9 +20,11 @@ import { startLiveIndicatorProgress } from "./features/indicator-live-progress.j
 import * as initialVerdictLabels from "./chart/true-false-label.js";
 import { buildCandleLod, chooseLodStride, lowerBoundTime } from "./chart/lod.js";
 import { aggregateCandles as aggregate, appendCandleBuckets } from "./chart/candle-buckets.js";
-import { mountRealtimeChart, requestRealtimeUpdate, waitForRealtimeRetry } from "./features/realtime-chart.js";
+import { mountRealtimeChart, readRealtimeUpdate, requestRealtimeUpdate, waitForRealtimeRetry } from "./features/realtime-chart.js";
 import { mountMarketClock } from "./features/market-clock.js";
 import { mountAlerts } from "./features/alerts/page.js";
+import { mountCooking } from "./features/cooking/page.js";
+import { chartTimeframes as TF } from "./features/chart-timeframes.js";
 import { mountPriceAlerts } from "./features/alerts/price-alerts.js";
 import { coordinateToRawTime, createViewAnchorCache, rawIndexAtTime, rawIndexToCoordinate, remapCandleLogicalRange, selectDensityMode } from "./chart/view-transform.js";
 import { calculationStageKey, calculationStageProgress, plannedCalculationStages, updateStageAggregate } from "./chart/progress.js";
@@ -58,6 +60,7 @@ import "./styles/app.css";
 import "./styles/indicator-cache.css";
 import "./styles/realtime-chart.css";
 import "./features/alerts/styles.css";
+import "./features/cooking/styles.css";
 import "./drawings/drawing.css";
 import "./drawings/object-tree.css";
 import "../../../engine/styles/reaction-detector.css";
@@ -92,6 +95,7 @@ const errorJournal = createErrorJournalClient({ storage: localStorage, changed(e
   if (document.querySelector("#errorLogModal:not(.hidden)")) renderErrorLog();
 } });
 function reportJournalFailure(error) {
+  if (journalUnavailable) return;
   journalUnavailable = true;
   console.error("Error journal unavailable", error);
   refreshRuntimeHealth();
@@ -190,24 +194,6 @@ window.addEventListener("unhandledrejection", (event) => {
     .error("UNHANDLED_PROMISE_REJECTION", event.reason);
 });
 
-const TF = [
-  { l: "1s", s: 1 },
-  { l: "3s", s: 3 },
-  { l: "5s", s: 5 },
-  { l: "10s", s: 10 },
-  { l: "15s", s: 15 },
-  { l: "30s", s: 30 },
-  { l: "1m", s: 60 },
-  { l: "3m", s: 180 },
-  { l: "5m", s: 300 },
-  { l: "10m", s: 600 },
-  { l: "15m", s: 900 },
-  { l: "30m", s: 1800 },
-  { l: "45m", s: 2700 },
-  { l: "1H", s: 3600 },
-  { l: "4H", s: 14400 },
-  { l: "1D", s: 86400 },
-];
 const DRAWING_TOOL_ORDER_KEY = "qg:drawing-tool-order:v1";
 const workspacePreferences = createWorkspacePreferences({ storage: localStorage });
 const requestedWorkspace = workspaceFromUrl(window.location.href);
@@ -332,8 +318,8 @@ const navigationItems = [
   ["candlestick_chart", "Chart", "chartNavBtn"],
   ["tune", "Indicator settings", "indicatorBtn"],
   ["layers", "Object tree", "objectTreeBtn"],
-  ["account_tree", "Algorithm", "algorithmBtn", true],
-  ["notifications", "Alert", "alertBtn"],
+  ["cooking", "Cooking", "cookingBtn"],
+  ["notifications", "Advanced Alert", "alertBtn"],
   ["history", "Trading history", "historyBtn"],
   ["importExport", "Import / Export", "chartTransferBtn"],
   ["terminal", "Logs", "navLogs"],
@@ -471,7 +457,7 @@ document.querySelector("#app").innerHTML = `<main class="app">
  <div class="topbar-left" data-workspace-group="chart-left"><button class="control symbol-control" id="symbolBtn" aria-label="Select symbol" aria-haspopup="dialog" aria-expanded="false">FXCM:USOIL ${materialIcon("expand_more")}</button><div class="divider"></div><div class="timeframes" aria-label="Pinned timeframes"></div></div>
  <div class="top-drawing-tools" data-workspace-group="drawing" aria-label="Drawing tools. Drag to reorder, or use Alt plus Left or Right Arrow."></div>
  <div class="top-actions"><button class="icon-btn" id="undoBtn" title="Undo" aria-label="Undo">${materialIcon("undo")}</button><button class="icon-btn" id="redoBtn" title="Redo" aria-label="Redo">${materialIcon("redo")}</button><button class="icon-btn" id="hideAllBtn" title="Hide drawings" aria-label="Hide drawings" aria-pressed="false">${materialIcon("visibility")}</button><div class="divider"></div><button class="icon-btn" id="screenshotBtn" title="Screenshot chart" aria-label="Screenshot chart"><span class="material-symbols-outlined">photo_camera</span></button><button class="icon-btn" id="reportBtn" title="Calculation report" aria-label="Calculation report">${icon("exportCandles", 17)}</button><button class="icon-btn" id="fullscreenBtn" title="Full screen" aria-label="Full screen">${materialIcon("fullscreen")}</button><button class="icon-btn" id="reloadIndicatorBtn" title="Project cache" aria-label="Project cache" aria-haspopup="dialog" aria-controls="indicatorCacheManager">${icon("database", 17)}</button><button class="icon-btn" id="gotoBtn" title="Go to date" aria-label="Go to date">${materialIcon("event")}</button></div></div></header>
- <section class="workspace"><aside class="leftbar" aria-label="Workspace navigation">${navigationItems.map(([name, label, id, disabled]) => `<button class="tool nav-item ${id === "chartNavBtn" ? "active" : ""}" id="${id}" data-label="${label}" title="${label}" aria-label="${label}"${disabled ? " disabled" : ""}>${id === "candleExportBtn" ? icon(name, 18) : materialIcon(name)}</button>`).join("")}</aside>
+ <section class="workspace"><aside class="leftbar" aria-label="Workspace navigation">${navigationItems.map(([name, label, id, disabled]) => `<button class="tool nav-item ${id === "chartNavBtn" ? "active" : ""}" id="${id}" data-label="${label}" title="${label}" aria-label="${label}"${disabled ? " disabled" : ""}>${["candleExportBtn", "cookingBtn"].includes(id) ? icon(name, 18) : materialIcon(name)}</button>`).join("")}</aside>
  <div class="chart-shell"><div id="chart" class="chart"></div><canvas id="draw" class="drawing-layer"></canvas><div class="chart-head"><div class="instrument"><span id="chartSymbol">—</span><span class="badge" id="chartTf">1m</span></div><div class="ohlc" aria-label="Open high low close"><span>O <b id="o">—</b></span><span>H <b id="h">—</b></span><span>L <b id="l">—</b></span><span>C <b id="c">—</b></span></div></div><div id="indicatorRangeHandles" class="indicator-range-handles hidden" aria-hidden="true"><div id="rangeFromGuide" class="range-guide from"></div><div id="rangeToGuide" class="range-guide to"></div><button id="rangeFromHandle" class="range-handle from" type="button" aria-label="Indicator range From"><span class="material-symbols-outlined range-handle-mark" aria-hidden="true">drag_handle</span><span class="range-handle-tip"></span></button><button id="rangeToHandle" class="range-handle to" type="button" aria-label="Indicator range To"><span class="material-symbols-outlined range-handle-mark" aria-hidden="true">drag_handle</span><span class="range-handle-tip"></span></button></div><div class="chart-nav-wrap"><button class="chart-nav-btn" id="navGoFirst" title="First candle" aria-label="First candle"><span class="material-symbols-outlined">keyboard_double_arrow_left</span></button><button class="chart-nav-btn" id="navGoLast" title="Last candle" aria-label="Last candle"><span class="material-symbols-outlined">keyboard_double_arrow_right</span></button></div><div id="loading" class="loading"><div class="loader-card"><div class="spinner"></div><div class="progress" id="progress">Loading market data...</div></div></div></div></section>
  <footer class="statusbar" aria-label="Workstation status">
   <div class="status-scroll">
@@ -1029,6 +1015,19 @@ const alertController = mountAlerts({
   root: $(".chart-shell"), headerRoot: $(".workspace-header-slot"), toast, createId: createUniqueId,
   formatTime: time => formatSystemDateTime(time * 1000),
 });
+const cookingController = mountCooking({
+  root: $(".chart-shell"), headerRoot: $(".workspace-header-slot"), icon,
+  formatTime: time => inputFromTehran(time).replace("T", " "),
+  getChart() {
+    const file = state.file;
+    if (!file?.chartId || !file.metadata?.dataSha256 || !state.raw.length) return null;
+    return {
+      id: file.id, chartId: file.chartId, rawSha256: file.metadata.dataSha256,
+      symbol: formatSymbolWithBroker(file), rawSeconds: sourceTimeframeSeconds(file),
+      from: state.raw[0].time, to: state.raw.at(-1).time, displayTimeframe: state.tf,
+    };
+  },
+});
 function syncAlertMonitoring() {
   const { hasChart, enabled, indicatorCalculation } = alertLiveView || {};
   const hasResult = state.indicator.enabled && Boolean(state.indicator.resultContext);
@@ -1052,6 +1051,7 @@ function selectWorkspaceNavigation(activeId) {
 function showChartWorkspace({ history = "push" } = {}) {
   candleExportController?.close();
   alertController.close();
+  cookingController.close();
   setWorkspaceState("chart", { history });
   selectWorkspaceNavigation("chartNavBtn");
   setDrawingToolsActive(true);
@@ -1059,7 +1059,8 @@ function showChartWorkspace({ history = "push" } = {}) {
 }
 function chartWorkspaceActive() {
   return !$(".chart-shell").classList.contains("candle-export-active")
-    && !$(".chart-shell").classList.contains("alert-workspace-active");
+    && !$(".chart-shell").classList.contains("alert-workspace-active")
+    && !$(".chart-shell").classList.contains("cooking-workspace-active");
 }
 candleExportController = initCandleExport({
   root: $(".chart-shell"),
@@ -1079,6 +1080,7 @@ candleExportController = initCandleExport({
 });
 function showFarazWorkspace({ history = "push" } = {}) {
   alertController.close();
+  cookingController.close();
   closeSidePanel($("#objectTree"));
   closeSidePanel($("#indicatorModal"));
   setWorkspaceState("faraz", { history });
@@ -1090,6 +1092,7 @@ $("#candleExportBtn").onclick = () => showFarazWorkspace();
 $("#farazStatusFooter").onclick = () => showFarazWorkspace();
 function showAlertWorkspace({ history = "push" } = {}) {
   candleExportController?.close();
+  cookingController.close();
   closeSidePanel($("#objectTree"));
   closeSidePanel($("#indicatorModal"));
   selectDrawing(null);
@@ -1099,8 +1102,20 @@ function showAlertWorkspace({ history = "push" } = {}) {
   alertController.open();
 }
 $("#alertBtn").onclick = () => showAlertWorkspace();
+function showCookingWorkspace({ history = "push" } = {}) {
+  candleExportController?.close();
+  alertController.close();
+  closeSidePanel($("#objectTree"));
+  closeSidePanel($("#indicatorModal"));
+  selectDrawing(null);
+  setWorkspaceState("cooking", { history });
+  selectWorkspaceNavigation("cookingBtn");
+  setDrawingToolsActive(false);
+  cookingController.open();
+}
+$("#cookingBtn").onclick = () => showCookingWorkspace();
 const workspaceNavigation = {
-  chart: showChartWorkspace, faraz: showFarazWorkspace, alert: showAlertWorkspace,
+  chart: showChartWorkspace, faraz: showFarazWorkspace, alert: showAlertWorkspace, cooking: showCookingWorkspace,
 };
 function restoreWorkspaceAfterRefresh() {
   if (workspaceNavigated) return;
@@ -1806,6 +1821,7 @@ function renderChartIdentity(item = state.file) {
   const range = $("#copyRawFilename");
   range.disabled = !item;
   range.title = item ? `Copy RAW filename · ${item.id.split("/").at(-1)}` : "Open a RAW chart to copy its filename";
+  cookingController.refresh();
 }
 function sourceTimeframeSeconds(item = state.file) {
   const match = String(item?.timeframe || "").match(/^(\d+)([SMHD])$/i);
@@ -1961,12 +1977,15 @@ function refreshSymbolInventory({ initial = false, background = false } = {}) {
 async function readCommittedRealtimeAppend(file, lastCandleTime) {
   try {
     const response = await fetch("/api/candle-files/realtime", {
-      method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(12_000),
+      method: "POST", headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
+      signal: AbortSignal.timeout(12_000),
       body: JSON.stringify({ id: file.id, chartId: file.chartId, lastCandleTime,
         baseSha256: file.metadata.dataSha256, phase: "replay" }),
     });
     if (!response.ok) return null;
-    const { file: updated, candles } = await response.json();
+    const { status, result } = await readRealtimeUpdate(response);
+    if (status !== 200) return null;
+    const { file: updated, candles } = result;
     if (updated?.chartId !== file.chartId || !Array.isArray(candles) || !candles.length
         || updated.count !== file.count + candles.length || updated.to !== candles.at(-1).time
         || candles.some((row, i) => !Number.isSafeInteger(row.time) || row.time <= (i ? candles[i - 1].time : lastCandleTime))) return null;
@@ -2712,7 +2731,7 @@ function clearActiveIndicatorCalculation({ persist = true, redraw = true } = {})
   state.indicator.results = null;
   state.indicator.settings = null;
   state.indicator.calculationKey = null;
-  state.indicator.resultContext = null;
+  replaceIndicatorResultContext(null);
   state.indicator.lastCalculation = null;
   state.indicator.enabled = false;
   state.indicator.objects = [];
@@ -5905,6 +5924,7 @@ function eventDetails(direction, group, type) {
 }
 function setIndicatorVisibility(enabled, { persist = true, redraw = true } = {}) {
   state.indicator.enabled = Boolean(enabled && state.indicator.results);
+  if (!state.indicator.enabled) releaseActiveLiveIndicator();
   syncAlertMonitoring();
   if (persist) saveChartIndicatorContext();
   $("#indicatorBtn").classList.toggle("active", state.indicator.enabled);
@@ -6456,14 +6476,20 @@ async function calculateIndicator() {
     state.indicator.enabled = $("#indicatorEnabled").checked;
     state.indicator.settings = settings;
     state.indicator.results = removeInvalidIndicatorCalculations(payload);
-    state.indicator.resultContext = {
+    const liveProof = JSON.parse(r.headers.get("X-QG-Live-Proof") || "null");
+    const rawTo = state.raw.at(-1)?.time;
+    replaceIndicatorResultContext({
       ...nextContext, source: calculationSource, calculationKey: nextKey,
       calculationId: r.headers.get("X-QG-Calculation-Id"),
       cacheId: r.headers.get("X-QG-Cache-Id"),
       sourceFingerprint: r.headers.get("X-QG-Source-Fingerprint"),
       liveSessionId: r.headers.get("X-QG-Live-Session"),
-      liveProof: JSON.parse(r.headers.get("X-QG-Live-Proof") || "null"),
-    };
+      liveProof, liveContactAt: performance.now(),
+      liveRawTo: resultCoversRawTail(liveProof, nextContext.chartTimeframe, rawTo, calculationSource) ? rawTo : null,
+    });
+    if (!state.indicator.enabled || !alertLiveView?.enabled || !alertLiveView.indicatorCalculation) {
+      releaseActiveLiveIndicator();
+    }
     capturedInputs = captureCurrentInputs();
     state.indicator.calculationKey = nextKey;
     progressTimer.recordEvent({ status: "started", label: "Prepare chart objects" });
@@ -6594,17 +6620,43 @@ $("#indicatorStatusFooter").onclick = openIndicator;
 let chartUpdateRunning = false;
 let realtimeHistoryRevision = 0;
 let realtimeIndicatorRunning = false;
+let realtimeHistoryRepair = null;
 let queuedRealtimeIndicator = null;
 let recentVerification = null;
 let realtimeIndicatorConnectionFailure = null;
 const LIVE_INDICATOR_RECONNECT_DELAYS_MS = [500, 1500];
 const LIVE_INDICATOR_READINESS_DELAYS_MS = [3000, 5000, 8000, 12000, 15000, 15000, 15000];
 
+function replaceIndicatorResultContext(next) {
+  const previous = state.indicator.resultContext;
+  state.indicator.resultContext = next;
+  if (!previous?.liveSessionId || previous.liveSessionId === next?.liveSessionId ||
+      !previous.chartId || !previous.cacheId) return;
+  // The token owns process memory only. Saved results and recovery proof stay available.
+  void fetch("/api/reactions/release", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sessionId: previous.liveSessionId, chartId: previous.chartId,
+      cacheId: previous.cacheId, tabId: liveIndicatorTabId }),
+    keepalive: true,
+  }).catch(() => {}); // The server expires abandoned tokens if this tab cannot notify it.
+}
+
+function releaseActiveLiveIndicator() {
+  const context = state.indicator.resultContext;
+  if (context?.liveSessionId) replaceIndicatorResultContext({ ...context, liveSessionId: null });
+}
+
+function resultCoversRawTail(proof, chartTimeframe, rawTo, file) {
+  return Boolean(proof?.rawSha256 && proof.rawSha256 === file.metadata?.dataSha256 &&
+    proof.to === Math.floor(rawTo / chartTimeframe) * chartTimeframe);
+}
+
 function invalidateRealtimeIndicatorHistory() {
   realtimeHistoryRevision += 1;
   const context = state.indicator.resultContext;
   if (!context || context.chartId !== state.file?.chartId) return;
-  state.indicator.resultContext = { ...context, needsCandleRepair: true, liveSessionId: null };
+  replaceIndicatorResultContext({ ...context, needsCandleRepair: true, liveSessionId: null });
   if (state.indicator.selectedObjectId) {
     state.indicator.selectedObjectId = null;
     updateToolbar();
@@ -6658,8 +6710,7 @@ async function continueRealtimeIndicator(context, file, signal, operationIsCurre
     && Boolean(context.liveSessionId) && context.liveRawTo === rawTo
     && context.source?.metadata?.dataSha256 === file.metadata?.dataSha256;
   const restoredAtTail = !context.liveSessionId && !context.needsCandleRepair && !context.needsSourceRefresh
-    && context.liveProof?.rawSha256 && context.liveProof.rawSha256 === file.metadata?.dataSha256
-    && context.to === Math.floor(rawTo / context.chartTimeframe) * context.chartTimeframe;
+    && resultCoversRawTail(context.liveProof, context.chartTimeframe, rawTo, file);
   if (!isCurrent() || restoredAtTail || (keepAlive && performance.now() - context.liveContactAt < 10 * 60_000))
     return false;
   let reconnectDeadline = null;
@@ -6708,7 +6759,7 @@ async function fetchAndApplyRealtimeIndicator({ context, file, signal, isCurrent
   const endpoint = rebuild ? "/api/reactions" : "/api/reactions/continue";
   const options = {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-QG-Realtime-Sync": "1" },
     body: JSON.stringify({ ...request, requestId, rawSha256: file.metadata?.dataSha256 }),
     signal,
   };
@@ -6731,7 +6782,7 @@ async function fetchAndApplyRealtimeIndicator({ context, file, signal, isCurrent
     return false;
   }
   if (!(await waitForRealtimeCandles(isCurrent)) || !isCurrent()) return false;
-  if (!response.ok) {
+  if (!response.ok || response.headers?.get("X-QG-Realtime-Sync") === "1") {
     if (payload.code === "CALCULATION_CACHE_CLEARED") clearDisplayedCalculationCache();
     const problem = payload.error || "Could not continue the indicator.";
     throw Object.assign(new Error(problem), { code: payload.code });
@@ -6749,7 +6800,7 @@ async function fetchAndApplyRealtimeIndicator({ context, file, signal, isCurrent
   const { from, to, direction, timeframe: analysisTimeframe, chartTimeframe } = range;
   const nextKey = calculationKey(range, from, to, analysisTimeframe, chartTimeframe);
   state.indicator.results = removeInvalidIndicatorCalculations(payload);
-  state.indicator.resultContext = {
+  replaceIndicatorResultContext({
     fileId: file.id, chartId: file.chartId, symbol: file.symbol, source: Object.freeze(clone(file)),
     from, to, direction, analysisTimeframe, chartTimeframe,
     calculationKey: nextKey, calculationId: response.headers.get("X-QG-Calculation-Id"),
@@ -6757,7 +6808,8 @@ async function fetchAndApplyRealtimeIndicator({ context, file, signal, isCurrent
     liveSessionId: response.headers.get("X-QG-Live-Session") || (rebuild ? null : context.liveSessionId),
     liveProof,
     sourceFingerprint, liveRawTo: repairOnly ? null : rawTo, liveContactAt: performance.now(),
-  };
+  });
+  if (repairOnly || !state.indicator.enabled) releaseActiveLiveIndicator();
   state.indicator.calculationKey = nextKey;
   state.indicator.lastCalculation = {
     status: "Live calculation completed", cache: "bypass", timeframe: analysisTimeframe, direction,
@@ -6894,6 +6946,10 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
         ? AbortSignal.any([signal, indicatorSignal]) : signal;
       const operationIsCurrent = () => chartIsCurrent() && (state.indicator.enabled || context.needsCandleRepair)
         && historyRevision === realtimeHistoryRevision;
+      // Recent verification may rewrite the input. Latest-only appends use
+      // the server's verified RAW lineage and can overlap the rebuild.
+      const historyRepair = context.needsCandleRepair ? { chartId, loadRevision } : null;
+      if (historyRepair) realtimeHistoryRepair = historyRepair;
       try {
         if (await continueRealtimeIndicator(context, publishedFile, continuationSignal, operationIsCurrent, repairOnly, reportIndicatorProgress))
           return { status: "Indicator updated." };
@@ -6913,6 +6969,8 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
         }
         log.indicator.warn("REALTIME_INDICATOR_CONTINUATION_DEFERRED", { chartId, code: error.code, message: error.message });
         return { status: "Indicator update deferred. Retrying at the next check.", indicatorError: error.message };
+      } finally {
+        if (historyRepair && realtimeHistoryRepair === historyRepair) realtimeHistoryRepair = null;
       }
     }
 
@@ -6947,7 +7005,8 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
     const phases = verifyAll ? [null] : ["latest", "recent"];
     for (const phase of phases) {
       if (phase === "recent" && (!recentVerification || !supportsRecentVerification
-        || verification?.status === "unavailable")) break;
+        || verification?.status === "unavailable"
+        || (realtimeHistoryRepair?.chartId === chartId && realtimeHistoryRepair.loadRevision === loadRevision))) break;
       const base = state.file;
       const baseTail = state.raw.at(-1).time;
       rawVerified = false;
@@ -6974,6 +7033,9 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
         refreshRequired = status === 404 || result.code === "RAW_CHANGED";
         if (!manualVerification && result.code === "RAW_BUSY") return { ...earlyIndicator,
           status: "Another check is already running for this RAW.", retryVerification: verifyAll };
+        if (result.code === "RAW_HISTORY_REPAIR") return {
+          ...earlyIndicator, status: phase === "latest" ? "The indicator is opening its RAW snapshot. Retrying at the next check."
+            : "Recent candle verification is waiting for the history repair." };
         if (!manualVerification && result.code === "RAW_CHANGED") return {
           status: "Synchronizing with the latest RAW.", retryVerification: verifyAll };
         throw Object.assign(new Error(result.error || "Could not update the RAW file."), { code: result.code, status });
@@ -7736,6 +7798,9 @@ realtimeChart = mountRealtimeChart({
   },
   runUpdate: runRealtimeChartUpdate,
   onStateChange(view) {
+    if (alertLiveView?.enabled && alertLiveView.indicatorCalculation && (!view.enabled || !view.indicatorCalculation)) {
+      releaseActiveLiveIndicator();
+    }
     alertLiveView = view;
     updateLiveFooter();
     syncAlertMonitoring();
@@ -7744,6 +7809,7 @@ realtimeChart = mountRealtimeChart({
     toast(`${checkedCount.toLocaleString("en-US")} candles checked · ${correctedCount.toLocaleString("en-US")} corrected · ${recoveredCount.toLocaleString("en-US")} missing candles restored`, "info");
   },
 });
+window.addEventListener("pagehide", releaseActiveLiveIndicator);
 window.addEventListener("storage", event => {
   const key = workspacePreferences.syncStorage(event.key);
   if (key === "indicator-default") {
