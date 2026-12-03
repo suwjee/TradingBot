@@ -239,9 +239,29 @@ test("a background Chart receives 5S candles and publishes Live while its browse
     }
     const [first, second] = [...new Set(pollCursors.filter(cursor => cursor > cutoff))];
     assert.equal(second - first, 5);
-    const latest = store.list().find(file => file.chartId === raw.chartId);
-    assert.deepEqual(store.read(latest.id).find(row => row.time === second), rows.find(row => row.time === second));
-    const cacheQuery = new URLSearchParams({ id: latest.id, chartId: raw.chartId, chartTimeframe: 5,
+    // Use the server's inventory so the check observes a completed RAW commit.
+    const readLatestRaw = async () => {
+      const response = await fetch(`${server.origin}/api/symbols`);
+      assert.equal(response.status, 200);
+      const latest = (await response.json()).find(file => file.chartId === raw.chartId);
+      assert.ok(latest && latest.to >= second, "The latest RAW must contain the cursor used by the poll");
+      return latest;
+    };
+    let latest = await readLatestRaw();
+    const rawDeadline = Date.now() + 5_000;
+    for (;;) {
+      const response = await fetch(`${server.origin}/api/candles?${new URLSearchParams({ id: latest.id })}`);
+      if (response.ok) {
+        assert.deepEqual((await response.json()).find(row => row.time === second), rows.find(row => row.time === second));
+        break;
+      }
+      const error = await response.text();
+      const next = await readLatestRaw();
+      assert.ok(next.id !== latest.id && Date.now() < rawDeadline,
+        `Expected committed RAW, received HTTP ${response.status}: ${error}`);
+      latest = next;
+    }
+    const cacheQuery = new URLSearchParams({ chartId: raw.chartId, chartTimeframe: 5,
       tabId: "background-proof-tab", cacheId: seeded.headers.get("X-QG-Cache-Id") });
     const readCache = async () => (await fetch(`${server.origin}/api/reactions/cached?${cacheQuery}`)).json();
     const publicationDeadline = Date.now() + 10_000;
