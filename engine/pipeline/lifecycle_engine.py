@@ -22,8 +22,8 @@ from direction_policy import policy_for
 
 
 STOP_ALL_VERSION = "1.18.6"
-STOP_ALL_IMPLEMENTATION_VERSION = "1.22.2"
-STOP_ALL_LAST_MODIFIED = "2026-11-19T01:21:11+03:30"
+STOP_ALL_IMPLEMENTATION_VERSION = "1.22.4"
+STOP_ALL_LAST_MODIFIED = "2026-12-03T22:19:32+03:30"
 
 
 SEQUENCE_PRIORITY = {
@@ -1208,7 +1208,7 @@ def s_zones_for_stopall(s_zones, e_zones, direction):
 
 def visible_s_zones_after_module_resets(
     s_zones, e_zones, direction, stop_event_finder=None, source_event_finder=None,
-    candles=None,
+    candles=None, *, accepted_s_identities=frozenset(),
 ):
     """Apply dominant-behavior ownership to successive S candidates.
 
@@ -1345,16 +1345,12 @@ def visible_s_zones_after_module_resets(
                         int(getattr(item, "source_index", -1)),
                     ),
                 )
-                # A newly confirmed higher-priority S family supersedes a
-                # stopped lower-priority owner.  In particular, a Red S must
-                # remain visible after a stopped Blue S when its own strict
-                # directional extreme is reached.  The existing price/stop
-                # consumption rule still applies when the candidate priority
-                # is equal or lower, preserving the established lifecycle.
-                if (
-                    hasattr(s_zone, "a_source_time")
-                    and hasattr(dominant, "a_source_time")
-                    and module_priority(s_zone) > module_priority(dominant)
+                # The shared priority admits Red S after a stopped Blue S.
+                # Superseding a stopped E also requires independent S acceptance.
+                dominant_priority = module_priority(dominant)
+                if module_priority(s_zone) > dominant_priority and (
+                    hasattr(dominant, "a_source_time")
+                    or (s_zone.a_source_time, s_zone.source_time) in accepted_s_identities
                 ):
                     visible.append(s_zone)
                     continue
@@ -1371,7 +1367,6 @@ def visible_s_zones_after_module_resets(
                 # All lower/equal stopped owners involved in this transition
                 # leave subsequent calculation ownership together.  The
                 # highest-priority object determines the next module number.
-                dominant_priority = module_priority(dominant)
                 for module in stopped_prior:
                     module_stop = cached_stop_event(module)
                     if (
@@ -1536,6 +1531,7 @@ def finalize_behavior_visibility(
     candles,
     *,
     all_a_zones=None,
+    accepted_s_zones=(),
 ):
     """Resolve the final A/S/E lineage closure after StopAll reconciliation."""
     stopall_source_indices = {int(item.source_index) for item in stopalls}
@@ -1546,6 +1542,17 @@ def finalize_behavior_visibility(
     e_source_indices = {
         int(getattr(item, "source_index")) for item in final_e_zones
     }
+    # A winning continuation retains the consumed S as evidence of its
+    # physical stop. Public S parents require independent acceptance.
+    consumed_s_parents = {
+        (item.parent_source_time, item.parent_source_index)
+        for item in e_zones if getattr(item, "parent_is_consumed_s", False)
+    }
+    if consumed_s_parents:
+        s_zones = [
+            item for item in s_zones
+            if (item.source_time, item.source_index) not in consumed_s_parents
+        ]
     final_s_zones = visible_s_zones_after_module_resets(
         s_zones,
         [*final_e_zones, *stopalls],
@@ -1553,11 +1560,14 @@ def finalize_behavior_visibility(
         stop_event_finder,
         source_event_finder=source_event_finder,
         candles=candles,
+        accepted_s_identities={
+            (item.a_source_time, item.source_time) for item in accepted_s_zones
+        },
     )
 
     # Presentation is a lineage closure over accepted calculations. If a final
-    # E references an S parent, retain that historical S even if it no longer
-    # owns downstream lifecycle calculation.
+    # E references an independently accepted S parent, retain that historical
+    # S even if it no longer owns downstream lifecycle calculation.
     referenced_s_sources = {
         getattr(item, "parent_source_time")
         for item in final_e_zones
