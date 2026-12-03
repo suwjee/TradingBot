@@ -138,7 +138,7 @@ export function parseCookingStrategy(source, catalog) {
     const token = peek();
     if (token.kind !== "date") fail('Expected a Tehran date in YYYY-MM-DD HH:mm:ss form or "*".');
     let timestamp;
-    try { timestamp = tehranDate(token); } catch { timestamp = NaN; }
+    try { timestamp = tehranDate(token); } catch { timestamp = Number.NaN; }
     if (!Number.isSafeInteger(timestamp)) fail("This Tehran date or time is invalid.", token);
     index += 1;
     return timestamp;

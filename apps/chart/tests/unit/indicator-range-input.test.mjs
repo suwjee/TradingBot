@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { readFile, rm, rmdir, writeFile } from "node:fs/promises";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,6 +10,7 @@ import {
   prepareIndicatorRangeInput,
   runIndicatorRangeCalculation,
   withIndicatorRangePipe,
+  withIndicatorRawSnapshot,
 } from "../../server/indicator-range-input.js";
 
 function candles(from = 60, to = 185, step = 5) {
@@ -115,6 +117,30 @@ test("full indicator range keeps the original RAW source path eligible", () => {
 
   assert.equal(prepared.usesCompleteSource, true);
   assert.equal(prepared.rows, source);
+});
+
+test("disk RAW snapshot cleanup cannot replace a calculation failure", async t => {
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  Object.defineProperty(process, "platform", { ...platform, value: "linux" });
+  t.after(() => Object.defineProperty(process, "platform", platform));
+  const diagnostic = t.mock.method(console, "error", () => {});
+  const failure = new Error("Calculation failed");
+  const bytes = Buffer.from('[{"time":120}]');
+  let directory, snapshot;
+  t.after(async () => {
+    if (!directory) return;
+    await rm(path.join(directory, "held"), { force: true });
+    await rmdir(directory);
+  });
+  await assert.rejects(withIndicatorRawSnapshot(bytes, async file => {
+    snapshot = file;
+    directory = path.dirname(file);
+    assert.deepEqual(await readFile(file), bytes);
+    await writeFile(path.join(directory, "held"), "");
+    throw failure;
+  }), error => error === failure);
+  await assert.rejects(readFile(snapshot), { code: "ENOENT" });
+  assert.equal(diagnostic.mock.callCount(), 1);
 });
 
 test("indicator range rejects endpoints that are not real chart-candle buckets", () => {
