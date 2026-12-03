@@ -1,6 +1,6 @@
 import net from "node:net";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rmdir, unlink, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, rmdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -67,14 +67,22 @@ export async function withIndicatorRawSnapshot(bytes, consume, { signal } = {}) 
   signal?.throwIfAborted();
   const directory = await mkdtemp(path.join(tmpdir(), "tradingbot-indicator-"));
   const snapshot = path.join(directory, "raw.json");
-  try {
-    await writeFile(snapshot, bytes, { flag: "wx", signal });
-    return await consume(snapshot, signal);
-  } finally {
-    try { await unlink(snapshot); }
-    catch (error) { if (error.code !== "ENOENT") throw error; }
+  async function removeSnapshot() {
+    await rm(snapshot, { force: true });
     await rmdir(directory);
   }
+  let result;
+  try {
+    await writeFile(snapshot, bytes, { flag: "wx", signal });
+    result = await consume(snapshot, signal);
+  } catch (error) {
+    await removeSnapshot().catch(cleanupError => {
+      console.error("Could not remove the temporary indicator RAW snapshot.", cleanupError);
+    });
+    throw error;
+  }
+  await removeSnapshot();
+  return result;
 }
 
 export async function withIndicatorInputPipe(payload, consume, { signal } = {}) {
