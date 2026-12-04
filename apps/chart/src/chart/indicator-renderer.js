@@ -125,10 +125,12 @@ export function drawIndicator(canvasWidth, canvasHeight, {
       let sources = liquiditySourceMarkers.get(group);
       if (!sources) {
         sources = new Map();
-        for (const [field, kind] of [["eZones", "e"], ["sZones", "s"]]) {
+        for (const [field, kind, sizeKey] of [
+          ["stopAlls", "stopall", "stopAllSize"], ["eZones", "e", "eSize"], ["sZones", "s", "sSize"],
+        ]) {
           for (const [index, zone] of (group[field] || []).entries()) {
             if (zone.calculationValid !== false && !sources.has(zone.sourceTime)) {
-              sources.set(zone.sourceTime, { kind, field, index });
+              sources.set(zone.sourceTime, { kind, field, index, sizeKey });
             }
           }
         }
@@ -142,7 +144,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
           const object = marker && indicatorObject?.(
             `indicator:${direction}:${marker.kind}:${marker.index + objectOffsets[marker.field]}`,
           );
-          return behaviorLabelSize(object, settings, marker?.kind === "s" ? "sSize" : "eSize");
+          return behaviorLabelSize(object, settings, marker?.sizeKey ?? "eSize");
         },
         width: plotWidth, height: plotHeight,
       });

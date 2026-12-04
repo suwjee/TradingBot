@@ -20,6 +20,27 @@ export function createRealtimeClock() {
       res.writeHead(405, { Allow: "GET" }).end();
       return;
     }
+    const wakeAt = Number(new URL(req.url ?? "/", "http://localhost").searchParams.get("wakeAt"));
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-store",
+    });
+    if (Number.isSafeInteger(wakeAt) && wakeAt > 0) {
+      let deadline;
+      function waitForDeadline() {
+        const remaining = wakeAt - Date.now();
+        if (remaining <= 0) {
+          if (!res.destroyed) res.write("data: wake\n\n");
+          return;
+        }
+        deadline = setTimeout(waitForDeadline, Math.min(remaining, 86_400_000));
+        deadline.unref();
+      }
+      res.once("close", () => clearTimeout(deadline));
+      res.write("retry: 2000\n\n");
+      waitForDeadline();
+      return;
+    }
     listeners.add(res);
     res.once("close", () => {
       listeners.delete(res);
@@ -27,10 +48,6 @@ export function createRealtimeClock() {
         clearTimeout(timer);
         timer = undefined;
       }
-    });
-    res.writeHead(200, {
-      "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-store",
     });
     res.write("retry: 2000\ndata: wake\n\n");
     schedule();

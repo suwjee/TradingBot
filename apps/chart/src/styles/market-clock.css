@@ -19,8 +19,13 @@
   background: var(--market-clock-background);
 }
 
-.statusbar .status-clock[data-market-warning="closing"] { --market-clock-tint: var(--ui-danger-soft); }
-.statusbar .status-clock[data-market-warning="opening"] { --market-clock-tint: var(--ui-positive-soft); }
+.statusbar .status-clock[data-market-warning="closing"] {
+  --market-clock-tint: color-mix(in srgb, var(--ui-danger) 20%, var(--ui-danger-soft));
+}
+
+.statusbar .status-clock[data-market-warning="opening"] {
+  --market-clock-tint: color-mix(in srgb, var(--ui-positive) 20%, var(--ui-positive-soft));
+}
 
 .statusbar button.status-clock[data-market-warning]:enabled {
   animation: market-clock-warning 2.4s ease-in-out infinite;

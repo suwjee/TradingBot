@@ -126,7 +126,7 @@ test("A, S, E and StopAll render at the default dimensions and honor style overr
           aZones: [{ sourceIndex: 1, sourceTime: 30, price: 100 }],
           sZones: [{ sourceIndex: 2, sourceTime: 60, price: 100 }],
           eZones: [{ sourceIndex: 3, sourceTime: 90, price: 100, number: 1 }],
-          liquidity: [60, 90].map(sourceTime => ({ sourceTime, price: 100, visibleFrom: 120, lineEndTime: 190 })),
+          liquidity: [60, 90, 120].map(sourceTime => ({ sourceTime, price: 100, visibleFrom: 150, lineEndTime: 190 })),
           stopAlls: [{ sourceIndex: 4, sourceTime: 120, price: 100, number: 2 }],
         } } },
       },
@@ -147,11 +147,12 @@ test("A, S, E and StopAll render at the default dimensions and honor style overr
   drawIndicator(200, 200, dependencies);
   assert.deepEqual(fontSizes, { A: 12, S: 13, E1: 16, 2: 20 });
   assert.deepEqual(radii, [5, 8]);
-  assert.deepEqual(liquiditySizes, [10, 10, 13, 16]);
+  assert.deepEqual(liquiditySizes, [10, 10, 14, 13, 16, 20]);
 
-  dependencies.indicatorObject = id => id === "indicator:bullish:e:0" ? { customized: true, size: 19 } : null;
+  const customSizes = { "indicator:bullish:e:0": 19, "indicator:bullish:stopall:0": 22 };
+  dependencies.indicatorObject = id => customSizes[id] ? { customized: true, size: customSizes[id] } : null;
   drawIndicator(200, 200, dependencies);
-  assert.deepEqual(liquiditySizes.slice(-2), [13, 19]);
+  assert.deepEqual(liquiditySizes.slice(-3), [13, 19, 22]);
   assert.equal(fontSizes.E1, 19);
 });
 

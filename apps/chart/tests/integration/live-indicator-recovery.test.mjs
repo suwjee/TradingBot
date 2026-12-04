@@ -867,6 +867,16 @@ test("latest applied and live results survive server restart and are isolated by
     try {
       const context = await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] });
       await context.route(/^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//, route => route.fulfill({ body: "", contentType: "text/css" }));
+      await context.route("**/api/candle-files/realtime", route => {
+        const request = route.request().postDataJSON();
+        const file = store.get(request.id);
+        if (!file) return route.fulfill({ status: 404, json: { code: "RAW_CHANGED" } });
+        return route.fulfill({ json: {
+          file: { id: file.id, chartId: file.chartId, count: file.count, to: file.to },
+          candles: [], corrections: [], gapCandles: [],
+          verification: { status: "verified", verifiedCount: file.count, totalCount: file.count },
+        } });
+      });
       const tab = await context.newPage();
       const errors = [];
       tab.on("pageerror", error => errors.push(error.message));

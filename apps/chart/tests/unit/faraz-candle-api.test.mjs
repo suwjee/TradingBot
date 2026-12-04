@@ -115,12 +115,41 @@ async function realtimeFixture(t, fetchImpl, { nowSeconds = 120, last = 100, row
   const rawStore = createRawResourceStore({ rootDir });
   const old = rawStore.write({ broker: "TEST", symbol: "PAIR", timeframe, candles: rows, source: "test" });
   const origin = await listenForApi(t, createFarazCandleApi({ workspaceRoot, rawStore, fetchImpl, now: () => nowSeconds * 1000 }));
-  const post = ({ baseSha256 = old.dataSha256, file = old, lastCandleTime = file.to ?? old.actualRange.to, verifyAll = false, phase, historyPacketLimit, previousTail, ...options } = {}) => fetch(`${origin}/api/candle-files/realtime`, {
+  const post = ({ baseSha256 = old.dataSha256, file = old, lastCandleTime = file.to ?? old.actualRange.to, verifyAll = false,
+    phase, historyPacketLimit, previousTail, catchUp, catchUpThrough, verificationBoundary, ...options } = {}) => fetch(`${origin}/api/candle-files/realtime`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id: file.id, chartId: file.chartId, lastCandleTime, baseSha256, verifyAll, phase, historyPacketLimit, previousTail }), ...options,
+    body: JSON.stringify({ id: file.id, chartId: file.chartId, lastCandleTime, baseSha256, verifyAll, phase, historyPacketLimit,
+      previousTail, catchUp, catchUpThrough, verificationBoundary }), ...options,
   });
   return { rawStore, old, post };
 }
+
+test("activation verifies the whole RAW and catches up through the last close with one publication", async t => {
+  const calls = [];
+  const { old, post, rawStore } = await realtimeFixture(t, async url => {
+    const from = Number(url.searchParams.get("from"));
+    const to = Number(url.searchParams.get("to"));
+    calls.push([from, to]);
+    return historyResponse([100, 105, 110, 115, 120, 125, 130].filter(time => time >= from && time < to));
+  }, { nowSeconds: 140, last: 110, rows: [realtimeCandle(100), realtimeCandle(110)] });
+  const response = await post({ verifyAll: true, catchUp: true, catchUpThrough: 125_000, verificationBoundary: 135_000 });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.deepEqual(result.candles.map(row => row.time), [115, 120]);
+  assert.deepEqual(result.gapCandles.map(row => row.time), [105]);
+  assert.equal(result.file.chartId, old.chartId);
+  assert.equal(result.verification.recoveredCount, 1);
+  assert.equal(result.verification.checkedCount, 4);
+  assert.equal(result.verification.verifiedCount, 5);
+  assert.deepEqual(calls, [[115, 125], [115, 125], [100, 115]]);
+  assert.deepEqual(rawStore.get(result.file.id).metadata.candleVerification.ranges, [[0, 4]]);
+
+  const repeat = await post({ file: result.file, baseSha256: result.file.metadata.dataSha256,
+    verifyAll: true, verificationBoundary: 135_000 });
+  assert.equal(repeat.status, 200);
+  assert.equal((await repeat.json()).verification.checkedCount, 0);
+  assert.equal(calls.length, 3, "A second tab does not repeat the scan for a completed market boundary");
+});
 
 test("real-time catch-up publishes one renamed RAW pair with only closed native-timeframe candles", async (t) => {
   const requests = [];

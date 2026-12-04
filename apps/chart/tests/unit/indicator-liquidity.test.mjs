@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { drawLiquidityLines } from "../../src/chart/indicator-liquidity.js";
+import { drawLiquidityLines, liquidityVisualObjects } from "../../src/chart/indicator-liquidity.js";
 
 const level = { sourceTime: 10, price: "100.125", visibleFrom: 30, lineEndTime: 210 };
 
@@ -37,4 +37,17 @@ test("liquidity respects collected, active and repeated visibility and skips unp
   assert.equal(paint([level, collected, repeated], { liquidityCollectedVisible: false }).labels.length, 1);
   assert.equal(paint([level, collected, repeated], { liquidityActiveVisible: false }).labels.length, 2);
   assert.equal(paint([level, collected, repeated], { liquidityRepeatedVisible: false }).labels.length, 2);
+});
+
+test("active display and object selection use the stronger confirmation on current results", () => {
+  const pending = { ...level, activeLineVisibleFrom: null };
+  const confirmedByStopAll = { ...level, sourceTime: 20, visibleFrom: null, activeLineVisibleFrom: 40 };
+  const collected = { ...pending, sourceTime: 30, collectedTime: 50 };
+  const liquidity = [pending, confirmedByStopAll, collected];
+  assert.equal(paint(liquidity).labels.length, 2);
+  assert.deepEqual(liquidityVisualObjects({ liquidity }, "bullish").map(({ time, name }) => [time, name]), [
+    [20, "Active liquidity"],
+    [30, "Collected liquidity"],
+  ]);
+  assert.equal(paint([level]).labels.length, 1);
 });

@@ -9,7 +9,7 @@ scope:
   - reconstructable-Engine-Source
   - primary-and-verdict-Chart-rendering
 created_at: 2026-11-21T11:41:00+03:30
-last_modified_at: 2026-12-04T20:08:01+03:30
+last_modified_at: 2026-12-05T01:14:18+03:30
 ---
 
 # TradingBot Primary Structures and True/False Algorithm Reference
@@ -31,7 +31,7 @@ The current explicit trading requirements and the project authority model govern
 - For reconstruction, read sections 1 and 13–16.
 - For acceptance examples and boundaries that need explicit treatment, read sections 11–12.
 
-The [position algorithm reference](TradingBot_Position_Algorithm_Reference.md#foundation-liquidity) defines Foundation liquidity and its line eligibility.
+The position algorithm reference defines [Foundation liquidity](TradingBot_Position_Algorithm_Reference.md#foundation-liquidity) and [StopAll liquidity](TradingBot_Position_Algorithm_Reference.md#stopall-liquidity).
 
 ## 1. Source manifest
 
@@ -56,15 +56,15 @@ Paths are relative to the reconstruction destination. The manifest is generated 
 | `engine/pipeline/s_zone_detector.py` | Accepted A stop, aligned Reaction, physical opposite Order | `4.20.1 (impl 4.22.2)` | 1551 | 66301 | `3da3424c2a292ee8fb0f08854462bce57f075721bb370c9619d3e795fd134b78` |
 | `engine/pipeline/true_false.py` | Independent final behavior T/F and strict repair evidence | `unversioned` | 224 | 8451 | `e4be32f9654d15fed33100c9ee40856ddf6996fa629386eca280eec0fbec9579` |
 | `engine/styles/reaction-detector.css` | Engine-owned Chart stylesheet | `unversioned` | 960 | 45040 | `e222faa3b2c6313e497951cdd631a0df09983a12e0148186911d38cfbe873a2a` |
-| `apps/chart/src/chart/indicator-liquidity.js` | Chart presentation | `unversioned` | 84 | 3724 | `38a0aed3ab22d873955e845b663583c5f61b5cb60ec3e08f7d2f74c7b2a9271b` |
-| `apps/chart/src/chart/indicator-renderer.js` | Chart presentation | `unversioned` | 557 | 29673 | `64ffa27912113a8493bf24c05fff07b0ce8701cc3245131273281f265d492e31` |
+| `apps/chart/src/chart/indicator-liquidity.js` | Chart presentation | `unversioned` | 91 | 3963 | `f13b8148312f024b5ebaa9c20449184491de4c1121b0074fc1bc0f3f70a05cfd` |
+| `apps/chart/src/chart/indicator-renderer.js` | Chart presentation | `unversioned` | 571 | 30419 | `1a794485790a71b4c720af4a36bbcaaa9d5234ab9911e6dc6885e16b17d13b5c` |
 | `apps/chart/src/chart/primary-structure.js` | Chart presentation | `unversioned` | 428 | 18405 | `3acc7c4322dfa5284267958101812974168144599150126e4e141c01cffb5656` |
 | `apps/chart/src/chart/true-false-label.js` | Chart presentation | `unversioned` | 102 | 5084 | `9ffd9d7764e62bd3947feb224d4c5249223229097bb586c8c5a326d16f6e2e9f` |
 | `apps/chart/src/features/raw-file-contract.js` | Tehran timestamp formatting dependency | `unversioned` | 54 | 2839 | `bba680048147f385d38a97b30e702e1c1d3a00d8777b852bcef8e95025c29616` |
 | `apps/chart/src/chart/indicator-positions.js` | Chart presentation | `unversioned` | 176 | 7076 | `aaf2b85778ed02eed40cfeda94343b65143554cac7559b70c88b6f2b671fde9e` |
 | `apps/chart/src/drawings/drawing-math.js` | Chart presentation | `unversioned` | 154 | 7232 | `b2e05153cd45711faaadf7369ad45ac60233bb3467a3fcbf83cbecda10c42603` |
 | `engine/buy_algorithm.py` | Bullish Buy entry point | `unversioned` | 13 | 790 | `a6b74258febf3fdc1337df7085da0e2d91902e1802871f501a0d16b41c66002a` |
-| `engine/pipeline/position_rules.py` | Shared mirrored positions, strict stops and Foundation liquidity | `unversioned` | 534 | 22776 | `fb6795f7e7ca0bf428c2a26fa408bd809000062baccdadbd2d8ffec93367966a` |
+| `engine/pipeline/position_rules.py` | Shared mirrored positions, strict stops and liquidity | `unversioned` | 575 | 24952 | `cd3de201ac741b0930bcbcc94ac250167db0d33c09d0a3654016f10c7885d17f` |
 | `engine/sell_algorithm.py` | Bearish Sell entry point | `unversioned` | 13 | 792 | `26c7869e5a9cb017d133c9c766944e03977baddba94ff1a1eec38febc466eb6a` |
 
 The Engine Python inventory was captured at `2026-11-24T16:54:32+03:30`. The Chart presentation closure was refreshed at `2026-11-24T01:36:53+03:30`.
@@ -1758,7 +1758,7 @@ Python signatures, classes, nested callables, and module/class assignments are i
 - Function `source_event_lookup.find(direction, source, price)` (L20-L29).
 - Function `favorable_extreme_lookup(lower_index, from_epoch, to_epoch)` (L34-L45).
 - Function `favorable_extreme_lookup.find(direction, start, end)` (L36-L43).
-- Class `PositionEvent` (L49-L63).
+- Class `PositionEvent` (L49-L64).
 - Assignment `collection: str` (L50).
 - Assignment `source_time: int` (L51).
 - Assignment `formation_time: int` (L52).
@@ -1769,38 +1769,40 @@ Python signatures, classes, nested callables, and module/class assignments are i
 - Assignment `verdict: str | None` (L57).
 - Assignment `number: int` (L58).
 - Assignment `rank: tuple[int, int] | None` (L59).
-- Function `PositionEvent.confirmation_order(self)` (L62-L63).
-- Class `PositionSetup` (L67-L71).
-- Assignment `anchor: PositionEvent` (L68).
-- Assignment `trigger: PositionEvent` (L69).
-- Assignment `entry_price: Decimal` (L70).
-- Assignment `stopped_at: int | None` (L71).
-- Function `position_source_events(group, direction, timeframe, closed_through, source_event_at)` (L74-L98).
-- Class `PositionRules` (L101-L346).
-- Function `PositionRules.__init__(self, direction, timeframe, closed_through, close_at, first_crossing)` (L104-L112).
-- Function `PositionRules.stop_time(self, anchor)` (L114-L122).
-- Function `PositionRules.setup(self, anchor, trigger)` (L124-L128).
-- Function `PositionRules.first_s(self, pairs, *, ready_at=0, before=None, strict=False)` (L130-L146).
-- Function `PositionRules.two_stage(self, pairs_for_verdict, before)` (L148-L158).
-- Function `PositionRules.foundation(self, events, liquidity)` (L160-L178).
-- Function `PositionRules.foundation.pairs(verdict, stopped_at)` (L169-L173).
-- Function `PositionRules.foundation_liquidity(self, fundamentals, signals, liquidity, before)` (L180-L223).
-- Function `PositionRules.stopall(self, events, calculation_start, favorable_extreme, position_annotations)` (L225-L280).
-- Function `PositionRules.stopall.pairs(verdict, stopped_at)` (L229-L232).
-- Function `PositionRules.primary(self, events)` (L282-L312).
-- Function `PositionRules.serialize(self, number, setup)` (L314-L346).
-- Function `stopped_by(setup, time)` (L349-L350).
-- Function `position_prefix(events, boundaries, limit)` (L353-L357).
-- Function `liquidity_upgrade(origin, candidate)` (L360-L366).
-- Function `position_windows(events, boundaries)` (L369-L381).
+- Assignment `repeated: bool` (L60).
+- Function `PositionEvent.confirmation_order(self)` (L63-L64).
+- Class `PositionSetup` (L68-L72).
+- Assignment `anchor: PositionEvent` (L69).
+- Assignment `trigger: PositionEvent` (L70).
+- Assignment `entry_price: Decimal` (L71).
+- Assignment `stopped_at: int | None` (L72).
+- Function `position_source_events(group, direction, timeframe, closed_through, source_event_at)` (L75-L100).
+- Class `PositionRules` (L103-L348).
+- Function `PositionRules.__init__(self, direction, timeframe, closed_through, close_at, first_crossing)` (L106-L114).
+- Function `PositionRules.stop_time(self, anchor)` (L116-L124).
+- Function `PositionRules.setup(self, anchor, trigger)` (L126-L130).
+- Function `PositionRules.first_s(self, pairs, *, ready_at=0, before=None, strict=False)` (L132-L148).
+- Function `PositionRules.two_stage(self, pairs_for_verdict, before)` (L150-L160).
+- Function `PositionRules.foundation(self, events, liquidity)` (L162-L180).
+- Function `PositionRules.foundation.pairs(verdict, stopped_at)` (L171-L175).
+- Function `PositionRules.foundation_liquidity(self, fundamentals, signals, liquidity, before)` (L182-L225).
+- Function `PositionRules.stopall(self, events, calculation_start, favorable_extreme, position_annotations)` (L227-L282).
+- Function `PositionRules.stopall.pairs(verdict, stopped_at)` (L231-L234).
+- Function `PositionRules.primary(self, events)` (L284-L314).
+- Function `PositionRules.serialize(self, number, setup)` (L316-L348).
+- Function `stopped_by(setup, time)` (L351-L352).
+- Function `position_prefix(events, boundaries, limit)` (L355-L359).
+- Function `liquidity_upgrade(origin, candidate)` (L362-L368).
+- Function `position_windows(events, boundaries)` (L371-L381).
 - Function `foundation_anchors(events)` (L384-L393).
 - Function `foundation_pairs(signals, anchors)` (L396-L401).
 - Function `stopall_signal_pairs(events)` (L404-L412).
 - Function `calculate_positions(group, close_at: Callable, first_crossing: Callable, *, direction, timeframe, closed_through, source_event_at: Callable | None=None, liquidity=(), favorable_extreme=None, calculation_start=0, position_annotations=None)` (L415-L437).
-- Function `_liquidity_runs(events)` (L440-L453).
-- Function `_liquidity_triggers(events, index, direct_sweep, bullish)` (L456-L465).
-- Function `_liquidity_line_end(times, source, direct_sweep, timeframe)` (L468-L479).
-- Function `calculate_liquidity(group, first_crossing, *, direction, timeframe, closed_through, source_event_at, candle_times)` (L482-L534).
+- Function `_liquidity_runs(events, *, stopalls)` (L440-L457).
+- Function `_liquidity_windows(events, primary_key, limit)` (L460-L472).
+- Function `_liquidity_triggers(events, index, direct_sweep, bullish)` (L475-L502).
+- Function `_liquidity_line_end(times, source, direct_sweep, timeframe)` (L505-L516).
+- Function `calculate_liquidity(group, first_crossing, *, direction, timeframe, closed_through, source_event_at, candle_times)` (L519-L575).
 
 #### `engine/sell_algorithm.py`
 - Function `calculate_sell_positions(group, close_at, first_crossing, *, timeframe, closed_through, source_event_at=None, liquidity=(), favorable_extreme=None, calculation_start=0, position_annotations=None)` (L6-L13).
@@ -21052,14 +21054,14 @@ def apply_true_false(direction, group, first_crossing=None, *, stopall_confirmat
 
 ### 16.18 `apps/chart/src/chart/indicator-renderer.js` — Chart presentation
 
-**SHA-256:** `64ffa27912113a8493bf24c05fff07b0ce8701cc3245131273281f265d492e31`  
-**Bytes:** `29673`  
-**LF count:** `557`
+**SHA-256:** `1a794485790a71b4c720af4a36bbcaaa9d5234ab9911e6dc6885e16b17d13b5c`  
+**Bytes:** `30419`  
+**LF count:** `571`
 
 <!-- EXACT-SOURCE-BEGIN:apps/chart/src/chart/indicator-renderer.js -->
 ````javascript
 import { clipHistoricalHitBoxes, drawPrimaryStructures, drawTrendTransitions, indicatorCalculationSegments } from "./primary-structure.js";
-import { drawIndicatorText, drawTrueFalseLabel, trueFalseAppearance, trueFalseVisualObjects, TRUE_FALSE_STOPALL_PRIMARY_WEIGHT } from "./true-false-label.js";
+import { drawIndicatorText, drawTrueFalseLabel, stopAllHasNA, trueFalseAppearance, trueFalseVisualObjects, TRUE_FALSE_STOPALL_PRIMARY_WEIGHT } from "./true-false-label.js";
 import { drawIndicatorPositions, drawPositionBreakout, positionVisibilityKey } from "./indicator-positions.js";
 import { drawLiquidityLines } from "./indicator-liquidity.js";
 
@@ -21105,6 +21107,12 @@ function reactionNumbers(group, mode) {
   });
 }
 
+export function stopAllReportLabel(item, group) {
+  const verdict = item.trueFalse;
+  const suffix = verdict === "T" || verdict === "F" ? ` (${verdict})` : "";
+  return `StopAll-${item.number}${suffix}${stopAllHasNA(item, group) ? " N/A" : ""}`;
+}
+
 export function indicatorDecorationObjects(group, direction, settings, offsets) {
   const foundation = trueFalseAppearance(settings, "foundation");
   const secondary = trueFalseAppearance(settings, "secondary");
@@ -21116,7 +21124,7 @@ export function indicatorDecorationObjects(group, direction, settings, offsets) 
     const ordinal = index + offsets.reactions;
     return {
       id: `indicator:${direction}:reaction:${ordinal}:number`, type: "indicator-label",
-      name: `Reaction ${ordinal + 1} number`, text: number,
+      name: `Reaction ${ordinal + 1} number`, copyLabel: `${direction} Reaction`, text: number,
       time: item.firstTime, price: direction === "bullish" ? item.boxBottom : item.boxTop,
       size: settings.numberSize, weight: settings.numberWeight, color: settings.numberColor,
     };
@@ -21179,10 +21187,12 @@ export function drawIndicator(canvasWidth, canvasHeight, {
       let sources = liquiditySourceMarkers.get(group);
       if (!sources) {
         sources = new Map();
-        for (const [field, kind] of [["eZones", "e"], ["sZones", "s"]]) {
+        for (const [field, kind, sizeKey] of [
+          ["stopAlls", "stopall", "stopAllSize"], ["eZones", "e", "eSize"], ["sZones", "s", "sSize"],
+        ]) {
           for (const [index, zone] of (group[field] || []).entries()) {
             if (zone.calculationValid !== false && !sources.has(zone.sourceTime)) {
-              sources.set(zone.sourceTime, { kind, field, index });
+              sources.set(zone.sourceTime, { kind, field, index, sizeKey });
             }
           }
         }
@@ -21196,7 +21206,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
           const object = marker && indicatorObject?.(
             `indicator:${direction}:${marker.kind}:${marker.index + objectOffsets[marker.field]}`,
           );
-          return behaviorLabelSize(object, settings, marker?.kind === "s" ? "sSize" : "eSize");
+          return behaviorLabelSize(object, settings, marker?.sizeKey ?? "eSize");
         },
         width: plotWidth, height: plotHeight,
       });
@@ -21231,10 +21241,12 @@ export function drawIndicator(canvasWidth, canvasHeight, {
       ctx.rect(0, 0, Math.max(0, historicalEndX), canvasHeight);
       ctx.clip();
     }
-    const numbers = settings.numberEnabled ? reactionNumbers(group, settings.numberMode) : [];
-    for (const [reactionIndex, reaction] of group.reactions.entries()) {
+    const reactions = settings.reactionVisible ? group.reactions : [];
+    const numbers = reactions.length && settings.numberEnabled ? reactionNumbers(group, settings.numberMode) : [];
+    let activeReactionAppearance;
+    ctx.save();
+    for (const [reactionIndex, reaction] of reactions.entries()) {
       const reactionObjectId = `indicator:${direction}:reaction:${reactionIndex + objectOffsets.reactions}`;
-      if (!settings.reactionVisible) continue;
       const reactionObject = indicatorObject(reactionObjectId);
       const startTime = bullish
           ? reaction.boxTopSourceTime
@@ -21254,16 +21266,19 @@ export function drawIndicator(canvasWidth, canvasHeight, {
       const top = Math.min(yTop, yBottom) + offset.y, bottom = Math.max(yTop, yBottom) + offset.y;
       if (!reactionObject?.hidden) {
         onHit({ objectId: reactionObjectId, shape: "rect", left, right, top, bottom, direction, reaction });
-        ctx.save();
-        ctx.fillStyle = rgba(appearance?.fill ?? fill, appearance?.opacity ?? opacity);
-        ctx.strokeStyle = appearance?.color ?? border;
-        ctx.lineWidth = strokeWidth;
-        ctx.setLineDash(dash(appearance?.lineStyle ?? (bullish ? settings.bullLineStyle : settings.bearLineStyle)));
-        ctx.beginPath();
-        ctx.rect(left, top, Math.max(1, right - left), Math.max(1, bottom - top));
-        ctx.fill();
-        if (strokeWidth > 0) ctx.stroke();
-        ctx.restore();
+        if (activeReactionAppearance !== appearance) {
+          // Reuse canvas state for consecutive boxes with the same appearance.
+          ctx.restore();
+          ctx.save();
+          activeReactionAppearance = appearance;
+          ctx.fillStyle = rgba(appearance?.fill ?? fill, appearance?.opacity ?? opacity);
+          ctx.strokeStyle = appearance?.color ?? border;
+          ctx.lineWidth = strokeWidth;
+          ctx.setLineDash(dash(appearance?.lineStyle ?? (bullish ? settings.bullLineStyle : settings.bearLineStyle)));
+        }
+        const boxWidth = Math.max(1, right - left), boxHeight = Math.max(1, bottom - top);
+        ctx.fillRect(left, top, boxWidth, boxHeight);
+        if (strokeWidth > 0) ctx.strokeRect(left, top, boxWidth, boxHeight);
       }
       if (settings.numberEnabled) {
         drawIndicatorText(ctx, label, (left + right) / 2,
@@ -21273,6 +21288,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
           });
       }
     }
+    ctx.restore();
     if (settings.blueLineEnabled) {
       for (const [blueIndex, blueLine] of (group.blueLines || []).entries()) {
         const blueObjectId = `indicator:${direction}:blue:${blueIndex + objectOffsets.blueLines}`,
@@ -22611,11 +22627,11 @@ def calculate_buy_positions(group, close_at, first_crossing, *,
 ````
 <!-- EXACT-SOURCE-END:engine/buy_algorithm.py -->
 
-### 16.25 `engine/pipeline/position_rules.py` — Shared mirrored positions, strict stops and Foundation liquidity
+### 16.25 `engine/pipeline/position_rules.py` — Shared mirrored positions, strict stops and liquidity
 
-**SHA-256:** `fb6795f7e7ca0bf428c2a26fa408bd809000062baccdadbd2d8ffec93367966a`  
-**Bytes:** `22776`  
-**LF count:** `534`
+**SHA-256:** `cd3de201ac741b0930bcbcc94ac250167db0d33c09d0a3654016f10c7885d17f`  
+**Bytes:** `24952`  
+**LF count:** `575`
 
 <!-- EXACT-SOURCE-BEGIN:engine/pipeline/position_rules.py -->
 ````python
@@ -22678,6 +22694,7 @@ class PositionEvent:
     verdict: str | None
     number: int
     rank: tuple[int, int] | None
+    repeated: bool
 
     @property
     def confirmation_order(self):
@@ -22715,6 +22732,7 @@ def position_source_events(group, direction, timeframe, closed_through, source_e
             owners[source] = PositionEvent(
                 collection, source, formation, decision, row.get("decisionEventTime") or decision,
                 decision + timeframe, Decimal(raw_price), row.get("trueFalse"), number, rank,
+                row.get("trueFalseRepeated") is True,
             )
     return sorted(owners.values(), key=lambda event: event.source_time)
 
@@ -22988,18 +23006,16 @@ def liquidity_upgrade(origin, candidate):
 
 
 def position_windows(events, boundaries):
-    ready_at = 0
     window = []
     for event in events:
         if event.collection in boundaries:
             if window:
-                yield ready_at, window
-            ready_at = event.closed_at
+                yield window, event
             window = []
         else:
             window.append(event)
     if window:
-        yield ready_at, window
+        yield window, None
 
 
 def foundation_anchors(events):
@@ -23058,32 +23074,69 @@ def calculate_positions(group, close_at: Callable, first_crossing: Callable, *, 
     return sorted(output, key=lambda row: (row["entryTime"], row["type"], row["anchorSourceTime"]))
 
 
-def _liquidity_runs(events):
-    """Group identical F anchors until a larger Foundation rank ends their run."""
+def _liquidity_runs(events, *, stopalls):
+    """Keep same-rank F groups open until a larger behavior or a window reset."""
     active, runs = [], []
     for index, event in enumerate(events):
-        while active and active[-1][0] < event.rank:
+        rank = event.number if stopalls else event.rank
+        while active and active[-1][0] < rank:
             active.pop()
         if event.verdict != "F":
             continue
-        if not active or active[-1][0] != event.rank:
+        matching = bool(active) and active[-1][0] == rank
+        if stopalls and event.repeated and not matching:
+            continue
+        if not matching or (stopalls and not event.repeated):
             run = []
             runs.append(run)
-            active.append((event.rank, run))
+            active.append((rank, run))
         active[-1][1].append(index)
     return runs
 
 
+def _liquidity_windows(events, primary_key, limit):
+    """Keep Foundation and StopAll runs in their own boundary windows."""
+    stopall_events = [event for event in events if event.collection in ("stopAlls", primary_key)]
+    for stream, boundaries, terminal in (
+        (events, {"stopAlls", primary_key}, "stopAlls"),
+        (stopall_events, {primary_key}, primary_key),
+    ):
+        for window, boundary in position_windows(stream, boundaries):
+            confirmed = [event for event in window if event.closed_at <= limit]
+            runs = _liquidity_runs(confirmed, stopalls=terminal == primary_key)
+            if boundary is not None and boundary.collection == terminal and boundary.closed_at <= limit:
+                confirmed.append(boundary)
+            yield confirmed, runs
+
+
 def _liquidity_triggers(events, index, direct_sweep, bullish):
-    """Find closed S/E evidence in favorable source geometry before the breach."""
+    """Find confirmations from favorably placed sources formed before a direct sweep."""
     anchor = events[index]
+    stopall = anchor.collection == "stopAlls"
+    if stopall and anchor.repeated:
+        return None, None
+    ordinary = active = None
     for candidate_index in range(index + 1, len(events)):
         candidate = events[candidate_index]
         if direct_sweep is not None and candidate.formation_time >= direct_sweep:
             break
         favorable = candidate.price > anchor.price if bullish else candidate.price < anchor.price
-        if favorable:
-            yield max(anchor.closed_at, candidate.closed_at)
+        if not favorable:
+            continue
+        ready = max(anchor.closed_at, candidate.closed_at)
+        if stopall:
+            # The only non-StopAll candidate in this window is its closing PL or PH.
+            required_number = anchor.number + 1 if candidate.collection == "stopAlls" else 1
+            if candidate.number == required_number:
+                active = ready if active is None else min(active, ready)
+            continue
+        if candidate.rank is not None:
+            ordinary = ready if ordinary is None else min(ordinary, ready)
+            if candidate.rank <= anchor.rank:
+                continue
+        # A terminal StopAll can confirm the active line in the window it closes.
+        active = ready if active is None else min(active, ready)
+    return (active if stopall else ordinary), active
 
 
 def _liquidity_line_end(times, source, direct_sweep, timeframe):
@@ -23102,7 +23155,7 @@ def _liquidity_line_end(times, source, direct_sweep, timeframe):
 
 def calculate_liquidity(group, first_crossing, *, direction, timeframe,
                         closed_through, source_event_at, candle_times):
-    """Publish Foundation liquidity and its separate chart eligibility in one regime."""
+    """Publish liquidity and chart eligibility for Foundation and StopAll behaviors."""
     end = group.get("calculationEndTime")
     limit = closed_through if end is None else min(closed_through, end)
     events = position_source_events(group, direction, timeframe, limit, source_event_at)
@@ -23110,9 +23163,8 @@ def calculate_liquidity(group, first_crossing, *, direction, timeframe,
     primary_key = "primaryLows" if bullish else "primaryHighs"
     favorable_direction = "bearish" if bullish else "bullish"
     output = []
-    for _, window in position_windows(events, {"stopAlls", primary_key}):
-        confirmed = [event for event in window if event.closed_at <= limit]
-        for run in _liquidity_runs(confirmed):
+    for confirmed, runs in _liquidity_windows(events, primary_key, limit):
+        for run in runs:
             repeated = len(run) > 1
             group_time = confirmed[run[0]].source_time if repeated else None
             group_confirmation = (
@@ -23135,22 +23187,27 @@ def calculate_liquidity(group, first_crossing, *, direction, timeframe,
                 next_formation = anchor.formation_time
 
                 visible = None if group_confirmation is None else max(anchor.closed_at, group_confirmation)
+                active_visible = visible
                 if visible != anchor.closed_at:
-                    ordinary = min(_liquidity_triggers(confirmed, index, direct, bullish), default=None)
+                    ordinary, stronger = _liquidity_triggers(confirmed, index, direct, bullish)
                     if ordinary is not None:
                         visible = ordinary if visible is None else min(ordinary, visible)
-                if move is None and visible is None:
+                    if stronger is not None:
+                        active_visible = stronger if active_visible is None else min(stronger, active_visible)
+                display = visible if collected is not None else active_visible
+                if move is None and visible is None and display is None:
                     continue
                 output.append({
                     "sourceTime": anchor.source_time,
                     "price": price,
                     "movementTime": move,
                     "visibleFrom": visible,
+                    "activeLineVisibleFrom": active_visible,
                     "repeatGroupSourceTime": group_time,
                     "directSweepTime": direct,
                     "collectedTime": collected,
                     "lineEndTime": (_liquidity_line_end(candle_times, anchor.source_time, direct, timeframe)
-                                    if visible is not None else None),
+                                    if visible is not None or display is not None else None),
                 })
     return sorted(output, key=lambda row: row["sourceTime"])
 ````
@@ -23182,9 +23239,9 @@ def calculate_sell_positions(group, close_at, first_crossing, *,
 
 ### 16.27 `apps/chart/src/chart/indicator-liquidity.js` — Chart presentation
 
-**SHA-256:** `38a0aed3ab22d873955e845b663583c5f61b5cb60ec3e08f7d2f74c7b2a9271b`  
-**Bytes:** `3724`  
-**LF count:** `84`
+**SHA-256:** `f13b8148312f024b5ebaa9c20449184491de4c1121b0074fc1bc0f3f70a05cfd`  
+**Bytes:** `3963`  
+**LF count:** `91`
 
 <!-- EXACT-SOURCE-BEGIN:apps/chart/src/chart/indicator-liquidity.js -->
 ````javascript
@@ -23203,8 +23260,15 @@ export function liquidityEndpoints(item) {
   };
 }
 
+export function liquidityLineVisibleFrom(level) {
+  if (level.collectedTime == null && Object.hasOwn(level, "activeLineVisibleFrom")) {
+    return level.activeLineVisibleFrom;
+  }
+  return level.visibleFrom;
+}
+
 export function liquidityVisualObjects(group, direction) {
-  return (group.liquidity || []).filter(level => level.visibleFrom != null && level.lineEndTime != null)
+  return (group.liquidity || []).filter(level => liquidityLineVisibleFrom(level) != null && level.lineEndTime != null)
     .map(level => ({
       id: liquidityObjectId(direction, level.sourceTime), type: "indicator-liquidity", direction,
       name: level.collectedTime == null ? "Active liquidity" : "Collected liquidity",
@@ -23223,7 +23287,7 @@ export function drawLiquidityLines(ctx, levels, { settings, timeToX, priceToY, l
   const gapsBySize = new Map();
 
   for (const level of levels) {
-    if (level.visibleFrom == null || level.lineEndTime == null) continue;
+    if (liquidityLineVisibleFrom(level) == null || level.lineEndTime == null) continue;
     const visibility = level.collectedTime == null ? "liquidityActiveVisible" : "liquidityCollectedVisible";
     if (settings[visibility] === false) continue;
     if (level.repeatGroupSourceTime != null && settings.liquidityRepeatedVisible === false) continue;

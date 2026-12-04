@@ -1,33 +1,153 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createRealtimeChartScheduler, readRealtimeUpdate, requestRealtimeUpdate } from "../../src/features/realtime-chart.js";
+import { marketSession } from "../../src/features/market-sessions.js";
 
-function createScheduler(t, options = {}) {
+async function createScheduler(t, options = {}) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: options.start ?? 0 });
   const requests = [];
+  const activations = [];
   let view;
   const scheduler = createRealtimeChartScheduler({
     now: options.now ?? Date.now,
     onVerificationComplete: options.onVerificationComplete,
     connectBackgroundClock: options.connectBackgroundClock,
+    getMarketSession: options.getMarketSession,
     async runUpdate(request) {
+      if (request.catchUp) {
+        activations.push(request);
+        return options.runActivation?.(request) ?? "";
+      }
       requests.push(request);
       return options.runUpdate ? options.runUpdate(request) : "Checked for new candles.";
     },
     render: (state) => { view = state; },
   });
   t.after(scheduler.stop);
-  scheduler.contextChanged("raw-chart-a", options.sourceTimeframeSeconds);
-  return { scheduler, requests, get view() { return view; } };
+  scheduler.contextChanged("raw-chart-a", options.sourceTimeframeSeconds, null, options.preferences);
+  await settle();
+  return { scheduler, requests, activations, get view() { return view; } };
 }
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test("opening an enabled chart and enabling a paused chart each start automatic full verification with catch-up", async t => {
+  const fixture = await createScheduler(t, { preferences: { enabled: true, indicatorCalculation: true } });
+  assert.equal(fixture.activations.length, 1);
+  assert.equal(fixture.activations[0].verifyAll, true);
+  assert.equal(fixture.activations[0].manualVerification, false);
+  assert.equal(fixture.activations[0].indicatorCalculation, true);
+  assert.equal(fixture.requests.length, 0);
+  assert.equal(fixture.view.verifyAllRemainingMs, 600_000);
+
+  fixture.scheduler.contextChanged("paused-chart", 5, null, { enabled: false });
+  assert.equal(fixture.activations.length, 1);
+  fixture.scheduler.enable();
+  assert.equal(fixture.activations.length, 2);
+  assert.equal(fixture.activations[1].chartId, "paused-chart");
+  assert.equal(fixture.activations[1].verifyAll, true);
+});
+
+test("market standby stops polls with five-minute margins and runs each boundary verification once", async t => {
+  const instrument = { broker: "FOREXCOM", symbol: "XAUUSD" };
+  const closeAt = Date.parse("2026-11-20T22:00:00Z");
+  const reopenAt = Date.parse("2026-11-22T23:00:00Z");
+  let time = closeAt - 10_000;
+  const times = [];
+  const fixture = await createScheduler(t, {
+    now: () => time, start: time, sourceTimeframeSeconds: 5,
+    preferences: { enabled: true, intervalMs: 5_000, indicatorCalculation: true },
+    getMarketSession: at => marketSession(instrument, at),
+    runUpdate(request) {
+      times.push([time, request.verificationBoundary ?? "poll", request.indicatorCalculation]);
+    },
+  });
+  const liveSignal = fixture.activations[0].indicatorSignal;
+  const wakeAt = async (at) => {
+    time = at;
+    fixture.scheduler.wake();
+    fixture.scheduler.wake();
+    await settle();
+  };
+  await wakeAt(closeAt + 299_999);
+  assert.equal(fixture.view.standby, false);
+  assert.equal(times.length, 1);
+  await wakeAt(closeAt + 300_000);
+  assert.equal(fixture.view.standby, true);
+  assert.equal(fixture.view.enabled, true);
+  assert.equal(liveSignal.aborted, true);
+  assert.equal(fixture.view.remainingMs, null);
+  fixture.scheduler.requestCandleUpdate();
+  fixture.scheduler.requestIndicatorUpdate();
+  await wakeAt(closeAt + 309_999);
+  assert.equal(times.length, 1);
+  await wakeAt(closeAt + 310_000);
+  await wakeAt(reopenAt - 310_001);
+  assert.equal(times.length, 2);
+  await wakeAt(reopenAt - 310_000);
+  assert.equal(fixture.view.standby, true);
+  await wakeAt(reopenAt - 300_000);
+  assert.equal(fixture.view.standby, false);
+  assert.deepEqual(times, [
+    [closeAt + 299_999, "poll", true],
+    [closeAt + 310_000, closeAt + 310_000, false],
+    [reopenAt - 310_000, reopenAt - 310_000, false],
+    [reopenAt - 300_000, "poll", true],
+  ]);
+});
+
+test("loading an enabled chart during standby catches up through the close and arms a sparse hidden wake", async t => {
+  const instrument = { broker: "FOREXCOM", symbol: "XAUUSD" };
+  const closeAt = Date.parse("2026-11-20T22:00:00Z");
+  const reopenAt = Date.parse("2026-11-22T23:00:00Z");
+  const wakeTimes = [];
+  const fixture = await createScheduler(t, {
+    start: Date.parse("2026-11-21T03:00:00Z"),
+    getMarketSession: at => marketSession(instrument, at),
+    connectBackgroundClock(_onWake, at) { wakeTimes.push(at); return () => {}; },
+  });
+  assert.equal(fixture.activations.length, 1);
+  assert.equal(fixture.activations[0].catchUpThrough, closeAt);
+  assert.equal(fixture.view.standby, true);
+  fixture.scheduler.setHidden(true);
+  assert.deepEqual(wakeTimes, [Date.parse("2026-11-21T05:00:00Z")]);
+  assert.ok(wakeTimes[0] < reopenAt - 310_000);
+  fixture.scheduler.requestCandleUpdate();
+  assert.equal(fixture.requests.length, 0);
+});
+
+test("resuming polling waits for the already-running pre-open verification without starting it twice", async t => {
+  const instrument = { broker: "FOREXCOM", symbol: "XAUUSD" };
+  const reopenAt = Date.parse("2026-11-22T23:00:00Z");
+  let time = reopenAt - 310_001;
+  let finishVerification;
+  const fixture = await createScheduler(t, {
+    now: () => time, start: time,
+    getMarketSession: at => marketSession(instrument, at),
+    runUpdate(request) {
+      if (request.verificationBoundary !== undefined) {
+        return new Promise(resolve => { finishVerification = resolve; });
+      }
+    },
+  });
+  time++;
+  fixture.scheduler.wake();
+  assert.equal(fixture.requests[0].verificationBoundary, reopenAt - 310_000);
+  time = reopenAt - 300_000;
+  fixture.scheduler.wake();
+  assert.equal(fixture.view.standby, false);
+  assert.equal(fixture.requests.length, 1);
+  finishVerification();
+  await settle();
+  assert.equal(fixture.requests.length, 2);
+  assert.equal(fixture.requests[1].verifyAll, undefined);
+});
 
 test("the server clock keeps five-second polls and Live enabled without hidden browser timers", async t => {
   let time = 0;
   let tick;
   let closed = 0;
-  const { scheduler, requests } = createScheduler(t, {
+  const { scheduler, requests } = await createScheduler(t, {
     now: () => time, sourceTimeframeSeconds: 5,
     connectBackgroundClock(onWake) {
       tick = onWake;
@@ -60,8 +180,8 @@ test("the server clock keeps five-second polls and Live enabled without hidden b
   assert.equal(requests.length, 5);
 });
 
-test("restoring polling preferences respects pause, indicator choice and native RAW interval", (t) => {
-  const fixture = createScheduler(t);
+test("restoring polling preferences respects pause, indicator choice and native RAW interval", async (t) => {
+  const fixture = await createScheduler(t);
   fixture.scheduler.contextChanged("raw-chart-b", 5, null, {
     enabled: false, intervalMs: 300_000, indicatorCalculation: true,
   });
@@ -135,7 +255,7 @@ test("candle checks preserve HTTP errors and stop retrying when the chart check 
 test("polling starts enabled, shows progress, and only Verify All sends a notification", async (t) => {
   const notices = [];
   let finish;
-  const fixture = createScheduler(t, {
+  const fixture = await createScheduler(t, {
     onVerificationComplete: result => notices.push(result),
     runUpdate({ reportProgress }) {
       reportProgress(40);
@@ -163,7 +283,7 @@ test("polling starts enabled, shows progress, and only Verify All sends a notifi
 });
 
 test("Verify All retries unavailable connections three times even with polling off", async (t) => {
-  const fixture = createScheduler(t, { runUpdate: () => ({ status: "", verification: { status: "unavailable" } }) });
+  const fixture = await createScheduler(t, { runUpdate: () => ({ status: "", verification: { status: "unavailable" } }) });
   fixture.scheduler.stop();
   fixture.scheduler.verifyAll();
   assert.equal(fixture.requests[0].verifyAll, true);
@@ -186,7 +306,7 @@ test("Verify All retries unavailable connections three times even with polling o
 
 test("an automatic verification retry leaves the next five-second poll available and stops after success", async (t) => {
   const attempts = [];
-  const fixture = createScheduler(t, { sourceTimeframeSeconds: 5, runUpdate(request) {
+  const fixture = await createScheduler(t, { sourceTimeframeSeconds: 5, runUpdate(request) {
     attempts.push([Date.now(), Boolean(request.verifyAll)]);
     if (Date.now() === 600_000) throw new Error("Temporary RAW error");
     return { verification: { status: "verified" } };
@@ -211,7 +331,7 @@ test("an automatic verification retry leaves the next five-second poll available
 });
 
 test("changing charts cancels a scheduled verification retry", async (t) => {
-  const fixture = createScheduler(t, { runUpdate() { throw new Error("Temporary failure"); } });
+  const fixture = await createScheduler(t, { runUpdate() { throw new Error("Temporary failure"); } });
   fixture.scheduler.verifyAll();
   await settle();
   fixture.scheduler.contextChanged("raw-chart-b", 5, null, { enabled: false });
@@ -222,7 +342,7 @@ test("changing charts cancels a scheduled verification retry", async (t) => {
 test("verification retries use the failure time and go first when a candle poll is also due", async (t) => {
   const attempts = [];
   let finishVerification;
-  const fixture = createScheduler(t, { sourceTimeframeSeconds: 5, runUpdate({ verifyAll }) {
+  const fixture = await createScheduler(t, { sourceTimeframeSeconds: 5, runUpdate({ verifyAll }) {
     attempts.push([Date.now(), Boolean(verifyAll)]);
     if (verifyAll && Date.now() === 600_000) return new Promise(resolve => { finishVerification = resolve; });
     return { verification: { status: "verified" } };
@@ -244,7 +364,7 @@ test("verification retries use the failure time and go first when a candle poll 
 
 test("Offline from candle polling starts one verification retry sequence and respects its cooldown", async (t) => {
   const attempts = [];
-  const fixture = createScheduler(t, { sourceTimeframeSeconds: 5, runUpdate({ verifyAll }) {
+  const fixture = await createScheduler(t, { sourceTimeframeSeconds: 5, runUpdate({ verifyAll }) {
     if (verifyAll) attempts.push(Date.now());
     return { verification: { status: "unavailable", verifiedCount: 2_000, totalCount: 2_000 } };
   } });
@@ -274,7 +394,7 @@ test("Offline from candle polling starts one verification retry sequence and res
 
 test("100% Offline retries three times, then waits ten minutes after the last failure in each cycle", async (t) => {
   const attempts = [];
-  const fixture = createScheduler(t, { runUpdate({ verifyAll, finalVerificationAttempt }) {
+  const fixture = await createScheduler(t, { runUpdate({ verifyAll, finalVerificationAttempt }) {
     if (verifyAll) attempts.push([Date.now(), finalVerificationAttempt]);
     return { verification: { status: verifyAll ? "unavailable" : "verified", verifiedCount: 2_000, totalCount: 2_000 } };
   } });
@@ -309,7 +429,7 @@ test("100% Offline retries three times, then waits ten minutes after the last fa
 
 test("live calculation failures are tracked independently and clear after the next successful update", async (t) => {
   let indicatorCheck = 0;
-  const fixture = createScheduler(t, {
+  const fixture = await createScheduler(t, {
     runUpdate({ indicatorOnly }) {
       if (!indicatorOnly) return { verification: { status: "unavailable" } };
       const indicatorError = ++indicatorCheck === 1 ? "Live Engine is unavailable." : "";
@@ -331,7 +451,7 @@ test("live calculation failures are tracked independently and clear after the ne
 
 test("background Verify All runs every ten minutes independently of the candle interval", async (t) => {
   const notices = [];
-  const fixture = createScheduler(t, { sourceTimeframeSeconds: 3_600, start: new Date(2026, 10, 20).getTime(),
+  const fixture = await createScheduler(t, { sourceTimeframeSeconds: 3_600, start: new Date(2026, 10, 20).getTime(),
     onVerificationComplete: result => notices.push(result),
     runUpdate: () => ({ verification: { status: "verified" } }) });
   t.mock.timers.tick(2_000);
@@ -355,7 +475,7 @@ test("background Verify All runs every ten minutes independently of the candle i
 
 test("an overdue background Verify All waits for an active poll in the same chart", async (t) => {
   let finishPoll;
-  const fixture = createScheduler(t, { runUpdate: ({ verifyAll }) => verifyAll ? "" :
+  const fixture = await createScheduler(t, { runUpdate: ({ verifyAll }) => verifyAll ? "" :
     new Promise(resolve => { finishPoll = resolve; }) });
   t.mock.timers.tick(2_000);
   t.mock.timers.tick(600_000);
@@ -367,7 +487,7 @@ test("an overdue background Verify All waits for an active poll in the same char
 
 test("Verify All countdown, progress and coverage stay separate from a running candle poll", async (t) => {
   const finishes = [];
-  const fixture = createScheduler(t, { runUpdate(request) {
+  const fixture = await createScheduler(t, { runUpdate(request) {
     request.reportProgress(request.verifyAll ? 38 : 17);
     return new Promise(resolve => finishes.push(resolve));
   } });
@@ -395,7 +515,7 @@ test("Verify All countdown, progress and coverage stay separate from a running c
 });
 
 test("Verify All with realtime disabled leaves automatic indicator calculation paused", async (t) => {
-  const fixture = createScheduler(t);
+  const fixture = await createScheduler(t);
   fixture.scheduler.setIndicatorCalculation(true);
   await settle();
   fixture.scheduler.stop();
@@ -410,7 +530,7 @@ test("Verify All with realtime disabled leaves automatic indicator calculation p
 test("every interval polls at the local wall-clock boundary plus two seconds", async (t) => {
   const start = new Date(2026, 10, 13, 6, 12, 37).getTime();
   const minute = (hour, minute, second) => new Date(2026, 10, 13, hour, minute, second).getTime();
-  const fixture = createScheduler(t, { start });
+  const fixture = await createScheduler(t, { start });
   for (const [interval, expected] of [
     [1_000, minute(6, 12, 38)], [5_000, minute(6, 12, 42)],
     [30_000, minute(6, 13, 2)], [60_000, minute(6, 13, 2)],
@@ -421,10 +541,12 @@ test("every interval polls at the local wall-clock boundary plus two seconds", a
     fixture.scheduler.enable();
     assert.equal(fixture.requests.length, 0);
     assert.equal(fixture.view.remainingMs, expected - start);
+    await settle();
     fixture.scheduler.stop();
   }
   fixture.scheduler.setInterval(60_000);
   fixture.scheduler.enable();
+  await settle();
   t.mock.timers.tick(24_999);
   assert.equal(fixture.requests.length, 0);
   t.mock.timers.tick(1);
@@ -437,7 +559,7 @@ test("every interval polls at the local wall-clock boundary plus two seconds", a
 });
 
 test("a RAW chart starts at one minute when legal and rejects shorter-than-native polling", async (t) => {
-  const fixture = createScheduler(t, { sourceTimeframeSeconds: 5 });
+  const fixture = await createScheduler(t, { sourceTimeframeSeconds: 5 });
   assert.equal(fixture.view.intervalMs, 60_000);
   fixture.scheduler.setInterval(1_000);
   assert.equal(fixture.view.intervalMs, 60_000);
@@ -449,7 +571,7 @@ test("a RAW chart starts at one minute when legal and rejects shorter-than-nativ
 });
 
 test("polling offers the exact native interval when the source changes or exceeds all presets", async (t) => {
-  const fixture = createScheduler(t, { sourceTimeframeSeconds: 17, start: new Date(2026, 10, 13).getTime() });
+  const fixture = await createScheduler(t, { sourceTimeframeSeconds: 17, start: new Date(2026, 10, 13).getTime() });
   assert.deepEqual(fixture.view.intervals.find(({ ms }) => ms === 17_000), {
     ms: 17_000, label: "17s", disabled: false,
   });
@@ -465,6 +587,7 @@ test("polling offers the exact native interval when the source changes or exceed
   ]);
   fixture.scheduler.setInterval(900_000);
   assert.equal(fixture.view.intervalMs, 3_600_000);
+  await settle();
   t.mock.timers.tick(2_000);
   assert.equal(fixture.requests[0].pollIntervalMs, 3_600_000);
   await settle();
@@ -472,7 +595,7 @@ test("polling offers the exact native interval when the source changes or exceed
 
 test("coverage follows verified candles independently of completed request packets", async (t) => {
   let finish;
-  const fixture = createScheduler(t, {
+  const fixture = await createScheduler(t, {
     runUpdate({ reportProgress, reportVerification }) {
       reportProgress(85);
       reportVerification?.({ status: "pending", verifiedCount: 0, totalCount: 2_000 });
@@ -501,8 +624,8 @@ test("coverage follows verified candles independently of completed request packe
   assert.equal(fixture.view.verificationPercent, null);
 });
 
-test("stored coverage appears on load and follows replay for the current chart", (t) => {
-  const fixture = createScheduler(t);
+test("stored coverage appears on load and follows replay for the current chart", async (t) => {
+  const fixture = await createScheduler(t);
   const { scheduler } = fixture;
   scheduler.contextChanged("saved", 5, { status: "pending", verifiedCount: 6, totalCount: 10 });
   assert.equal(fixture.view.verificationPercent, 60);
@@ -514,7 +637,7 @@ test("stored coverage appears on load and follows replay for the current chart",
 
 test("a slow one-second check keeps RAW acquisition single-flight", async (t) => {
   let finish;
-  const fixture = createScheduler(t, { sourceTimeframeSeconds: 1,
+  const fixture = await createScheduler(t, { sourceTimeframeSeconds: 1,
     runUpdate: () => new Promise(resolve => { finish = resolve; }),
   });
   fixture.scheduler.setInterval(1_000);
@@ -530,7 +653,7 @@ test("a slow one-second check keeps RAW acquisition single-flight", async (t) =>
 
 test("switching RAW aborts the old check and serializes a new live session", async (t) => {
   const releases = [];
-  const fixture = createScheduler(t, {
+  const fixture = await createScheduler(t, {
     runUpdate: () => new Promise((resolve) => releases.push(resolve)),
   });
   fixture.scheduler.enable();
@@ -557,7 +680,7 @@ test("switching RAW aborts the old check and serializes a new live session", asy
 
 test("a long check skips missed intervals and resumes at the next scheduled start", async (t) => {
   let finishFirst;
-  const fixture = createScheduler(t, {
+  const fixture = await createScheduler(t, {
     runUpdate: () => new Promise((resolve) => { finishFirst = resolve; }),
   });
   fixture.scheduler.setInterval(30_000);
@@ -575,11 +698,12 @@ test("a long check skips missed intervals and resumes at the next scheduled star
 });
 
 test("an Apply completion can request one immediate candle catch-up", async t => {
-  const fixture = createScheduler(t);
+  const fixture = await createScheduler(t);
   fixture.scheduler.stop();
   fixture.scheduler.requestCandleUpdate();
   assert.equal(fixture.requests.length, 0);
   fixture.scheduler.enable();
+  await settle();
   fixture.scheduler.setIndicatorCalculation(true);
   fixture.scheduler.requestCandleUpdate();
   fixture.scheduler.requestCandleUpdate();
@@ -593,7 +717,7 @@ test("an Apply completion can request one immediate candle catch-up", async t =>
 test("Verify All waits through a long Apply without consuming failed attempts", async t => {
   let paused = true;
   let completions = 0;
-  const fixture = createScheduler(t, {
+  const fixture = await createScheduler(t, {
     runUpdate: () => paused ? { status: "Paused for Apply.", pausedForApply: true }
       : { verification: { status: "verified", verifiedCount: 2, totalCount: 2 } },
     onVerificationComplete: () => { completions++; },
@@ -616,7 +740,7 @@ test("Verify All waits through a long Apply without consuming failed attempts", 
 
 test("waking after browser timer throttling runs one catch-up poll and preserves wall-clock alignment", async (t) => {
   let elapsedWhileThrottled = 0;
-  const fixture = createScheduler(t, { now: () => Date.now() + elapsedWhileThrottled });
+  const fixture = await createScheduler(t, { now: () => Date.now() + elapsedWhileThrottled });
   fixture.scheduler.enable();
   t.mock.timers.tick(2_000);
   await settle();
@@ -633,7 +757,7 @@ test("waking after browser timer throttling runs one catch-up poll and preserves
 
 test("an ineligible indicator option reports manual Apply and continues candle polling", async (t) => {
   const problem = "Apply the indicator manually before enabling live calculation.";
-  const fixture = createScheduler(t, { runUpdate: ({ indicatorCalculation }) => indicatorCalculation
+  const fixture = await createScheduler(t, { runUpdate: ({ indicatorCalculation }) => indicatorCalculation
     ? { status: "Candles updated.", indicatorError: problem } : "Candles updated." });
   fixture.scheduler.enable();
   t.mock.timers.tick(2_000);
@@ -650,7 +774,7 @@ test("an ineligible indicator option reports manual Apply and continues candle p
 });
 
 test("reenabling indicator calculation after five minutes checks immediately", async (t) => {
-  const fixture = createScheduler(t);
+  const fixture = await createScheduler(t);
   fixture.scheduler.enable();
   t.mock.timers.tick(2_000);
   await settle();
@@ -676,7 +800,7 @@ test("reenabling indicator calculation after five minutes checks immediately", a
 
 test("turning indicator calculation off cancels only the indicator request", async (t) => {
   let finishIndicator;
-  const fixture = createScheduler(t, {
+  const fixture = await createScheduler(t, {
     runUpdate: ({ indicatorCalculation }) => indicatorCalculation
       ? new Promise((resolve) => { finishIndicator = resolve; })
       : "Candles updated.",
@@ -699,7 +823,7 @@ test("turning indicator calculation off cancels only the indicator request", asy
 
 test("a newly requested indicator check waits for the active RAW check", async (t) => {
   let finishRaw;
-  const fixture = createScheduler(t, {
+  const fixture = await createScheduler(t, {
     runUpdate: ({ indicatorCalculation }) => indicatorCalculation
       ? "Indicator updated."
       : new Promise(resolve => { finishRaw = resolve; }),
@@ -718,7 +842,7 @@ test("a newly requested indicator check waits for the active RAW check", async (
 
 test("a missing prior calculation turns off the indicator while the successful RAW result stays visible", async (t) => {
   const problem = "Run an indicator calculation with Apply before enabling automatic continuation.";
-  const fixture = createScheduler(t, {
+  const fixture = await createScheduler(t, {
     runUpdate({ indicatorCalculation }) {
       if (!indicatorCalculation) return "Candles updated.";
       return { status: "Added 13 closed 5S candles.", indicatorError: problem };
@@ -738,7 +862,7 @@ test("a missing prior calculation turns off the indicator while the successful R
 
 test("a temporary indicator error stays separate and the next poll retries", async (t) => {
   let indicatorChecks = 0;
-  const fixture = createScheduler(t, { runUpdate({ indicatorCalculation }) {
+  const fixture = await createScheduler(t, { runUpdate({ indicatorCalculation }) {
     if (!indicatorCalculation) return "Candles updated.";
     if (++indicatorChecks === 1) return "Added 13 closed 5S candles. Indicator update deferred. Retrying.";
     return "Indicator updated.";
@@ -762,7 +886,7 @@ test("candle countdown and verification proceed during deferred indicator comple
   let completeIndicator;
   const indicatorUpdate = new Promise(resolve => { completeIndicator = resolve; });
   const verification = { status: "verified" };
-  const fixture = createScheduler(t, {
+  const fixture = await createScheduler(t, {
     runUpdate: ({ indicatorOnly }) => indicatorOnly ? { indicatorUpdate } : { status: "Candles updated.", verification },
   });
   fixture.scheduler.setIndicatorCalculation(true);
@@ -783,7 +907,7 @@ test("candle countdown and verification proceed during deferred indicator comple
 
 test("indicator progress follows the running operation through newer candle checks", async (t) => {
   const finishChecks = [];
-  const fixture = createScheduler(t, {
+  const fixture = await createScheduler(t, {
     sourceTimeframeSeconds: 1,
     runUpdate: () => ({ indicatorUpdate: new Promise(resolve => { finishChecks.push(resolve); }) }),
   });
@@ -826,7 +950,7 @@ test("indicator progress follows the running operation through newer candle chec
 
 test("a polling failure is displayed and subsequent checks continue until disabled", async (t) => {
   let attempts = 0;
-  const fixture = createScheduler(t, {
+  const fixture = await createScheduler(t, {
     runUpdate() {
       if (++attempts === 1) throw new Error("FARAZ session expired.");
       return "Checked for new candles.";

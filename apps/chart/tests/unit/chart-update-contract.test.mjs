@@ -11,7 +11,7 @@ test("chart toolbar leaves RAW updates and whole-file verification to Real-Time"
   assert.doesNotMatch(mainSource, /updateDataBtn|updateChoiceModal|function runChartUpdate\(/);
   assert.doesNotMatch(appCss, /updateDataBtn|update-choice-dialog/);
   assert.match(mainSource, /runUpdate:\s*runRealtimeChartUpdate/);
-  assert.match(mainSource, /verifyAll \? \{ verifyAll: true \} : \{ phase \}/);
+  assert.match(mainSource, /verifyAll \? \{ verifyAll: true, catchUp, catchUpThrough, verificationBoundary \} : \{ phase \}/);
   assert.match(mainSource, /applyRealtimeCandles\(updatedFile, candles, corrections, gapCandles\)/);
 });
 

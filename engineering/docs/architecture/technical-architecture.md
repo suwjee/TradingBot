@@ -10,7 +10,7 @@ scope:
   - engine
   - runtime-boundaries
   - state-and-transport
-last_modified_at: 2026-12-04T13:42:28+03:30
+last_modified_at: 2026-12-05T01:49:19+03:30
 ---
 
 # TradingBot Technical Architecture
@@ -137,7 +137,11 @@ Enabled background Chart tabs subscribe to a shared server clock. Its events wak
 
 Cache restoration follows the stable chart identity if a committed live append renames the RAW during chart load. The saved calculation retains the provenance of the RAW revision it actually used.
 
-Real-time verification independently reads closed native-timeframe OHLC from FARAZ. A second read confirms an ordered prefix of newly acquired rows before it is written to RAW. After the chart receives the committed append, it rechecks the preceding candle and up to 1,000 earlier stored candles for each appended candle. It combines overlapping windows within a batch and excludes the new tail from this historical pass. A source outage leaves the pending window eligible for retry. The polling interval is at least the RAW timeframe. While Real-time Chart is enabled, an independent ten-minute schedule runs Verify All across the entire closed RAW grid. Both checks use bounded native-timeframe packets, and Verify All also inserts missing candles supplied by FARAZ. The RAW sidecar records matched row ranges against the file digest. Corrections retain candle timestamps and are published with the corresponding RAW and metadata changes.
+Real-time verification independently reads closed native-timeframe OHLC from FARAZ. A second read confirms an ordered prefix of newly acquired rows before it is written to RAW. After the chart receives a regular committed append, it rechecks the preceding candle and up to 1,000 earlier stored candles for each appended candle. It combines overlapping windows within a batch and excludes the new tail from this historical pass. A source outage leaves the pending window eligible for retry. The polling interval is at least the RAW timeframe.
+
+Real-time Chart starts a full verification with tail acquisition when it is enabled or restored for a RAW chart. This request stages confirmed appends and historical gap repairs in the same RAW revision. While regular polling runs, an independent ten-minute schedule runs Verify All across the entire closed RAW grid. Known market hours suspend polling from five minutes after close until five minutes before reopen. Market-boundary Verify All runs five minutes and ten seconds after close and five minutes and ten seconds before reopen. Concurrent tabs share completed market-boundary verification for the same RAW on the local server. During Standby, a hidden tab uses the local clock endpoint for its next deadline rather than a once-per-second wake stream. An unknown market schedule retains regular polling.
+
+Both checks use bounded native-timeframe packets, and Verify All also inserts missing candles supplied by FARAZ. The RAW sidecar records matched row ranges against the file digest. Corrections retain candle timestamps and are published with the corresponding RAW and metadata changes.
 
 Each verification pass may have four packet reads in flight. The shared FARAZ request pacing still applies. The server consumes responses in native timestamp order. A failed packet ends the accepted prefix and cancels outstanding later reads. Latest acquisition finishes its first pass before requesting independent confirmation. Foreground gap verification merges disjoint checked ranges without rescanning the accumulated coverage for each packet. Its sidecar metadata comes from the same validated RAW bytes.
 

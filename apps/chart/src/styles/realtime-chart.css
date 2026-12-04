@@ -20,6 +20,20 @@
   mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 0);
 }
 
+.realtime-chart-button.is-standby .realtime-chart-icon {
+  color: var(--ui-text-muted);
+}
+
+.realtime-chart-button.is-standby .realtime-chart-icon::before {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: rotate(-45deg);
+}
+
 .realtime-chart-button.verification-unavailable .realtime-chart-icon::after,
 .realtime-chart-coverage i {
   width: 7px;

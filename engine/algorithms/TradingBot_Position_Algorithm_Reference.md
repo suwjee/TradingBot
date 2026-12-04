@@ -7,8 +7,9 @@ scope:
   - buy-and-sell-position-setups
   - position-public-output
   - foundation-liquidity
+  - stopall-liquidity
 created_at: 2026-11-26T23:47:55+03:30
-last_modified_at: 2026-11-30T19:39:59+03:30
+last_modified_at: 2026-12-05T01:14:18+03:30
 ---
 
 # TradingBot position algorithm
@@ -116,10 +117,20 @@ Evaluate liquidity from finalized group-one S/E and the same source ownership us
 
 The first favorable RAW movement establishes ordinary liquidity if it precedes the first strict direct collection. Movement can stay inside the F candle's full range. Use Decimal prices and the finest available RAW chronology. Equality at the level leaves it active. When both directions first cross in the same RAW candle, require an earlier favorable event to establish ordinary liquidity.
 
-Publish an ordinary line after the anchor and an eligible later S/E have confirmed on closed candles. The later behavior may have either verdict. Its source must form inside the same window, in favorable geometry and strictly before any direct collection of the F level. Draw from the F source candle. A level can form and be collected without ever qualifying for a line.
+Keep ordinary eligibility for position evaluation and collected-line display. The anchor and a later S/E of either verdict must confirm on closed candles. The S/E source must form inside the same window, in favorable geometry and strictly before any direct collection of the F level. A level can form and be collected without ever qualifying for a line.
+
+An ordinary active line requires a later confirmed S/E of strictly higher Foundation rank, or the confirmed StopAll that closes the current window. A StopAll confirms only inside the window it closes and still resets candidate and repetition history. Use the same directional source-price and direct-collection rules for either confirmer. Use the earliest qualifying confirmation close at which the F is also confirmed. Draw from the F source candle at its own level.
 
 Two or more F behaviors with the same group-one family, color and E number form a repetition group within the same window. Smaller intervening S/E and same-rank T leave the group open. A strictly larger S/E ends the smaller-rank group. When a matching F confirms, it qualifies for a line without a subsequent S/E. The first member also qualifies when the repetition is confirmed. A strict crossing of the newest member at the time collects all older, still-active members of the group. A member can also be collected directly at its own level. Preserve the earliest collection event.
 
-The directional `liquidity` rows publish `sourceTime`, Decimal-string `price`, `movementTime`, `visibleFrom`, `repeatGroupSourceTime`, `directSweepTime`, `collectedTime`, and `lineEndTime`. Nullable fields indicate unavailable movement, eligibility, group, collection or drawing geometry. The line ends at its own first strict crossing candle or at 1,500 analysis candles after its source, whichever comes first. Project the remainder of the cap when the calculation has fewer future candles. The cap and collection through a similar F affect display geometry and validity independently.
+## StopAll liquidity
 
-The Chart paints eligible lines at 0.5 CSS pixels in `#b8b8b8` with a centered `$$$` when the line has room. The center text follows the source S/E label size, which defaults to 10 CSS pixels. The Liquidity configuration provides Active, Collected, and Repeated F switches. The status switch applies to repeated lines as well. Each eligible line has a stable Chart object identity. Chart edits, movement, resizing, and deletion affect its presentation while the published Engine liquidity record remains available. Position entry families continue to use the rules above.
+A confirmed StopAll with a native F verdict and without the native N/A repetition flag can start a candidate. Use its source Low in bullish and source High in bearish, with the same favorable RAW movement and strict collection rules as Foundation liquidity. A later confirmed StopAll of exactly the next number, or the directional primary numbered one (PL-1 in bullish, PH-1 in bearish), can confirm an ordinary line. The confirmers use the same strict source-price geometry as Foundation. Their source must precede any direct collection of the candidate. Confirm on closed candles and draw from the original F extreme.
+
+StopAll candidate and repetition history is independent of Foundation. Foundation behaviors and lower-numbered StopAlls leave the StopAll history open. A confirmed F N/A with the same StopAll number joins the existing F run and qualifies both lines when the repetition is confirmed. An F N/A needs a matching run in the current window. A larger StopAll ends a smaller-numbered repetition run, and a directional primary closes the window. An already formed level continues to be checked across these boundaries. A strict sweep of the newest member at the time collects older, still-active members of the same group, including those at untouched prices.
+
+## Liquidity publication and display
+
+The directional `liquidity` rows publish `sourceTime`, Decimal-string `price`, `movementTime`, `visibleFrom`, `activeLineVisibleFrom`, `repeatGroupSourceTime`, `directSweepTime`, `collectedTime`, and `lineEndTime`. Use `activeLineVisibleFrom` for current active-line display and `visibleFrom` for collected-line display. For StopAll, both fields use the same confirmation rules. Position Type 1.3 consumes `visibleFrom` for Foundation sources. Saved results without `activeLineVisibleFrom` use their original `visibleFrom` until recalculated. Nullable fields indicate unavailable movement, eligibility, group, collection or drawing geometry. The line ends at its own first strict crossing candle or at 1,500 analysis candles after its source, whichever comes first. Project the remainder of the cap when the calculation has fewer future candles. The cap and collection through a similar F affect display geometry and validity independently.
+
+The Chart paints eligible lines at 0.5 CSS pixels in `#b8b8b8` with a centered `$$$` when the line has room. The center text follows the source S, E, or StopAll label size. The Liquidity configuration provides Active, Collected, and Repeated F switches. The status switch applies to repeated lines as well. Each eligible line has a stable Chart object identity. Chart edits, movement, resizing, and deletion affect its presentation while the published Engine liquidity record remains available. Position entry families continue to use the rules above.

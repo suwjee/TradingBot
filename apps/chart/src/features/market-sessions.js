@@ -222,6 +222,18 @@ function nextSession(profile, now, day) {
   return { state: "closed", reason: "holiday", validUntil: uncertainBoundary };
 }
 
+function previousClose(profile, now, day) {
+  for (let offset = 0; offset < 8; offset++) {
+    const localDay = day - offset * DAY_MS;
+    const { windows, uncertainAt } = dailyWindows(profile, localDay);
+    for (const [, to] of windows.toReversed()) {
+      if (to === uncertainAt) continue;
+      const end = sessionInstant(localDay, to);
+      if (end <= now) return end;
+    }
+  }
+}
+
 export function marketSession(instrument, now = Date.now()) {
   const profile = profileFor(instrument);
   if (!profile) return { state: "unknown", reason: "instrument" };
@@ -234,7 +246,8 @@ export function marketSession(instrument, now = Date.now()) {
   const specialHours = Boolean(holiday && Object.keys(holiday).length);
   const source = ((specialHours || session.reason === "holiday") && profile.holidaySource) || profile.source;
   const validUntil = Math.min(session.validUntil ?? Infinity, sessionInstant(day, DAY_MINUTES));
-  return { ...session, specialHours, source, validUntil };
+  const closedAt = session.state === "closed" ? previousClose(profile, instant, day) : undefined;
+  return { ...session, closedAt, specialHours, source, validUntil };
 }
 
 export function marketCountdown(nextAt, now) {

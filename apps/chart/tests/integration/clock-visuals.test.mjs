@@ -57,6 +57,15 @@ async function fixture(t, time, mount, settings = {}) {
 const mountGoldClock = `mountMarketClock({ trigger: document.querySelector("#clock"),
   getInstrument: () => ({ broker: "FOREXCOM", symbol: "XAUUSD" }) });`;
 
+function colorChannels(page, color) {
+  return page.evaluate(value => {
+    const context = document.createElement("canvas").getContext("2d");
+    context.fillStyle = value;
+    context.fillRect(0, 0, 1, 1);
+    return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  }, color);
+}
+
 test("the market clock pulses green for the five minutes before the DST-adjusted reopen", options, async t => {
   const page = await fixture(t, "2026-03-08T21:54:59.999Z", mountGoldClock);
   const clock = page.locator("#clock");
@@ -75,8 +84,8 @@ test("the market clock pulses green for the five minutes before the DST-adjusted
   });
   assert.ok(colors, "The pulse starts exactly five minutes before reopening");
   assert.notEqual(colors[0], colors[1], "The pulse fades between the tint and gray");
-  const [red, green, blue] = colors[0].match(/\d+/g).map(Number);
-  assert.ok(green > red && green > blue, "Reopening pulses green");
+  const [red, green, blue] = await colorChannels(page, colors[0]);
+  assert.ok(green - red >= 30 && green > blue, "Reopening uses a distinct green tint");
   assert.equal(await page.locator("[data-market-transition]").textContent(), "Opens in");
   assert.equal(await page.locator("[data-market-remaining]").textContent(), "00:05:00");
 
@@ -100,8 +109,8 @@ test("a holiday close uses a steady red tint for reduced motion and clears it at
   await page.clock.runFor(1);
   const warning = await readStyle();
   assert.notEqual(warning.backgroundColor, normal.backgroundColor);
-  const [red, green, blue] = warning.backgroundColor.match(/\d+/g).map(Number);
-  assert.ok(red > green && red > blue, "Closing uses a red tint");
+  const [red, green, blue] = await colorChannels(page, warning.backgroundColor);
+  assert.ok(red - green >= 30 && red - blue >= 30, "Closing uses a distinct red tint");
   assert.equal(warning.color, normal.color);
   assert.equal(warning.animations, 0);
   assert.equal(await page.locator("[data-market-transition]").textContent(), "Closes in");
@@ -120,7 +129,8 @@ const mountFiveSecondPoll = `
     getChartId: () => "fixture",
     getSourceTimeframeSeconds: () => 5,
     getPreferences: () => ({ intervalMs: 5000 }),
-    runUpdate: () => {
+    runUpdate: ({ verifyAll }) => {
+      if (verifyAll) return "";
       window.polls.push(Date.now());
       return new Promise(resolve => { window.completePoll = resolve; });
     },
@@ -158,4 +168,35 @@ test("the reduced-motion ring keeps its discrete updates and the original pollin
   await page.clock.runFor(1750);
   assert.deepEqual(await page.evaluate(() => window.polls), [Date.parse("2026-03-08T22:00:02Z")]);
   assert.equal(await ringAngle(page), 360);
+});
+
+test("market standby replaces the filling ring with a gray slashed polling icon", options, async t => {
+  const page = await fixture(t, "2026-11-20T22:04:59.999Z", `
+    mountRealtimeChart({
+      trigger: document.querySelector("#realtimeChartBtn"),
+      footerTrigger: document.querySelector("#realtimeFooter"),
+      getChartId: () => "fixture",
+      getInstrument: () => ({ broker: "FOREXCOM", symbol: "XAUUSD" }),
+      getSourceTimeframeSeconds: () => 5,
+      getPreferences: () => ({ enabled: true, intervalMs: 5000 }),
+      runUpdate: () => "",
+    });`);
+  const control = page.locator("#realtimeChartBtn");
+  assert.match(await control.getAttribute("class"), /\bis-live\b/);
+  await page.clock.runFor(1);
+  assert.equal(await control.getAttribute("aria-label"), "Real-time Chart · Standby (market closed)");
+  assert.doesNotMatch(await control.getAttribute("class"), /\bis-live\b/);
+  const styles = await control.locator(".realtime-chart-icon").evaluate(node => {
+    const { color } = getComputedStyle(node);
+    const { transform, backgroundImage } = getComputedStyle(node, "::before");
+    const reference = document.createElement("span");
+    reference.style.color = "var(--ui-text-muted)";
+    node.append(reference);
+    const muted = getComputedStyle(reference).color;
+    reference.remove();
+    return { color, muted, transform, backgroundImage };
+  });
+  assert.equal(styles.color, styles.muted);
+  assert.equal(styles.backgroundImage, "none");
+  assert.notEqual(styles.transform, "none");
 });

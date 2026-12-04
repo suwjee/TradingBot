@@ -2,7 +2,7 @@
 
 **Document Version:** `5.4.33`  
 **Last Modified:** `2026-12-04T18:45:53+03:30`  
-**last_modified_at:** `2026-12-04T18:45:53+03:30`  
+**last_modified_at:** `2026-12-05T01:14:18+03:30`  
 **document_role:** `reference`  
 **lifecycle:** `maintained`  
 **owner:** `engine/algorithms`  
@@ -125,7 +125,7 @@ The fix is general and contains no timestamp, symbol, price, fixture or RAW-name
 
 This earlier synchronization described a supplied `engine.zip` without a root package marker. The current live Engine includes `engine/__init__.py`, which is recorded in the Source manifest and embedded in Section 16.
 
-The [position algorithm reference](TradingBot_Position_Algorithm_Reference.md#foundation-liquidity) defines Foundation liquidity and its line eligibility.
+The position algorithm reference defines [Foundation liquidity](TradingBot_Position_Algorithm_Reference.md#foundation-liquidity) and [StopAll liquidity](TradingBot_Position_Algorithm_Reference.md#stopall-liquidity).
 
 ## 1. Source manifest
 
@@ -148,7 +148,7 @@ The [position algorithm reference](TradingBot_Position_Algorithm_Reference.md#fo
 | `pipeline/s_zone_detector.py` | Accepted A stop, aligned Reaction, physical opposite Order | `4.20.1 (impl 4.22.2)` | 1551 | 66301 | `3da3424c2a292ee8fb0f08854462bce57f075721bb370c9619d3e795fd134b78` |
 | `pipeline/true_false.py` | Independent final behavior T/F and strict repair evidence | `unversioned` | 224 | 8451 | `e4be32f9654d15fed33100c9ee40856ddf6996fa629386eca280eec0fbec9579` |
 | `buy_algorithm.py` | Bullish Buy entry point | `unversioned` | 13 | 790 | `a6b74258febf3fdc1337df7085da0e2d91902e1802871f501a0d16b41c66002a` |
-| `pipeline/position_rules.py` | Shared mirrored positions, strict stops and Foundation liquidity | `unversioned` | 534 | 22776 | `fb6795f7e7ca0bf428c2a26fa408bd809000062baccdadbd2d8ffec93367966a` |
+| `pipeline/position_rules.py` | Shared mirrored positions, strict stops and liquidity | `unversioned` | 575 | 24952 | `cd3de201ac741b0930bcbcc94ac250167db0d33c09d0a3654016f10c7885d17f` |
 | `sell_algorithm.py` | Bearish Sell entry point | `unversioned` | 13 | 792 | `26c7869e5a9cb017d133c9c766944e03977baddba94ff1a1eec38febc466eb6a` |
 | `bridge/cooking_conditions.py` | Cooking condition evaluation | `unversioned` | 446 | 20306 | `10f658279faecf1db8039babc6ceb4c32012c0e9930a8053014ac2cbee077c8e` |
 | `bridge/cooking_outcomes.py` | Cooking target outcome replay | `unversioned` | 133 | 5740 | `728d700ac37d1271b7e75713780de1efd66e4f96cb0ae45c4c78a3fe998b77b9` |
@@ -2021,7 +2021,7 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 - Function `source_event_lookup.find(direction, source, price)` (L20-L29).
 - Function `favorable_extreme_lookup(lower_index, from_epoch, to_epoch)` (L34-L45).
 - Function `favorable_extreme_lookup.find(direction, start, end)` (L36-L43).
-- Class `PositionEvent` (L49-L63).
+- Class `PositionEvent` (L49-L64).
 - Assignment `collection: str` (L50).
 - Assignment `source_time: int` (L51).
 - Assignment `formation_time: int` (L52).
@@ -2032,38 +2032,40 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 - Assignment `verdict: str | None` (L57).
 - Assignment `number: int` (L58).
 - Assignment `rank: tuple[int, int] | None` (L59).
-- Function `PositionEvent.confirmation_order(self)` (L62-L63).
-- Class `PositionSetup` (L67-L71).
-- Assignment `anchor: PositionEvent` (L68).
-- Assignment `trigger: PositionEvent` (L69).
-- Assignment `entry_price: Decimal` (L70).
-- Assignment `stopped_at: int | None` (L71).
-- Function `position_source_events(group, direction, timeframe, closed_through, source_event_at)` (L74-L98).
-- Class `PositionRules` (L101-L346).
-- Function `PositionRules.__init__(self, direction, timeframe, closed_through, close_at, first_crossing)` (L104-L112).
-- Function `PositionRules.stop_time(self, anchor)` (L114-L122).
-- Function `PositionRules.setup(self, anchor, trigger)` (L124-L128).
-- Function `PositionRules.first_s(self, pairs, *, ready_at=0, before=None, strict=False)` (L130-L146).
-- Function `PositionRules.two_stage(self, pairs_for_verdict, before)` (L148-L158).
-- Function `PositionRules.foundation(self, events, liquidity)` (L160-L178).
-- Function `PositionRules.foundation.pairs(verdict, stopped_at)` (L169-L173).
-- Function `PositionRules.foundation_liquidity(self, fundamentals, signals, liquidity, before)` (L180-L223).
-- Function `PositionRules.stopall(self, events, calculation_start, favorable_extreme, position_annotations)` (L225-L280).
-- Function `PositionRules.stopall.pairs(verdict, stopped_at)` (L229-L232).
-- Function `PositionRules.primary(self, events)` (L282-L312).
-- Function `PositionRules.serialize(self, number, setup)` (L314-L346).
-- Function `stopped_by(setup, time)` (L349-L350).
-- Function `position_prefix(events, boundaries, limit)` (L353-L357).
-- Function `liquidity_upgrade(origin, candidate)` (L360-L366).
-- Function `position_windows(events, boundaries)` (L369-L381).
+- Assignment `repeated: bool` (L60).
+- Function `PositionEvent.confirmation_order(self)` (L63-L64).
+- Class `PositionSetup` (L68-L72).
+- Assignment `anchor: PositionEvent` (L69).
+- Assignment `trigger: PositionEvent` (L70).
+- Assignment `entry_price: Decimal` (L71).
+- Assignment `stopped_at: int | None` (L72).
+- Function `position_source_events(group, direction, timeframe, closed_through, source_event_at)` (L75-L100).
+- Class `PositionRules` (L103-L348).
+- Function `PositionRules.__init__(self, direction, timeframe, closed_through, close_at, first_crossing)` (L106-L114).
+- Function `PositionRules.stop_time(self, anchor)` (L116-L124).
+- Function `PositionRules.setup(self, anchor, trigger)` (L126-L130).
+- Function `PositionRules.first_s(self, pairs, *, ready_at=0, before=None, strict=False)` (L132-L148).
+- Function `PositionRules.two_stage(self, pairs_for_verdict, before)` (L150-L160).
+- Function `PositionRules.foundation(self, events, liquidity)` (L162-L180).
+- Function `PositionRules.foundation.pairs(verdict, stopped_at)` (L171-L175).
+- Function `PositionRules.foundation_liquidity(self, fundamentals, signals, liquidity, before)` (L182-L225).
+- Function `PositionRules.stopall(self, events, calculation_start, favorable_extreme, position_annotations)` (L227-L282).
+- Function `PositionRules.stopall.pairs(verdict, stopped_at)` (L231-L234).
+- Function `PositionRules.primary(self, events)` (L284-L314).
+- Function `PositionRules.serialize(self, number, setup)` (L316-L348).
+- Function `stopped_by(setup, time)` (L351-L352).
+- Function `position_prefix(events, boundaries, limit)` (L355-L359).
+- Function `liquidity_upgrade(origin, candidate)` (L362-L368).
+- Function `position_windows(events, boundaries)` (L371-L381).
 - Function `foundation_anchors(events)` (L384-L393).
 - Function `foundation_pairs(signals, anchors)` (L396-L401).
 - Function `stopall_signal_pairs(events)` (L404-L412).
 - Function `calculate_positions(group, close_at: Callable, first_crossing: Callable, *, direction, timeframe, closed_through, source_event_at: Callable | None=None, liquidity=(), favorable_extreme=None, calculation_start=0, position_annotations=None)` (L415-L437).
-- Function `_liquidity_runs(events)` (L440-L453).
-- Function `_liquidity_triggers(events, index, direct_sweep, bullish)` (L456-L465).
-- Function `_liquidity_line_end(times, source, direct_sweep, timeframe)` (L468-L479).
-- Function `calculate_liquidity(group, first_crossing, *, direction, timeframe, closed_through, source_event_at, candle_times)` (L482-L534).
+- Function `_liquidity_runs(events, *, stopalls)` (L440-L457).
+- Function `_liquidity_windows(events, primary_key, limit)` (L460-L472).
+- Function `_liquidity_triggers(events, index, direct_sweep, bullish)` (L475-L502).
+- Function `_liquidity_line_end(times, source, direct_sweep, timeframe)` (L505-L516).
+- Function `calculate_liquidity(group, first_crossing, *, direction, timeframe, closed_through, source_event_at, candle_times)` (L519-L575).
 
 #### `sell_algorithm.py`
 - Function `calculate_sell_positions(group, close_at, first_crossing, *, timeframe, closed_through, source_event_at=None, liquidity=(), favorable_extreme=None, calculation_start=0, position_annotations=None)` (L6-L13).
@@ -20053,11 +20055,11 @@ def calculate_buy_positions(group, close_at, first_crossing, *,
 ````
 <!-- EXACT-SOURCE-END:buy_algorithm.py -->
 
-### 16.18 `pipeline/position_rules.py` — Shared mirrored positions, strict stops and Foundation liquidity
+### 16.18 `pipeline/position_rules.py` — Shared mirrored positions, strict stops and liquidity
 
-**SHA-256:** `fb6795f7e7ca0bf428c2a26fa408bd809000062baccdadbd2d8ffec93367966a`  
-**Bytes:** `22776`  
-**LF count:** `534`
+**SHA-256:** `cd3de201ac741b0930bcbcc94ac250167db0d33c09d0a3654016f10c7885d17f`  
+**Bytes:** `24952`  
+**LF count:** `575`
 
 <!-- EXACT-SOURCE-BEGIN:pipeline/position_rules.py -->
 ````python
@@ -20120,6 +20122,7 @@ class PositionEvent:
     verdict: str | None
     number: int
     rank: tuple[int, int] | None
+    repeated: bool
 
     @property
     def confirmation_order(self):
@@ -20157,6 +20160,7 @@ def position_source_events(group, direction, timeframe, closed_through, source_e
             owners[source] = PositionEvent(
                 collection, source, formation, decision, row.get("decisionEventTime") or decision,
                 decision + timeframe, Decimal(raw_price), row.get("trueFalse"), number, rank,
+                row.get("trueFalseRepeated") is True,
             )
     return sorted(owners.values(), key=lambda event: event.source_time)
 
@@ -20430,18 +20434,16 @@ def liquidity_upgrade(origin, candidate):
 
 
 def position_windows(events, boundaries):
-    ready_at = 0
     window = []
     for event in events:
         if event.collection in boundaries:
             if window:
-                yield ready_at, window
-            ready_at = event.closed_at
+                yield window, event
             window = []
         else:
             window.append(event)
     if window:
-        yield ready_at, window
+        yield window, None
 
 
 def foundation_anchors(events):
@@ -20500,32 +20502,69 @@ def calculate_positions(group, close_at: Callable, first_crossing: Callable, *, 
     return sorted(output, key=lambda row: (row["entryTime"], row["type"], row["anchorSourceTime"]))
 
 
-def _liquidity_runs(events):
-    """Group identical F anchors until a larger Foundation rank ends their run."""
+def _liquidity_runs(events, *, stopalls):
+    """Keep same-rank F groups open until a larger behavior or a window reset."""
     active, runs = [], []
     for index, event in enumerate(events):
-        while active and active[-1][0] < event.rank:
+        rank = event.number if stopalls else event.rank
+        while active and active[-1][0] < rank:
             active.pop()
         if event.verdict != "F":
             continue
-        if not active or active[-1][0] != event.rank:
+        matching = bool(active) and active[-1][0] == rank
+        if stopalls and event.repeated and not matching:
+            continue
+        if not matching or (stopalls and not event.repeated):
             run = []
             runs.append(run)
-            active.append((event.rank, run))
+            active.append((rank, run))
         active[-1][1].append(index)
     return runs
 
 
+def _liquidity_windows(events, primary_key, limit):
+    """Keep Foundation and StopAll runs in their own boundary windows."""
+    stopall_events = [event for event in events if event.collection in ("stopAlls", primary_key)]
+    for stream, boundaries, terminal in (
+        (events, {"stopAlls", primary_key}, "stopAlls"),
+        (stopall_events, {primary_key}, primary_key),
+    ):
+        for window, boundary in position_windows(stream, boundaries):
+            confirmed = [event for event in window if event.closed_at <= limit]
+            runs = _liquidity_runs(confirmed, stopalls=terminal == primary_key)
+            if boundary is not None and boundary.collection == terminal and boundary.closed_at <= limit:
+                confirmed.append(boundary)
+            yield confirmed, runs
+
+
 def _liquidity_triggers(events, index, direct_sweep, bullish):
-    """Find closed S/E evidence in favorable source geometry before the breach."""
+    """Find confirmations from favorably placed sources formed before a direct sweep."""
     anchor = events[index]
+    stopall = anchor.collection == "stopAlls"
+    if stopall and anchor.repeated:
+        return None, None
+    ordinary = active = None
     for candidate_index in range(index + 1, len(events)):
         candidate = events[candidate_index]
         if direct_sweep is not None and candidate.formation_time >= direct_sweep:
             break
         favorable = candidate.price > anchor.price if bullish else candidate.price < anchor.price
-        if favorable:
-            yield max(anchor.closed_at, candidate.closed_at)
+        if not favorable:
+            continue
+        ready = max(anchor.closed_at, candidate.closed_at)
+        if stopall:
+            # The only non-StopAll candidate in this window is its closing PL or PH.
+            required_number = anchor.number + 1 if candidate.collection == "stopAlls" else 1
+            if candidate.number == required_number:
+                active = ready if active is None else min(active, ready)
+            continue
+        if candidate.rank is not None:
+            ordinary = ready if ordinary is None else min(ordinary, ready)
+            if candidate.rank <= anchor.rank:
+                continue
+        # A terminal StopAll can confirm the active line in the window it closes.
+        active = ready if active is None else min(active, ready)
+    return (active if stopall else ordinary), active
 
 
 def _liquidity_line_end(times, source, direct_sweep, timeframe):
@@ -20544,7 +20583,7 @@ def _liquidity_line_end(times, source, direct_sweep, timeframe):
 
 def calculate_liquidity(group, first_crossing, *, direction, timeframe,
                         closed_through, source_event_at, candle_times):
-    """Publish Foundation liquidity and its separate chart eligibility in one regime."""
+    """Publish liquidity and chart eligibility for Foundation and StopAll behaviors."""
     end = group.get("calculationEndTime")
     limit = closed_through if end is None else min(closed_through, end)
     events = position_source_events(group, direction, timeframe, limit, source_event_at)
@@ -20552,9 +20591,8 @@ def calculate_liquidity(group, first_crossing, *, direction, timeframe,
     primary_key = "primaryLows" if bullish else "primaryHighs"
     favorable_direction = "bearish" if bullish else "bullish"
     output = []
-    for _, window in position_windows(events, {"stopAlls", primary_key}):
-        confirmed = [event for event in window if event.closed_at <= limit]
-        for run in _liquidity_runs(confirmed):
+    for confirmed, runs in _liquidity_windows(events, primary_key, limit):
+        for run in runs:
             repeated = len(run) > 1
             group_time = confirmed[run[0]].source_time if repeated else None
             group_confirmation = (
@@ -20577,22 +20615,27 @@ def calculate_liquidity(group, first_crossing, *, direction, timeframe,
                 next_formation = anchor.formation_time
 
                 visible = None if group_confirmation is None else max(anchor.closed_at, group_confirmation)
+                active_visible = visible
                 if visible != anchor.closed_at:
-                    ordinary = min(_liquidity_triggers(confirmed, index, direct, bullish), default=None)
+                    ordinary, stronger = _liquidity_triggers(confirmed, index, direct, bullish)
                     if ordinary is not None:
                         visible = ordinary if visible is None else min(ordinary, visible)
-                if move is None and visible is None:
+                    if stronger is not None:
+                        active_visible = stronger if active_visible is None else min(stronger, active_visible)
+                display = visible if collected is not None else active_visible
+                if move is None and visible is None and display is None:
                     continue
                 output.append({
                     "sourceTime": anchor.source_time,
                     "price": price,
                     "movementTime": move,
                     "visibleFrom": visible,
+                    "activeLineVisibleFrom": active_visible,
                     "repeatGroupSourceTime": group_time,
                     "directSweepTime": direct,
                     "collectedTime": collected,
                     "lineEndTime": (_liquidity_line_end(candle_times, anchor.source_time, direct, timeframe)
-                                    if visible is not None else None),
+                                    if visible is not None or display is not None else None),
                 })
     return sorted(output, key=lambda row: row["sourceTime"])
 ````
