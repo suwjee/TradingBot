@@ -9,7 +9,7 @@ scope:
   - reconstructable-Engine-Source
   - primary-and-verdict-Chart-rendering
 created_at: 2026-11-21T11:41:00+03:30
-last_modified_at: 2026-12-04T18:46:23+03:30
+last_modified_at: 2026-12-04T20:08:01+03:30
 ---
 
 # TradingBot Primary Structures and True/False Algorithm Reference
@@ -62,7 +62,7 @@ Paths are relative to the reconstruction destination. The manifest is generated 
 | `apps/chart/src/chart/true-false-label.js` | Chart presentation | `unversioned` | 102 | 5084 | `9ffd9d7764e62bd3947feb224d4c5249223229097bb586c8c5a326d16f6e2e9f` |
 | `apps/chart/src/features/raw-file-contract.js` | Tehran timestamp formatting dependency | `unversioned` | 54 | 2839 | `bba680048147f385d38a97b30e702e1c1d3a00d8777b852bcef8e95025c29616` |
 | `apps/chart/src/chart/indicator-positions.js` | Chart presentation | `unversioned` | 176 | 7076 | `aaf2b85778ed02eed40cfeda94343b65143554cac7559b70c88b6f2b671fde9e` |
-| `apps/chart/src/drawings/drawing-math.js` | Chart presentation | `unversioned` | 127 | 6263 | `9ce4d7ae8b0298862ccb823e34db4871d1684d006b63a22e61575d09af7158e7` |
+| `apps/chart/src/drawings/drawing-math.js` | Chart presentation | `unversioned` | 154 | 7232 | `b2e05153cd45711faaadf7369ad45ac60233bb3467a3fcbf83cbecda10c42603` |
 | `engine/buy_algorithm.py` | Bullish Buy entry point | `unversioned` | 13 | 790 | `a6b74258febf3fdc1337df7085da0e2d91902e1802871f501a0d16b41c66002a` |
 | `engine/pipeline/position_rules.py` | Shared mirrored positions, strict stops and Foundation liquidity | `unversioned` | 534 | 22776 | `fb6795f7e7ca0bf428c2a26fa408bd809000062baccdadbd2d8ffec93367966a` |
 | `engine/sell_algorithm.py` | Bearish Sell entry point | `unversioned` | 13 | 792 | `26c7869e5a9cb017d133c9c766944e03977baddba94ff1a1eec38febc466eb6a` |
@@ -22424,9 +22424,9 @@ export function drawPositionBreakout(ctx, breakout, { timeToX, priceToY, width, 
 
 ### 16.23 `apps/chart/src/drawings/drawing-math.js` — Chart presentation
 
-**SHA-256:** `9ce4d7ae8b0298862ccb823e34db4871d1684d006b63a22e61575d09af7158e7`  
-**Bytes:** `6263`  
-**LF count:** `127`
+**SHA-256:** `b2e05153cd45711faaadf7369ad45ac60233bb3467a3fcbf83cbecda10c42603`  
+**Bytes:** `7232`  
+**LF count:** `154`
 
 <!-- EXACT-SOURCE-BEGIN:apps/chart/src/drawings/drawing-math.js -->
 ````javascript
@@ -22456,10 +22456,10 @@ export function calculatePositionLevels(type, entryPrice, targetPrice, stopPrice
   const anchor = Number(targetPrice);
   if (!["long", "short"].includes(type) || !Number.isFinite(entry) || !Number.isFinite(anchor)) return null;
   const distance = Math.abs(anchor - entry) || Math.max(Math.abs(entry) * 0.01, Number.EPSILON);
-  const long = type === "long";
-  const target = long ? entry + distance : entry - distance;
-  const stop = stopPrice === undefined ? (long ? entry - distance : entry + distance) : Number(stopPrice);
-  const risk = (entry - stop) * (long ? 1 : -1);
+  const sign = type === "long" ? 1 : -1;
+  const target = (anchor - entry) * sign > 0 ? anchor : entry + sign * distance;
+  const stop = stopPrice === undefined ? entry - sign * distance : Number(stopPrice);
+  const risk = (entry - stop) * sign;
   if (!Number.isFinite(stop) || risk <= 0) return null;
   const reward = Math.abs(target - entry);
   return { entry, target, stop, risk, reward, riskReward: reward / risk };
@@ -22484,8 +22484,18 @@ export function initialPositionLevels(type, entryPrice, targetPrice) {
 export function editPositionLevel(drawing, level, price) {
   const value = Number(price);
   const levels = positionLevels(drawing);
-  if (!levels || !Number.isFinite(value) || !["target", "stop"].includes(level)) return null;
+  if (!levels || !Number.isFinite(value)) return null;
   const sign = drawing.type === "long" ? 1 : -1;
+  if (level === "entry") {
+    if (value === levels.entry || (value - levels.stop) * sign <= 0 || (levels.target - value) * sign <= 0) return null;
+    return {
+      ...drawing,
+      a: { ...drawing.a, price: value },
+      b: { ...drawing.b, price: levels.target },
+      stopPrice: levels.stop,
+    };
+  }
+  if (level !== "target" && level !== "stop") return null;
   if ((value - levels.entry) * sign * (level === "target" ? 1 : -1) <= 0) return null;
   return {
     ...drawing,
@@ -22556,6 +22566,23 @@ export function positionEndTime(candles, time, timeframe, bars = 20) {
   const left = Math.floor(end);
   return Number(candles[left].time) + (end - left) *
     (Number(candles[left + 1].time) - Number(candles[left].time));
+}
+export const DEFAULT_RISK_REWARD_LEVELS = 10;
+
+export function riskRewardLevels(drawing) {
+  const entry = Number(drawing.a.price);
+  const stop = Number(drawing.b.price);
+  const risk = entry - stop;
+  const levels = [
+    { label: "EP", price: entry, color: "#000000" },
+    { label: "SL", price: stop, color: "#d00020" },
+  ];
+  if (!Number.isFinite(risk) || risk === 0) return levels.slice(0, 1);
+  const count = drawing.rrLevels ?? DEFAULT_RISK_REWARD_LEVELS;
+  for (let multiple = 1; multiple <= count; multiple++) {
+    levels.push({ label: String(multiple), price: entry + risk * multiple, color: "#008238" });
+  }
+  return levels;
 }
 ````
 <!-- EXACT-SOURCE-END:apps/chart/src/drawings/drawing-math.js -->

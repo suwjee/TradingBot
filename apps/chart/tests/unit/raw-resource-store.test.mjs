@@ -41,6 +41,61 @@ test("only committed chronological appends supply a contiguous exact RAW delta",
   assert.equal(store.canServeAppendSnapshot(second), false);
 });
 
+test("an obsolete RAW filename resolves only to the same chart in the same market after restart", async t => {
+  const { createRawResourceStore } = await import("../../server/raw-resource-store.js");
+  const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "raw-read-successor-"));
+  t.after(() => fs.rmSync(rootDir, { recursive: true, force: true }));
+  const store = createRawResourceStore({ rootDir });
+  const rows = [100, 105, 110, 115].map(time => ({ time, open: 1, high: 3, low: 1, close: 2 }));
+  const identity = { broker: "TEST", symbol: "LINEAGE", timeframe: "5S" };
+  const initial = store.get(store.write({ ...identity, candles: rows.slice(0, 1) }).id);
+  const append = (file, candle, options) => store.appendLatest(file, [candle], 5, store.version(file.id), new AbortController().signal, options);
+  const first = await append(initial, rows[1]);
+  const latest = await append(first, rows[2], { corrections: [{ ...rows[0], close: 3 }] });
+  const unrelated = store.write({ ...identity, candles: rows.slice(1) });
+  store.write({ ...identity, timeframe: "10S", candles: rows.slice(0, 1), chartId: initial.chartId });
+  const reopened = createRawResourceStore({ rootDir });
+
+  assert.equal(reopened.resolve(initial.id), null);
+  assert.equal(reopened.findReadSuccessor(initial.id, initial.chartId)?.id, latest.id);
+  assert.equal(reopened.findReadSuccessor(first.id, initial.chartId)?.id, latest.id);
+  assert.equal(reopened.findReadSuccessor(initial.id, unrelated.chartId), null);
+  assert.equal(reopened.findReadSuccessor(`../${initial.id}`, initial.chartId), null);
+  assert.equal(reopened.findReadSuccessor(initial.id, "invalid"), null);
+  const duplicate = store.write({ ...identity, candles: rows, chartId: initial.chartId });
+  assert.equal(reopened.findReadSuccessor(initial.id, initial.chartId), null);
+  assert.equal(reopened.remove(duplicate.id), true);
+  assert.equal(reopened.remove(latest.id), true);
+  assert.equal(reopened.findReadSuccessor(initial.id, initial.chartId), null);
+});
+
+test("RAW publication discards its staged pair when the original changes during retry backoff", async t => {
+  const { createRawResourceStore } = await import("../../server/raw-resource-store.js");
+  const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "raw-sharing-revision-"));
+  t.after(() => fs.rmSync(rootDir, { recursive: true, force: true }));
+  const store = createRawResourceStore({ rootDir });
+  const first = { time: 100, open: 1, high: 3, low: 1, close: 2 };
+  const updated = { ...first, close: 3 };
+  const initial = store.get(store.write({ broker: "TEST", symbol: "PAIR", timeframe: "5S", candles: [first] }).id);
+  const originalSidecar = fs.readFileSync(initial.metaPath, "utf8");
+  const originalRename = fs.renameSync;
+  let attempts = 0;
+  t.mock.method(fs, "renameSync", (source, target) => {
+    if (source.endsWith(".data.tmp") && ++attempts === 1) {
+      queueMicrotask(() => fs.writeFileSync(initial.dataPath, JSON.stringify([updated])));
+      throw Object.assign(new Error("Simulated Windows RAW sharing violation."), { code: "EPERM" });
+    }
+    return originalRename(source, target);
+  });
+
+  const result = await store.appendLatest(initial, [{ ...first, time: 105 }], 5, store.version(initial.id), new AbortController().signal);
+  assert.equal(result, null);
+  assert.equal(attempts, 1);
+  assert.deepEqual(store.read(initial.id), [updated]);
+  assert.equal(fs.readFileSync(initial.metaPath, "utf8"), originalSidecar);
+  assert.deepEqual(fs.readdirSync(path.dirname(initial.dataPath)).sort(), [path.basename(initial.dataPath), path.basename(initial.metaPath)].sort());
+});
+
 test("RAW store writes compact candles with a broker and symbol metadata sidecar", async (t) => {
   const { createRawResourceStore } = await import("../../server/raw-resource-store.js");
   const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "raw-store-"));

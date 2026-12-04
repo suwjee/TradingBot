@@ -37,6 +37,8 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     const scratch = path.join(stateRoot, "tmp", "faraz-candle-exports");
     await fs.mkdir(cache, { recursive: true });
     await fs.mkdir(scratch, { recursive: true });
+    const legacy = { id: "legacy-launcher-outage", event: "LAUNCHER_DISCONNECTED", level: "ERROR", recordedAt: now };
+    await fs.writeFile(path.join(cache, "error-journal.jsonl"), JSON.stringify(legacy) + "\n");
     await fs.writeFile(path.join(scratch, "fixture.json.tmp"), " ".repeat(2048));
     const make = ({ id, title, offset, impact = "High" }) => ({ id, title, at: now + offset, dayAt,
       currency: "USD", impact, forecast: "80K", previous: "62K", url: "https://www.forexfactory.com/calendar/79-us-non-farm-employment-change" });
@@ -51,13 +53,15 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     launcher = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { windowsHide: true });
     process.env.TRADINGBOT_LAUNCHER_PID = String(launcher.pid);
     server = await createServer({ root, configFile: path.join(root, "vite.config.js"), configLoader: "native",
-      cacheDir: path.join(stateRoot, "vite-cache"), server: { host: "127.0.0.1", port: 0, ws: false },
+      cacheDir: path.join(stateRoot, "vite-cache"), server: { host: "127.0.0.1", port: 0 },
       plugins: [{ name: "workstation-api-test", enforce: "pre", configureServer(instance) {
         useExactApi(instance.middlewares, "/api/throwing-fixture", async () => { throw new Error("Fixture backend failure"); });
       } }],
     });
     await server.listen();
     const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+    const viteClient = await (await fetch(origin + "/@vite/client")).text();
+    assert.doesNotMatch(viteClient, /await waitForSuccessfulPing\(url\.href\);\s*location\.reload\(\);/);
     const usage = await (await fetch(origin + "/api/app-cache/usage")).json();
     assert.deepEqual(usage.layers.temporary, { files: 1, bytes: 2048 });
     const listing = await (await fetch(origin + "/api/forex-calendar?asset=oil")).json();
@@ -190,6 +194,45 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     assert(!seen.some(([, message]) => message.includes("ignored-info-fixture")));
     await page.getByRole("button", { name: "Close error log" }).click();
 
+    async function append(file, time) {
+      const current = store.getListed(file.id);
+      return store.appendLatest(current, [{ ...candles.at(-1), time }], 60, store.version(file.id), AbortSignal.timeout(5_000));
+    }
+    await page.route("**/api/candle-files/realtime", route => {
+      if (route.request().postDataJSON().phase === "replay") return route.fulfill({ json: {} });
+      return route.continue();
+    });
+    const firstRead = Promise.withResolvers();
+    const resumeRead = Promise.withResolvers();
+    const firstRevision = await append(gold, tail + 60);
+    await page.route("**/api/candles?*", async route => {
+      if (new URL(route.request().url()).searchParams.get("id") === firstRevision.id) {
+        firstRead.resolve();
+        await resumeRead.promise;
+      }
+      await route.continue();
+    });
+    await page.evaluate(() => { window.beforeRawRefresh = document.querySelector("#chart canvas"); });
+    try {
+      await Promise.race([firstRead.promise, page.waitForTimeout(9_000).then(() => assert.fail("Chart did not request the updated RAW file"))]);
+      assert.equal(await page.locator("#loading").isVisible(), false);
+      await append(firstRevision, tail + 120);
+    } finally { resumeRead.resolve(); }
+    await page.waitForFunction(() => document.querySelector("#candleCount")?.textContent === "62 candles");
+    assert(await page.evaluate(() => window.beforeRawRefresh === document.querySelector("#chart canvas")));
+    assert.equal(new URL(page.url()).searchParams.get("tf"), "60");
+    assert(!seen.some(([, message]) => message.includes("SYMBOL_INVENTORY_REFRESH_FAILED")));
+    await page.unroute("**/api/candles?*");
+    await page.unroute("**/api/candle-files/realtime");
+    await server.restart();
+    assert.equal(server.httpServer.address().port, Number(new URL(origin).port));
+    await Promise.all([
+      page.waitForResponse(response => response.url().endsWith("/api/runtime") && response.ok()),
+      page.evaluate(() => dispatchEvent(new Event("focus"))),
+    ]);
+    assert(await page.evaluate(() => window.beforeRawRefresh === document.querySelector("#chart canvas")));
+    assert.equal(await page.locator("#loading").isVisible(), false);
+
     await page.route("**/api/forex-calendar", route => route.abort());
     await page.goto(`${origin}/chart?chartId=${oil.chartId}&tf=60`);
     await page.getByRole("button", { name: inventories.title, exact: true }).waitFor();
@@ -211,26 +254,50 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     const companion = await page.context().newPage();
     await companion.goto(`${origin}/chart?chartId=${oil.chartId}&tf=60`);
     await companion.locator(".forex-trigger").waitFor();
-    for (const tab of [page, companion]) await tab.route("**/api/error-journal", route => route.abort());
+    for (const tab of [page, companion]) {
+      await tab.locator("#loading").waitFor({ state: "hidden" });
+      await tab.evaluate(() => {
+        const now = Date.now();
+        window.outageTestOffset = 0;
+        Date.now = () => now + window.outageTestOffset;
+        window.outageTestChart = document.querySelector("#chart canvas");
+      });
+    }
     const exited = once(launcher, "exit");
     launcher.kill();
     await exited;
     assert.equal((await (await fetch(origin + "/api/runtime")).json()).launcherAlive, false);
-    await page.evaluate(() => dispatchEvent(new Event("focus")));
-    await page.getByRole("alert").getByText("Launcher disconnected").waitFor();
-    await companion.getByRole("alert").getByText("Launcher disconnected").waitFor();
-    await page.locator("#chart").waitFor({ state: "hidden" });
-    for (const tab of [page, companion]) await tab.unroute("**/api/error-journal");
-    const savedOutage = context.waitForEvent("response", { predicate: response => response.url().endsWith("/api/error-journal")
-      && response.ok() && response.request().method() === "POST"
-      && response.request().postDataJSON().event === "LAUNCHER_DISCONNECTED" });
+    async function probeAt(tab, milliseconds) {
+      await Promise.all([
+        tab.waitForResponse(response => response.url().endsWith("/api/runtime") && response.ok()),
+        tab.evaluate(offset => {
+          window.outageTestOffset = offset;
+          dispatchEvent(new Event("focus"));
+        }, milliseconds),
+      ]);
+    }
+    for (const tab of [page, companion]) {
+      const notice = tab.getByRole("alert").getByText("Launcher disconnected");
+      await probeAt(tab, 0);
+      await probeAt(tab, 60_000);
+      assert.equal(await notice.isVisible(), false);
+      await probeAt(tab, 61_000);
+      await notice.waitFor();
+      assert.equal(await tab.locator("#chart").isVisible(), true);
+      assert.equal(await tab.locator("#loading").isVisible(), false);
+      assert(await tab.evaluate(() => window.outageTestChart === document.querySelector("#chart canvas")));
+    }
+    assert.equal(seen.filter(([, message]) => message.includes("LAUNCHER_DISCONNECTED")).length, 1);
     process.env.TRADINGBOT_LAUNCHER_PID = String(process.pid);
-    await page.evaluate(() => dispatchEvent(new Event("focus")));
-    await page.locator("#chart").waitFor();
-    await companion.locator("#chart").waitFor();
-    await savedOutage;
+    for (const tab of [page, companion]) {
+      await probeAt(tab, 62_000);
+      await tab.getByText("Launcher disconnected", { exact: true }).waitFor({ state: "hidden" });
+      assert(await tab.evaluate(() => window.outageTestChart === document.querySelector("#chart canvas")));
+    }
     const afterOutage = await (await fetch(origin + "/api/error-journal")).json();
-    assert.equal(afterOutage.entries.filter(entry => entry.event === "LAUNCHER_DISCONNECTED").length, 1);
+    assert.equal(afterOutage.entries.filter(entry => entry.event === "LAUNCHER_DISCONNECTED").length, 0);
+    assert(!afterOutage.entries.some(entry => entry.error?.includes("LAUNCHER_DISCONNECTED")));
+    assert(!seen.some(([, message]) => message.includes("FOREX_CALENDAR_UNREACHABLE")));
     assert(!afterOutage.entries.some(entry => entry.event === "JOURNAL_UNAVAILABLE" || entry.route === "/api/faraz/auth/status"));
     await page.evaluate(() => {
       const readClock = Date.now;

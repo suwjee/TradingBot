@@ -1,7 +1,8 @@
 .statusbar .status-clock {
+  --market-clock-background: var(--ui-bg-subtle);
   min-height: 24px;
   border: 1px solid var(--ui-border-subtle);
-  background: var(--ui-bg-subtle);
+  background: var(--market-clock-background);
   white-space: nowrap;
 }
 
@@ -14,7 +15,29 @@
 .statusbar .status-clock[data-market-state="closed"] { border-color: #dc2626; }
 
 .statusbar .status-clock[aria-expanded="true"] {
-  background: var(--ui-bg-hover);
+  --market-clock-background: var(--ui-bg-hover);
+  background: var(--market-clock-background);
+}
+
+.statusbar .status-clock[data-market-warning="closing"] { --market-clock-tint: var(--ui-danger-soft); }
+.statusbar .status-clock[data-market-warning="opening"] { --market-clock-tint: var(--ui-positive-soft); }
+
+.statusbar button.status-clock[data-market-warning]:enabled {
+  animation: market-clock-warning 2.4s ease-in-out infinite;
+}
+
+@keyframes market-clock-warning {
+  0%, 100% { background-color: var(--market-clock-tint); }
+  50% { background-color: var(--market-clock-background); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .statusbar .status-clock { transition-property: none; }
+
+  .statusbar button.status-clock[data-market-warning]:enabled {
+    animation: none;
+    background-color: var(--market-clock-tint);
+  }
 }
 
 .market-clock-popup {

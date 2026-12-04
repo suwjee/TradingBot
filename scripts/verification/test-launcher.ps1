@@ -558,14 +558,39 @@ foreach ($name in @('Get-LauncherLayout', 'Get-LauncherShortcutRows', 'Format-La
 try {
   $script:runner.Internet = 'Checking'
   $misses = 0
-  [void](Update-LauncherProbeState $true ([ref]$misses))
-  Assert-Launcher (-not (Update-LauncherProbeState $false ([ref]$misses))) 'A single probe miss must not disconnect a working Internet connection.'
-  Assert-Launcher (Update-LauncherProbeState $false ([ref]$misses)) 'Two consecutive misses must disconnect.'
-  [void](Update-LauncherProbeState $false ([ref]$misses))
-  [void](Update-LauncherProbeState $true ([ref]$misses))
-  [void](Update-LauncherProbeState $true ([ref]$misses))
-  Assert-Launcher (($script:connectionTones -join ',') -ceq 'False,True') 'Each real Internet transition must play exactly one corresponding tone.'
-  Assert-Launcher ($script:lastActivityMessage -eq 'Internet connection restored.') 'Restoring the connection must write the launcher activity log.'
+  $second = [Diagnostics.Stopwatch]::Frequency
+  [void](Update-LauncherProbeState $true ([ref]$misses) 0)
+  foreach ($outage in @(
+      @{ LastMiss = 28; Recovery = 29; Tones = '' }
+      @{ LastMiss = 29; Recovery = 30; Tones = '' }
+      @{ LastMiss = 29; Recovery = 31; Tones = 'True' }
+      @{ LastMiss = 32; Recovery = 33; Tones = 'False,True' }
+    )) {
+    $script:connectionTones.Clear()
+    $lostAt = 100 * $outage.Recovery * $second
+    Assert-Launcher (-not (Update-LauncherProbeState $false ([ref]$misses) $lostAt)) 'A single probe miss must not disconnect a working Internet connection.'
+    Assert-Launcher (Update-LauncherProbeState $false ([ref]$misses) ($lostAt + 2 * $second)) 'Two consecutive misses must disconnect.'
+    Assert-Launcher ($script:lastActivityMessage -eq 'Internet connection lost.') 'Confirming the loss must write the launcher activity log immediately.'
+    Assert-Launcher ($script:connectionTones.Count -eq 0) 'Confirming the loss must not play an immediate tone.'
+    foreach ($elapsed in @(5, 17, 28, 29, 30, 31, 32) | Where-Object { $_ -le $outage.LastMiss }) {
+      Assert-Launcher (-not (Update-LauncherProbeState $false ([ref]$misses) ($lostAt + $elapsed * $second))) 'Repeated misses must leave an offline connection offline.'
+      $expectedTones = if ($elapsed -gt 30) { 'False' } else { '' }
+      Assert-Launcher (($script:connectionTones -join ',') -ceq $expectedTones) "Expected one loss tone only after 30 seconds while still offline ($elapsed seconds)."
+    }
+    $restoredAt = $lostAt + $outage.Recovery * $second
+    Assert-Launcher (Update-LauncherProbeState $true ([ref]$misses) $restoredAt) 'A successful probe must restore connectivity.'
+    Assert-Launcher ($script:lastActivityMessage -eq 'Internet connection restored.') 'Restoring the connection must write the launcher activity log immediately.'
+    [void](Update-LauncherProbeState $true ([ref]$misses) ($restoredAt + $second))
+    Assert-Launcher (($script:connectionTones -join ',') -ceq $outage.Tones) "Recovery must play one tone only after more than 30 offline seconds ($($outage.Recovery) seconds)."
+  }
+  $script:connectionTones.Clear()
+  $script:runner.Internet = 'Checking'
+  $lostAt = 4000 * $second
+  Assert-Launcher (Update-LauncherProbeState $false ([ref]$misses) $lostAt) 'An offline startup must show the disconnected state after its first failed probe.'
+  Assert-Launcher ($script:connectionTones.Count -eq 0) 'An offline startup must be silent during the first 30 seconds.'
+  [void](Update-LauncherProbeState $false ([ref]$misses) ($lostAt + 31 * $second))
+  [void](Update-LauncherProbeState $true ([ref]$misses) ($lostAt + 32 * $second))
+  Assert-Launcher (($script:connectionTones -join ',') -ceq 'False,True') 'A prolonged outage must trigger both tones even if the launcher started offline.'
   Add-Type -AssemblyName System.Net.Http
   $reachable = [Net.Http.HttpResponseMessage]::new([Net.HttpStatusCode]::Forbidden)
   Assert-Launcher (Complete-LauncherInternetProbe @([Threading.Tasks.Task]::FromResult($reachable))) 'An HTTP refusal still proves the Internet probe reached its destination.'

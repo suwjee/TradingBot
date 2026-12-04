@@ -6,13 +6,14 @@ import * as drawingMath from "../../src/drawings/drawing-math.js";
 import * as chartState from "../../src/chart/state.js";
 import { indicatorPositionDrawing, saveIndicatorPositionEdit } from "../../src/chart/indicator-positions.js";
 
-test("the R:R drawing projects thirty levels away from the stop and accepts ten more", () => {
+test("the R:R drawing defaults to ten levels and accepts another ten at a time", () => {
   for (const sign of [-1, 1]) {
     const drawing = { a: { price: 100 }, b: { price: 100 - sign * 2 } };
     const levels = drawingMath.riskRewardLevels(drawing);
     assert.deepEqual(levels.slice(0, 3).map(({ label, price }) => [label, price]),
       [["EP", 100], ["SL", 100 - sign * 2], ["1", 100 + sign * 2]]);
-    assert.equal(levels.at(-1).price, 100 + sign * 60);
+    assert.equal(levels.at(-1).price, 100 + sign * 20);
+    assert.equal(drawingMath.riskRewardLevels({ ...drawing, rrLevels: 20 }).at(-1).price, 100 + sign * 40);
     assert.equal(drawingMath.riskRewardLevels({ ...drawing, rrLevels: 40 }).at(-1).price, 100 + sign * 80);
   }
 });

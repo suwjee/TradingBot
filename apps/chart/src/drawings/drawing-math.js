@@ -135,7 +135,7 @@ export function positionEndTime(candles, time, timeframe, bars = 20) {
   return Number(candles[left].time) + (end - left) *
     (Number(candles[left + 1].time) - Number(candles[left].time));
 }
-export const DEFAULT_RISK_REWARD_LEVELS = 30;
+export const DEFAULT_RISK_REWARD_LEVELS = 10;
 
 export function riskRewardLevels(drawing) {
   const entry = Number(drawing.a.price);

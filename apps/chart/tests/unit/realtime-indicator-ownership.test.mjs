@@ -4,6 +4,7 @@ import test from "node:test";
 import vm from "node:vm";
 import { readRealtimeUpdate, requestRealtimeUpdate } from "../../src/features/realtime-chart.js";
 import { errorDetails } from "../../src/features/diagnostic-details.js";
+import { isLocalTransportFailure } from "../../src/features/runtime-diagnostics.js";
 import { startLiveIndicatorProgress } from "../../src/features/indicator-live-progress.js";
 import { engineCalculationDuration } from "../../src/features/indicator-lifecycle.js";
 
@@ -52,7 +53,7 @@ function fixture({ candles = [{ time: 330 }], corrections = [], onContinue, chec
   let progressRequestCount = 0;
   const sandbox = vm.createContext({
     state, AbortController, AbortSignal, performance, engineCalculationDuration, errorDetails,
-    setTimeout: callback => setImmediate(callback), clearTimeout: clearImmediate, LOCAL_CHART_RESTART_GRACE_MS: 75_000,
+    setTimeout: callback => setImmediate(callback), clearTimeout: clearImmediate,
     waitForRealtimeRetry: () => new Promise(resolve => setImmediate(resolve)),
     requestRealtimeUpdate: (payload, options) => requestRealtimeUpdate(payload, { ...options, fetcher: sandbox.fetch }),
     symbolLoadController: null, symbolLoadRevision: 1,
@@ -172,7 +173,7 @@ test("startup retries an inventory timeout during the response body once", async
   const timeout = Object.assign(new Error("Inventory response timed out"), { name: "TimeoutError" });
   let attempts = 0;
   const sandbox = vm.createContext({
-    state, AbortSignal, inventoryRefreshPromise: null, realtimeUpdateOwner: null, indicatorCalculationOwner: null,
+    state, AbortSignal, isLocalTransportFailure, inventoryRefreshPromise: null, realtimeUpdateOwner: null, indicatorCalculationOwner: null,
     realtimePublicationRevision: 0, inventorySignature: JSON.stringify, candleExportController: null,
     renderSymbolList() {}, log: { chart: { info() {} } },
     async fetch(url) {
@@ -187,36 +188,34 @@ test("startup retries an inventory timeout during the response body once", async
   assert.deepEqual(state.inventory, [item]);
 });
 
-test("background inventory treats the server restart as transient and reports a prolonged outage once", async () => {
-  let now = 1_000;
+test("background inventory waits silently for the launcher and reports a route-specific failure once", async () => {
   let offline = true;
+  let routeFails = true;
   const warnings = [];
   const state = { file: null, inventory: [] };
   const sandbox = vm.createContext({
-    state, AbortSignal, Date: { now: () => now }, LOCAL_CHART_RESTART_GRACE_MS: 75_000,
-    indicatorCalculationOwner: null, realtimeUpdateOwner: null, realtimePublicationRevision: 0, journalUnavailable: false,
-    errorDetails, log: { chart: { warn: event => warnings.push(event) } },
+    state, AbortSignal, launcherHealth: { check: async () => !offline, isDisconnected: () => false },
+    indicatorCalculationOwner: null, realtimeUpdateOwner: null, realtimePublicationRevision: 0,
+    errorDetails, isLocalTransportFailure, log: { chart: { warn: event => warnings.push(event) } },
     async fetch() {
-      if (offline) throw new TypeError("Failed to fetch");
+      if (routeFails) throw new TypeError("Failed to fetch");
       return { ok: true, async json() { return []; } };
     },
   });
   vm.runInContext(inventoryFlow, sandbox);
   const refresh = () => vm.runInContext("refreshSymbolInventory({ background: true })", sandbox);
   assert.equal(await refresh(), false);
-  now += 9_000;
   assert.equal(await refresh(), false);
   assert.deepEqual(warnings, []);
-  now += 66_000;
-  await refresh();
-  await refresh();
-  assert.deepEqual(warnings, ["LOCAL_CHART_SERVICE_UNAVAILABLE"]);
   offline = false;
   await refresh();
-  offline = true;
-  now += 1_000;
   await refresh();
-  assert.deepEqual(warnings, ["LOCAL_CHART_SERVICE_UNAVAILABLE"]);
+  assert.deepEqual(warnings, ["SYMBOL_INVENTORY_REFRESH_FAILED"]);
+  routeFails = false;
+  await refresh();
+  routeFails = true;
+  await refresh();
+  assert.deepEqual(warnings, ["SYMBOL_INVENTORY_REFRESH_FAILED", "SYMBOL_INVENTORY_REFRESH_FAILED"]);
 });
 
 test("a historical repair refreshes the alert baseline without evaluating a trigger", async () => {

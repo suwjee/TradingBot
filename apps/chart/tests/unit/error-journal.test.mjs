@@ -26,9 +26,11 @@ test("overlapping journal reloads share a request and recover after a timeout", 
   assert.deepEqual(visible, [saved]);
 });
 
-test("warnings never enter the outbox or the displayed error history, including legacy records", async () => {
+test("warnings and launcher disconnects stay out of displayed history, including legacy records", async () => {
   const key = "tradingbot:error-outbox:legacy-warning";
   const data = new Map([[key, JSON.stringify({ id: "legacy-warning", level: "WARN" })]]);
+  const outage = { id: "legacy-outage", event: "LAUNCHER_DISCONNECTED", level: "ERROR", recordedAt: 1 };
+  data.set("tradingbot:error-outbox:" + outage.id, JSON.stringify(outage));
   const calls = [];
   let visible;
   const journal = createErrorJournalClient({
@@ -42,10 +44,13 @@ test("warnings never enter the outbox or the displayed error history, including 
     changed: entries => { visible = entries; },
     fetcher: async (_url, { method = "GET" }) => {
       calls.push(method);
-      return Response.json({ entries: [{ id: "server-warning", level: "WARN" }, { id: "error", level: "ERROR", recordedAt: 2 }] });
+      const forwarded = { ...outage, id: "forwarded-outage", event: "VITE_ERROR",
+        error: "[console.error] [CHART] [ERROR] LAUNCHER_DISCONNECTED" };
+      return Response.json({ entries: [{ id: "server-warning", level: "WARN" }, outage, forwarded, { id: "error", level: "ERROR", recordedAt: 2 }] });
     },
   });
   await journal.record({ id: "new-warning", level: "WARN" });
+  await journal.record({ ...outage, id: "new-outage" });
   await journal.reload();
   assert.deepEqual(calls, ["GET"]);
   assert.deepEqual(visible.map(entry => entry.id), ["error"]);

@@ -1,4 +1,5 @@
 import { NEWS_ALERT_MS, NEWS_GRACE_MS, newsInstrument } from "./forex-events.js";
+import { isLocalTransportFailure } from "./runtime-diagnostics.js";
 import { setAnchoredPopoverOpen } from "../ui/popover.js";
 import "../styles/forex-calendar.css";
 
@@ -91,7 +92,7 @@ function eventCard(event, icon) {
   return card;
 }
 
-export function mountForexCalendar({ clock, shell, chart, getInstrument, coordinate, icon, getFilters, saveFilters, report, onDialog }) {
+export function mountForexCalendar({ clock, shell, chart, getInstrument, coordinate, icon, getFilters, saveFilters, report, onDialog, isRuntimeAvailable }) {
   clock.insertAdjacentHTML("beforebegin", `<div class="forex-status">
     <button class="forex-trigger" type="button" aria-label="Forex news" aria-haspopup="dialog"
       aria-controls="forexCalendarDialog" aria-expanded="false">${icon("news", 19)}</button>
@@ -141,6 +142,7 @@ export function mountForexCalendar({ clock, shell, chart, getInstrument, coordin
   const scale = chart.timeScale();
   let calendar = readCalendar();
   let failed = false;
+  let failureReported = false;
   let fetching = false;
   let selectedMarker = null;
   let closeSettingsTimer;
@@ -337,7 +339,11 @@ export function mountForexCalendar({ clock, shell, chart, getInstrument, coordin
     if (fetching) return;
     fetching = true;
     try {
-      const response = await fetch("/api/forex-calendar", { cache: "no-store", signal: AbortSignal.timeout(12_000) });
+      const request = () => fetch("/api/forex-calendar", { cache: "no-store", signal: AbortSignal.timeout(12_000) });
+      const response = await request().catch(async error => {
+        if (!isLocalTransportFailure(error) || calendar?.fetchedAt || !(await isRuntimeAvailable?.())) throw error;
+        return request();
+      });
       if (!response.ok) throw new Error(`The calendar API returned HTTP ${response.status}.`);
       const data = await response.json();
       if (data.fetchedAt && (!calendar?.fetchedAt || data.fetchedAt >= calendar.fetchedAt)) {
@@ -346,8 +352,12 @@ export function mountForexCalendar({ clock, shell, chart, getInstrument, coordin
         catch (error) { report("FOREX_BROWSER_CACHE_SAVE_FAILED", error, { action: "Check browser storage availability." }); }
       }
       failed = Boolean(data.stale);
+      failureReported = false;
     } catch (error) {
-      if (!failed) report("FOREX_CALENDAR_UNREACHABLE", error, { route: "/api/forex-calendar", action: "Check the local launcher and server connection." });
+      if (!failureReported && (!isLocalTransportFailure(error) || (!calendar?.fetchedAt && await isRuntimeAvailable?.()))) {
+        report("FOREX_CALENDAR_UNREACHABLE", error, { route: "/api/forex-calendar", action: "Check the local calendar API. Chart will retry automatically." });
+        failureReported = true;
+      }
       failed = true;
     } finally {
       fetching = false;
@@ -401,5 +411,5 @@ export function mountForexCalendar({ clock, shell, chart, getInstrument, coordin
   setInterval(render, 1000);
   setInterval(refresh, REFRESH_MS);
   void refresh();
-  return { open: openDialog };
+  return { open: openDialog, refresh };
 }

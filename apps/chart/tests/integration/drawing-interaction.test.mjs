@@ -167,9 +167,12 @@ test("Ctrl-drag copies an unlocked drawing on drop with one undo step", {
       assert.equal(width, 0.75);
       assert.match(font, /\b11px\b/);
     }
-    assert.match(await page.locator("#rrAddLevels").textContent(), /40/);
-    await Promise.all([waitForSave(), page.locator("#rrAddLevels").click()]);
-    assert.equal((await readDrawings()).find(item => item.id === rr.id).rrLevels, 40);
+    const addLevels = page.locator("#rrAddLevels");
+    for (const limit of [20, 30]) {
+      assert.equal(await addLevels.textContent(), `+10 R (to ${limit})`);
+      await Promise.all([waitForSave(), addLevels.click()]);
+      assert.equal((await readDrawings()).find(item => item.id === rr.id).rrLevels, limit);
+    }
 
     await page.evaluate(() => { void Promise.reject(new Error("Journal fixture error", { cause: new Error("Fixture cause") })); });
     await page.locator("#healthStatus").click();

@@ -5,7 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { Writable } from "node:stream";
 
-import { sendCandleFile } from "../../server/candle-file-response.js";
+import { createCandleFileHandler, sendCandleFile } from "../../server/candle-file-response.js";
+import { createRawResourceStore } from "../../server/raw-resource-store.js";
 
 function responseCapture() {
   const headers = new Map();
@@ -18,6 +19,10 @@ function responseCapture() {
   });
   response.statusCode = 200;
   response.setHeader = (name, value) => headers.set(name.toLowerCase(), String(value));
+  response.writeHead = (status, values) => {
+    response.statusCode = status;
+    for (const [name, value] of Object.entries(values)) response.setHeader(name, value);
+  };
   return { response, headers, chunks };
 }
 
@@ -68,4 +73,49 @@ test("a disconnected client settles the file stream", { timeout: 1_000 }, async 
   const response = new Writable({ write() { this.destroy(); } });
   response.setHeader = () => {};
   await assert.rejects(sendCandleFile({ headers: {} }, response, dataPath), { code: "ERR_STREAM_PREMATURE_CLOSE" });
+});
+
+test("the candle endpoint returns the current descriptor when an append wins the resolve/open race", async t => {
+  const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "candle-raw-rotation-"));
+  t.after(() => fs.rmSync(rootDir, { recursive: true, force: true }));
+  const store = createRawResourceStore({ rootDir });
+  const rows = [100, 105].map(time => ({ time, open: 1, high: 2, low: 1, close: 2 }));
+  const initial = store.get(store.write({ broker: "TEST", symbol: "PAIR", timeframe: "5S", candles: rows.slice(0, 1) }).id);
+  const successorLookup = t.mock.method(store, "findReadSuccessor");
+  const handler = createCandleFileHandler(store, ({ id, chartId, metadata }) => ({ id, chartId, metadata }));
+  const get = async (id, chartId, headers = {}) => {
+    const captured = responseCapture();
+    const end = new Promise(onEnd => captured.response.once("finish", onEnd));
+    const query = new URLSearchParams({ id });
+    if (chartId) query.set("chartId", chartId);
+    await handler({ url: `/api/candles?${query}`, headers }, captured.response);
+    await end;
+    return { status: captured.response.statusCode, headers: captured.headers, body: Buffer.concat(captured.chunks).toString() };
+  };
+  const original = await get(initial.id, initial.chartId);
+  assert.equal(original.status, 200);
+  assert.equal((await get(initial.id, initial.chartId, { "if-none-match": original.headers.get("etag") })).status, 304);
+  assert.equal(successorLookup.mock.callCount(), 0);
+
+  const open = fs.promises.open;
+  let latest;
+  t.mock.method(fs.promises, "open", async (file, ...args) => {
+    if (file === initial.dataPath && !latest) {
+      latest = await store.appendLatest(initial, rows.slice(1), 5, store.version(initial.id), new AbortController().signal);
+    }
+    return open(file, ...args);
+  });
+  const race = await get(initial.id, initial.chartId);
+  assert.equal(race.status, 200);
+  assert.equal(race.headers.get("cache-control"), "no-store");
+  const { code, file } = JSON.parse(race.body);
+  assert.equal(code, "RAW_CHANGED");
+  assert.equal(file.id, latest.id);
+  assert.equal(file.chartId, latest.chartId);
+  assert.equal(file.metadata.dataSha256, latest.metadata.dataSha256);
+  assert.deepEqual(JSON.parse((await get(initial.id, initial.chartId)).body), JSON.parse(race.body));
+  assert.deepEqual(JSON.parse((await get(latest.id, latest.chartId)).body), rows);
+  assert.equal((await get(initial.id)).status, 404);
+  assert.equal((await get(initial.id, "00000000-0000-4000-8000-000000000000")).status, 404);
+  assert.equal((await get(latest.id)).status, 200);
 });

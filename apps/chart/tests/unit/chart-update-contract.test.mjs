@@ -32,11 +32,9 @@ test("symbol inventory exposes non-secret RAW coverage metadata to chart updates
   assert.match(viteSource, /metadata:\s*item\.metadata,/);
 });
 
-test("loading one chart resolves only its requested RAW file instead of scanning the inventory", () => {
-  const candleEndpoint = viteSource.split("useExactApi(server.middlewares, '/api/candles'")[1]
-    .split("useExactApi(server.middlewares, '/api/reactions/cache'")[0];
-  assert.match(candleEndpoint, /const resource = rawStore\.resolve\(id\);/);
-  assert.doesNotMatch(candleEndpoint, /inventory\(\)\.find/);
+test("the candle endpoint uses the read handler and the shared inventory descriptor", () => {
+  assert.match(viteSource, /useExactApi\(server\.middlewares, '\/api\/candles', createCandleFileHandler\(rawStore, describeRawFile\)\)/);
+  assert.match(viteSource, /return rawStore\.list\(\)\.map\(describeRawFile\)/);
 });
 
 test("chart import and export keep the source filenames in the transfer manifest", () => {
@@ -61,5 +59,5 @@ test("deleting a chart removes its RAW file and durable chart artifacts", () => 
 test("inventory refreshes coalesce while a symbols request is already running", () => {
   assert.match(mainSource, /let inventoryRefreshPromise = null/);
   assert.match(mainSource, /if \(inventoryRefreshPromise\) return inventoryRefreshPromise/);
-  assert.match(mainSource, /trackedRefresh = refresh\.finally/);
+  assert.match(mainSource, /inventoryRefreshPromise = trackedRefresh;\s*return trackedRefresh/);
 });
