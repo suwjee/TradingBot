@@ -28,6 +28,14 @@ export function preserveOpenChart({ workspaceRoot, engineStyles, engineSources =
   return {
     name: "tradingbot-preserve-open-chart",
     apply: "serve",
+    transform(code, id) {
+      if (!id.replaceAll("\\", "/").endsWith("/vite/dist/client/client.mjs")) return;
+      // Vite reloads locally on a socket reconnect, even without a server-side
+      // full-reload packet. Chart owns reconnection through its HTTP heartbeat.
+      const reconnectReload = /await waitForSuccessfulPing\(url\.href\);\s*location\.reload\(\);/;
+      if (!reconnectReload.test(code)) return;
+      return { code: code.replace(reconnectReload, "return;"), map: null };
+    },
     configureServer(server) {
       // An already-open tab can still hold the old dynamic import after the
       // Algorithm workspace was removed. Return it to Chart on the current UI.

@@ -1,4 +1,4 @@
-import { scrubDiagnostic } from "./diagnostic-details.js";
+import { isJournalError, scrubDiagnostic } from "./diagnostic-details.js";
 
 const API = "/api/error-journal";
 const KEY = "tradingbot:error-outbox:";
@@ -52,7 +52,7 @@ export function createErrorJournalClient({ storage, fetcher = globalThis.fetch, 
   }
 
   function record(input, { flushNow = true } = {}) {
-    if (input.level !== "ERROR") return Promise.resolve();
+    if (!isJournalError(input)) return Promise.resolve();
     const entry = scrubDiagnostic(input);
     pending.set(entry.id, entry);
     try { storage?.setItem(KEY + entry.id, JSON.stringify(entry)); } catch { /* try the server copy below */ }
@@ -68,8 +68,8 @@ export function createErrorJournalClient({ storage, fetcher = globalThis.fetch, 
       for (const key of storageKeys()) {
         try {
           const entry = JSON.parse(storage.getItem(key));
-          if (entry?.id && entry.level === "ERROR") pending.set(entry.id, entry);
-          else if (entry?.level === "WARN") storage.removeItem(key);
+          if (entry?.id && isJournalError(entry)) pending.set(entry.id, entry);
+          else if (entry?.id) storage.removeItem(key);
         } catch { /* preserve the outbox entry */ }
       }
       notify();
@@ -79,7 +79,7 @@ export function createErrorJournalClient({ storage, fetcher = globalThis.fetch, 
         return response.json();
       });
       saved.clear();
-      for (const entry of entries) if (entry.level === "ERROR") saved.set(entry.id, entry);
+      for (const entry of entries) if (isJournalError(entry)) saved.set(entry.id, entry);
       notify();
       await flush();
     });

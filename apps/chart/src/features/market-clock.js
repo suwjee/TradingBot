@@ -4,6 +4,8 @@ import { marketCountdown, marketSession } from "./market-sessions.js";
 import { formatTehranMetadataTime } from "./raw-file-contract.js";
 import "../styles/market-clock.css";
 
+const MARKET_WARNING_MS = 5 * 60_000;
+
 export function mountMarketClock({ trigger, getInstrument }) {
   const clock = trigger.querySelector("time");
   const clockDate = clock.querySelector("[data-clock-date]");
@@ -54,6 +56,12 @@ export function mountMarketClock({ trigger, getInstrument }) {
     instrumentLabel.textContent = session.specialHours ? `${instrumentName} · Holiday hours` : instrumentName;
     status.dataset.state = session.state;
     trigger.dataset.marketState = session.state;
+    const remainingMs = session.nextAt - now;
+    if (remainingMs > 0 && remainingMs <= MARKET_WARNING_MS) {
+      trigger.dataset.marketWarning = session.state === "open" ? "closing" : "opening";
+    } else {
+      delete trigger.dataset.marketWarning;
+    }
     if (status.textContent !== statusText) status.textContent = statusText;
     if (session.nextAt) {
       transition.textContent = session.state === "open" ? "Closes in" : "Opens in";
@@ -69,14 +77,19 @@ export function mountMarketClock({ trigger, getInstrument }) {
     if (session.source) source.href = session.source;
   }
 
-  function tick() {
-    const now = Date.now();
+  function tick(now = Date.now()) {
     const timestamp = new Date(now);
     clock.dateTime = timestamp.toISOString();
     const [date, time] = formatTehranMetadataTime(Math.floor(now / 1000)).split(" ");
     if (clockDate.textContent !== date) clockDate.textContent = date;
     if (clockTime.textContent !== time) clockTime.textContent = time;
     refreshMenu(now);
+  }
+
+  function scheduleTick() {
+    const now = Date.now();
+    window.setTimeout(scheduleTick, 1000 - now % 1000);
+    tick(now);
   }
 
   function setOpen(nextOpen) {
@@ -140,7 +153,6 @@ export function mountMarketClock({ trigger, getInstrument }) {
     if (open) setOpen(trigger.getClientRects().length > 0);
   });
   document.addEventListener("fullscreenchange", () => setOpen(false));
-  document.addEventListener("visibilitychange", tick);
-  tick();
-  window.setInterval(tick, 1000);
+  document.addEventListener("visibilitychange", () => tick());
+  scheduleTick();
 }

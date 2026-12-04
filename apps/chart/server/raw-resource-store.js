@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
+import { setTimeout as wait } from "node:timers/promises";
 import { summarizeVerifiedRows } from "./candle-verification.js";
 import { mergeFarazCoverageRanges } from "../src/features/candle-update.js";
 import { buildRawFilename, formatTehranMetadataTime, parseRawFilename, parseTehranMetadataTime } from "../src/features/raw-file-contract.js";
@@ -9,6 +10,8 @@ const CANDLE_KEYS = ["time", "open", "high", "low", "close"];
 const UNIT_SECONDS = { S: 1, M: 60, H: 3600, D: 86400, W: 604800 };
 const MAX_RECENT_APPENDS = 128;
 const MAX_APPEND_BYTES = 256 * 1024;
+const RAW_PUBLISH_RETRY_DELAYS_MS = [0, 25, 50, 100, 200, 400];
+const RAW_PUBLISH_RETRY_ERRORS = new Set(["EPERM", "EACCES", "EBUSY"]);
 
 function segment(value, fallback) {
   const result = String(value || "").trim().replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 80);
@@ -249,6 +252,33 @@ export function createRawResourceStore({ rootDir }) {
     return readItem(resource);
   }
 
+  function findReadSuccessor(id, chartId) {
+    const logicalId = safeId(id);
+    if (!logicalId || logicalId !== id || !validChartId(chartId)) return null;
+    const identity = parseRawFilename(path.posix.basename(logicalId));
+    if (!identity) return null;
+    const directoryId = path.posix.dirname(logicalId);
+    const directory = path.resolve(root, directoryId);
+    if (directory !== root && !directory.startsWith(`${root}${path.sep}`)) return null;
+    let entries;
+    try { entries = fs.readdirSync(directory, { withFileTypes: true }); }
+    catch (error) { if (error.code === "ENOENT" || error.code === "ENOTDIR") return null; throw error; }
+    let successor = null;
+    for (const entry of entries) {
+      if (!entry.isFile()) continue;
+      const candidate = parseRawFilename(entry.name);
+      if (candidate?.broker !== identity.broker || candidate.symbol !== identity.symbol
+        || candidate.timeframe !== identity.timeframe || candidate.fromTehran !== identity.fromTehran) continue;
+      const candidateId = path.posix.join(directoryId, entry.name);
+      if (candidateId === logicalId) continue;
+      const current = getListed(candidateId);
+      if (current?.chartId !== chartId) continue;
+      if (successor) return null;
+      successor = current;
+    }
+    return successor;
+  }
+
   function readItem(resource) {
     const { dataPath, metaPath } = resource;
     const filename = path.basename(dataPath);
@@ -456,39 +486,47 @@ export function createRawResourceStore({ rootDir }) {
     const temporary = path.join(directory, `.update-${randomUUID()}`);
     const stagedData = `${temporary}.data.tmp`;
     const stagedMeta = `${temporary}.meta.tmp`;
-    let publishedMeta = false;
-    let publishedData = false;
     try {
       signal.throwIfAborted();
       if (dataChanged) await fs.promises.writeFile(stagedData, [prefix, suffix, trailing], { flag: "wx", signal });
       await fs.promises.writeFile(stagedMeta, `${JSON.stringify(metadata, null, 2)}\n`, { encoding: "utf8", flag: "wx", signal });
-      signal.throwIfAborted();
-      if (version(file.id) !== expectedVersion || inventorySignature(file.dataPath, file.metaPath) !== signature) return null;
-      if (!renamed) {
-        // Both files are already staged. Restore the original bytes if the
-        // sidecar replacement fails after the RAW replacement succeeds.
-        if (dataChanged) fs.renameSync(stagedData, dataPath);
-        try { fs.renameSync(stagedMeta, metaPath); }
-        catch (error) {
-          if (dataChanged) {
-            fs.writeFileSync(stagedData, originalContents, { flag: "wx" });
-            fs.renameSync(stagedData, dataPath);
+      for (const [attempt, delay] of RAW_PUBLISH_RETRY_DELAYS_MS.entries()) {
+        if (delay) await wait(delay, undefined, { signal });
+        signal.throwIfAborted();
+        if (version(file.id) !== expectedVersion || inventorySignature(file.dataPath, file.metaPath) !== signature) return null;
+        if (!renamed) {
+          // Both files are already staged. Restore the original bytes if the
+          // sidecar replacement fails after the RAW replacement succeeds.
+          if (dataChanged) fs.renameSync(stagedData, dataPath);
+          try { fs.renameSync(stagedMeta, metaPath); }
+          catch (error) {
+            if (dataChanged) {
+              fs.writeFileSync(stagedData, originalContents, { flag: "wx" });
+              fs.renameSync(stagedData, dataPath);
+            }
+            throw error;
           }
-          throw error;
+          return cacheItem({ id, dataPath, metaPath }, metadata, snapshot, cached.timeframeSeconds);
         }
-        return cacheItem({ id, dataPath, metaPath }, metadata, snapshot, cached.timeframeSeconds);
+        if (fs.existsSync(dataPath) || fs.existsSync(metaPath)) throw new Error("A RAW file with the updated name already exists.");
+        let publishedMeta = false;
+        let publishedData = false;
+        try {
+          // Inventory discovers a resource through its data file. Install its sidecar first.
+          fs.renameSync(stagedMeta, metaPath);
+          publishedMeta = true;
+          fs.renameSync(stagedData, dataPath);
+          publishedData = true;
+          fs.unlinkSync(file.dataPath);
+          break;
+        } catch (error) {
+          // Restore both staged files before yielding. The old pair remains live
+          // during backoff, and a competing write invalidates the next attempt.
+          if (publishedData) fs.renameSync(dataPath, stagedData);
+          if (publishedMeta) fs.renameSync(metaPath, stagedMeta);
+          if (!RAW_PUBLISH_RETRY_ERRORS.has(error.code) || attempt === RAW_PUBLISH_RETRY_DELAYS_MS.length - 1) throw error;
+        }
       }
-      if (fs.existsSync(dataPath) || fs.existsSync(metaPath)) throw new Error("A RAW file with the updated name already exists.");
-      // Inventory discovers a resource through its data file. Install its sidecar first.
-      fs.renameSync(stagedMeta, metaPath);
-      publishedMeta = true;
-      fs.renameSync(stagedData, dataPath);
-      publishedData = true;
-      fs.unlinkSync(file.dataPath);
-    } catch (error) {
-      if (publishedData) fs.unlinkSync(dataPath);
-      if (publishedMeta) fs.unlinkSync(metaPath);
-      throw error;
     } finally {
       fs.rmSync(stagedData, { force: true });
       fs.rmSync(stagedMeta, { force: true });
@@ -599,6 +637,6 @@ export function createRawResourceStore({ rootDir }) {
     inventoryCache.delete(item.id);
     return true;
   }
-  return { root, resolve, version, get, getListed, write, list, read, prepareVerificationSnapshot, readForVerification, appendLatest, readAppendDelta,
+  return { root, resolve, version, get, getListed, findReadSuccessor, write, list, read, prepareVerificationSnapshot, readForVerification, appendLatest, readAppendDelta,
     readCommittedCandleAppend, canServeAppendSnapshot, cut, recordFarazCoverage, remove };
 }

@@ -1,4 +1,4 @@
-import { errorDetails, scrubDiagnostic } from "../src/features/diagnostic-details.js";
+import { errorDetails, isJournalError, scrubDiagnostic } from "../src/features/diagnostic-details.js";
 import fs from "node:fs";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
@@ -42,6 +42,7 @@ export function createErrorJournal(cacheRoot) {
       if (recentWarnings.length > 64) recentWarnings.shift();
       return;
     }
+    if (!isJournalError(input)) return;
     if (!indexed) {
       for (const row of read()) {
         if (row.clearedAt) clearedAt = row.clearedAt;
@@ -63,7 +64,7 @@ export function createErrorJournal(cacheRoot) {
       res.end(JSON.stringify(body));
     };
     try {
-      if (req.method === "GET") return send(200, { entries: read().filter(row => row.id && row.level === "ERROR") });
+      if (req.method === "GET") return send(200, { entries: read().filter(row => row.id && isJournalError(row)) });
       if (req.method === "DELETE") {
         const cutoff = Date.now();
         writeAtomicCalculationCache(file, JSON.stringify({ clearedAt: cutoff }) + "\n");
@@ -81,7 +82,7 @@ export function createErrorJournal(cacheRoot) {
           || !Number.isSafeInteger(entry.recordedAt) || !["WARN", "ERROR"].includes(entry.level)) {
         return send(400, { error: "Invalid diagnostic fields." });
       }
-      if (entry.level === "WARN") return send(200, { saved: false });
+      if (!isJournalError(entry)) return send(200, { saved: false });
       append(entry);
       return send(200, { saved: true });
     } catch (error) {

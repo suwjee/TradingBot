@@ -1,5 +1,10 @@
 const secretKey = /authorization|cookie|password|secret|token|api[-_ ]?key|session[-_ ]?(?:id|value)/i;
 
+export function isJournalError(entry) {
+  return entry?.level === "ERROR" && entry.event !== "LAUNCHER_DISCONNECTED"
+    && !(entry.event === "VITE_ERROR" && /\[CHART\] \[ERROR\] LAUNCHER_DISCONNECTED\b/.test(entry.error));
+}
+
 export function scrubDiagnostic(value, depth = 0) {
   if (depth > 15) return "[nested diagnostic]";
   if (typeof value === "string") {

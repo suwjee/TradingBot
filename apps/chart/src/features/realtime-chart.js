@@ -124,6 +124,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
       verification, verificationPercent: candleCoverage(verification), progress,
       busy: enabled && Boolean(currentCheck && !currentCheck.verifyAll && !currentCheck.indicatorOnly),
       verifyingAll: verifyAllWaiting || Boolean(currentCheck?.verifyAll || verificationRetry),
+      nextPollAt: nextDue,
       remainingMs: nextDue === null ? null : Math.max(0, nextDue - time),
       verifyAllRemainingMs, verifyAllState,
       verifyAllProgress: verifyAllState === "queued" ? null : verifyAllProgress,
@@ -631,6 +632,10 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
   const verificationValue = menu.querySelector("[data-verification-value]");
   const previewPoll = preview.querySelector("[data-next-poll]");
   const previewVerification = preview.querySelector("[data-next-verification]");
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let countdownFrame = null;
+  let countdownDeadline = null;
+  let countdownIntervalMs;
   let displayedIntervals;
   let open = false;
   let enabled = false;
@@ -669,6 +674,31 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
     if (element.hidden) element.removeAttribute("aria-valuenow");
     else element.setAttribute("aria-valuenow", String(value));
     updateText(element, element.hidden ? "" : `${value}%`);
+  }
+
+  function paintCountdownRing(remainingMs) {
+    const fill = Math.max(0, Math.min(1, 1 - remainingMs / countdownIntervalMs));
+    trigger.style.setProperty("--realtime-chart-fill", `${360 * fill}deg`);
+  }
+
+  function animateCountdownRing() {
+    countdownFrame = null;
+    if (countdownDeadline === null || document.hidden || reduceMotion.matches) return;
+    const remainingMs = countdownDeadline - Date.now();
+    paintCountdownRing(remainingMs);
+    if (remainingMs > 0) countdownFrame = window.requestAnimationFrame(animateCountdownRing);
+  }
+
+  function renderCountdownRing(view) {
+    countdownIntervalMs = view.intervalMs;
+    countdownDeadline = view.enabled && !view.busy ? view.nextPollAt : null;
+    paintCountdownRing(view.busy ? 0 : view.remainingMs ?? countdownIntervalMs);
+    if (countdownDeadline !== null && !document.hidden && !reduceMotion.matches) {
+      countdownFrame ??= window.requestAnimationFrame(animateCountdownRing);
+    } else if (countdownFrame !== null) {
+      window.cancelAnimationFrame(countdownFrame);
+      countdownFrame = null;
+    }
   }
 
   const scheduler = createRealtimeChartScheduler({
@@ -745,8 +775,7 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
       const pollTime = view.busy ? "Checking…" : view.remainingMs === null ? "—" : formatCountdown(view.remainingMs);
       updateText(countdown, pollTime);
       updateText(previewPoll, view.hasChart && !view.enabled ? "Paused" : pollTime);
-      const fill = view.busy ? 1 : 1 - (view.remainingMs ?? view.intervalMs) / view.intervalMs;
-      trigger.style.setProperty("--realtime-chart-fill", `${360 * fill}deg`);
+      renderCountdownRing(view);
       onStateChange?.(view);
     },
   });

@@ -11,7 +11,7 @@ import { createChartTransferBundle, importChartTransferBundle } from './server/c
 import { runIndicatorRangeCalculation, withIndicatorRawSnapshot } from './server/indicator-range-input.js';
 import { migrateFlatRawFiles } from './server/migrate-raw-resources.js';
 import { createRawResourceStore } from './server/raw-resource-store.js';
-import { sendCandleFile } from './server/candle-file-response.js';
+import { createCandleFileHandler } from './server/candle-file-response.js';
 import { resolveLocalStatePaths } from './server/local-state-paths.js';
 import { createCalculationCoordinator, parseEngineConcurrency } from './server/calculation-coordinator.js';
 import { readBoundedBody } from './server/request-body.js';
@@ -671,22 +671,24 @@ function runDetector(args, onProgress = () => {}, signal, { script = bridgePath,
   });
 }
 
+function describeRawFile(item) {
+  return {
+    id: item.id,
+    chartId: item.chartId || item.metadata?.chartId || null,
+    symbol: item.symbol,
+    broker: item.broker,
+    timeframe: item.timeframe,
+    from: item.from,
+    to: item.to,
+    createdAt: item.metadata.createdAt || null,
+    updatedAt: item.metadata.updatedAt || item.savedAt,
+    metadata: item.metadata,
+    bytes: item.bytes, count: item.count, savedAt: item.savedAt,
+  };
+}
+
 function inventory() {
-  return rawStore.list().map((item) => {
-    return {
-      id: item.id,
-      chartId: item.chartId || item.metadata?.chartId || null,
-      symbol: item.symbol,
-      broker: item.broker,
-      timeframe: item.timeframe,
-      from: item.from,
-      to: item.to,
-      createdAt: item.metadata.createdAt || null,
-      updatedAt: item.metadata.updatedAt || item.savedAt,
-      metadata: item.metadata,
-      bytes: item.bytes, count: item.count, savedAt: item.savedAt,
-    };
-  });
+  return rawStore.list().map(describeRawFile);
 }
 
 function localDataApi() {
@@ -978,19 +980,7 @@ function localDataApi() {
           res.end(JSON.stringify({ error: error.message }));
         }
       });
-      useExactApi(server.middlewares, '/api/candles', async (req, res) => {
-        try {
-          const url = new URL(req.url ?? '', 'http://localhost');
-          const id = url.searchParams.get('id');
-          const resource = rawStore.resolve(id);
-          if (!resource) { res.statusCode = 404; res.end('Candle file not found'); return; }
-          await sendCandleFile(req, res, resource.dataPath);
-        } catch (error) {
-          if (res.destroyed) return;
-          if (!res.headersSent) res.statusCode = 500;
-          if (!res.writableEnded) res.end('Unable to read candle file');
-        }
-      });
+      useExactApi(server.middlewares, '/api/candles', createCandleFileHandler(rawStore, describeRawFile));
       useExactApi(server.middlewares, '/api/app-cache/browser', (req, res) => {
         if (req.method !== 'DELETE') { res.writeHead(405, { Allow: 'DELETE' }); res.end(); return; }
         res.writeHead(204, { 'Clear-Site-Data': '"cache"', 'Cache-Control': 'no-store' });
@@ -1674,6 +1664,8 @@ export default defineConfig({
     },
     watch: viteWatchOptions,
     hmr: { overlay: false },
+    // Browser diagnostics already have their own journal transport.
+    forwardConsole: false,
   },
   build: {
     target: 'chrome89',

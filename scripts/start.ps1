@@ -36,6 +36,8 @@ $script:preparing = $true
 $script:health = @()
 $script:healthUpgrades = @()
 $script:internetClient = $null
+$script:connectionLostAt = $null
+$script:connectionLossTonePlayed = $false
 $script:activity = [Collections.Generic.List[object]]::new()
 if ($AfterUpdate) {
   $previousActivity = Get-Variable -Name TradingBotLauncherRestartActivity -ValueOnly -ErrorAction SilentlyContinue
@@ -1046,16 +1048,25 @@ function Play-LauncherConnectionTone([bool]$Online) {
   }
 }
 
-function Set-LauncherConnectionState([string]$Status) {
+function Set-LauncherConnectionState([string]$Status, [long]$At = [Diagnostics.Stopwatch]::GetTimestamp()) {
   $previous = $script:runner.Internet
-  if ($previous -eq $Status) { return }
-  Write-LauncherEvent 'Internet' $Status
-  if ($Status -eq 'Disconnected' -and $previous -eq 'Online') {
-    Write-Step 'Internet connection lost.' Yellow
+  if ($Status -eq 'Disconnected' -and $null -eq $script:connectionLostAt) { $script:connectionLostAt = $At }
+  $longOutage = $null -ne $script:connectionLostAt -and ($At - $script:connectionLostAt) -gt (30 * [Diagnostics.Stopwatch]::Frequency)
+  if ($previous -ne $Status) {
+    Write-LauncherEvent 'Internet' $Status
+    if ($Status -eq 'Disconnected' -and $previous -eq 'Online') {
+      Write-Step 'Internet connection lost.' Yellow
+    } elseif ($Status -eq 'Online' -and $previous -eq 'Disconnected') {
+      Write-Step 'Internet connection restored.' Green
+      if ($longOutage) { Play-LauncherConnectionTone $true }
+    }
+  }
+  if ($Status -eq 'Online') {
+    $script:connectionLostAt = $null
+    $script:connectionLossTonePlayed = $false
+  } elseif ($Status -eq 'Disconnected' -and $longOutage -and -not $script:connectionLossTonePlayed) {
+    $script:connectionLossTonePlayed = $true
     Play-LauncherConnectionTone $false
-  } elseif ($Status -eq 'Online' -and $previous -eq 'Disconnected') {
-    Write-Step 'Internet connection restored.' Green
-    Play-LauncherConnectionTone $true
   }
 }
 
@@ -1106,13 +1117,17 @@ function Complete-LauncherInternetProbe([object[]]$Tasks) {
   return $online
 }
 
-function Update-LauncherProbeState([bool]$Online, [ref]$Misses) {
+function Update-LauncherProbeState([bool]$Online, [ref]$Misses, [long]$At = [Diagnostics.Stopwatch]::GetTimestamp()) {
   if ($Online) { $Misses.Value = 0 }
   else { $Misses.Value++ }
   $previous = $script:runner.Internet
-  if (-not $Online -and $previous -eq 'Online' -and $Misses.Value -lt 2) { return $false }
+  if (-not $Online -and $previous -eq 'Online' -and $Misses.Value -lt 2) {
+    # Measure from the first missed probe while keeping the two-miss disconnect confirmation.
+    $script:connectionLostAt = $At
+    return $false
+  }
   $status = if ($Online) { 'Online' } else { 'Disconnected' }
-  Set-LauncherConnectionState $status
+  Set-LauncherConnectionState $status $At
   return ($previous -ne $status)
 }
 

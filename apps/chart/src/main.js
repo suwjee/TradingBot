@@ -1792,13 +1792,21 @@ function setOHLC(d) {
 let resetPriceRangeOnFit = false;
 function renderTf(fit = true) {
   const started = performance.now();
+  const scale = chart.timeScale();
+  const range = fit ? null : scale.getVisibleRange();
+  const projection = state.chartRender;
+  const logical = !fit && projection ? scale.getVisibleLogicalRange() : null;
+  const anchorIndex = logical ? Math.max(0, Math.min(state.data.length - 1,
+    Math.round(projection.start + (logical.from + logical.to) / 2 * projection.stride))) : null;
+  const anchorTime = anchorIndex === null ? null : state.data[anchorIndex]?.time;
   // The selected source timeframe already has canonical OHLC candles. Reusing
   // it avoids allocating a second multi-million-candle array on large files.
   state.data = state.tf === sourceTimeframeSeconds()
     ? state.raw
     : aggregate(state.raw, state.tf);
-  state.chartRender = null;
-  renderChartViewport(null, { force: true });
+  if (fit) state.chartRender = null;
+  const viewportShift = anchorTime == null ? 0 : Math.min(state.data.length - 1, lowerBoundTime(state.data, anchorTime)) - anchorIndex;
+  renderChartViewport(range, { force: true, preserveRange: !fit, viewportShift });
   $("#chartTf").textContent = TF.find((x) => x.s === state.tf)?.l;
   $("#candleCount").textContent = `${new Intl.NumberFormat("en-US").format(state.data.length)} candles`;
   const firstCandle = state.data.at(0), lastCandle = state.data.at(-1);
@@ -1811,7 +1819,7 @@ function renderTf(fit = true) {
   if (fit) {
     if (resetPriceRangeOnFit) series.priceScale().setAutoScale(true);
     resetPriceRangeOnFit = false;
-    chart.timeScale().fitContent();
+    scale.fitContent();
   }
   drawAll();
   const renderTiming = {
@@ -1900,8 +1908,7 @@ async function loadInventory() {
   }
 }
 let inventoryRefreshPromise = null;
-let inventoryConnectionFailure = null;
-const LOCAL_CHART_RESTART_GRACE_MS = 75_000;
+let lastInventoryFailure;
 function inventorySignature(items) {
   return items.map((item) => `${item.id}|${item.chartId || ""}|${item.bytes}|${item.savedAt}|${item.metadata?.dataSha256 || ""}`).join("\n");
 }
@@ -1916,25 +1923,14 @@ async function requestSymbolInventory() {
 }
 function refreshSymbolInventory({ initial = false, background = false } = {}) {
   if (inventoryRefreshPromise) return inventoryRefreshPromise;
+  if (background && launcherHealth?.isDisconnected()) return Promise.resolve(false);
   if (realtimeUpdateOwner || indicatorCalculationOwner) return Promise.resolve(false);
   const publication = realtimePublicationRevision;
   const refresh = (async () => {
     const nextInventory = await requestSymbolInventory().catch((error) => {
-      if (initial && error?.name === "TimeoutError") return requestSymbolInventory();
-      if (!background || !["TypeError", "TimeoutError"].includes(error?.name)) throw error;
-      const now = Date.now();
-      inventoryConnectionFailure ??= { since: now, reported: false };
-      if (!inventoryConnectionFailure.reported && now - inventoryConnectionFailure.since >= LOCAL_CHART_RESTART_GRACE_MS) {
-        inventoryConnectionFailure.reported = true;
-        log.chart.warn("LOCAL_CHART_SERVICE_UNAVAILABLE", { endpoint: "/api/symbols", ...errorDetails(error) });
-      }
-      return null;
+      if (initial && isLocalTransportFailure(error)) return requestSymbolInventory();
+      throw error;
     });
-    if (!nextInventory) return false;
-    if (inventoryConnectionFailure) {
-      inventoryConnectionFailure = null;
-      if (journalUnavailable) void reloadErrorJournal();
-    }
     if (realtimeUpdateOwner || indicatorCalculationOwner || publication !== realtimePublicationRevision) return false;
     const previousFile = state.file;
     const changed = inventorySignature(state.inventory) !== inventorySignature(nextInventory);
@@ -1945,15 +1941,15 @@ function refreshSymbolInventory({ initial = false, background = false } = {}) {
       log.chart.info("SYMBOL_INVENTORY_UPDATED", { symbols: state.inventory.length, initial });
     }
     if (previousFile && !symbolLoadController) {
-      const active = nextInventory.find(item => item.chartId === previousFile.chartId)
+      const active = nextInventory.find(item => previousFile.chartId && item.chartId === previousFile.chartId)
         || nextInventory.find(item => item.id === previousFile.id);
-      if (!active) {
+      if (!active && !background) {
         state.file = null;
         state.raw = [];
         priceAlerts.update(null, []);
         realtimeChart?.contextChanged();
         renderChartIdentity(null);
-      } else {
+      } else if (active) {
         const dataChanged = (
           previousFile.id !== active.id ||
           Number(previousFile.bytes) !== Number(active.bytes)
@@ -1988,7 +1984,19 @@ function refreshSymbolInventory({ initial = false, background = false } = {}) {
     return changed;
   })();
   let trackedRefresh;
-  trackedRefresh = refresh.finally(() => {
+  trackedRefresh = refresh.then((changed) => {
+    lastInventoryFailure = undefined;
+    return changed;
+  }, async error => {
+    if (!background) throw error;
+    if (isLocalTransportFailure(error) && !(await launcherHealth?.check())) return false;
+    if (lastInventoryFailure !== error.message) {
+      lastInventoryFailure = error.message;
+      log.chart.warn("SYMBOL_INVENTORY_REFRESH_FAILED", { chartId: state.file?.chartId, ...errorDetails(error),
+        action: "Check the local RAW inventory. The current chart stays loaded while Chart retries." });
+    }
+    return false;
+  }).finally(() => {
     if (inventoryRefreshPromise === trackedRefresh) inventoryRefreshPromise = null;
   });
   inventoryRefreshPromise = trackedRefresh;
@@ -2033,13 +2041,30 @@ async function loadFile(item, { reconcileLive = false, cachedCalculation, resume
   let repairedHistory = false;
   let loadedCache = false;
   log.chart.info("SYMBOL_LOAD_STARTED", { id: item.id, symbol: item.symbol });
-  $("#loading").classList.remove("hidden");
-  $("#progress").textContent = `Loading ${item.symbol}…`;
+  if (!state.data.length) {
+    $("#loading").classList.remove("hidden");
+    $("#progress").textContent = `Loading ${item.symbol}…`;
+  }
   try {
-    const r = await fetch(`/api/candles?id=${encodeURIComponent(item.id)}`, { signal: controller.signal, cache: "no-cache" });
-    if (!r.ok) throw new Error(await r.text());
-    const rows = await r.json();
+    let rows;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const query = new URLSearchParams({ id: item.id });
+      if (item.chartId) query.set("chartId", item.chartId);
+      const response = await fetch(`/api/candles?${query}`, { signal: controller.signal, cache: "no-cache" });
+      if (!response.ok) throw new Error(await response.text());
+      const payload = await response.json();
+      if (payload?.code !== "RAW_CHANGED") {
+        rows = payload;
+        break;
+      }
+      const successor = payload.file;
+      if (!item.chartId || successor?.chartId !== item.chartId || successor.broker !== item.broker
+          || successor.symbol !== item.symbol || successor.timeframe !== item.timeframe
+          || typeof successor.id !== "string" || successor.id === item.id) throw new Error("The candle API returned an unrelated RAW revision.");
+      item = successor;
+    }
     if (loadRevision !== symbolLoadRevision) return;
+    if (rows === undefined) throw new Error("The RAW file kept changing while it was being opened.");
     if (!Array.isArray(rows) || !rows.length)
       throw new Error("The candle file is empty or invalid.");
     const normalizedRows = new Array(rows.length);
@@ -2073,6 +2098,7 @@ async function loadFile(item, { reconcileLive = false, cachedCalculation, resume
     if (!preserve) saveChartIndicatorContext();
     state.file = item;
     state.raw = normalizedRows;
+    if (item.chartId) state.inventory = state.inventory.map(entry => entry.chartId === item.chartId ? item : entry);
     renderChartIdentity(item);
     localStorage.setItem("qg:last-symbol", item.id);
     if (preserve) {
@@ -2102,7 +2128,7 @@ async function loadFile(item, { reconcileLive = false, cachedCalculation, resume
     renderSymbolList();
     $("#chartSymbol").textContent = parseName(item);
     priceAlerts.update(item, state.raw, sourceTimeframeSeconds(item), { baseline: !preserve });
-    renderTf();
+    renderTf(!preserve);
     log.chart.info("SYMBOL_LOAD_COMPLETED", {
       id: item.id,
       symbol: item.symbol,
@@ -2119,7 +2145,7 @@ async function loadFile(item, { reconcileLive = false, cachedCalculation, resume
       }
     }
     if (loadRevision !== symbolLoadRevision) return;
-    toast(`${parseName(item)} loaded • ${state.raw.length.toLocaleString()} candles`, "success");
+    if (!preserve) toast(`${parseName(item)} loaded • ${state.raw.length.toLocaleString()} candles`, "success");
   } catch (error) {
     if (error?.name === "AbortError" || loadRevision !== symbolLoadRevision) return;
     throw error;
@@ -6677,6 +6703,7 @@ let recentVerification = null;
 let realtimeIndicatorConnectionFailure = null;
 const LIVE_INDICATOR_RECONNECT_DELAYS_MS = [500, 1500];
 const LIVE_INDICATOR_READINESS_DELAYS_MS = [3000, 5000, 8000, 12000, 15000, 15000, 15000];
+const LIVE_INDICATOR_RECONNECT_WINDOW_MS = 75_000;
 
 function replaceIndicatorResultContext(next) {
   const previous = state.indicator.resultContext;
@@ -6781,7 +6808,7 @@ async function continueRealtimeIndicator(context, file, signal, operationIsCurre
         throw error;
       }
       connectionError = error;
-      reconnectDeadline ??= performance.now() + LOCAL_CHART_RESTART_GRACE_MS;
+      reconnectDeadline ??= performance.now() + LIVE_INDICATOR_RECONNECT_WINDOW_MS;
     } finally {
       progress?.finish(outcome);
     }
@@ -7858,6 +7885,7 @@ const forexCalendar = mountForexCalendar({
   },
   getFilters: () => workspacePreferences.get("forex-news-filters", { high: true, medium: true }),
   saveFilters: filters => workspacePreferences.set("forex-news-filters", filters),
+  isRuntimeAvailable: () => launcherHealth?.check() ?? true,
   report: (event, error, context) => log.chart.warn(event, { ...context, ...errorDetails(error) }),
   onDialog(open) {
     if (open || workspacePanel(window.location.href) === "news") persistWorkspacePanel(open ? "news" : null);
@@ -8016,7 +8044,7 @@ function initializeChartWorkspace() {
   }).catch(async (err) => {
     chartStartupFailed = true;
     const message = err?.name === "TimeoutError"
-      ? "Loading the local RAW inventory timed out. Reload this tab to retry."
+      ? "Waiting for the local RAW inventory. Chart reconnects automatically."
       : (err?.message || "Unable to load local market data.");
     $("#loading").classList.remove("hidden");
     $("#progress").textContent = message;
@@ -8025,7 +8053,10 @@ function initializeChartWorkspace() {
 }
 void initializeChartWorkspace();
 launcherHealth = mountLauncherHealth({
-  shell: $(".chart-shell"), logger: log.chart, createId: createUniqueId,
+  shell: $(".chart-shell"),
+  reportOutage(error, details) {
+    diagnostics.emit("CHART", "ERROR", "LAUNCHER_DISCONNECTED", { ...details, ...errorDetails(error) }, false);
+  },
   onHealthy(changed) {
     if (changed || journalNeedsRetry) void reloadErrorJournal();
     void workspacePreferences.retryPending();
@@ -8037,5 +8068,6 @@ launcherHealth = mountLauncherHealth({
       .catch(error => log.chart.error("INVENTORY_RECONNECT_FAILED", error));
     if (!chartStartupFailed) void workspacePreferences.load();
     void candleExportController?.refreshAuth();
+    void forexCalendar.refresh();
   },
 });
