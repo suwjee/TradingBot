@@ -1,8 +1,8 @@
 # TradingBot production release
 
 <!--
-Release-Tag: v2.16.0
-Source-Main-Tree: f7911a3bbb47c39b2b133e3d336416c01fe8d14c
+Release-Tag: v2.16.1
+Source-Main-Tree: fd8fc5f01a15fc167a9bf748cc356db03cea6341
 -->
 
 ## Release summary
@@ -10,8 +10,8 @@ Source-Main-Tree: f7911a3bbb47c39b2b133e3d336416c01fe8d14c
 | Field | Value |
 | --- | --- |
 | Update branch | `production` |
-| Release tag | [v2.16.0](https://github.com/suwjee/TradingBot/releases/tag/v2.16.0) |
-| Snapshot prepared | `2026-12-05T02:04:31+03:30` |
+| Release tag | [v2.16.1](https://github.com/suwjee/TradingBot/releases/tag/v2.16.1) |
+| Snapshot prepared | `2026-12-05T02:13:47+03:30` |
 | Chart package | `3.4.1` |
 | Runtime files | 137 |
 
@@ -19,8 +19,8 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
 
 ## Source and verification
 
-- Source main tree `f7911a3bbb47c39b2b133e3d336416c01fe8d14c`. The production commit trailer `TradingBot-Main-Source` records the exact source commit.
-- Previous production commit [`c0303c60ca70360d863a49856038d010047fff4f`](https://github.com/suwjee/TradingBot/commit/c0303c60ca70360d863a49856038d010047fff4f) created at `2026-12-04T20:31:40+03:30`.
+- Source main tree `fd8fc5f01a15fc167a9bf748cc356db03cea6341`. The production commit trailer `TradingBot-Main-Source` records the exact source commit.
+- Previous production commit [`2f573afbd3cf2c849f7811cd59be20aff3f84985`](https://github.com/suwjee/TradingBot/commit/2f573afbd3cf2c849f7811cd59be20aff3f84985) created at `2026-12-05T02:05:32+03:30`.
 - Run `git rev-parse HEAD` and `git log -1 --format=%cI` to identify this checkout. GitHub records publication time on the release page.
 
 <details>
@@ -30,21 +30,21 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
 {
     "schemaVersion":  1,
     "branch":  "production",
-    "releaseTag":  "v2.16.0",
-    "preparedAt":  "2026-12-05T02:04:31+03:30",
+    "releaseTag":  "v2.16.1",
+    "preparedAt":  "2026-12-05T02:13:47+03:30",
     "chartVersion":  "3.4.1",
-    "sourceMainTree":  "f7911a3bbb47c39b2b133e3d336416c01fe8d14c",
+    "sourceMainTree":  "fd8fc5f01a15fc167a9bf748cc356db03cea6341",
     "previousProduction":  {
-                               "commit":  "c0303c60ca70360d863a49856038d010047fff4f",
-                               "committedAt":  "2026-12-04T20:31:40+03:30"
+                               "commit":  "2f573afbd3cf2c849f7811cd59be20aff3f84985",
+                               "committedAt":  "2026-12-05T02:05:32+03:30"
                            },
     "runtimeFileCount":  137,
     "sha256":  {
-                   ".gitattributes":  "51fb2d6a51a9926cbeeaa6cbedb5ad529e4e76df4bf67ca41ebbda6414b74a73",
-                   "apps/chart/package.json":  "1109691d82e5bd1a022a08329e58543b6467d36dce811ff449b32e325a4bdf03",
-                   "apps/chart/package-lock.json":  "04adb55a455419915f860651c77eb6539d10cfab7a72a61f5b2eee9acf308335",
-                   "apps/chart/src/main.js":  "ec4800992a304ec62699c70ef0a47fde1101f67605e9c61fe37558ab781bce56",
-                   "apps/chart/vite.config.js":  "1d5e7c931ac55cd3513f474eef99174afd597a7a0680fa065a855d541b7cd6c5",
+                   ".gitattributes":  "98e4c7f1e72998765aad6d9c62f42f22c9b3c8ec007638ae363be4e5e6019152",
+                   "apps/chart/package.json":  "faf5b63caccf24d09d971872a37b1374a0fffd5619ec23b9f72e1883031ecc96",
+                   "apps/chart/package-lock.json":  "7c6a358e0091947307e0849be1223f35ae2101b6c1f6326cd6bff8ca200834ec",
+                   "apps/chart/src/main.js":  "df735040ad7a16fd504d0ae4283699f060a4053205b11dd4c93cb5d80c5a5edf",
+                   "apps/chart/vite.config.js":  "372bc6da0c429c121cc24fbc8691a023b86fe28bf79e0088b48acbc023758728",
                    "engine/__init__.py":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                    "engine/bridge/__init__.py":  "2bc59770b9d4313c0e6306287d074487b9e1672dbaf3ada9a8be381e7123f0b8",
                    "engine/bridge/cooking_catalog.json":  "03fca76e1677ffab4b450e872346bd98b939d1a09188a82b11b10e566e702fae",
