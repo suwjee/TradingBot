@@ -4775,11 +4775,12 @@ shell.addEventListener(
       if (!indicatorItem.locked) {
         checkpoint();
         const position = isIndicatorPosition(indicatorItem);
+        const start = position ? point(e, true) : p;
         state.interaction = {
           indicatorId: indicatorItem.id,
           mode: position ? `indicator-position-${positionHandle?.level ?? "move"}`
             : indicatorItem.type === "indicator-liquidity" ? `liquidity-${liquidityHandle?.level ?? "move"}` : "indicator-move",
-          last: position ? point(e, true) : p,
+          start, last: start,
         };
         canvas.classList.add("selection-active");
         shell.setPointerCapture(e.pointerId);
@@ -4833,7 +4834,8 @@ shell.addEventListener(
       !["hline", "vline", "text"].includes(d.type)
     )
       mode = "b";
-    state.interaction = { id: d.id, mode, last: isPosition(d) ? point(e, true) : p, vertexIndex };
+    const start = isPosition(d) ? point(e, true) : p;
+    state.interaction = { id: d.id, mode, start, last: start, vertexIndex };
     canvas.classList.add("selection-active");
     shell.setPointerCapture(e.pointerId);
   },
@@ -4876,7 +4878,7 @@ shell.addEventListener(
         ? translatePosition(drawing, state.data, state.tf,
           positionWidthBars(state.data, interaction.last.time, p.time, state.tf),
           p.price - interaction.last.price)
-        : editPositionPart(drawing, part, p);
+        : editPositionPart(drawing, part, p, interaction);
       if (edited) storePositionEdit(item, drawing, edited);
       interaction.last = p;
       updateToolbar();
@@ -4930,7 +4932,7 @@ shell.addEventListener(
     if (!d || p.time == null || p.price == null) return;
     if (isPosition(d) && state.interaction.mode.startsWith("position-")) {
       const part = state.interaction.mode.slice(9);
-      const edited = editPositionPart(d, part, p);
+      const edited = editPositionPart(d, part, p, interaction);
       if (edited) Object.assign(d, edited);
     } else if (state.interaction.mode === "path-vertex") {
       const index = state.interaction.vertexIndex;
@@ -5012,10 +5014,16 @@ shell.addEventListener(
   },
   true,
 );
-function editPositionPart(drawing, part, point) {
-  return part === "start" || part === "end"
-    ? editPositionTime(drawing, part, point.time, positionRightTime(drawing, state.data, state.tf))
-    : editPositionLevel(drawing, part, point.price);
+function editPositionPart(drawing, part, point, interaction) {
+  if (part !== "start" && part !== "end") return editPositionLevel(drawing, part, point.price);
+  if (!interaction.entryDragAxis) {
+    const dx = Math.abs(point.x - interaction.start.x);
+    const dy = Math.abs(point.y - interaction.start.y);
+    if (Math.max(dx, dy) < 3) return null;
+    interaction.entryDragAxis = dy > dx ? "price" : "time";
+  }
+  if (interaction.entryDragAxis === "price") return editPositionLevel(drawing, "entry", point.price);
+  return editPositionTime(drawing, part, point.time, positionRightTime(drawing, state.data, state.tf));
 }
 for (const [id, level] of [["positionTarget", "target"], ["positionStop", "stop"]]) {
   $("#" + id).addEventListener("change", (event) => {
