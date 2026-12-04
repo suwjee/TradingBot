@@ -147,7 +147,7 @@ async function fetchReport(url, options) {
   if (!response.ok) {
     const error = new Error(`Calculation Report request failed with HTTP ${response.status}.`);
     error.displayMessage = typeof result?.error === "string" && result.error ? result.error : error.message;
-    error.code = result?.code;
+    error.waitingForCalculation = result?.code === "NO_SAVED_CALCULATION";
     throw error;
   }
   await renderReview(result);
@@ -185,7 +185,7 @@ async function loadCalculationReport() {
       tag = response.headers.get("ETag") || tag;
       lastFailure = undefined;
     } catch (error) {
-      if (error.code !== "NO_SAVED_CALCULATION" && lastFailure !== error.message) recordReportError("REPORT_REFRESH_FAILED", error);
+      if (!error.waitingForCalculation && lastFailure !== error.message) recordReportError("REPORT_REFRESH_FAILED", error);
       lastFailure = error.message;
       if (!renderedId) fail(`Waiting for the chart calculation. ${error.displayMessage ?? error.message}`);
     } finally {
