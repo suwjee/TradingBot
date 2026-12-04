@@ -4,18 +4,6 @@ import { marketCountdown, marketSession } from "./market-sessions.js";
 import { formatTehranMetadataTime } from "./raw-file-contract.js";
 import "../styles/market-clock.css";
 
-const transitionClock = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Asia/Tehran",
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hourCycle: "h23",
-  timeZoneName: "short",
-});
-
 export function mountMarketClock({ trigger, getInstrument }) {
   const clock = trigger.querySelector("time");
   const clockDate = clock.querySelector("[data-clock-date]");
@@ -35,7 +23,6 @@ export function mountMarketClock({ trigger, getInstrument }) {
         <b data-market-remaining></b>
       </div>
       <footer>
-        <time data-market-next></time>
         <a data-market-source target="_blank" rel="noopener noreferrer">Source</a>
       </footer>
     </section>`);
@@ -44,7 +31,6 @@ export function mountMarketClock({ trigger, getInstrument }) {
   const status = menu.querySelector("[data-market-status]");
   const transition = menu.querySelector("[data-market-transition]");
   const remaining = menu.querySelector("[data-market-remaining]");
-  const next = menu.querySelector("[data-market-next]");
   const source = menu.querySelector("[data-market-source]");
   let open = false;
   let pinned = false;
@@ -72,15 +58,11 @@ export function mountMarketClock({ trigger, getInstrument }) {
     if (session.nextAt) {
       transition.textContent = session.state === "open" ? "Closes in" : "Opens in";
       remaining.textContent = marketCountdown(session.nextAt, now);
-      next.dateTime = new Date(session.nextAt).toISOString();
-      next.textContent = transitionClock.format(session.nextAt);
     } else {
       transition.textContent = session.continuous ? "24/7 trading"
         : session.reason === "holiday" ? "Holiday hours unavailable"
         : instrument ? "Schedule unavailable for this instrument" : "Select a symbol to see its session";
       remaining.textContent = "";
-      next.removeAttribute("datetime");
-      next.textContent = session.source ? "Scheduled hours" : "";
     }
     source.hidden = !session.source;
     menu.querySelector("footer").hidden = !session.source;

@@ -8,6 +8,13 @@ import { writeAtomicCalculationCache } from "./calculation-cache.js";
 const MAX_ENTRY_BYTES = 512 * 1024;
 export function createErrorJournal(cacheRoot) {
   const file = path.join(cacheRoot, "error-journal.jsonl");
+  const recentWarnings = [];
+  function version() {
+    try {
+      const stat = fs.statSync(file, { throwIfNoEntry: false });
+      return stat ? `${stat.mtimeMs}:${stat.size}` : "empty";
+    } catch { return null; }
+  }
   function read() {
     try {
       return fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map(line => {
@@ -24,7 +31,17 @@ export function createErrorJournal(cacheRoot) {
   const known = new Set();
   let indexed = false;
   let clearedAt = 0;
+  function makeEntry(input) {
+    const { clearedAt: _ignored, ...diagnostic } = scrubDiagnostic(input);
+    return { ...diagnostic, id: input.id || randomUUID(), recordedAt: input.recordedAt ?? Date.now() };
+  }
+
   function append(input) {
+    if (input.level === "WARN") {
+      recentWarnings.push(makeEntry(input));
+      if (recentWarnings.length > 64) recentWarnings.shift();
+      return;
+    }
     if (!indexed) {
       for (const row of read()) {
         if (row.clearedAt) clearedAt = row.clearedAt;
@@ -33,8 +50,7 @@ export function createErrorJournal(cacheRoot) {
       indexed = true;
     }
     if (Number.isSafeInteger(input.recordedAt) && input.recordedAt <= clearedAt) return;
-    const { clearedAt: _ignored, ...diagnostic } = scrubDiagnostic(input);
-    const entry = { ...diagnostic, id: input.id || randomUUID(), recordedAt: input.recordedAt ?? Date.now() };
+    const entry = makeEntry(input);
     if (known.has(entry.id)) return;
     fs.mkdirSync(cacheRoot, { recursive: true });
     fs.appendFileSync(file, JSON.stringify(entry) + "\n", "utf8");
@@ -47,7 +63,7 @@ export function createErrorJournal(cacheRoot) {
       res.end(JSON.stringify(body));
     };
     try {
-      if (req.method === "GET") return send(200, { entries: read().filter(row => row.id) });
+      if (req.method === "GET") return send(200, { entries: read().filter(row => row.id && row.level === "ERROR") });
       if (req.method === "DELETE") {
         const cutoff = Date.now();
         writeAtomicCalculationCache(file, JSON.stringify({ clearedAt: cutoff }) + "\n");
@@ -65,6 +81,7 @@ export function createErrorJournal(cacheRoot) {
           || !Number.isSafeInteger(entry.recordedAt) || !["WARN", "ERROR"].includes(entry.level)) {
         return send(400, { error: "Invalid diagnostic fields." });
       }
+      if (entry.level === "WARN") return send(200, { saved: false });
       append(entry);
       return send(200, { saved: true });
     } catch (error) {
@@ -75,16 +92,23 @@ export function createErrorJournal(cacheRoot) {
 
   function observe(req, res, next) {
     const route = (req.url || "").split("?")[0];
-    if (!route.startsWith("/api/") || route === "/api/error-journal") return next();
+    if (!(route === "/api" || route.startsWith("/api/")) || /^\/api\/error-journal\/?$/.test(route)) return next();
+    const requestId = randomUUID();
+    res.setHeader("X-TradingBot-Request", requestId);
     const end = res.end;
     res.end = function (body, ...args) {
-      if (res.statusCode >= 500 && !res.errorJournalCaptured) {
+      if (res.statusCode >= 400 && !res.errorJournalCaptured) {
         try {
           let details;
           const text = typeof body === "string" || Buffer.isBuffer(body) ? body.toString() : "";
           try { details = JSON.parse(text); } catch { details = text; }
-          append({ scope: "SERVER", level: "ERROR", event: "API_REQUEST_FAILED", method: req.method,
-            route, status: res.statusCode, response: details });
+          if (!["RAW_SNAPSHOT_SUPERSEDED", "RAW_APPLY_PAUSED", "NO_SAVED_CALCULATION"].includes(details?.code)) {
+            append({ scope: "SERVER", level: res.statusCode >= 500 ? "ERROR" : "WARN", event: "API_REQUEST_FAILED", method: req.method,
+              route, status: res.statusCode, requestId, code: details?.code,
+              error: details?.error || (typeof details === "string" && details) || `HTTP ${res.statusCode}`,
+              action: res.statusCode >= 500 ? "Check the reported cause on the local server and retry the operation."
+                : "Check the API path, operation and required inputs." });
+          }
         } catch (error) { console.error("Error journal write failed", error); }
       }
       return end.call(this, body, ...args);
@@ -92,12 +116,19 @@ export function createErrorJournal(cacheRoot) {
     next();
   }
 
+  function report(level, event, error, context = {}) {
+    try { append({ scope: "SERVER", level, event, ...context, ...errorDetails(error) }); }
+    catch (failure) { console.error("Error journal write failed", failure); }
+  }
+
   function capture(res, event, error, context = {}) {
     try {
-      append({ scope: "SERVER", level: "ERROR", event, ...context, ...errorDetails(error) });
+      append({ scope: "SERVER", level: "ERROR", event, ...context,
+        httpRequestId: res.getHeader("X-TradingBot-Request"), ...errorDetails(error) });
       res.errorJournalCaptured = true;
     } catch (failure) { console.error("Error journal write failed", failure); }
   }
 
-  return { api, observe, capture };
+  return { api, observe, capture, report, version, warnings: () => recentWarnings.filter(entry =>
+    entry.recordedAt >= Date.now() - 60_000) };
 }

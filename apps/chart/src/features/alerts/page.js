@@ -27,7 +27,7 @@ function readRules(window) {
   }
 }
 
-export function mountAlerts({ root, headerRoot, toast, createId, formatTime }) {
+export function mountAlerts({ root, headerRoot, toast, createId, formatTime, preferences }) {
   const document = root.ownerDocument;
   const window = document.defaultView;
   const monitor = createAlertMonitor();
@@ -246,6 +246,7 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime }) {
       else if (index !== -1) next.splice(index, 1);
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
       rules = next;
+      preferences?.set("alert-rules", next);
     } catch {
       setError("Could not save rules in this browser.");
       return false;
@@ -371,6 +372,17 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime }) {
   }, { capture: true });
 
   return {
+    restoreRules() {
+      try {
+        const persisted = preferences?.get("alert-rules");
+        const local = window.localStorage.getItem(STORAGE_KEY);
+        if (local === null && persisted) {
+          rules = persisted.map(normalizeAlertRule).filter(Boolean);
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(rules));
+          if (visible) renderRules();
+        } else if (local !== null && persisted === null) preferences?.set("alert-rules", rules);
+      } catch (error) { console.warn("Could not restore alert rule settings", error); }
+    },
     open() {
       if (visible) return;
       visible = true;

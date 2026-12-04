@@ -1,5 +1,18 @@
 const WORKSPACES = new Set(["chart", "faraz", "alert", "cooking"]);
 const LEGACY_ALGORITHM_HASH = /^#algorithm-[a-z0-9_-]+$/i;
+const WORKSPACE_PANELS = new Set(["news", "errors", "cache", "cache-current", "cache-app"]);
+
+export function workspacePanel(currentUrl) {
+  const panel = new URL(String(currentUrl || "/"), "http://localhost").searchParams.get("panel");
+  return WORKSPACE_PANELS.has(panel) ? panel : null;
+}
+
+export function workspacePanelUrl(currentUrl, panel) {
+  const url = new URL(String(currentUrl || "/"), "http://localhost");
+  if (WORKSPACE_PANELS.has(panel)) url.searchParams.set("panel", panel);
+  else url.searchParams.delete("panel");
+  return `${url.pathname}${url.search}${url.hash}`;
+}
 
 export function workspaceFromUrl(currentUrl) {
   const url = new URL(String(currentUrl || "/"), "http://localhost");

@@ -1,9 +1,13 @@
+import { isLocalTransportFailure } from "./runtime-diagnostics.js";
+
 const API = "/api/workspace-preferences";
 const STORAGE_PREFIX = "qg:workspace-preference:v1:";
+const RETRY_DELAY_MS = 3_000;
 
-export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage } = {}) {
+export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage, now = Date.now, onDeferred } = {}) {
   const values = new Map();
   const saving = new Set();
+  const retryAt = new Map();
   let revision = 0;
 
   function read(key) {
@@ -23,15 +27,20 @@ export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage
   async function save(key) {
     if (saving.has(key)) return;
     saving.add(key);
+    const revisionAtSave = revision;
     try {
       let entry = values.get(key);
       while (entry?.pending) {
+        const body = JSON.stringify({ key, value: entry.value });
         const response = await fetcher(API, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ key, value: entry.value }),
-          keepalive: true,
+          body,
+          keepalive: new TextEncoder().encode(body).length <= 64 * 1024,
+          signal: AbortSignal.timeout(5_000),
         });
+        if (revision !== revisionAtSave) return;
+        retryAt.delete(key);
         if (!response.ok) return;
         if (values.get(key) === entry) {
           entry.pending = false;
@@ -39,8 +48,22 @@ export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage
         }
         entry = values.get(key);
       }
-    } catch { /* The pending browser copy can be synced on the next load. */ }
+    } catch (error) {
+      if (revision !== revisionAtSave || !values.get(key)?.pending) return;
+      if (isLocalTransportFailure(error)) {
+        if (!retryAt.has(key)) onDeferred?.(key, error);
+        retryAt.set(key, now() + RETRY_DELAY_MS);
+      } else {
+        retryAt.delete(key);
+        onDeferred?.(key, error);
+      }
+    }
     finally { saving.delete(key); }
+  }
+
+  async function retryPending() {
+    const when = now();
+    await Promise.all([...retryAt].filter(([, due]) => due <= when).map(([key]) => save(key)));
   }
 
   function get(key, fallback = null) {
@@ -98,6 +121,7 @@ export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage
     const entry = read(key);
     if (!entry) {
       values.delete(key);
+      retryAt.delete(key);
       revision += 1;
       return null;
     }
@@ -111,9 +135,10 @@ export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage
     if (!response.ok) throw new Error(`Workspace preferences clear HTTP ${response.status}`);
     revision += 1;
     values.clear();
+    retryAt.clear();
     const keys = Array.from({ length: storage?.length || 0 }, (_, index) => storage.key(index));
     for (const key of keys) if (key?.startsWith(STORAGE_PREFIX)) storage.removeItem(key);
   }
 
-  return { get, set, load, syncStorage, clear };
+  return { get, set, load, retryPending, syncStorage, clear };
 }

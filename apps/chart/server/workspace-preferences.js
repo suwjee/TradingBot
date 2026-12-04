@@ -2,10 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { writeAtomicCalculationCache } from "./calculation-cache.js";
 import { readBoundedBody } from "./request-body.js";
+import { normalizeAlertRule } from "../src/features/alerts/rules.js";
 
 const CHART_KEY = /^(indicator|realtime|bookmark):[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const COLOR = /^#[a-f0-9]{6}$/i;
-const MAX_REQUEST_BYTES = 16 * 1024;
+const MAX_REQUEST_BYTES = 1024 * 1024;
 const isRecord = (value) => value != null && typeof value === "object" && !Array.isArray(value);
 
 function validForm(value) {
@@ -36,6 +37,13 @@ function validPreference(key, value) {
   if (key === "drawing-text-size") return [9, 11, 13, 14, 16].includes(value);
   if (key === "indicator-default") return validForm(value);
   if (key === "indicator-enabled") return typeof value === "boolean";
+  if (key === "forex-news-filters") return isRecord(value) && Object.keys(value).length === 2
+    && typeof value.high === "boolean" && typeof value.medium === "boolean";
+  if (key === "alert-rules") return Array.isArray(value) && value.every(rule => {
+    const normalized = normalizeAlertRule(rule);
+    return normalized !== null && Object.keys(rule).length === Object.keys(normalized).length
+      && typeof rule.enabled === "boolean" && typeof rule.sound === "boolean" && typeof rule.seconds === "number";
+  }) && new Set(value.map(rule => rule.id)).size === value.length;
   switch (key === "realtime-default" ? "realtime" : typeof key === "string" && key.match(CHART_KEY)?.[1]) {
     case "bookmark":
       return typeof value === "boolean";

@@ -2,19 +2,36 @@ import { buildReviewBody, mountReview } from "./render.js";
 import { isLiveReportId, liveReportLocation } from "./tab.js";
 import { reviewView } from "./view.js";
 import { createErrorJournalClient } from "../error-journal.js";
-import { errorDetails } from "../diagnostic-details.js";
+import { errorDetails, scrubDiagnostic } from "../diagnostic-details.js";
+import { installRuntimeDiagnostics, isLocalTransportFailure } from "../runtime-diagnostics.js";
 
 const loading = document.getElementById("review-loading");
 const app = document.getElementById("app");
-const diagnostics = createErrorJournalClient({ storage: localStorage, changed: () => {} });
-function recordReportError(event, error) {
+const journal = createErrorJournalClient({ storage: localStorage, changed: entries => diagnostics.publishNewServerDiagnostics(entries) });
+let journalFailed = false;
+const diagnostics = installRuntimeDiagnostics(entry => {
   const id = `report-${globalThis.crypto.getRandomValues(new Uint32Array(4)).join("-")}`;
-  void diagnostics.record({ id, event, scope: "CALCULATION REPORT", level: "ERROR",
-    recordedAt: Date.now(), path: location.pathname, ...errorDetails(error) })
-    .catch(failure => console.error("Could not persist report diagnostic", failure));
+  void journal.record({ ...entry, id, recordedAt: Date.now(), path: location.pathname }).catch(reportJournalFailure);
+}, { handlesRoute: route => route.startsWith("/api/info/") });
+function reportJournalFailure(error) {
+  if (isLocalTransportFailure(error)) return;
+  if (journalFailed) return;
+  journalFailed = true;
+  const entry = scrubDiagnostic({ scope: "ERROR LOG", level: "ERROR", event: "JOURNAL_UNAVAILABLE",
+    id: `report-${globalThis.crypto.getRandomValues(new Uint32Array(4)).join("-")}`, recordedAt: Date.now(),
+    route: "/api/error-journal", ...errorDetails(error) });
+  diagnostics.print(entry);
+  void journal.record(entry, { flushNow: false });
 }
-window.addEventListener("error", event => recordReportError("UNCAUGHT_REPORT_ERROR", event.error || event.message));
-window.addEventListener("unhandledrejection", event => recordReportError("UNHANDLED_REPORT_REJECTION", event.reason));
+function reloadJournal() {
+  void journal.reload().then(() => { journalFailed = false; }, reportJournalFailure);
+}
+function recordReportError(event, error) {
+  diagnostics.emit("CALCULATION REPORT", "ERROR", event, errorDetails(error));
+}
+reloadJournal();
+window.addEventListener("online", reloadJournal);
+window.addEventListener("focus", reloadJournal);
 
 function fail(message) {
   const paragraph = document.createElement("p");
@@ -130,6 +147,7 @@ async function fetchReport(url, options) {
   if (!response.ok) {
     const error = new Error(`Calculation Report request failed with HTTP ${response.status}.`);
     error.displayMessage = typeof result?.error === "string" && result.error ? result.error : error.message;
+    error.code = result?.code;
     throw error;
   }
   await renderReview(result);
@@ -141,6 +159,7 @@ async function loadCalculationReport() {
   if (!identity) { fail("This report has no calculation identity."); return; }
   const url = `/api/info/${identity}`;
   const follow = liveReportLocation(identity) && new URLSearchParams(location.search).get("follow") === "1";
+  let lastFailure;
   try {
     await fetchReport(url, { method: isLiveReportId(identity) ? "POST" : "GET" });
   } catch (error) {
@@ -164,7 +183,10 @@ async function loadCalculationReport() {
         headers: tag ? { "If-None-Match": tag } : undefined,
       });
       tag = response.headers.get("ETag") || tag;
+      lastFailure = undefined;
     } catch (error) {
+      if (error.code !== "NO_SAVED_CALCULATION" && lastFailure !== error.message) recordReportError("REPORT_REFRESH_FAILED", error);
+      lastFailure = error.message;
       if (!renderedId) fail(`Waiting for the chart calculation. ${error.displayMessage ?? error.message}`);
     } finally {
       inFlight = false;

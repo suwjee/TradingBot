@@ -141,11 +141,15 @@ function deleteDatabase(indexedDB, name) {
   });
 }
 
-export function clearAppStorage(storage) {
+export function appStorageKeys(storage) {
   const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index));
-  const owned = keys.filter(key => /^(?:qg:|market-canvas:)/.test(key || "")
+  return keys.filter(key => /^(?:qg:|market-canvas:)/.test(key || "")
     && !key.startsWith("qg:workspace-preference:v1:")
     && !/^market-canvas:.*:drawings(?:$|:invalid:)/.test(key));
+}
+
+export function clearAppStorage(storage) {
+  const owned = appStorageKeys(storage);
   for (const key of owned) storage.removeItem(key);
   return owned.length;
 }

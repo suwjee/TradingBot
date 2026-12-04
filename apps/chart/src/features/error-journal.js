@@ -20,6 +20,7 @@ export function createErrorJournalClient({ storage, fetcher = globalThis.fetch, 
   const saved = new Map();
   let queue = Promise.resolve();
   let reloading = null;
+  let flushing = null;
 
   function notify() {
     const entries = new Map([...pending, ...saved]);
@@ -50,12 +51,15 @@ export function createErrorJournalClient({ storage, fetcher = globalThis.fetch, 
     }
   }
 
-  function record(input) {
+  function record(input, { flushNow = true } = {}) {
+    if (input.level !== "ERROR") return Promise.resolve();
     const entry = scrubDiagnostic(input);
     pending.set(entry.id, entry);
     try { storage?.setItem(KEY + entry.id, JSON.stringify(entry)); } catch { /* try the server copy below */ }
     notify();
-    return enqueue(flush);
+    if (!flushNow) return Promise.resolve();
+    if (!flushing) flushing = enqueue(flush).finally(() => { flushing = null; });
+    return flushing;
   }
 
   function reload() {
@@ -64,7 +68,8 @@ export function createErrorJournalClient({ storage, fetcher = globalThis.fetch, 
       for (const key of storageKeys()) {
         try {
           const entry = JSON.parse(storage.getItem(key));
-          if (entry?.id) pending.set(entry.id, entry);
+          if (entry?.id && entry.level === "ERROR") pending.set(entry.id, entry);
+          else if (entry?.level === "WARN") storage.removeItem(key);
         } catch { /* preserve the outbox entry */ }
       }
       notify();
@@ -74,7 +79,7 @@ export function createErrorJournalClient({ storage, fetcher = globalThis.fetch, 
         return response.json();
       });
       saved.clear();
-      for (const entry of entries) saved.set(entry.id, entry);
+      for (const entry of entries) if (entry.level === "ERROR") saved.set(entry.id, entry);
       notify();
       await flush();
     });
