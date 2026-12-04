@@ -22,6 +22,9 @@ import { buildCandleLod, chooseLodStride, lowerBoundTime } from "./chart/lod.js"
 import { aggregateCandles as aggregate, appendCandleBuckets } from "./chart/candle-buckets.js";
 import { mountRealtimeChart, readRealtimeUpdate, requestRealtimeUpdate, waitForRealtimeRetry } from "./features/realtime-chart.js";
 import { mountMarketClock } from "./features/market-clock.js";
+import { mountForexCalendar } from "./features/forex-calendar.js";
+import { mountLauncherHealth } from "./features/launcher-health.js";
+import { installRuntimeDiagnostics, isLocalTransportFailure } from "./features/runtime-diagnostics.js";
 import { mountAlerts } from "./features/alerts/page.js";
 import { mountCooking } from "./features/cooking/page.js";
 import { chartTimeframes as TF } from "./features/chart-timeframes.js";
@@ -47,7 +50,7 @@ import { formatInventoryDateTime, formatSymbolWithBroker } from "./ui/symbol-for
 import { MIN_SAFE_BAR_SPACING } from "./chart/zoom-config.js";
 import { resolveCanonicalChartPoint, positionTimeToCoordinate } from "./chart/drawing-coordinates.js";
 import { drawScreenshotOverlay } from "./features/screenshot-overlay.js";
-import { chartTabUrl, resolveChartTabState, resolveWorkspaceRefreshState, workspaceFromUrl, workspaceTabUrl } from "./features/workspace-session.js";
+import { chartTabUrl, resolveChartTabState, resolveWorkspaceRefreshState, workspaceFromUrl, workspacePanel, workspacePanelUrl, workspaceTabUrl } from "./features/workspace-session.js";
 import { createWorkspacePreferences } from "./features/workspace-preferences.js";
 import { orderSymbolFiles } from "./features/symbol-inventory.js";
 import { parseTehranMetadataTime } from "./features/raw-file-contract.js";
@@ -67,7 +70,7 @@ import "../../../engine/styles/reaction-detector.css";
 import "./styles/qg-modern.css";
 
 function allowsCheckboxLabelToggle(label) {
-  return Boolean(label?.matches(".master-switch, .module-row, .alert-toggle, .indicator-app-cache-option, .indicator-cache-resume"));
+  return Boolean(label?.matches(".master-switch, .module-row, .alert-toggle, .indicator-app-cache-option, .indicator-cache-resume, .forex-filter"));
 }
 
 // Export controls keep their checkbox-only hit target, while the indicator's
@@ -89,20 +92,31 @@ function humanizeEvent(event) {
 }
 let runtimeErrors = [];
 let journalUnavailable = false;
+let journalNeedsRetry = false;
+let launcherHealth;
 const errorJournal = createErrorJournalClient({ storage: localStorage, changed(entries) {
   runtimeErrors = entries;
+  diagnostics.publishNewServerDiagnostics(entries);
   refreshRuntimeHealth();
   if (document.querySelector("#errorLogModal:not(.hidden)")) renderErrorLog();
 } });
 function reportJournalFailure(error) {
+  if (isLocalTransportFailure(error)) {
+    journalNeedsRetry = true;
+    return;
+  }
   if (journalUnavailable) return;
   journalUnavailable = true;
-  console.error("Error journal unavailable", error);
-  refreshRuntimeHealth();
-  if (document.querySelector("#errorLogModal:not(.hidden)")) renderErrorLog();
+  const entry = scrubDiagnostic({ scope: "ERROR LOG", level: "ERROR", event: "JOURNAL_UNAVAILABLE",
+    id: createUniqueId(), recordedAt: Date.now(), ...errorDetails(error), route: "/api/error-journal",
+    action: "Check local server access and write permissions for the project cache." });
+  diagnostics.print(entry);
+  void errorJournal.record(entry, { flushNow: false });
 }
 function reloadErrorJournal() {
+  if (launcherHealth?.isDisconnected()) return Promise.resolve();
   return errorJournal.reload().then(() => {
+    journalNeedsRetry = false;
     journalUnavailable = false;
     refreshRuntimeHealth();
     if (document.querySelector("#errorLogModal:not(.hidden)")) renderErrorLog();
@@ -121,24 +135,23 @@ function refreshRuntimeHealth() {
   if (label) label.textContent = hasErrors ? "Error" : "Healthy";
   if (control) {
     control.dataset.state = hasErrors ? "error" : "healthy";
-    control.setAttribute("aria-label", journalUnavailable ? "Error journal storage unavailable. Open error log." : hasErrors ? `${runtimeErrors.length} recorded diagnostics. Open error log.` : "Application healthy. No errors recorded.");
+    control.setAttribute("aria-label", journalUnavailable ? "Error journal storage unavailable. Open error log." : hasErrors ? `${runtimeErrors.length} recorded errors. Open error log.` : "Application healthy. No errors recorded.");
   }
 }
-function recordRuntimeError(scope, payload) {
-  void errorJournal.record({ scope, ...payload, id: createUniqueId(), recordedAt: Date.now() }).catch(reportJournalFailure);
-}
+const diagnostics = installRuntimeDiagnostics(payload => {
+  void errorJournal.record({ ...payload, id: payload.id ?? createUniqueId(), recordedAt: payload.recordedAt ?? Date.now() },
+    { flushNow: !launcherHealth?.isDisconnected() }).catch(reportJournalFailure);
+}, { isRuntimeAvailable: () => launcherHealth?.check() ?? true });
 function createLogger(scope) {
   const emit = (level, event, details = {}) => {
     const payload = scrubDiagnostic({ ...details, time: new Date().toISOString(), level: level.toUpperCase(), event });
-    const method = level === "error" ? "error" : level === "warn" ? "warn" : level === "debug" ? "debug" : "info";
-    console[method](`[${scope}] [${payload.time}] [${payload.level}] ${event}`, payload);
     const status = document.querySelector("#latestEvent");
-    if (status && level !== "debug") {
+    if (status && (level === "info" || level === "error")) {
       status.dataset.level = level;
       status.textContent = humanizeEvent(event);
       status.title = `${payload.time} • ${event}`;
     }
-    if (level === "error" || level === "warn") recordRuntimeError(scope, payload);
+    if (level === "error" || level === "warn") diagnostics.emit(scope, payload.level, event, payload);
   };
   return {
     debug: (event, details) => emit("debug", event, details),
@@ -179,23 +192,15 @@ function createUniqueId() {
 
 const liveIndicatorTabId = createUniqueId();
 
-window.addEventListener("error", (event) => {
-  const signature = `${event.filename || ""} ${event.message || ""} ${event.error?.stack || ""}`;
-  const scope = /indicator|reaction/i.test(signature) ? log.indicator : log.chart;
-  scope.error("UNCAUGHT_ERROR", event.error || event.message || "Resource failed to load", {
-    source: event.filename || event.target?.src || event.target?.href,
-    line: event.lineno,
-    column: event.colno,
-  });
-}, true);
-window.addEventListener("unhandledrejection", (event) => {
-  const signature = String(event.reason?.stack || event.reason || "");
-  (/indicator|reaction/i.test(signature) ? log.indicator : log.chart)
-    .error("UNHANDLED_PROMISE_REJECTION", event.reason);
-});
 
 const DRAWING_TOOL_ORDER_KEY = "qg:drawing-tool-order:v1";
-const workspacePreferences = createWorkspacePreferences({ storage: localStorage });
+const workspacePreferences = createWorkspacePreferences({
+  storage: localStorage,
+  onDeferred(key, error) {
+    log.chart.warn("WORKSPACE_PREFERENCE_WRITE_DEFERRED", { key, route: "/api/workspace-preferences",
+      action: "The browser kept this preference. Synchronization retries when the local service is reachable.", ...errorDetails(error) });
+  },
+});
 const requestedWorkspace = workspaceFromUrl(window.location.href);
 const drawingToolDefinitions = [
   ["cursor", "Cursor"],
@@ -621,11 +626,26 @@ function renderErrorLog() {
   list.innerHTML = runtimeErrors.length ? runtimeErrors.map((entry) => {
     const { scope, level, event, error, stack, recordedAt, time, ...details } = entry;
     const detailText = Object.keys(details).length ? JSON.stringify(details, null, 2) : "No additional details.";
-    return `<article class="error-log-entry"><header><span>${escapeHtml(scope)}</span><time>${escapeHtml(formatSystemDateTime(recordedAt))}</time></header><strong>${escapeHtml(humanizeEvent(event))}</strong>${error ? `<p>${escapeHtml(error)}</p>` : ""}<pre>${escapeHtml(detailText)}${stack ? `\n\n${escapeHtml(stack)}` : ""}</pre></article>`;
+    return `<article class="error-log-entry" data-level="${escapeHtml(level)}"><header><span>${escapeHtml(level)} · ${escapeHtml(scope)}</span><time>${escapeHtml(formatSystemDateTime(recordedAt))}</time></header><strong>${escapeHtml(humanizeEvent(event))}</strong>${error ? `<p>${escapeHtml(error)}</p>` : ""}<pre>${escapeHtml(detailText)}${stack ? `\n\n${escapeHtml(stack)}` : ""}</pre></article>`;
   }).join("") : '<div class="error-log-empty">No application errors have been recorded.</div>';
 }
-function closeErrorLog() { $("#errorLogModal").classList.add("hidden"); }
-$("#healthStatus").onclick = () => { renderErrorLog(); $("#errorLogModal").classList.remove("hidden"); void reloadErrorJournal(); };
+function persistWorkspacePanel(panel) {
+  const next = workspacePanelUrl(window.location.href, panel);
+  if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+    window.history.replaceState(window.history.state, "", next);
+  }
+}
+function closeErrorLog() {
+  $("#errorLogModal").classList.add("hidden");
+  if (workspacePanel(window.location.href) === "errors") persistWorkspacePanel(null);
+}
+function openErrorLog() {
+  renderErrorLog();
+  $("#errorLogModal").classList.remove("hidden");
+  persistWorkspacePanel("errors");
+  void reloadErrorJournal();
+}
+$("#healthStatus").onclick = openErrorLog;
 $("#closeErrorLog").onclick = closeErrorLog;
 $("#errorLogModal").onclick = (event) => { if (event.target === $("#errorLogModal")) closeErrorLog(); };
 $("#clearErrorLogs").onclick = async () => {
@@ -1013,6 +1033,7 @@ for (const event of ["online", "offline"]) {
 }
 const alertController = mountAlerts({
   root: $(".chart-shell"), headerRoot: $(".workspace-header-slot"), toast, createId: createUniqueId,
+  preferences: workspacePreferences,
   formatTime: time => formatSystemDateTime(time * 1000),
 });
 const cookingController = mountCooking({
@@ -6327,15 +6348,21 @@ function openIndicator() {
     syncIndicatorRangeHandles();
   });
 }
-async function calculateIndicator() {
+async function calculateIndicator({ retryStaleSource = true } = {}) {
+  if (state.indicator.loading || indicatorCacheClearing || !state.file || symbolLoadController) return;
   if (realtimeUpdateOwner) {
     const revision = symbolLoadRevision;
-    const reloadRequired = await realtimeUpdateOwner.finished;
+    const chartId = state.file.chartId;
+    const update = realtimeUpdateOwner;
+    update.interrupt();
+    const refreshRequired = await update.finished;
     if (revision !== symbolLoadRevision) return;
-    if (reloadRequired) {
-      indicatorToast("A live RAW update was interrupted or the source changed. Try Apply again once the chart is current.", "error");
-      return;
+    if (refreshRequired) {
+      await refreshSymbolInventory({ background: true }).catch(error => {
+        log.chart.warn("SYMBOL_INVENTORY_REFRESH_FAILED", { message: error.message });
+      });
     }
+    if (state.file?.chartId !== chartId) return;
   }
   if (state.indicator.loading || indicatorCacheClearing || !state.file || symbolLoadController) return;
   indicatorRestoreController?.abort();
@@ -6410,6 +6437,7 @@ async function calculateIndicator() {
   $("#applyIndicator").disabled = true;
   let progressTimer = null;
   let succeeded = false;
+  let synchronizeRaw = false;
   try {
   indicatorStatus("Calculation progress is open", "loading");
   const progressRequestId = createUniqueId();
@@ -6450,7 +6478,8 @@ async function calculateIndicator() {
           to,
           direction: settings.direction,
           requestId: progressRequestId,
-        }), liveSession: true, tabId: liveIndicatorTabId }),
+        }), manualApply: true, liveSession: true, tabId: liveIndicatorTabId,
+          rawSha256: calculationSource.metadata?.dataSha256 }),
       }),
       responseReceived = performance.now();
     if (!operationIsCurrent()) return;
@@ -6470,7 +6499,7 @@ async function calculateIndicator() {
       label: "Response parsing",
       durationMs: responseParsed - responseReceived,
     });
-    if (!r.ok) throw new Error(payload.error || "Calculation failed");
+    if (!r.ok) throw Object.assign(new Error(payload.error || "Calculation failed"), { code: payload.code });
     if (r.headers.has("X-QG-Server-Ms")) await progressTimer.waitForServer();
     if (!operationIsCurrent()) return;
     state.indicator.enabled = $("#indicatorEnabled").checked;
@@ -6585,21 +6614,24 @@ async function calculateIndicator() {
     log.indicator.info("CALCULATION_COMPLETED", completedTiming);
   } catch (error) {
     if (!operationIsCurrent()) return;
-    const failedDurationMs = Math.round((performance.now() - calculationStarted) * 100) / 100;
-    pushIndicatorActivity("ERROR", error.message || "Indicator calculation failed", {
-      durationMs: failedDurationMs,
-    });
-    indicatorStatus(error.message, "error");
-    indicatorToast(error.message, "error");
-    log.indicator.error("CALCULATION_FAILED", error, {
-      durationMs: failedDurationMs,
-      symbol: state.file?.symbol,
-      direction, timeframe, from, to, stages: progressTimer?.events,
-    });
-    $("#indicatorStatusFooter").dataset.state = "error";
-    $("#indicatorStatusFooter").title = "Indicator calculation error";
-    $("#indicatorStatusFooter").setAttribute("aria-label", "Indicator calculation error. Open indicator settings.");
-    setFooterCacheStatus("error");
+    synchronizeRaw = retryStaleSource && error.code === "RAW_APPLY_STALE";
+    if (!synchronizeRaw) {
+      const failedDurationMs = Math.round((performance.now() - calculationStarted) * 100) / 100;
+      pushIndicatorActivity("ERROR", error.message || "Indicator calculation failed", {
+        durationMs: failedDurationMs,
+      });
+      indicatorStatus(error.message, "error");
+      indicatorToast(error.message, "error");
+      log.indicator.error("CALCULATION_FAILED", error, {
+        durationMs: failedDurationMs,
+        symbol: state.file?.symbol,
+        direction, timeframe, from, to, stages: progressTimer?.events,
+      });
+      $("#indicatorStatusFooter").dataset.state = "error";
+      $("#indicatorStatusFooter").title = "Indicator calculation error";
+      $("#indicatorStatusFooter").setAttribute("aria-label", "Indicator calculation error. Open indicator settings.");
+      setFooterCacheStatus("error");
+    }
   }
   } finally {
     if (indicatorCalculationOwner === owner) {
@@ -6609,7 +6641,18 @@ async function calculateIndicator() {
       indicatorCalculationOwner = null;
       state.indicator.loading = false;
       $("#applyIndicator").disabled = false;
+      if (!synchronizeRaw) realtimeChart?.requestCandleUpdate();
     } else progressTimer?.close();
+  }
+  if (synchronizeRaw) {
+    indicatorStatus("Synchronizing the RAW before Apply…", "loading");
+    await refreshSymbolInventory({ background: true }).catch(error => {
+      log.chart.warn("SYMBOL_INVENTORY_REFRESH_FAILED", { message: error.message });
+    });
+    const current = captureCurrentInputs();
+    if (state.file?.chartId !== nextContext.chartId ||
+        ["chartTimeframe", "settingsIdentity", "from", "to", "enabled"].some(key => current[key] !== capturedInputs[key])) return false;
+    return calculateIndicator({ retryStaleSource: false });
   }
   return succeeded;
 }
@@ -6983,7 +7026,9 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
   }
   if (indicatorOnly) return updateIndicator("");
   let finished;
-  const owner = { finished: new Promise(resolve => { finished = resolve; }) };
+  const candleAbort = new AbortController();
+  const candleSignal = AbortSignal.any([signal, candleAbort.signal]);
+  const owner = { finished: new Promise(resolve => { finished = resolve; }), interrupt: () => candleAbort.abort() };
   realtimeUpdateOwner = owner;
   chartUpdateRunning = true;
   let refreshRequired = false;
@@ -7015,7 +7060,7 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
       const recentBudget = pollDeadline === undefined ? Infinity : pollDeadline - Date.now() - 150;
       if (phase === "recent" && recentBudget <= 0) break;
       const recentDeadline = phase === "recent" && Number.isFinite(recentBudget) ? AbortSignal.timeout(recentBudget) : null;
-      const requestSignal = recentDeadline ? AbortSignal.any([signal, recentDeadline]) : signal;
+      const requestSignal = recentDeadline ? AbortSignal.any([candleSignal, recentDeadline]) : candleSignal;
       const response = await requestRealtimeUpdate({
         id: base.id, chartId, lastCandleTime: baseTail, baseSha256: base.metadata?.dataSha256,
         ...(verifyAll ? { verifyAll: true } : { phase }),
@@ -7024,7 +7069,7 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
         signal: requestSignal, reportProgress: value => reportProgress?.(
           verifyAll ? value : phase === "latest" ? Math.floor(value * .7) : 70 + Math.floor(value * .29)),
       }).catch(error => {
-        if (recentDeadline?.aborted && !signal.aborted) return null;
+        if (recentDeadline?.aborted && !candleSignal.aborted) return null;
         throw error;
       });
       if (!response) break;
@@ -7033,6 +7078,9 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
         refreshRequired = status === 404 || result.code === "RAW_CHANGED";
         if (!manualVerification && result.code === "RAW_BUSY") return { ...earlyIndicator,
           status: "Another check is already running for this RAW.", retryVerification: verifyAll };
+        if (result.code === "RAW_APPLY_PAUSED") return {
+          ...earlyIndicator, verification, status: "Candle updates are paused while Apply calculates this RAW.", pausedForApply: true,
+        };
         if (result.code === "RAW_HISTORY_REPAIR") return {
           ...earlyIndicator, status: phase === "latest" ? "The indicator is opening its RAW snapshot. Retrying at the next check."
             : "Recent candle verification is waiting for the history repair." };
@@ -7089,7 +7137,8 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
     ].filter(Boolean).join(" ");
     return finishCheck(candleStatus || (verifyAll || verification?.status === "unavailable" ? "" : "No new closed candles."), verification);
   } catch (error) {
-    if (!signal.aborted && !refreshRequired && !rawVerified && (error instanceof TypeError || error.code === "RAW_BUSY"
+    if (candleAbort.signal.aborted) return { status: "Candle updates are paused for Apply.", pausedForApply: true };
+    if (!signal.aborted && !refreshRequired && !rawVerified && (error instanceof TypeError || error.name === "TimeoutError" || error.code === "RAW_BUSY"
       || [401, 429, 502, 503, 504].includes(error.status))) {
       if (!verifyAll || finalVerificationAttempt) {
         log.chart.warn("REALTIME_CANDLE_CHECK_DEFERRED", { chartId, phase: checkPhase, transport: error.transport,
@@ -7105,7 +7154,7 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
   } finally {
     realtimeUpdateOwner = null;
     chartUpdateRunning = false;
-    finished(refreshRequired || (signal.aborted && !rawVerified));
+    finished(refreshRequired || (candleSignal.aborted && !rawVerified));
     if (refreshRequired && !signal.aborted)
       void refreshSymbolInventory({ background: true }).catch(error => log.chart.warn("SYMBOL_INVENTORY_REFRESH_FAILED", { message: error.message }));
   }
@@ -7330,13 +7379,21 @@ async function clearAppCacheLayers(layers) {
   const results = [];
   for (const id of layers) {
     try { results.push({ id, ok: true, message: await clearLayer(id) }); }
-    catch (error) { results.push({ id, ok: false, message: error.message }); }
+    catch (error) {
+      log.chart.error("APP_CACHE_CLEAR_FAILED", error, { layer: id, action: "Check the selected cache layer and retry." });
+      results.push({ id, ok: false, message: error.message });
+    }
   }
   return results;
 }
 const cacheManager = mountCalculationCacheManager({
   root: $("#indicatorCacheManager"),
   icon,
+  report: (event, error, context) => log.chart.warn(event, { ...context, ...errorDetails(error) }),
+  onScope(scope) {
+    if (scope) persistWorkspacePanel(scope === "all" ? "cache" : `cache-${scope}`);
+    else if (workspacePanel(window.location.href)?.startsWith("cache")) persistWorkspacePanel(null);
+  },
   getChart: () => state.file,
   getActiveId: () => state.indicator.resultContext?.cacheId,
   getBrokers: () => [...($("#candleExportSymbol")?.options || [])]
@@ -7782,6 +7839,22 @@ mountMarketClock({
   trigger: $("#clock"),
   getInstrument: () => state.file,
 });
+const forexCalendar = mountForexCalendar({
+  clock: $("#clock"), shell: $(".chart-shell"), chart, icon,
+  getInstrument: () => state.file,
+  coordinate(time) {
+    const first = state.data[0]?.time, last = state.data.at(-1)?.time;
+    if (first == null || last == null) return null;
+    if (time < first || time > last) return canonicalCoordinateAtTime(time);
+    return rawIndexToCoordinate(drawingRawIndex(time), chartViewAnchors());
+  },
+  getFilters: () => workspacePreferences.get("forex-news-filters", { high: true, medium: true }),
+  saveFilters: filters => workspacePreferences.set("forex-news-filters", filters),
+  report: (event, error, context) => log.chart.warn(event, { ...context, ...errorDetails(error) }),
+  onDialog(open) {
+    if (open || workspacePanel(window.location.href) === "news") persistWorkspacePanel(open ? "news" : null);
+  },
+});
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !$("#errorLogModal").classList.contains("hidden")) closeErrorLog();
 });
@@ -7911,6 +7984,7 @@ if (import.meta.hot) {
 }
 async function loadChartWorkspace() {
   await workspacePreferences.load();
+  alertController.restoreRules();
   const storedOrder = workspacePreferences.get("drawing-order");
   drawingTools.splice(0, drawingTools.length, ...drawingToolOrder(drawingToolDefinitions, storedOrder ?? legacyDrawingToolOrder));
   if (!storedOrder && Array.isArray(legacyDrawingToolOrder)) {
@@ -7922,12 +7996,38 @@ async function loadChartWorkspace() {
   renderDrawingToolbar();
   await loadInventory();
 }
-loadChartWorkspace().then(restoreWorkspaceAfterRefresh).catch((err) => {
-  const message = err?.name === "TimeoutError"
-    ? "Loading the local RAW inventory timed out. Reload this tab to retry."
-    : (err?.message || "Unable to load local market data.");
-  $("#loading").classList.remove("hidden");
-  $("#progress").textContent = message;
-  log.chart.error("SYMBOL_INVENTORY_STARTUP_FAILED", err, { message });
-  console.error(err);
+let chartStartupFailed = false;
+function initializeChartWorkspace() {
+  return loadChartWorkspace().then(() => {
+    chartStartupFailed = false;
+    restoreWorkspaceAfterRefresh();
+    const panel = workspacePanel(window.location.href);
+    if (panel === "news") forexCalendar.open();
+    else if (panel === "errors") openErrorLog();
+    else if (panel?.startsWith("cache")) cacheManager.open($("#cacheStatusFooter"), panel === "cache" ? "all" : panel.slice(6));
+  }).catch(async (err) => {
+    chartStartupFailed = true;
+    const message = err?.name === "TimeoutError"
+      ? "Loading the local RAW inventory timed out. Reload this tab to retry."
+      : (err?.message || "Unable to load local market data.");
+    $("#loading").classList.remove("hidden");
+    $("#progress").textContent = message;
+    if (!isLocalTransportFailure(err) || await launcherHealth?.check()) log.chart.error("SYMBOL_INVENTORY_STARTUP_FAILED", err, { message });
+  });
+}
+void initializeChartWorkspace();
+launcherHealth = mountLauncherHealth({
+  shell: $(".chart-shell"), logger: log.chart, createId: createUniqueId,
+  onHealthy(changed) {
+    if (changed || journalNeedsRetry) void reloadErrorJournal();
+    void workspacePreferences.retryPending();
+  },
+  publishWarnings: diagnostics.publishNewServerDiagnostics,
+  onRestored() {
+    const restored = chartStartupFailed ? initializeChartWorkspace() : refreshSymbolInventory({ background: true });
+    void restored.then(() => realtimeChart?.requestCandleUpdate())
+      .catch(error => log.chart.error("INVENTORY_RECONNECT_FAILED", error));
+    if (!chartStartupFailed) void workspacePreferences.load();
+    void candleExportController?.refreshAuth();
+  },
 });

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createRawResourceStore } from "./raw-resource-store.js";
+import { rawApplyPaused } from "./raw-update-gate.js";
 
 function legacyIdentity(filename) {
   const match = String(filename).match(/^RAW\s+(.+?)\s+(\d+[SMHD])\s+FROM\s+/i);
@@ -12,7 +13,7 @@ function legacyIdentity(filename) {
   return { broker, symbol, timeframe: match[2].toUpperCase() };
 }
 
-export function migrateFlatRawFiles({ rootDir, apply = false }) {
+export function migrateFlatRawFiles({ rootDir, apply = false, isFilePaused = () => false }) {
   const report = { candidates: [], moved: [], skipped: [], errors: [] };
   if (!fs.existsSync(rootDir)) return report;
   const store = createRawResourceStore({ rootDir });
@@ -23,6 +24,7 @@ export function migrateFlatRawFiles({ rootDir, apply = false }) {
     report.candidates.push(candidate);
     if (!apply) continue;
     try {
+      if (isFilePaused(item.id)) throw new Error(rawApplyPaused.error);
       const candles = store.read(item.id);
       store.write({ broker, symbol, timeframe: item.timeframe, candles, filename: path.basename(item.dataPath),
         requestedRange: item.metadata.requestedRange || null, effectiveRange: item.metadata.effectiveRange || null, source: "migration-repair" });
@@ -43,6 +45,7 @@ export function migrateFlatRawFiles({ rootDir, apply = false }) {
     report.candidates.push(candidate);
     if (!apply) continue;
     try {
+      if (isFilePaused(entry.name)) throw new Error(rawApplyPaused.error);
       const item = store.write({ ...legacy, candles, source: "legacy-migration" });
       fs.renameSync(legacyPath, `${legacyPath}.migrated`);
       report.moved.push({ ...candidate, id: item.id });

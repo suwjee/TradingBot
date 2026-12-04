@@ -65,6 +65,34 @@ test("an unsynced browser preference replays after restarting against a stale se
   assert.equal(JSON.parse([...data.values()][0]).pending, false);
 });
 
+test("a dropped preference write retries on a healthy heartbeat without reloading or overwriting a newer edit", async () => {
+  const writes = [];
+  const data = new Map();
+  const storage = { getItem: key => data.get(key), setItem: (key, value) => data.set(key, value) };
+  let now = 0;
+  const preferences = createWorkspacePreferences({
+    storage, now: () => now,
+    async fetcher(_url, request) {
+      writes.push(JSON.parse(request.body));
+      if (writes.length <= 2) throw new TypeError("Failed to fetch");
+      return { ok: true };
+    },
+  });
+  preferences.set("indicator-enabled", false);
+  await new Promise(resolve => setImmediate(resolve));
+  preferences.set("indicator-enabled", true);
+  await new Promise(resolve => setImmediate(resolve));
+  await preferences.retryPending();
+  assert.equal(writes.length, 2, "Back off before replaying a failed write");
+  assert.equal(JSON.parse([...data.values()][0]).pending, true);
+  now += 10_000;
+  await preferences.retryPending();
+  assert.deepEqual(writes.map(write => write.value), [false, true, true]);
+  assert.equal(JSON.parse([...data.values()][0]).pending, false);
+  await preferences.retryPending();
+  assert.equal(writes.length, 3);
+});
+
 test("bookmarked RAW files are listed ahead of newer RAW and creation time beats append time", () => {
   const files = [
     { id: "recently-appended", createdAt: "2026-11-24 08:00:00 Asia/Tehran", savedAt: Infinity },

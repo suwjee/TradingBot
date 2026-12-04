@@ -205,3 +205,6 @@
   .indicator-cache-dialog .icon-btn { width: var(--ui-touch-target); }
   .indicator-cache-table thead th:last-child { width: 114px; }
 }
+.project-cache-usage { display: block; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--ui-text-secondary); }
+.indicator-cache-total::before { content: " · "; }
+.indicator-app-cache-option .project-cache-usage { margin-top: 3px; font-weight: 600; }

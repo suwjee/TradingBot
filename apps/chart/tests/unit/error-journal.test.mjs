@@ -3,7 +3,7 @@ import test from "node:test";
 import { createErrorJournalClient } from "../../src/features/error-journal.js";
 
 test("overlapping journal reloads share a request and recover after a timeout", async () => {
-  const saved = { id: "stored-diagnostic", recordedAt: 1 };
+  const saved = { id: "stored-diagnostic", recordedAt: 1, level: "ERROR" };
   const requests = [];
   let visible;
   const journal = createErrorJournalClient({
@@ -24,6 +24,32 @@ test("overlapping journal reloads share a request and recover after a timeout", 
   assert.equal(requests.length, 2);
   assert.notEqual(requests[0], requests[1]);
   assert.deepEqual(visible, [saved]);
+});
+
+test("warnings never enter the outbox or the displayed error history, including legacy records", async () => {
+  const key = "tradingbot:error-outbox:legacy-warning";
+  const data = new Map([[key, JSON.stringify({ id: "legacy-warning", level: "WARN" })]]);
+  const calls = [];
+  let visible;
+  const journal = createErrorJournalClient({
+    storage: {
+      get length() { return data.size; },
+      key(index) { return [...data.keys()][index]; },
+      getItem: key => data.get(key),
+      setItem: (key, value) => data.set(key, value),
+      removeItem: key => data.delete(key),
+    },
+    changed: entries => { visible = entries; },
+    fetcher: async (_url, { method = "GET" }) => {
+      calls.push(method);
+      return Response.json({ entries: [{ id: "server-warning", level: "WARN" }, { id: "error", level: "ERROR", recordedAt: 2 }] });
+    },
+  });
+  await journal.record({ id: "new-warning", level: "WARN" });
+  await journal.reload();
+  assert.deepEqual(calls, ["GET"]);
+  assert.deepEqual(visible.map(entry => entry.id), ["error"]);
+  assert.equal(data.size, 0);
 });
 
 test("reloading after a clear reads the cleared journal", async () => {

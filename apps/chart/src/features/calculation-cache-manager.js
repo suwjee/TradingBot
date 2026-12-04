@@ -1,3 +1,5 @@
+import { cacheSize, collectProjectCacheUsage } from "./project-cache-usage.js";
+
 const appCacheGroups = [
   ["Browser", "web", [
     ["browser-cache", "Browser cache", "Cached requests and responses for this site"],
@@ -50,7 +52,7 @@ export function cacheManagerMarkup(icon) {
           <button type="button" class="btn" role="tab" id="cacheCurrentTab" data-cache-action="current" aria-controls="cacheChartPanel" aria-selected="false" tabindex="-1">${icon("chart", 13)}Current chart</button>
           <button type="button" class="btn" role="tab" id="cacheAppTab" data-cache-action="app" aria-controls="cacheClearModal" aria-selected="false" tabindex="-1">${icon("server", 13)}App cache</button>
         </div>
-        <span data-cache-count></span>
+        <span data-cache-summary><span data-cache-count></span><span class="indicator-cache-total" data-cache-total></span></span>
       </div>
       <div class="indicator-cache-scroll" id="cacheChartPanel" role="tabpanel" aria-labelledby="cacheAllTab">
         <table class="indicator-cache-table">
@@ -64,9 +66,10 @@ export function cacheManagerMarkup(icon) {
           ${appCacheGroups.map(([group, glyph, layers]) => `<fieldset><legend><span>${icon(glyph, 14)}${group}</span></legend>
             ${layers.map(([id, label, description]) => `<label class="indicator-app-cache-option">
               <input type="checkbox" data-app-cache-layer value="${id}">
-              <span><strong>${label}</strong><small>${description}</small></span>
+              <span><strong>${label}</strong><small>${description}</small><small class="project-cache-usage" data-cache-usage="${id}"></small></span>
             </label>`).join("")}
           </fieldset>`).join("")}
+          <p>Forex calendar <b data-cache-usage="forex-calendar"></b></p>
         </div>
         <p class="indicator-cache-empty" data-app-cache-message role="status"></p>
       </div>
@@ -104,7 +107,7 @@ async function cacheRequest(url, options) {
   return result;
 }
 
-export function mountCalculationCacheManager({ root, icon, getChart, getActiveId, getBrokers, chartDetails, load, removed, clearApp }) {
+export function mountCalculationCacheManager({ root, icon, getChart, getActiveId, getBrokers, chartDetails, load, removed, clearApp, report, onScope }) {
   const find = selector => root.querySelector(selector);
   const action = name => find(`[data-cache-action="${name}"]`);
   const tableBody = find("tbody");
@@ -356,6 +359,11 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
     const saved = cell(row);
     saved.className = "indicator-cache-saved";
     saved.textContent = dateLabel(entry.calculatedAt);
+    const size = document.createElement("small");
+    size.className = "project-cache-usage";
+    size.textContent = cacheSize(entry.bytes);
+    if (Number.isFinite(entry.bytes)) size.title = `${entry.bytes.toLocaleString("en")} bytes`;
+    analysis.append(size);
     const loadButton = document.createElement("button");
     loadButton.type = "button";
     loadButton.className = "icon-btn indicator-cache-load";
@@ -405,7 +413,7 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
         const name = document.createElement("bdi");
         name.textContent = broker;
         const count = document.createElement("span");
-        count.textContent = `${records.length} ${records.length === 1 ? "cache" : "caches"}`;
+        count.textContent = `${records.length} ${records.length === 1 ? "cache" : "caches"} · ${cacheSize(records.reduce((sum, record) => sum + record.bytes, 0))}`;
         content.append(name, count);
         header.append(content);
         row.append(header);
@@ -418,6 +426,27 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
     for (const id of selected) if (!visible.has(id)) selected.delete(id);
     updateSelection();
     find("[data-cache-count]").textContent = `${entries.length} ${entries.length === 1 ? "cache" : "caches"}`;
+    find("[data-cache-total]").textContent = cacheSize(entries.reduce((sum, entry) => sum + entry.bytes, 0));
+  }
+
+  async function refreshAppUsage() {
+    const token = ++revision;
+    const labels = [...appPanel.querySelectorAll("[data-cache-usage]")];
+    for (const label of labels) label.textContent = "Measuring…";
+    const layers = await collectProjectCacheUsage(async () => (await cacheRequest("/api/app-cache/usage")).layers,
+      (layer, error) => report?.("CACHE_USAGE_UNAVAILABLE", error, { layer }));
+    if (token !== revision || scope !== "app") return;
+    for (const label of labels) {
+      const usage = layers[label.dataset.cacheUsage];
+      if (!usage) { label.textContent = "Usage unavailable"; continue; }
+      const unit = usage.unit || "file";
+      const count = `${usage.files} ${usage.files === 1 ? unit : unit === "entry" ? "entries" : unit + "s"}`;
+      const size = (usage.partial ? "≥ " : usage.estimated ? "≈ " : "") + cacheSize(usage.bytes);
+      label.textContent = [usage.partial && !usage.files && !usage.unit ? "Server count unavailable" : count,
+        usage.copies && `${usage.copies} browser ${usage.copies === 1 ? "copy" : "copies"}`, size,
+        label.dataset.cacheUsage === "browser-cache" && "HTTP cache size unavailable"].filter(Boolean).join(" · ");
+      label.title = usage.note || (Number.isFinite(usage.bytes) ? `${usage.bytes.toLocaleString("en")} bytes` : "");
+    }
   }
 
   async function refresh() {
@@ -469,6 +498,7 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
     revision += 1;
     closeDetails();
     root.classList.add("hidden");
+    onScope?.(null);
     renderConfirmation();
     if (restoreFocus) opener?.focus();
   }
@@ -476,6 +506,7 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
   function setScope(value) {
     finishEdit?.();
     scope = value;
+    onScope?.(scope);
     revision += 1;
     selected.clear();
     entries = [];
@@ -490,9 +521,9 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
     appPanel.hidden = scope !== "app";
     scroll.hidden = scope === "app";
     scroll.setAttribute("aria-labelledby", action(scope).id);
-    find("[data-cache-count]").hidden = scope === "app";
+    find("[data-cache-summary]").hidden = scope === "app";
     draw();
-    if (scope === "app") return;
+    if (scope === "app") return refreshAppUsage();
     return refresh();
   }
 
@@ -543,6 +574,7 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
           return item;
         }));
         appPanel.scrollTop = appPanel.scrollHeight;
+        await refreshAppUsage();
         action("app").focus();
         return;
       }
@@ -591,14 +623,15 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
   scroll.addEventListener("scroll", positionDetails, { passive: true });
   window.addEventListener("resize", positionDetails, { passive: true });
   return {
-    open(trigger) {
+    open(trigger, requestedScope = "all") {
       opener = trigger;
       for (const input of appInputs) input.checked = false;
       appStatus.textContent = "";
       find("[data-cache-resume]").checked = false;
       root.classList.remove("hidden");
-      void setScope("all");
-      action("all").focus();
+      const initial = requestedScope === "current" && !getChart()?.chartId ? "all" : requestedScope;
+      void setScope(initial);
+      action(initial).focus();
     },
   };
 }

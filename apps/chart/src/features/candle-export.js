@@ -6,6 +6,7 @@ import { rawInventoryPresentation, sortRawInventory } from "./raw-inventory.js";
 import { parseTehranMetadataTime } from "./raw-file-contract.js";
 import { isQualifiedFarazSymbol, normalizeFarazSymbol } from "./faraz-symbol.js";
 import { shortChartId } from "../ui/chart-identity.js";
+import { isLocalTransportFailure } from "./runtime-diagnostics.js";
 
 const $id = (root, id) => root.querySelector(`#${id}`);
 const CANDLE_EXPORT_STATE_KEY = "qg:candle-export:v1";
@@ -398,6 +399,10 @@ export function initCandleExport({ root, headerRoot, icon, toast, getDefaults, i
   }
 
   function refreshAuth({ fresh = false } = {}) {
+    if (!fresh && root.dataset.launcher === "offline") {
+      scheduleAuthRefresh();
+      return Promise.resolve();
+    }
     if (authRequest && (!fresh || authRequest.fresh)) return authRequest.promise;
     cancelAuthRefresh();
     const controller = new AbortController();
@@ -406,9 +411,9 @@ export function initCandleExport({ root, headerRoot, icon, toast, getDefaults, i
     const query = fresh ? `symbolName=${encodeURIComponent(farazSymbol($id(view, "candleExportSymbol").value || getDefaults().symbol || "FXCM:USOIL"))}`
       : "passive=1";
     pending.promise = request(`/api/faraz/auth/status?${query}`, { signal: controller.signal })
-      .catch((error) => ({ connected: false, error: error.message }))
+      .catch((error) => !fresh && isLocalTransportFailure(error) ? null : ({ connected: false, error: error.message }))
       .then((status) => {
-        if (authRequest !== pending) return;
+        if (authRequest !== pending || !status) return;
         setConnected(status);
         return status;
       }).finally(() => {
@@ -928,6 +933,7 @@ export function initCandleExport({ root, headerRoot, icon, toast, getDefaults, i
       persistState();
     },
     refreshDefaults() { if (visible) { defaultsSet = false; applyDefaults(); } },
+    refreshAuth,
     syncRawInventory(items) { syncRawInventory(items); },
   };
 }

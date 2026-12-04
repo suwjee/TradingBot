@@ -9,6 +9,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { useExactApi } from "./api-routing.js";
 import { resolveLocalStatePaths } from "./local-state-paths.js";
 import { createRawResourceStore } from "./raw-resource-store.js";
+import { createRawUpdateGate, rawApplyPaused } from "./raw-update-gate.js";
 import { buildRawFilename, formatTehranMetadataTime, parseRawFilename } from "../src/features/raw-file-contract.js";
 import { readBoundedBody } from "./request-body.js";
 import { mergeChartUpdateCandles } from "./chart-update-merge.js";
@@ -481,7 +482,7 @@ export function normalizeClearTextSession(value) {
 }
 
 export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", ".."), localStateRoot, launchBrowser, fetchImpl = globalThis.fetch, rawStore: sharedRawStore, now = Date.now,
-  isRealtimeHistoryRepairActive = () => false } = {}) {
+  isRealtimeHistoryRepairActive = () => false, rawUpdateGate = createRawUpdateGate(), reportDiagnostic } = {}) {
   const localState = resolveLocalStatePaths(workspaceRoot, localStateRoot);
   const secretDir = localState.secret;
   const secretPath = path.join(secretDir, "faraz-session.dpapi.json");
@@ -490,7 +491,6 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
   const rawStore = sharedRawStore || createRawResourceStore({ rootDir: inputDir });
   const temporaryOutputDir = path.join(localState.tmp, "faraz-candle-exports");
   const jobs = new Map();
-  const realtimeUpdates = new Map();
   const realtimeFileIds = new Map();
   let browser = null;
   let context = null;
@@ -1168,6 +1168,10 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
   function log(job, level, message) {
     job.logs.push({ time: Date.now(), level, message });
     job.updatedAt = Date.now();
+    if (level === "warn" || level === "retry" || level === "error") {
+      reportDiagnostic?.(level === "error" ? "ERROR" : "WARN", `FARAZ_EXPORT_${level.toUpperCase()}`,
+        new Error(message), { jobId: job.id, stage: job.stage, symbol: job.symbol, route: "/api/faraz/candles/status" });
+    }
   }
 
   function captureHistoryResponse(job, request, response, text) {
@@ -1340,7 +1344,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
     if (shutdownPromise) return shutdownPromise;
     shuttingDown = true;
     cancelAuthStatusChecks();
-    for (const controller of realtimeUpdates.values()) controller.abort();
+    rawUpdateGate.abortUpdates();
     shutdownPromise = (async () => {
       for (const job of jobs.values()) {
         if (!job.running && !job.awaitingCoverageDecision) continue;
@@ -1687,7 +1691,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
         const pattern = kind === "scratch" ? /^(?:update-)?[a-f0-9-]{36}\.json\.tmp$/i
           : kind === "captures" ? /^[a-f0-9-]{36}\.faraz-responses\.ndjson$/i : null;
         if (!pattern) return json(res, 400, { error: "Select a temporary FARAZ file category." });
-        if (realtimeUpdates.size || [...jobs.values()].some(job => job.running || job.awaitingCoverageDecision)) {
+        if (rawUpdateGate.hasUpdates() || [...jobs.values()].some(job => job.running || job.awaitingCoverageDecision)) {
           return json(res, 409, { error: "A FARAZ job is using temporary files. Try again after it finishes." });
         }
         try {
@@ -1790,6 +1794,8 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
 
           const resource = rawStore.resolve(fileId);
           if (!resource) return json(res, 404, { error: "Candle file was not found or its logical ID is invalid." });
+          if (rawUpdateGate.hasPauses() && rawUpdateGate.isPaused(rawStore.get(fileId)?.chartId))
+            return json(res, 409, rawApplyPaused);
           const filePath = resource.dataPath;
           const existingCandles = JSON.parse(fs.readFileSync(filePath, "utf8"));
           if (!Array.isArray(existingCandles) || !existingCandles.length) return json(res, 400, { error: "Invalid candle file format." });
@@ -1876,6 +1882,8 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           const ranges = Array.isArray(params.ranges) ? params.ranges : [];
           if (!fileId) return json(res, 400, { error: "File ID is required." });
           if (!Number.isSafeInteger(timeframeSeconds) || timeframeSeconds < 1) return json(res, 400, { error: "A valid source timeframe is required." });
+          if (rawUpdateGate.hasPauses() && rawUpdateGate.isPaused(rawStore.get(fileId)?.chartId))
+            return json(res, 409, rawApplyPaused);
           const metadata = rawStore.recordFarazCoverage(fileId, {
             timeframeSeconds,
             retryCount: params.retryCount,
@@ -1912,7 +1920,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
         const { signal } = controller;
         const onClose = () => controller.abort();
         res.once("close", onClose);
-        let chartId;
+        let finishUpdate;
         try {
           let params;
           try { params = await readJson(req); }
@@ -1920,7 +1928,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           signal.throwIfAborted();
           if (!params || typeof params !== "object") return json(res, 400, { error: "A RAW catch-up request is required." });
           const id = typeof params.id === "string" ? params.id.trim() : "";
-          chartId = typeof params.chartId === "string" ? params.chartId.trim() : "";
+          const chartId = typeof params.chartId === "string" ? params.chartId.trim() : "";
           const { lastCandleTime, baseSha256, historyPacketLimit, previousTail } = params;
           const phase = params.phase;
           if (phase !== undefined && phase !== "latest" && phase !== "history" && phase !== "recent" && phase !== "replay") {
@@ -1939,7 +1947,8 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
             return json(res, 400, { error: "Recent verification requires the RAW tail before the append." });
           }
           if (shuttingDown) return json(res, 503, { error: "FARAZ service is shutting down." });
-          const busy = phase !== "replay" && realtimeUpdates.has(chartId);
+          if (phase !== "replay" && rawUpdateGate.isPaused(chartId)) return sendResult(409, rawApplyPaused);
+          const busy = phase !== "replay" && rawUpdateGate.isUpdating(chartId);
           const catchingUp = () => sendResult(409, { code: "RAW_BUSY", error: "This RAW file is already catching up." });
           const changed = (file) => sendResult(409, {
             code: "RAW_CHANGED", error: "The selected RAW file changed. Reload its current version before retrying.",
@@ -1971,7 +1980,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           const to = file.to + closedSteps * timeframeSeconds;
 
           if (!version) return changed();
-          realtimeUpdates.set(chartId, controller);
+          finishUpdate = rawUpdateGate.startUpdate(chartId, controller);
           reportProgress(0);
           const checked = await checkRealtimeCandles(file, timeframeSeconds, to,
             { verifyAll: params.verifyAll === true, phase, historyPacketLimit, previousTail, version, signal, reportProgress });
@@ -1993,11 +2002,12 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
             verification: { status, verifiedCount: verification.verifiedCount, totalCount: verification.totalCount,
               checkedCount, correctedCount, recoveredCount: gapCandles.length } });
         } catch (error) {
+          if (signal.reason === rawApplyPaused && !res.destroyed) return sendResult(409, rawApplyPaused);
           if (signal.aborted || res.destroyed) return;
           sendResult(500, { error: error.message });
         } finally {
           res.off("close", onClose);
-          if (realtimeUpdates.get(chartId) === controller) realtimeUpdates.delete(chartId);
+          finishUpdate?.();
         }
       });
 

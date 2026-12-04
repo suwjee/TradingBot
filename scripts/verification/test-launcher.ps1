@@ -5,6 +5,7 @@ $Root = $fixture
 $ChartRoot = Join-Path $fixture 'apps\chart'
 $ViteCommand = Join-Path $ChartRoot 'node_modules\vite\bin\vite.js'
 $script:installCalls = [Collections.Generic.List[string]]::new()
+$script:connectionTones = [Collections.Generic.List[bool]]::new()
 $script:productionCheckInterval = [TimeSpan]::FromMinutes(5)
 $script:ignoredProduction = $null
 
@@ -13,6 +14,7 @@ function Assert-Launcher([bool]$Condition, [string]$Message) {
 }
 
 function Write-Step([string]$Text, [ConsoleColor]$Color = 'Gray') { $script:lastActivityMessage = $Text }
+function Play-LauncherConnectionTone([bool]$Online) { $script:connectionTones.Add($Online) }
 function Write-SetupProgress([int]$Step, [string]$Description) {}
 function Set-Clipboard {
   [CmdletBinding()]
@@ -532,7 +534,7 @@ $errors = $null
 $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $repoRoot 'scripts\start.ps1'), [ref]$tokens, [ref]$errors)
 Assert-Launcher ($errors.Count -eq 0) 'The launcher must parse in Windows PowerShell.'
 foreach ($name in @('Get-LauncherLayout', 'Get-LauncherShortcutRows', 'Format-LauncherProgress', 'New-LauncherRow',
-    'Get-LauncherBanner', 'Get-LauncherClockText', 'New-LauncherFooterRow', 'Set-LauncherConnectionState',
+    'Get-LauncherBanner', 'Get-LauncherClockText', 'New-LauncherFooterRow', 'Set-LauncherConnectionState', 'Update-LauncherProbeState', 'Complete-LauncherInternetProbe',
     'ConvertFrom-LauncherReleaseReadme', 'Read-LauncherReleaseMetadata', 'Get-PublishedReleaseMetadata',
     'New-LauncherPanelRow', 'New-LauncherPanelTop', 'New-LauncherPanelBottom', 'Get-LauncherActivityLines', 'Get-LauncherDetailsLines', 'Get-LauncherUptime',
     'Get-LauncherResourceUsage', 'Get-LauncherResourceRows', 'Get-LauncherNetworkRows', 'Join-LauncherPanels',
@@ -554,6 +556,19 @@ foreach ($name in @('Get-LauncherLayout', 'Get-LauncherShortcutRows', 'Format-La
 }
 
 try {
+  $script:runner.Internet = 'Checking'
+  $misses = 0
+  [void](Update-LauncherProbeState $true ([ref]$misses))
+  Assert-Launcher (-not (Update-LauncherProbeState $false ([ref]$misses))) 'A single probe miss must not disconnect a working Internet connection.'
+  Assert-Launcher (Update-LauncherProbeState $false ([ref]$misses)) 'Two consecutive misses must disconnect.'
+  [void](Update-LauncherProbeState $false ([ref]$misses))
+  [void](Update-LauncherProbeState $true ([ref]$misses))
+  [void](Update-LauncherProbeState $true ([ref]$misses))
+  Assert-Launcher (($script:connectionTones -join ',') -ceq 'False,True') 'Each real Internet transition must play exactly one corresponding tone.'
+  Assert-Launcher ($script:lastActivityMessage -eq 'Internet connection restored.') 'Restoring the connection must write the launcher activity log.'
+  Add-Type -AssemblyName System.Net.Http
+  $reachable = [Net.Http.HttpResponseMessage]::new([Net.HttpStatusCode]::Forbidden)
+  Assert-Launcher (Complete-LauncherInternetProbe @([Threading.Tasks.Task]::FromResult($reachable))) 'An HTTP refusal still proves the Internet probe reached its destination.'
   $addresses = @(
     'Local  http://localhost:5188/'
     'LAN    http://10.0.0.1:5188/           Ethernet'

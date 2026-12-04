@@ -9,7 +9,7 @@ scope:
   - sessions
   - cache
   - raw
-last_modified_at: 2026-12-03T16:37:46+03:30
+last_modified_at: 2026-12-04T13:38:32+03:30
 ---
 
 # TradingBot Local State
@@ -75,13 +75,16 @@ Filesystem persistence under the Chart cache owner currently includes durable co
 - drawings;
 - saved indicator report snapshots;
 - indicator templates;
-- workstation preferences and dataset bookmarks.
+- workstation preferences and dataset bookmarks;
+- the last successful Forex Factory calendar and its accumulated recent history.
 
-The local server writes workstation preferences to `cache/workspace-preferences.json` under the configured Chart state root. Chart uses `GET /api/workspace-preferences` to restore the settings and `PATCH /api/workspace-preferences` to persist individual changes. Each write atomically replaces the preference file. Browser storage supplies the fallback and replays pending edits on a subsequent workspace load.
+The local server writes workstation preferences to `cache/workspace-preferences.json` under the configured Chart state root. Chart uses `GET /api/workspace-preferences` to restore the settings and `PATCH /api/workspace-preferences` to persist individual changes. Each write atomically replaces the preference file. Browser storage supplies the fallback. Pending edits replay on workspace load and after a healthy launcher check when a preference write loses its connection.
 
-Indicator appearance controls use workstation defaults. Calculation ranges, Real-time Chart settings and RAW bookmarks are keyed by permanent chart ID. A RAW filename change during acquisition or append retains the same identity. The prior workstation Real-time Chart setting remains the fallback for charts without saved settings. Drawing defaults, toolbar location, and tool order are workstation preferences. The calculation cache and drawing files retain their separate storage scopes. The local Error log journal stores browser warnings/errors, captured Engine request failures, and server API errors. It reloads after a server restart and is removed through the Error log clear action. Browser storage retains unsent diagnostics until the server acknowledges them. Calculation Report request failures retain the HTTP status, route, and stack in that queue. Server-supplied error text is displayed as text in the report page.
+Indicator appearance controls use workstation defaults. Calculation ranges, Real-time Chart settings and RAW bookmarks are keyed by permanent chart ID. A RAW filename change during acquisition or append retains the same identity. The prior workstation Real-time Chart setting remains the fallback for charts without saved settings. Drawing defaults, toolbar location, and tool order are workstation preferences. The calculation cache and drawing files retain their separate storage scopes. The local Error log journal stores browser, Engine and server errors. Warnings appear in the browser console through browser diagnostics and the runtime status response. Legacy warnings stay on disk until the journal is cleared and are excluded from the journal API and browser view. The journal reloads after a server restart. Browser storage retains unsent errors until the server acknowledges them. Calculation Report request failures retain the HTTP status, route, and stack in that queue. Server-supplied error text is displayed as text in the report page.
 
-Concurrent browser requests to reload the Error log share one operation. Reads and pending diagnostic writes retry a temporary network failure once. A write retry uses the same diagnostic ID so the server can acknowledge it without adding a duplicate.
+Concurrent browser requests to reload the Error log share one operation. Reads and pending diagnostic writes retry a temporary network failure once. A write retry uses the same diagnostic ID so the server can acknowledge it without adding a duplicate. The Chart queues errors locally during a launcher outage and retries after reconnecting. Tabs on the same origin share the outage ID.
+
+`cache/forex-calendar.json` is the server copy of the last successful calendar. Chart also keeps a browser snapshot for use during local API outages. A failed upstream refresh preserves the last calendar and marks it as saved. The calendar tab marks the refresh time and displays the events available within the weekly feed and accumulated history.
 
 These categories have different recovery properties. Saved drawings and templates can contain user-created state and are not presumed reproducible. Saved calculation results are report snapshots tied to their original input and Source. Apply and Live updates compute a fresh result from RAW.
 
@@ -158,6 +161,8 @@ Current repository policy may intentionally track curated baseline RAW while ord
 ## 10. Cache policy
 
 The App cache tab clears selected workstation layers. Browser actions address this site's cache, local storage, session storage, or IndexedDB. Project actions address calculation files, drawings and their browser fallback, indicator templates, workstation preferences, the error journal, the FARAZ session, or FARAZ scratch files and response captures. The FARAZ temporary-file owner clears its generated file types only when no active job or pending coverage decision requires them. RAW datasets use the chart inventory's separate data controls.
+
+Project cache displays file counts and stored bytes for server layers and measures browser data through the browser's storage APIs. The browser does not expose per-site HTTP cache bytes. IndexedDB size is shown as an estimate when the browser exposes it. The Forex calendar is listed for visibility and its server copy is retained by the calendar service.
 
 “Cache” is a lifecycle claim that must be proven, not inferred from a filename.
 

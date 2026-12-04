@@ -177,7 +177,6 @@ test("Ctrl-drag copies an unlocked drawing on drop with one undo step", {
     await page.waitForFunction(async () => (await (await fetch("/api/error-journal")).json()).entries
       .some(entry => entry.error === "Journal fixture error" && entry.cause?.error === "Fixture cause"));
     await page.reload();
-    await page.locator("#healthStatus").click();
     await page.locator("#errorLogList").getByText("Journal fixture error", { exact: true }).waitFor();
     await page.locator("#clearErrorLogs").click();
     await page.locator("#errorLogList").getByText("Journal fixture error", { exact: true }).waitFor({ state: "hidden" });

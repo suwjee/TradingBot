@@ -1,0 +1,175 @@
+.forex-status { margin-inline-start: auto; margin-inline-end: 4px; flex: 0 0 auto; }
+.statusbar .forex-status + .status-clock { margin-inline-start: 0; }
+.statusbar .forex-trigger {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 32px; min-height: 24px; padding-inline: 5px; color: var(--ui-text-muted);
+}
+.forex-trigger, .forex-marker, .forex-marker-detail, .forex-event, .forex-filter, .forex-next { --news-impact: var(--ui-focus); --news-tone: var(--ui-accent-soft); }
+:is(.forex-trigger, .forex-marker, .forex-marker-detail, .forex-event, .forex-filter, .forex-next)[data-impact="high"] {
+  --news-impact: var(--ui-danger); --news-tone: var(--ui-danger-soft);
+}
+:is(.forex-trigger, .forex-marker, .forex-marker-detail, .forex-event, .forex-filter, .forex-next)[data-impact="medium"] {
+  --news-impact: #a1480a; --news-tone: var(--ui-warning-soft);
+}
+.statusbar .forex-trigger:is([data-impact="high"], [data-impact="medium"]) { color: var(--news-impact); }
+.forex-trigger:is([data-impact="high"], [data-impact="medium"]) svg {
+  animation: forex-pulse 700ms ease-in-out infinite alternate;
+  transform-origin: center;
+}
+@keyframes forex-pulse { from { opacity: .42; transform: scale(.89); } to { opacity: 1; transform: scale(1.13); } }
+@media (prefers-reduced-motion: reduce) {
+  .forex-trigger:is([data-impact="high"], [data-impact="medium"]) svg { animation: none; }
+}
+
+.forex-markers { position: absolute; inset: 0; z-index: calc(var(--ui-z-chart-overlay) + 2); pointer-events: none; }
+.forex-marker { position: absolute; top: 0; width: 0; border-left: 1px dotted var(--news-impact); }
+.forex-marker button {
+  position: absolute; top: 100%; left: 0; translate: -50% -1px; width: 20px; height: 20px;
+  display: grid; place-items: center; background: transparent; padding: 0; border: 0;
+  border-radius: 50%; pointer-events: auto; cursor: pointer;
+}
+.forex-marker button::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--news-impact); }
+.forex-marker button:focus-visible { outline: 2px solid var(--news-impact); outline-offset: -2px; }
+.chart-shell:is(.candle-export-active, .alert-workspace-active, .cooking-workspace-active, [data-launcher="offline"]) .forex-markers { visibility: hidden; }
+
+.forex-settings, .forex-marker-detail, .forex-dialog {
+  color: var(--ui-text-primary); background: var(--ui-bg-surface);
+  border: 1px solid var(--ui-border); border-radius: 16px;
+  box-shadow: 0 18px 56px rgb(23 37 63 / 17%), 0 4px 12px rgb(23 37 63 / 8%);
+}
+.forex-settings, .forex-marker-detail {
+  inset: auto; margin: 0; z-index: var(--ui-z-dropdown); box-sizing: border-box;
+  width: min(365px, calc(100vw - 16px)); max-height: calc(100vh - 16px);
+  overflow: auto; padding: 14px; white-space: normal;
+}
+.forex-panel-heading { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.forex-panel-icon {
+  display: grid; flex: 0 0 auto; place-items: center; width: 40px; height: 40px;
+  border: 1px solid var(--ui-border-selected); border-radius: 12px;
+  background: var(--ui-accent-soft); color: var(--ui-focus);
+}
+.forex-panel-heading h2 { margin: 0; font-size: max(18px, 1.15rem); line-height: 1.23; }
+.forex-settings .forex-panel-heading h2 { font-size: max(15px, 1rem); }
+.forex-panel-heading p { margin: 3px 0 0; color: var(--ui-text-secondary); font-size: max(12px, .8125rem); }
+.forex-next {
+  display: flex; position: relative; align-items: center; justify-content: space-between; gap: 12px;
+  min-width: 0; padding: 12px; border: 1px solid var(--ui-border-selected); border-radius: 12px;
+  background-color: var(--news-tone); border-inline-start: 3px solid var(--news-impact);
+}
+.forex-settings .forex-next { margin-block: 12px; flex-wrap: wrap; }
+.forex-next strong { display: block; overflow-wrap: anywhere; font-size: max(14px, .9375rem); line-height: 1.28; }
+.forex-next small, .forex-next time { font-size: max(11px, .75rem); line-height: 1.4; color: var(--ui-text-secondary); }
+.forex-next small { font-weight: 700; }
+.forex-next time { display: block; margin-top: 3px; }
+.forex-countdown {
+  flex: none; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--ui-border);
+  background: var(--ui-bg-surface); color: var(--news-impact);
+  font: 700 max(12px, .875rem) var(--ui-font-mono); white-space: nowrap;
+}
+.forex-next [hidden] { display: none; }
+.forex-filters { min-width: 0; border: 0; padding: 0; margin: 0; }
+.forex-filters legend { margin-bottom: 4px; padding: 0; color: var(--ui-text-secondary); font-size: .75rem; font-weight: 650; }
+.forex-filter {
+  display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; align-items: center; gap: 8px;
+  min-height: 36px; padding: 4px 8px; border-radius: 8px; cursor: pointer; font-size: .8125rem;
+}
+.forex-filter i { height: 8px; width: 8px; border-radius: 50%; background: var(--news-impact); }
+.forex-filter input { width: 16px; height: 16px; accent-color: var(--ui-focus); margin: 0; cursor: pointer; }
+.forex-filter:hover, .forex-filter:focus-within { background: var(--ui-bg-hover); }
+.forex-settings .forex-open-calendar {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; min-height: 40px;
+  width: 100%; margin-top: 8px; border: 1px solid var(--ui-border-selected); border-radius: 9px;
+  padding-inline: 9px; text-align: start; color: var(--ui-focus); background: var(--ui-accent-soft);
+  font: 650 .8125rem var(--ui-font-sans); cursor: pointer;
+}
+.forex-open-calendar svg:last-child { transform: rotate(-90deg); }
+.forex-settings .forex-open-calendar:hover { background: var(--ui-bg-selected); }
+.forex-marker-detail { border-color: var(--news-impact); max-height: 65vh; width: min(385px, calc(100vw - 16px)); padding: 10px; }
+.forex-event {
+  display: grid; grid-template-columns: minmax(4.5rem, auto) minmax(0, 1fr) 32px; align-items: start; gap: 9px;
+  min-width: 0; padding: 10px 8px; border: 1px solid var(--ui-border-subtle); border-radius: 9px;
+  background: var(--ui-bg-surface);
+}
+.forex-event + .forex-event { margin-top: 6px; }
+.forex-event-time { display: grid; gap: 4px; white-space: nowrap; }
+.forex-event-time time { font: 650 max(11px, .75rem) var(--ui-font-mono); }
+.forex-event-time small { color: var(--ui-text-secondary); font-size: max(11px, .6875rem); }
+.forex-event-content strong { display: block; overflow-wrap: anywhere; font-size: max(13px, .8125rem); line-height: 1.35; }
+.forex-event-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; margin-top: 5px; color: var(--ui-text-secondary); font-size: max(11px, .6875rem); line-height: 1.4; }
+.forex-impact { padding: 2px 6px; border-radius: 5px; color: var(--news-impact); background: var(--news-tone); font-weight: 650; }
+.forex-source-link, .forex-close {
+  display: grid; place-items: center; border: 0; border-radius: 8px;
+  color: var(--ui-focus); background: var(--ui-bg-subtle); cursor: pointer;
+}
+.forex-source-link { width: 32px; height: 32px; }
+.forex-source-link:hover, .forex-close:hover { background: var(--ui-accent-soft); }
+.forex-close { width: 44px; height: 44px; }
+
+.forex-dialog {
+  width: min(820px, calc(100vw - 24px)); max-height: min(760px, calc(100vh - 24px));
+  box-sizing: border-box; padding: 0; overflow: auto; overscroll-behavior: contain;
+}
+.forex-dialog::backdrop { background: var(--ui-scrim); }
+.forex-dialog-header {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 14px 18px; border-bottom: 1px solid var(--ui-border-subtle);
+}
+.forex-calendar-body { padding: 14px 18px 18px; }
+.forex-calendar-source { margin: 9px 0 12px; color: var(--ui-text-secondary); font-size: .75rem; }
+.forex-calendar-source[data-saved="true"] { color: var(--ui-warning); }
+.forex-calendar-options { margin-top: 9px; font-size: .8125rem; }
+.forex-calendar-options summary { width: fit-content; padding: 7px; color: var(--ui-focus); cursor: pointer; }
+.forex-calendar-options .forex-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.forex-calendar-options .forex-filters legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.forex-calendar-options .forex-filter { border: 1px solid var(--ui-border-subtle); padding-inline: 8px; }
+.forex-calendar-list {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 12px;
+}
+.forex-event-group {
+  min-width: 0; max-height: clamp(100px, calc(100vh - 238px), 445px); overflow: auto;
+  padding: 0 8px 8px; border: 1px solid var(--ui-border-subtle); border-radius: 11px;
+  background: var(--ui-bg-subtle); scroll-padding-top: 45px;
+}
+.forex-event-group > h3 {
+  position: sticky; z-index: 1; top: 0; display: flex; align-items: baseline; gap: 5px;
+  padding: 9px 2px; margin: 0; background: var(--ui-bg-subtle); font-size: .875rem;
+}
+.forex-event-group > h3 span { color: var(--ui-text-secondary); font-size: .75rem; font-weight: 500; }
+.forex-empty { margin: 0; padding: 8px; color: var(--ui-text-secondary); font-size: .8125rem; }
+.forex-calendar-list [data-next-event] { border-color: var(--news-impact); }
+.forex-mobile-sections { display: none; }
+.forex-dialog :focus-visible, .forex-settings :focus-visible, .forex-marker-detail :focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
+@media (max-width: 660px) {
+  .forex-calendar-list { grid-template-columns: minmax(0, 1fr); }
+  .forex-event-group { max-height: none; overflow: visible; }
+  .forex-event-group > h3 { position: static; }
+  .forex-dialog-header, .forex-calendar-body { padding-inline: 12px; }
+  .forex-next { flex-wrap: wrap; }
+  .forex-mobile-sections {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 3px; margin: 0 0 8px;
+    border: 1px solid var(--ui-border-subtle); border-radius: 9px; background: var(--ui-bg-subtle);
+  }
+  .forex-mobile-sections button {
+    min-height: 36px; border: 1px solid transparent; border-radius: 6px; cursor: pointer;
+    color: var(--ui-text-secondary); background: transparent; font: 650 max(12px, .8125rem) var(--ui-font-sans);
+  }
+  .forex-mobile-sections button[aria-pressed="true"] { border-color: var(--ui-border-selected); background: var(--ui-bg-surface); color: var(--ui-focus); }
+  .forex-calendar-list[data-group="upcoming"] > #forex-past,
+  .forex-calendar-list[data-group="past"] > #forex-upcoming { display: none; }
+}
+@media (pointer: coarse) {
+  .forex-filter, .forex-settings .forex-open-calendar, .forex-calendar-options summary, .forex-mobile-sections button { min-height: 44px; }
+  .forex-event { grid-template-columns: minmax(4.5rem, auto) minmax(0, 1fr) 44px; }
+  .forex-source-link { width: 44px; height: 44px; }
+}
+
+.launcher-disconnected[hidden] { display: none; }
+.launcher-disconnected {
+  position: absolute; z-index: calc(var(--ui-z-chart-overlay) + 8); inset: 0;
+  display: grid; align-content: center; justify-items: center; padding: 20px;
+  color: var(--ui-text-primary); background: var(--chart-bg, #fff); text-align: center;
+}
+.launcher-disconnected strong { color: #b91c1c; font-size: clamp(24px, 4vw, 46px); line-height: 1.15; }
+.launcher-disconnected p { max-width: 36ch; margin: 12px 0 0; line-height: 1.5; }
+.chart-shell[data-launcher="offline"] > :is(.chart, .drawing-layer, .chart-head, .chart-nav-wrap, .indicator-range-handles, .loading) { visibility: hidden; }
+.chart-shell:is(.candle-export-active, .alert-workspace-active, .cooking-workspace-active) > .launcher-disconnected { display: none; }

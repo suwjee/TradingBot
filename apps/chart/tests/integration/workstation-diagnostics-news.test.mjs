@@ -1,0 +1,250 @@
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import fs from "node:fs/promises";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { chromium } from "playwright-core";
+import { createServer } from "vite";
+import { createRawResourceStore } from "../../server/raw-resource-store.js";
+import { useExactApi } from "../../server/api-routing.js";
+
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const executablePath = [process.env.TRADINGBOT_TEST_CHROMIUM, "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find(candidate => candidate && existsSync(candidate));
+
+test("news, cache sizes, diagnostics and launcher recovery work in the browser", {
+  skip: !executablePath && "Chromium or Edge is required", timeout: 55_000,
+}, async () => {
+  const tmp = path.join(root, "state", "tmp");
+  await fs.mkdir(tmp, { recursive: true });
+  const stateRoot = await fs.mkdtemp(path.join(tmp, "workstation-news-test-"));
+  const previous = process.env.TRADINGBOT_LOCAL_STATE_ROOT;
+  const previousLauncher = process.env.TRADINGBOT_LAUNCHER_PID;
+  process.env.TRADINGBOT_LOCAL_STATE_ROOT = stateRoot;
+  let server, browser, launcher;
+  try {
+    const now = Date.now(), tail = Math.floor(now / 60_000) * 60;
+    const dayAt = Math.floor(now / 86_400_000) * 86_400_000;
+    const candles = Array.from({ length: 60 }, (_, i) => ({ time: tail - (59 - i) * 60,
+      open: 100 + i, close: 100 + i, high: 101 + i, low: 99 + i }));
+    const store = createRawResourceStore({ rootDir: path.join(stateRoot, "data", "raw") });
+    const gold = store.write({ broker: "FOREXCOM", symbol: "XAUUSD", timeframe: "1M", candles });
+    const oil = store.write({ broker: "FXCM", symbol: "USOIL", timeframe: "1M", candles });
+    const cache = path.join(stateRoot, "cache");
+    const scratch = path.join(stateRoot, "tmp", "faraz-candle-exports");
+    await fs.mkdir(cache, { recursive: true });
+    await fs.mkdir(scratch, { recursive: true });
+    await fs.writeFile(path.join(scratch, "fixture.json.tmp"), " ".repeat(2048));
+    const make = ({ id, title, offset, impact = "High" }) => ({ id, title, at: now + offset, dayAt,
+      currency: "USD", impact, forecast: "80K", previous: "62K", url: "https://www.forexfactory.com/calendar/79-us-non-farm-employment-change" });
+    const news = make({ id: "nfp", title: "Non-Farm Employment Change", offset: 75_000 });
+    const inventories = make({ id: "crude", title: "Crude Oil Inventories", offset: 100_000, impact: "Low" });
+    const more = [-1, 1].flatMap(sign => Array.from({ length: 24 }, (_, i) => make({
+      id: `ppi-${sign}-${i}`, title: "PPI m/m", impact: "Medium", offset: sign * (i + 1) * 86_400_000,
+    })));
+    await fs.writeFile(path.join(cache, "forex-calendar.json"), JSON.stringify({
+      fetchedAt: now, latestDay: dayAt, events: [news, inventories, ...more].sort((a, b) => a.at - b.at),
+    }));
+    launcher = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { windowsHide: true });
+    process.env.TRADINGBOT_LAUNCHER_PID = String(launcher.pid);
+    server = await createServer({ root, configFile: path.join(root, "vite.config.js"), configLoader: "native",
+      cacheDir: path.join(stateRoot, "vite-cache"), server: { host: "127.0.0.1", port: 0, ws: false },
+      plugins: [{ name: "workstation-api-test", enforce: "pre", configureServer(instance) {
+        useExactApi(instance.middlewares, "/api/throwing-fixture", async () => { throw new Error("Fixture backend failure"); });
+      } }],
+    });
+    await server.listen();
+    const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+    const usage = await (await fetch(origin + "/api/app-cache/usage")).json();
+    assert.deepEqual(usage.layers.temporary, { files: 1, bytes: 2048 });
+    const listing = await (await fetch(origin + "/api/forex-calendar?asset=oil")).json();
+    assert.deepEqual(listing.events.map(event => event.id), ["nfp", "crude"]);
+    assert.equal((await fetch(origin + "/api/app-cache/usage/other")).status, 404);
+    assert.equal((await fetch(origin + "/api/symbols", { method: "PUT" })).status, 405);
+    const failing = await fetch(origin + "/api/throwing-fixture");
+    assert.equal(failing.status, 500);
+    assert.equal((await failing.json()).code, "API_HANDLER_FAILED");
+
+    browser = await chromium.launch({ executablePath });
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    await page.addInitScript(() => {
+      const request = window.fetch.bind(window);
+      window.fetch = (input, options) => {
+        if (window.testPreferenceWrites != null && input === "/api/workspace-preferences" && options?.method === "PATCH") {
+          const { key, value } = JSON.parse(options.body);
+          if (key === "forex-news-filters" && value.medium === false && window.testPreferenceWrites++ === 0) {
+            return Promise.reject(new TypeError("Failed to fetch"));
+          }
+        }
+        return request(input, options);
+      };
+    });
+    const seen = [];
+    page.on("console", message => seen.push([message.type(), message.text()]));
+    await page.goto(`${origin}/chart?chartId=${gold.chartId}&tf=60`);
+    const marker = page.getByRole("button", { name: news.title, exact: true });
+    await marker.waitFor();
+    assert.equal(await marker.getAttribute("data-impact"), "high");
+    assert.equal(await page.locator(".forex-trigger").getAttribute("data-impact"), "high");
+    assert.equal(await page.locator(".forex-trigger svg").evaluate(el => getComputedStyle(el).animationName), "none");
+    assert.equal(await page.getByRole("button", { name: inventories.title, exact: true }).count(), 0);
+    await marker.hover();
+    await page.locator(".forex-marker-detail").getByText("80K", { exact: true }).waitFor();
+    assert.match(await page.locator(".forex-marker-detail a").getAttribute("href"), /forexfactory\.com\/calendar\//);
+    await page.locator(".forex-trigger").hover();
+    const quickNews = page.getByRole("region", { name: "Forex news", exact: true });
+    await quickNews.locator("[data-next-countdown]").waitFor();
+    const captures = process.env.TRADINGBOT_NEWS_QA;
+    if (captures) await quickNews.screenshot({ path: path.join(captures, "forex-news.png") });
+    const red = quickNews.getByLabel("High impact");
+    await red.uncheck();
+    await marker.waitFor({ state: "detached" });
+    await red.check();
+    await marker.waitFor();
+    await quickNews.getByRole("button", { name: "Open calendar" }).click();
+    await page.getByRole("heading", { name: "Past (20)" }).waitFor();
+    await page.getByRole("heading", { name: "Upcoming (20)" }).waitFor();
+    assert.equal(await page.locator(":focus").getAttribute("data-next-event"), "");
+    await page.locator(".forex-calendar-options summary").click();
+    const dialog = page.getByRole("dialog", { name: "Forex calendar" });
+    assert.equal(await dialog.getByLabel("High impact").isChecked(), true);
+    await page.evaluate(() => { window.testPreferenceWrites = 0; });
+    await Promise.all([
+      page.waitForResponse(response => response.url().endsWith("/api/workspace-preferences") && response.ok()
+        && response.request().method() === "PATCH" && response.request().postDataJSON().value?.medium === false),
+      dialog.getByLabel("Medium impact").uncheck(),
+    ]);
+    const settings = await (await fetch(origin + "/api/workspace-preferences")).json();
+    assert.equal(settings.preferences["forex-news-filters"].medium, false);
+    assert.equal(await page.evaluate(() => window.testPreferenceWrites), 2);
+    await page.evaluate(() => { delete window.testPreferenceWrites; });
+    await dialog.getByLabel("Medium impact").check();
+    if (captures) await dialog.screenshot({ path: path.join(captures, "forex-calendar-desktop.png") });
+    assert.equal(new URL(page.url()).searchParams.get("panel"), "news");
+    await page.setViewportSize({ width: 375, height: 812 });
+    const narrowDialog = await page.getByRole("dialog", { name: "Forex calendar" }).boundingBox();
+    assert(narrowDialog.x >= 0 && narrowDialog.x + narrowDialog.width <= 375);
+    await dialog.getByRole("button", { name: "Past", exact: true }).click();
+    assert.equal(await dialog.getByRole("heading", { name: "Past (20)" }).isVisible(), true);
+    assert.equal(await dialog.getByRole("heading", { name: "Upcoming (20)" }).isVisible(), false);
+    await dialog.getByRole("button", { name: "Upcoming", exact: true }).click();
+    if (captures) await page.screenshot({ path: path.join(captures, "forex-calendar-mobile.png") });
+    await page.setViewportSize({ width: 812, height: 375 });
+    const landscapeDialog = await page.getByRole("dialog", { name: "Forex calendar" }).boundingBox();
+    assert(landscapeDialog.y >= 0 && landscapeDialog.y + landscapeDialog.height <= 375);
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.getByRole("button", { name: "Close Forex calendar" }).click();
+    const candleChecks = [];
+    await page.route("**/api/candle-files/realtime", route => {
+      const body = route.request().postDataJSON();
+      if (body.id !== "transport-retry-fixture") return route.continue();
+      candleChecks.push(body);
+      return candleChecks.length === 1 ? route.abort() : route.fulfill({ json: { verified: true } });
+    });
+    const retry = await page.evaluate(async () => {
+      const { requestRealtimeUpdate } = await import("/src/features/realtime-chart.js");
+      return requestRealtimeUpdate({ id: "transport-retry-fixture", lastCandleTime: 123, baseSha256: "fixture" },
+        { signal: AbortSignal.timeout(8_000) });
+    });
+    assert.equal(retry.result.verified, true);
+    assert.equal(candleChecks.length, 2);
+    assert.deepEqual(candleChecks[0], candleChecks[1]);
+    await page.unroute("**/api/candle-files/realtime");
+    await page.locator("#clock").hover();
+    await page.locator("#marketClockPopup").waitFor();
+    assert.doesNotMatch(await page.locator("#marketClockPopup").innerText(), /GMT|\d\d:\d\d:\d\d.*Tehran/);
+    await page.keyboard.press("Escape");
+
+    await page.locator("#reloadIndicatorBtn").click();
+    await page.getByRole("tab", { name: "App cache" }).click();
+    assert.equal(new URL(page.url()).searchParams.get("panel"), "cache-app");
+    const scratchSize = page.locator('[data-cache-usage="temporary"]');
+    await page.waitForFunction(() => document.querySelector('[data-cache-usage="temporary"]')?.textContent === "1 file · 2 KiB");
+    assert.equal(await scratchSize.getAttribute("title"), "2,048 bytes");
+    await page.getByRole("button", { name: "Close project cache" }).click();
+    await page.evaluate(async () => {
+      console.info("ignored-info-fixture");
+      console.warn("console-only-warning-fixture");
+      await fetch("/api/missing-fixture");
+    });
+    process.emit("tradingbot:launcher-diagnostic", { event: "INTERNET_CONNECTION_LOST", level: "WARN", message: "Probe warning fixture" });
+    await page.locator("#healthStatus").click();
+    await page.locator("#errorLogList").getByText("Fixture backend failure", { exact: true }).waitFor();
+    assert(seen.some(([level, message]) => level === "warning" && message.includes("console-only-warning-fixture")));
+    assert.equal(await page.locator('#errorLogList [data-level="WARN"]').count(), 0);
+    assert((await (await fetch(origin + "/api/runtime")).json()).warnings.some(row => row.event === "INTERNET_CONNECTION_LOST"));
+    if (!seen.some(([level, message]) => level === "warning" && message.includes("Probe warning fixture"))) {
+      await page.waitForEvent("console", { predicate: event => event.type() === "warning" && event.text().includes("Probe warning fixture") });
+    }
+    const journal = await (await fetch(origin + "/api/error-journal")).json();
+    assert(journal.entries.every(entry => entry.level === "ERROR"));
+    assert(!journal.entries.some(entry => entry.event === "API_CONNECTION_FAILED" &&
+      ["/api/workspace-preferences", "/api/candle-files/realtime"].includes(entry.route)));
+    await page.waitForFunction(() => window.document.querySelector("#healthStatus")?.dataset.state === "error");
+    assert.equal(await page.getByText("Probe warning fixture", { exact: true }).count(), 0);
+    assert(!seen.some(([, message]) => message.includes("ignored-info-fixture")));
+    await page.getByRole("button", { name: "Close error log" }).click();
+
+    await page.route("**/api/forex-calendar", route => route.abort());
+    await page.goto(`${origin}/chart?chartId=${oil.chartId}&tf=60`);
+    await page.getByRole("button", { name: inventories.title, exact: true }).waitFor();
+    let failedProbes = 0;
+    await page.route("**/api/runtime", route => {
+      if (failedProbes++ === 0) return route.abort();
+      return route.continue();
+    });
+    await Promise.all([
+      page.waitForResponse(response => response.url().endsWith("/api/runtime") && response.ok()),
+      page.evaluate(() => dispatchEvent(new Event("focus"))),
+    ]);
+    assert.equal(failedProbes, 2);
+    await page.unroute("**/api/runtime");
+    assert.equal(await page.getByText("Launcher disconnected", { exact: true }).isVisible(), false);
+    assert(!seen.some(([, message]) => message.includes("LAUNCHER_DISCONNECTED")));
+    await page.route("**/api/faraz/auth/status?passive=1", route => route.abort());
+    await page.evaluate(() => dispatchEvent(new Event("focus")));
+    const companion = await page.context().newPage();
+    await companion.goto(`${origin}/chart?chartId=${oil.chartId}&tf=60`);
+    await companion.locator(".forex-trigger").waitFor();
+    for (const tab of [page, companion]) await tab.route("**/api/error-journal", route => route.abort());
+    const exited = once(launcher, "exit");
+    launcher.kill();
+    await exited;
+    assert.equal((await (await fetch(origin + "/api/runtime")).json()).launcherAlive, false);
+    await page.evaluate(() => dispatchEvent(new Event("focus")));
+    await page.getByRole("alert").getByText("Launcher disconnected").waitFor();
+    await companion.getByRole("alert").getByText("Launcher disconnected").waitFor();
+    await page.locator("#chart").waitFor({ state: "hidden" });
+    for (const tab of [page, companion]) await tab.unroute("**/api/error-journal");
+    const savedOutage = context.waitForEvent("response", { predicate: response => response.url().endsWith("/api/error-journal")
+      && response.ok() && response.request().method() === "POST"
+      && response.request().postDataJSON().event === "LAUNCHER_DISCONNECTED" });
+    process.env.TRADINGBOT_LAUNCHER_PID = String(process.pid);
+    await page.evaluate(() => dispatchEvent(new Event("focus")));
+    await page.locator("#chart").waitFor();
+    await companion.locator("#chart").waitFor();
+    await savedOutage;
+    const afterOutage = await (await fetch(origin + "/api/error-journal")).json();
+    assert.equal(afterOutage.entries.filter(entry => entry.event === "LAUNCHER_DISCONNECTED").length, 1);
+    assert(!afterOutage.entries.some(entry => entry.event === "JOURNAL_UNAVAILABLE" || entry.route === "/api/faraz/auth/status"));
+    await page.evaluate(() => {
+      const readClock = Date.now;
+      Date.now = () => readClock() + 3_900_000;
+    });
+    await page.getByRole("button", { name: inventories.title, exact: true }).waitFor({ state: "detached" });
+  } finally {
+    await browser?.close();
+    await server?.close();
+    if (launcher && launcher.exitCode === null && launcher.signalCode === null) launcher.kill();
+    if (previous === undefined) delete process.env.TRADINGBOT_LOCAL_STATE_ROOT;
+    else process.env.TRADINGBOT_LOCAL_STATE_ROOT = previous;
+    if (previousLauncher === undefined) delete process.env.TRADINGBOT_LAUNCHER_PID;
+    else process.env.TRADINGBOT_LAUNCHER_PID = previousLauncher;
+    await fs.rm(stateRoot, { recursive: true, force: true });
+  }
+});

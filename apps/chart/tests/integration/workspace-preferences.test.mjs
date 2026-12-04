@@ -26,6 +26,9 @@ test("filesystem preferences survive a fresh server and browser context", {
   process.env.TRADINGBOT_LOCAL_STATE_ROOT = stateRoot;
   let server, browser;
   try {
+    const cache = path.join(stateRoot, "cache");
+    await fs.mkdir(cache, { recursive: true });
+    await fs.writeFile(path.join(cache, "forex-calendar.json"), JSON.stringify({ fetchedAt: Date.now(), latestDay: Date.now(), events: [] }));
     const rawStore = createRawResourceStore({ rootDir: path.join(stateRoot, "data", "raw") });
     const raw = (offset, createdAt) => rawStore.write({
       broker: "TEST", symbol: "USOIL", timeframe: "5S", createdAt,
@@ -162,21 +165,22 @@ test("filesystem preferences survive a fresh server and browser context", {
       return time.getBoundingClientRect().left - date.getBoundingClientRect().right;
     });
     assert.ok(clockGap >= 12, "The footer clock separates the date and time visually");
-    assert.match(await market.locator("[data-market-next]").textContent(), /01:30:00.*GMT\+3:30/);
+    assert.equal(await market.locator("[data-market-next]").count(), 0);
+    assert.match(await market.locator("[data-market-remaining]").textContent(), /^2[12]:\d{2}:\d{2}$/);
     await market.clock.setSystemTime(new Date("2026-11-22T22:59:58Z"));
     await market.clock.runFor(1000);
     await market.waitForFunction(() => document.querySelector("#clock")?.dataset.marketState === "closed");
     await market.clock.setSystemTime(new Date("2027-03-14T22:00:00Z"));
     await market.clock.runFor(1000);
-    await market.waitForFunction(() => document.querySelector("[data-market-next]")?.textContent.includes("00:30:00"));
-    await market.clock.setSystemTime(new Date("2026-12-24T18:44:58Z"));
+    await market.waitForFunction(() => /^(?:22:59:5\d|23:00:00)$/.test(document.querySelector("[data-market-remaining]")?.textContent));
+    await market.clock.setSystemTime(new Date("2026-12-24T18:44:55Z"));
     await market.clock.runFor(1000);
-    await market.waitForFunction(() => document.querySelector("[data-market-next]")?.dateTime === "2026-12-24T18:45:00.000Z");
-    assert.match(await market.locator("[data-market-next]").textContent(), /22:15:00.*GMT\+3:30/);
+    await market.waitForFunction(() => /^00:00:0[1-5]$/.test(document.querySelector("[data-market-remaining]")?.textContent));
     assert.match(await market.locator("[data-market-instrument]").textContent(), /Holiday hours/);
+    await market.clock.setSystemTime(new Date("2026-12-24T18:45:00Z"));
     await market.clock.runFor(1000);
     await market.waitForFunction(() => document.querySelector("#clock")?.dataset.marketState === "closed");
-    assert.equal(await market.locator("[data-market-next]").getAttribute("datetime"), "2026-12-27T23:00:00.000Z");
+    assert.match(await market.locator("[data-market-remaining]").textContent(), /^3d 04:(?:14:5[89]|15:00)$/);
     await market.close();
 
     const report = await browser.newPage();

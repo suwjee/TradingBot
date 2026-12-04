@@ -574,6 +574,46 @@ test("a long check skips missed intervals and resumes at the next scheduled star
   assert.equal(fixture.requests.length, 2);
 });
 
+test("an Apply completion can request one immediate candle catch-up", async t => {
+  const fixture = createScheduler(t);
+  fixture.scheduler.stop();
+  fixture.scheduler.requestCandleUpdate();
+  assert.equal(fixture.requests.length, 0);
+  fixture.scheduler.enable();
+  fixture.scheduler.setIndicatorCalculation(true);
+  fixture.scheduler.requestCandleUpdate();
+  fixture.scheduler.requestCandleUpdate();
+  await settle();
+  assert.equal(fixture.requests.length, 2);
+  assert.equal(fixture.requests[1].indicatorOnly, undefined);
+  assert.equal(fixture.requests[1].indicatorCalculation, true);
+  assert.equal(fixture.view.remainingMs, 2_000);
+});
+
+test("Verify All waits through a long Apply without consuming failed attempts", async t => {
+  let paused = true;
+  let completions = 0;
+  const fixture = createScheduler(t, {
+    runUpdate: () => paused ? { status: "Paused for Apply.", pausedForApply: true }
+      : { verification: { status: "verified", verifiedCount: 2, totalCount: 2 } },
+    onVerificationComplete: () => { completions++; },
+  });
+  fixture.scheduler.stop();
+  fixture.scheduler.verifyAll();
+  await settle();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    t.mock.timers.tick(10_000);
+    await settle();
+  }
+  assert.equal(fixture.requests.length, 6);
+  assert.equal(fixture.view.failed, false);
+  assert.ok(fixture.requests.every(request => request.verifyAll && request.manualVerification && !request.finalVerificationAttempt));
+  paused = false;
+  t.mock.timers.tick(10_000);
+  await settle();
+  assert.equal(completions, 1);
+});
+
 test("waking after browser timer throttling runs one catch-up poll and preserves wall-clock alignment", async (t) => {
   let elapsedWhileThrottled = 0;
   const fixture = createScheduler(t, { now: () => Date.now() + elapsedWhileThrottled });

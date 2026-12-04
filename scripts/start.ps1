@@ -86,6 +86,7 @@ $ChartFiles = @(
 # after the chart page responds, including when Vite moves off its usual port.
 $ServerProgram = @'
 import { createServer } from 'vite';
+import { createInterface } from 'node:readline';
 async function listen(host) {
   const instance = await createServer({ configLoader: 'native', server: { host } });
   try {
@@ -118,7 +119,11 @@ try {
       process.exitCode = 1;
     });
   });
-  process.stdin.resume();
+  const launcherMessages = createInterface({ input: process.stdin, terminal: false });
+  launcherMessages.on('line', line => {
+    try { process.emit('tradingbot:launcher-diagnostic', JSON.parse(line)); }
+    catch (error) { console.error('Could not read a launcher diagnostic:', error.message); }
+  });
   console.log(`TRADINGBOT_VITE_READY ${port}`);
 } catch (error) {
   await server.close();
@@ -982,21 +987,76 @@ function Write-LauncherEvent([string]$Kind, [string]$Value, [string]$Color = 'Gr
   Write-LauncherConsoleEvent $Kind $Value $Color
 }
 
-function Write-Step([string]$Text, [ConsoleColor]$Color = 'Gray') {
+function Write-Step([string]$Text, [ConsoleColor]$Color = 'Gray', [switch]$ChildOutput) {
   $prefix = switch ($Color) {
     'Red' { 'ERROR  ' }
     'Yellow' { 'WARN   ' }
     default { '' }
   }
   Write-LauncherEvent 'Log' ("[{0}] {1}{2}" -f (Get-Date -Format 'HH:mm:ss'), $prefix, $Text) $Color
+  if (-not $ChildOutput -and $script:launcherDiagnosticInput -and $Color -in @('Red', 'Yellow')) {
+    try {
+      $level = if ($Color -eq 'Red') { 'ERROR' } else { 'WARN' }
+      $event = if ($Text -eq 'Internet connection lost.') { 'INTERNET_CONNECTION_LOST' } else { "LAUNCHER_$level" }
+      $message = if ($event -eq 'INTERNET_CONNECTION_LOST') { 'The launcher received no response from its Internet checks. Local Chart access is checked separately.' } else { $Text }
+      $script:launcherDiagnosticInput.WriteLine((@{ event = $event; level = $level; message = $message } | ConvertTo-Json -Compress))
+    } catch [IO.IOException] { }
+  }
+}
+
+function Play-LauncherConnectionTone([bool]$Online) {
+  $frequency = if ($Online) { 660 } else { 420 }
+  try {
+    if ($script:connectionTone) {
+      $script:connectionTone.Stream.Dispose()
+      $script:connectionTone.Dispose()
+      $script:connectionTone = $null
+    }
+    $stream = [IO.MemoryStream]::new()
+    $writer = [IO.BinaryWriter]::new($stream, [Text.Encoding]::ASCII, $true)
+    try {
+      $rate = 8000
+      $samples = [int]($rate * 0.48)
+      $writer.Write([Text.Encoding]::ASCII.GetBytes('RIFF'))
+      $writer.Write([int](36 + $samples * 2))
+      $writer.Write([Text.Encoding]::ASCII.GetBytes('WAVEfmt '))
+      $writer.Write([int]16)
+      $writer.Write([int16]1)
+      $writer.Write([int16]1)
+      $writer.Write([int]$rate)
+      $writer.Write([int]($rate * 2))
+      $writer.Write([int16]2)
+      $writer.Write([int16]16)
+      $writer.Write([Text.Encoding]::ASCII.GetBytes('data'))
+      $writer.Write([int]($samples * 2))
+      for ($sample = 0; $sample -lt $samples; $sample++) {
+        $envelope = [Math]::Min(1.0, [Math]::Min($sample, $samples - 1 - $sample) / 120.0)
+        $writer.Write([int16](2300 * $envelope * [Math]::Sin(2 * [Math]::PI * $frequency * $sample / $rate)))
+      }
+      $writer.Flush()
+      $stream.Position = 0
+      $script:connectionTone = [Media.SoundPlayer]::new($stream)
+      $script:connectionTone.Load()
+      $script:connectionTone.Play()
+    } finally { $writer.Dispose() }
+  } catch {
+    if ($script:connectionTone) { $script:connectionTone.Dispose(); $script:connectionTone = $null }
+    if ($stream) { $stream.Dispose() }
+    Write-Step "The Internet transition tone could not be played. $($_.Exception.Message)" Yellow
+  }
 }
 
 function Set-LauncherConnectionState([string]$Status) {
   $previous = $script:runner.Internet
   if ($previous -eq $Status) { return }
   Write-LauncherEvent 'Internet' $Status
-  if ($Status -eq 'Disconnected' -and $previous -eq 'Online') { Write-Step 'Internet connection lost.' Yellow }
-  elseif ($Status -eq 'Online' -and $previous -eq 'Disconnected') { Write-Step 'Internet connection restored.' Green }
+  if ($Status -eq 'Disconnected' -and $previous -eq 'Online') {
+    Write-Step 'Internet connection lost.' Yellow
+    Play-LauncherConnectionTone $false
+  } elseif ($Status -eq 'Online' -and $previous -eq 'Disconnected') {
+    Write-Step 'Internet connection restored.' Green
+    Play-LauncherConnectionTone $true
+  }
 }
 
 function Write-UpdateProgress([string]$Stage, [int]$Completed, [int]$Download = -1) {
@@ -1040,10 +1100,20 @@ function Complete-LauncherInternetProbe([object[]]$Tasks) {
   foreach ($task in $Tasks) {
     if ($task.Status -ne 'RanToCompletion') { continue }
     $response = $task.Result
-    try { if ([int]$response.StatusCode -lt 400) { $online = $true } }
+    try { if ($null -ne $response.StatusCode) { $online = $true } }
     finally { $response.Dispose() }
   }
   return $online
+}
+
+function Update-LauncherProbeState([bool]$Online, [ref]$Misses) {
+  if ($Online) { $Misses.Value = 0 }
+  else { $Misses.Value++ }
+  $previous = $script:runner.Internet
+  if (-not $Online -and $previous -eq 'Online' -and $Misses.Value -lt 2) { return $false }
+  $status = if ($Online) { 'Online' } else { 'Disconnected' }
+  Set-LauncherConnectionState $status
+  return ($previous -ne $status)
 }
 
 function Test-LauncherConnection {
@@ -1525,8 +1595,10 @@ function Start-DevServer([string]$Node, [string]$Python) {
   $serverArgs = @('--input-type=module', '--eval', $ServerProgram, '--')
   if ($Loopback) { $serverArgs += '--loopback' }
   $processInfo = New-LauncherProcessInfo $Node $ChartRoot $serverArgs
+  $processInfo.EnvironmentVariables['TRADINGBOT_LAUNCHER_PID'] = [string]$PID
   $processInfo.RedirectStandardInput = $true
   $process = [Diagnostics.Process]::Start($processInfo)
+  $script:launcherDiagnosticInput = $process.StandardInput
   $interactiveInput = -not [Console]::IsInputRedirected
   $oldControlMode = $false
   $resourceMonitor = $null
@@ -1536,6 +1608,7 @@ function Start-DevServer([string]$Node, [string]$Python) {
   $nextResourceSample = 0L
   $resourcePeriod = 3 * [Diagnostics.Stopwatch]::Frequency
   $connectionTasks = @()
+  $connectionMisses = 0
   $nextConnectionProbe = [DateTime]::UtcNow
   $productionClock = [Diagnostics.Stopwatch]::StartNew()
   $nextProductionCheck = [TimeSpan]::Zero
@@ -1588,7 +1661,7 @@ function Start-DevServer([string]$Node, [string]$Python) {
             }
           } elseif ($line.Trim()) {
             $level = if ($stream -eq 'Error') { 'Red' } else { 'Gray' }
-            Write-Step $line $level
+            Write-Step $line $level -ChildOutput
           }
         }
       }
@@ -1672,19 +1745,15 @@ function Start-DevServer([string]$Node, [string]$Python) {
         if ($connectionTasks.Count -and -not ($connectionTasks | Where-Object { -not $_.IsCompleted })) {
           $online = Complete-LauncherInternetProbe $connectionTasks
           $connectionTasks = @()
-          $status = if ($online) { 'Online' } else { 'Disconnected' }
-          if ($script:runner.Internet -ne $status) {
-            Set-LauncherConnectionState $status
-            $connectionChanged = $true
-          }
+          $connectionChanged = Update-LauncherProbeState $online ([ref]$connectionMisses)
         }
         if (-not $connectionTasks.Count -and $now -ge $nextConnectionProbe) {
           try { $connectionTasks = @(Start-LauncherInternetProbe) }
           catch { $connectionTasks = @() }
           $nextConnectionProbe = $now.AddSeconds(3)
-          if (-not $connectionTasks.Count -and $script:runner.Internet -ne 'Disconnected') {
-            Set-LauncherConnectionState 'Disconnected'
-            $connectionChanged = $true
+          if (-not $connectionTasks.Count) {
+            $changed = Update-LauncherProbeState $false ([ref]$connectionMisses)
+            $connectionChanged = $connectionChanged -or $changed
           }
         }
         if ($connectionChanged -and $script:runner.Internet -eq 'Disconnected') {
@@ -1773,6 +1842,12 @@ function Start-DevServer([string]$Node, [string]$Python) {
     if (-not $ready) { throw 'The server stopped before reporting readiness.' }
     return 'Exited'
   } finally {
+    $script:launcherDiagnosticInput = $null
+    if ($script:connectionTone) {
+      $script:connectionTone.Stream.Dispose()
+      $script:connectionTone.Dispose()
+      $script:connectionTone = $null
+    }
     if ($script:processView) { Close-LauncherProcessView -Quiet }
     if ($productionCheck) {
       try { [void]$productionCheck.Worker.BeginStop($null, $null) } catch {}

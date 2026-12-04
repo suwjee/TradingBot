@@ -5,7 +5,7 @@ import vm from "node:vm";
 import * as lifecycle from "../../src/features/indicator-lifecycle.js";
 
 const main = await readFile(new URL("../../src/main.js", import.meta.url), "utf8");
-const functionStart = main.indexOf("async function calculateIndicator() {");
+const functionStart = main.indexOf("async function calculateIndicator(");
 const actualCalculate = main.slice(functionStart, main.indexOf('\n$("#indicatorBtn").onclick = openIndicator;', functionStart));
 const sessionStart = main.indexOf("function replaceIndicatorResultContext(");
 const sessionHelpers = main.slice(sessionStart, main.indexOf("\nfunction invalidateRealtimeIndicatorHistory(", sessionStart));
@@ -20,10 +20,11 @@ function harness() {
   const state = { file: { id: "A.json", chartId: "A", symbol: "A" }, tf: 30,
     raw: [{ time: 0 }, { time: 300 }], data: [],
     indicator: { loading: false, results: {}, resultContext: context }, indicatorRange: {} };
-  const posts = [], replies = [], applied = [], releases = [];
+  const posts = [], replies = [], applied = [], releases = [], candleUpdates = [];
   const noop = () => {};
   const sandbox = { ...lifecycle, state, inputs, controls, posts, performance, AbortController, setTimeout, clearTimeout, clearInterval,
     liveIndicatorTabId: "manual-apply-tab",
+    realtimeChart: { requestCandleUpdate: () => candleUpdates.push(state.file.chartId) },
     $: selector => selector === "[data-direction].active" ? { dataset: { direction: inputs.direction } }
       : controls[selector.replace(/^#/, "")] ||= { dataset: {}, focus: noop, setAttribute: noop, classList: { toggle: noop } },
     indicatorApplyProblem: () => null, indicatorSettings: () => ({ ...inputs }),
@@ -63,10 +64,12 @@ let symbolLoadController = null;
 let indicatorRestoreController = null;
 let indicatorCacheClearing = false;
 ${invalidate}\n${sessionHelpers}\n${actualCalculate}`, runtime);
-  return { state, controls, inputs, posts, applied, releases, runtime,
+  return { state, controls, inputs, posts, applied, releases, candleUpdates, runtime,
     calculate: () => vm.runInContext("calculateIndicator()", runtime),
     resolve: (index = 0, headers = new Headers()) => replies[index]({ ok: true,
       headers, json: async () => ({ directions: {}, timings: { bridgeTotalMs: 61_250 } }) }),
+    conflict: () => replies[0]({ ok: false, headers: new Headers(),
+      json: async () => ({ code: "RAW_APPLY_STALE", error: "The RAW changed before Apply started." }) }),
   };
 }
 
@@ -98,11 +101,14 @@ test("Apply requests a fresh calculation even when its existing result matches",
   assert.equal(h.posts.length, 1);
   assert.equal(h.posts[0].tabId, "manual-apply-tab");
   assert.equal(h.posts[0].liveSession, true);
+  assert.equal(h.posts[0].manualApply, true);
+  assert.deepEqual(h.candleUpdates, []);
   h.resolve();
   await running;
   assert.equal(h.applied.length, 1);
   assert.equal(h.state.indicator.lastCalculation.durationMs, 61_250);
   assert.equal(h.state.indicator.loading, false);
+  assert.deepEqual(h.candleUpdates, ["A"]);
 });
 
 test("Apply retires its previous worker and records a checkpoint at the verified RAW tail", async () => {
@@ -147,12 +153,15 @@ test("selection invalidation ignores a pending response even when all values ret
   assert.equal(h.state.indicator.loading, false);
 });
 
-test("manual Apply waits for an in-flight real-time RAW publication", async () => {
+test("manual Apply interrupts an in-flight RAW check and waits for it to settle", async () => {
   const h = harness();
   let finish;
+  let interrupted = false;
+  h.runtime.interruptRealtime = () => { interrupted = true; };
   h.runtime.realtimeFinished = new Promise(resolve => { finish = resolve; });
-  vm.runInContext("realtimeUpdateOwner = { finished: realtimeFinished }", h.runtime);
+  vm.runInContext("realtimeUpdateOwner = { finished: realtimeFinished, interrupt: interruptRealtime }", h.runtime);
   const running = h.calculate();
+  assert.equal(interrupted, true);
   assert.equal(h.posts.length, 0);
   vm.runInContext("realtimeUpdateOwner = null", h.runtime);
   finish();
@@ -167,7 +176,7 @@ test("manual Apply waiting for a live update abandons a changed chart selection"
   const h = harness();
   let finish;
   h.runtime.realtimeFinished = new Promise(resolve => { finish = resolve; });
-  vm.runInContext("realtimeUpdateOwner = { finished: realtimeFinished }", h.runtime);
+  vm.runInContext("realtimeUpdateOwner = { finished: realtimeFinished, interrupt() {} }", h.runtime);
   const running = h.calculate();
   vm.runInContext("symbolLoadRevision += 1; realtimeUpdateOwner = null", h.runtime);
   finish();
@@ -175,14 +184,41 @@ test("manual Apply waiting for a live update abandons a changed chart selection"
   assert.equal(h.posts.length, 0);
 });
 
-test("manual Apply does not use a RAW file that needs to be reloaded after a live update", async () => {
+test("manual Apply synchronizes a possibly committed RAW update before submitting", async () => {
   const h = harness();
   let finish;
+  h.runtime.refreshSymbolInventory = async () => {
+    h.state.file = { ...h.state.file, id: "latest.json", metadata: { dataSha256: "current-digest" } };
+  };
   h.runtime.realtimeFinished = new Promise(resolve => { finish = resolve; });
-  vm.runInContext("realtimeUpdateOwner = { finished: realtimeFinished }", h.runtime);
+  vm.runInContext("realtimeUpdateOwner = { finished: realtimeFinished, interrupt() {} }", h.runtime);
   const running = h.calculate();
   vm.runInContext("realtimeUpdateOwner = null", h.runtime);
   finish(true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.posts.length, 1);
+  assert.equal(h.posts[0].file.id, "latest.json");
+  assert.equal(h.posts[0].rawSha256, "current-digest");
+  h.resolve();
   await running;
-  assert.equal(h.posts.length, 0);
+});
+
+test("manual Apply retries a RAW revision committed before admission with the same range", async () => {
+  const h = harness();
+  h.state.file.metadata = { dataSha256: "old-digest" };
+  h.runtime.refreshSymbolInventory = async () => {
+    h.state.file = { ...h.state.file, id: "latest.json", metadata: { dataSha256: "current-digest" } };
+  };
+  const running = h.calculate();
+  h.conflict();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(h.posts.length, 2);
+  assert.equal(h.posts[1].file.id, "latest.json");
+  assert.equal(h.posts[1].rawSha256, "current-digest");
+  assert.equal(h.posts[1].from, h.posts[0].from);
+  assert.equal(h.posts[1].to, h.posts[0].to);
+  assert.equal(h.posts[1].direction, h.posts[0].direction);
+  h.resolve(1);
+  assert.equal(await running, true);
+  assert.deepEqual(h.candleUpdates, ["A"]);
 });

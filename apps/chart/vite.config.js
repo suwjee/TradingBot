@@ -16,9 +16,12 @@ import { resolveLocalStatePaths } from './server/local-state-paths.js';
 import { createCalculationCoordinator, parseEngineConcurrency } from './server/calculation-coordinator.js';
 import { readBoundedBody } from './server/request-body.js';
 import { createWorkspacePreferencesApi } from './server/workspace-preferences.js';
-import { apiNotFound, useExactApi } from './server/api-routing.js';
+import { apiNotFound, sendApiJson, useExactApi } from './server/api-routing.js';
+import { projectCacheUsage, storedFileUsage } from './server/project-cache-usage.js';
+import { createForexCalendar } from './server/forex-calendar.js';
 import { createProgressChannels } from './server/progress-channels.js';
 import { assertRawInputUnchanged, captureRawInputIdentity, RawInputChangedError } from './server/raw-input-identity.js';
+import { createRawUpdateGate, rawApplyPaused } from './server/raw-update-gate.js';
 import { writeAtomicCalculationCache, writeCalculationCache } from './server/calculation-cache.js';
 import { calculationDirectories, calculationFiles, calculationRecordFile, isCacheId, normalizeCalculationName,
   parseCalculationRecord, readCalculationMetadata, updateCalculationNames, writeCalculationRecord } from './server/calculation-records.js';
@@ -36,8 +39,11 @@ import { chartTimeframes } from './src/features/chart-timeframes.js';
 const chartRoot = path.dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = path.resolve(chartRoot, '..', '..');
 const localState = resolveLocalStatePaths(workspaceRoot);
+const errorJournal = createErrorJournal(localState.cache);
 const inputDir = localState.raw;
 const rawStore = createRawResourceStore({ rootDir: inputDir });
+const rawUpdateGate = createRawUpdateGate();
+const isRawFilePaused = id => rawUpdateGate.hasPauses() && rawUpdateGate.isPaused(rawStore.get(id)?.chartId);
 const bridgePath = path.join(workspaceRoot, 'engine', 'bridge', 'trading_pipeline.py');
 const liveBridgePath = path.join(workspaceRoot, 'engine', 'bridge', 'live_pipeline.py');
 const cookingBridgePath = path.join(workspaceRoot, 'engine', 'bridge', 'cooking_conditions.py');
@@ -295,11 +301,19 @@ function sameCalculationChart(metadata, item) {
 function calculationCacheInventory(items) {
   const byChart = new Map(items.map(item => [item.chartId, item]));
   const byFile = new Map(items.map(item => [item.id, item]));
-  return listSavedCalculations().map(({ metadata, type }) => {
+  return listSavedCalculations().map(({ metadata, type, file, legacyFile }) => {
     const item = metadata.chartId ? byChart.get(metadata.chartId) : byFile.get(metadata.sourceFile);
     const { recovery: _recovery, ...publicMetadata } = metadata;
     const sourceBroker = metadata.sourceFile?.split('/').length > 1 ? metadata.sourceFile.split('/')[0] : null;
-    return { ...publicMetadata, chartId: metadata.chartId || item?.chartId, currentSourceFile: item?.id,
+    const report = metadata.calculationId && !isLiveReportId(metadata.calculationId) ? resolveCalculationReport(metadata.calculationId) : null;
+    const files = new Set([file, legacyFile, report].filter(Boolean));
+    for (const target of [...files]) {
+      if (!target.endsWith('.json')) continue;
+      files.add(calculationMetadataPath(target));
+      files.add(`${target}.raw-sha256`);
+    }
+    const bytes = [...files].reduce((sum, target) => sum + storedFileUsage(target).bytes, 0);
+    return { ...publicMetadata, bytes, chartId: metadata.chartId || item?.chartId, currentSourceFile: item?.id,
       broker: item?.broker || metadata.broker || sourceBroker, mode: metadata.mode || (type === 'report' ? 'snapshot' : 'live') };
   });
 }
@@ -648,7 +662,11 @@ function runDetector(args, onProgress = () => {}, signal, { script = bridgePath,
     child.on('close', (code) => {
       releaseChild();
       if (stderrBuffer) stderr += stderrBuffer;
-      code === 0 ? resolve(stdout) : reject(new Error(stderr || stdout || `Detector exited with ${code}`));
+      if (code !== 0) { reject(new Error(stderr || stdout || `Detector exited with ${code}`)); return; }
+      if (stderr.trim()) errorJournal.report('WARN', 'ENGINE_BRIDGE_STDERR', new Error(stderr.trim()), {
+        component: path.basename(script), action: 'Check the Engine bridge diagnostic for the calculation that completed.',
+      });
+      resolve(stdout);
     });
   });
 }
@@ -675,9 +693,56 @@ function localDataApi() {
   return {
     name: 'local-candle-data-api',
     configureServer(server) {
-      const errorJournal = createErrorJournal(localState.cache);
+      const forex = createForexCalendar(localState.cache, {
+        warn: (event, error, context) => errorJournal.report('WARN', event, error, context),
+      });
+      if (process.env.TRADINGBOT_LAUNCHER_PID) {
+        const calendarTimer = setInterval(() => void forex.refresh(), 60_000);
+        calendarTimer.unref();
+        server.watcher.once('close', () => clearInterval(calendarTimer));
+        void forex.refresh();
+      }
       server.middlewares.use(errorJournal.observe);
+      const reportLauncher = ({ event, level, message } = {}) => {
+        if (typeof event !== 'string' || typeof message !== 'string' || !['ERROR', 'WARN'].includes(level)) return;
+        errorJournal.report(level, event, message, { component: 'Launcher' });
+      };
+      const reportNodeWarning = warning => errorJournal.report('WARN', 'NODE_RUNTIME_WARNING', warning);
+      const reportFatalError = error => errorJournal.report('ERROR', 'NODE_FATAL_ERROR', error);
+      const viteLogger = server.config.logger;
+      const originalViteLog = { warn: viteLogger.warn, error: viteLogger.error };
+      for (const [method, level] of [['warn', 'WARN'], ['error', 'ERROR']]) {
+        viteLogger[method] = function (message, options) {
+          errorJournal.report(level, `VITE_${level}`, options?.error || new Error(message));
+          return originalViteLog[method].call(this, message, options);
+        };
+      }
+      process.on('tradingbot:launcher-diagnostic', reportLauncher);
+      process.on('warning', reportNodeWarning);
+      process.on('uncaughtExceptionMonitor', reportFatalError);
+      server.watcher.once('close', () => {
+        process.off('tradingbot:launcher-diagnostic', reportLauncher);
+        process.off('warning', reportNodeWarning);
+        process.off('uncaughtExceptionMonitor', reportFatalError);
+        Object.assign(viteLogger, originalViteLog);
+      });
       useExactApi(server.middlewares, '/api/error-journal', errorJournal.api);
+      useExactApi(server.middlewares, '/api/runtime', (req, res) => {
+        if (req.method !== 'GET') return sendApiJson(res, 405, { error: 'GET is required.' }, { Allow: 'GET' });
+        const launcherPid = Number(process.env.TRADINGBOT_LAUNCHER_PID);
+        let launcherAlive = null;
+        if (Number.isSafeInteger(launcherPid) && launcherPid > 0) {
+          try { process.kill(launcherPid, 0); launcherAlive = true; }
+          catch (error) { launcherAlive = error.code === 'EPERM'; }
+        }
+        return sendApiJson(res, 200, { ready: launcherAlive !== false, launcherAlive,
+          journalVersion: errorJournal.version(), warnings: errorJournal.warnings() });
+      });
+      useExactApi(server.middlewares, '/api/forex-calendar', forex.api);
+      useExactApi(server.middlewares, '/api/app-cache/usage', (req, res) => {
+        if (req.method !== 'GET') return sendApiJson(res, 405, { error: 'GET is required.' }, { Allow: 'GET' });
+        return sendApiJson(res, 200, { layers: projectCacheUsage(localState) });
+      });
       useExactApi(server.middlewares, '/api/candle-files/clock', createRealtimeClock());
       useExactApi(server.middlewares, '/api/workspace-preferences', createWorkspacePreferencesApi(localState.cache));
       useExactApi(server.middlewares, '/api/chart-screenshot', createChartScreenshotApi({
@@ -796,25 +861,29 @@ function localDataApi() {
         const detach = progressChannels.attach(requestId, res);
         res.once('close', detach);
       });
-      useExactApi(server.middlewares, '/api/symbols', (_req, res) => {
-        res.setHeader('Content-Type', 'application/json; charset=utf-8');
-        res.setHeader('Cache-Control', 'no-store');
-        res.end(JSON.stringify(inventory()));
+      useExactApi(server.middlewares, '/api/symbols', (req, res) => {
+        if (req.method !== 'GET') return sendApiJson(res, 405, { error: 'GET is required.' }, { Allow: 'GET' });
+        return sendApiJson(res, 200, inventory());
       });
       server.middlewares.use('/api/info', (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
         try {
           const url = new URL(req.url ?? '/', 'http://localhost');
-          const route = decodeURIComponent(url.pathname).replace(/^\/+/, '');
+          let route;
+          try { route = decodeURIComponent(url.pathname).replace(/^\/+/, ''); }
+          catch { return sendApiJson(res, 400, { error: 'The calculation report path has invalid URL encoding.' }); }
+          if (!['GET', 'POST'].includes(req.method)) return sendApiJson(res, 405, { error: 'GET or POST is required.' }, { Allow: 'GET, POST' });
+          if (!isCalculationReportId(route)) return sendApiJson(res, 404, { error: 'A valid calculation report identity is required.' });
           const live = liveReportLocation(route);
           const currentFile = live && (live.cacheId ? calculationRecordFile(calculationsDir, live)
             : activeCalculationPath(live.symbol, live.timeframe, live.chartKey));
           if (req.method === 'GET' && url.searchParams.get('latest') === '1') {
-            if (!live) throw new Error('This calculation does not have a live report.');
+            if (!live) return sendApiJson(res, 400, { error: 'This calculation does not have a live report.' });
             const upgraded = !live.cacheId && calculationRecordFile(calculationsDir, { ...live, cacheId: legacyCacheId(currentFile) });
             const file = upgraded && fs.existsSync(upgraded) ? upgraded : currentFile;
-            if (!fs.existsSync(file)) throw new Error('No current calculation is saved for this chart timeframe.');
+            if (!fs.existsSync(file)) return sendApiJson(res, 404, { code: 'NO_SAVED_CALCULATION',
+              error: 'No current calculation is saved for this chart timeframe.' });
             sendCurrentCalculationReport(req, res, file);
             return;
           }
@@ -831,14 +900,14 @@ function localDataApi() {
                 output = JSON.stringify({ payload: active.payload, snapshot: active.snapshot });
               }
             }
-            if (!output) throw new Error('The live report is unavailable. Update the indicator in its chart tab.');
+            if (!output) return sendApiJson(res, 404, { error: 'The live report is unavailable. Update the indicator in its chart tab.' });
             if (req.method === 'POST') writeAtomicCalculationCache(file, output);
             res.end(output);
             return;
           }
-          if (req.method !== 'GET') throw new Error('GET is required');
+          if (req.method !== 'GET') return sendApiJson(res, 405, { error: 'GET is required for archived reports.' }, { Allow: 'GET' });
           const calculationFile = resolveCalculationReport(route);
-          if (!calculationFile) throw new Error('Calculation report was not found');
+          if (!calculationFile) return sendApiJson(res, 404, { error: 'Calculation report was not found.' });
           const [symbol, timeframe, direction, filename] = route.split('/');
           const payload = JSON.parse(fs.readFileSync(calculationFile, 'utf8'));
           const metadataFile = calculationMetadataPath(calculationFile);
@@ -848,8 +917,9 @@ function localDataApi() {
           const { recovery: _recovery, ...calculation } = metadata;
           res.end(JSON.stringify({ payload, snapshot: { timezone: 'Asia/Tehran', calculation } }));
         } catch (error) {
-          res.statusCode = 404;
-          res.end(JSON.stringify({ error: error.message }));
+          if (res.headersSent) { res.destroy(error); return; }
+          errorJournal.capture(res, 'CALCULATION_REPORT_READ_FAILED', error, { route: '/api/info', method: req.method });
+          return sendApiJson(res, 500, { error: 'The calculation report could not be read. See Error log for the cause.' });
         }
       });
       useExactApi(server.middlewares, '/api/candle-files/delete', async (req, res) => {
@@ -858,6 +928,10 @@ function localDataApi() {
           const { id } = await readJson(req);
           const valid = inventory().find((item) => item.id === id);
           if (!valid) { res.statusCode = 404; res.end(JSON.stringify({ error: 'Candle file was not found.' })); return; }
+          if (rawUpdateGate.isPaused(valid.chartId)) {
+            res.writeHead(409, { 'Content-Type': 'application/json' }).end(JSON.stringify(rawApplyPaused));
+            return;
+          }
           if (!rawStore.remove(valid.id)) { res.statusCode = 404; res.end(JSON.stringify({ error: 'Candle file was not found.' })); return; }
           const artifacts = removeChartArtifacts(valid);
           res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -879,6 +953,10 @@ function localDataApi() {
           const from = Number(body.from), to = Number(body.to);
           const mode = body.mode === 'new' ? 'new' : body.mode === 'replace' ? 'replace' : '';
           if (!id || !mode || !Number.isSafeInteger(from) || !Number.isSafeInteger(to)) throw new Error('A valid file and inclusive candle range are required.');
+          if (mode === 'replace' && isRawFilePaused(id)) {
+            res.writeHead(409).end(JSON.stringify(rawApplyPaused));
+            return;
+          }
           const result = rawStore.cut(id, { from, to, mode });
           res.end(JSON.stringify({ ok: true, ...result }));
         } catch (error) {
@@ -892,7 +970,8 @@ function localDataApi() {
         try {
           if (req.method !== 'POST') throw new Error('POST is required.');
           const body = await readJson(req);
-          const report = migrateFlatRawFiles({ rootDir: inputDir, apply: body.apply === true });
+          const report = migrateFlatRawFiles({ rootDir: inputDir, apply: body.apply === true,
+            isFilePaused: isRawFilePaused });
           res.end(JSON.stringify({ ok: true, applied: body.apply === true, report }));
         } catch (error) {
           res.statusCode = 400;
@@ -1163,7 +1242,7 @@ function localDataApi() {
               sourceFingerprint: null,
               proof: { chartId, request: { ...calculation, blueLines: true, bridgeOutput: true }, to: calculation.to },
             } };
-          if (!record) throw new LiveEngineError(404, 'No saved calculation for this chart timeframe.');
+          if (!record) throw new LiveEngineError(404, 'No saved calculation for this chart timeframe.', 'NO_SAVED_CALCULATION');
           const { payload, snapshot, provenance } = record;
           res.end(JSON.stringify({ payload, snapshot: { ...snapshot, calculation: {
             ...snapshot.calculation, cacheId: entry.metadata.cacheId,
@@ -1171,7 +1250,7 @@ function localDataApi() {
             proof: { ...provenance.proof, cacheId: entry.metadata.cacheId, cached: true, tabId } }));
         } catch (error) {
           res.statusCode = error.status || 500;
-          res.end(JSON.stringify({ error: error.message }));
+          res.end(JSON.stringify({ error: error.message, code: error.code }));
         }
       });
       useExactApi(server.middlewares, '/api/reactions/release', async (req, res) => {
@@ -1351,6 +1430,7 @@ function localDataApi() {
         let requestId = null;
         let pinnedRaw = false;
         let historyRepair;
+        let resumeRawUpdates;
         let releaseProgress = () => false;
         const client = new AbortController();
         const disconnect = () => {
@@ -1372,8 +1452,12 @@ function localDataApi() {
               throw new LiveEngineError(400, 'A valid RAW digest is required.');
             pinnedRaw = true;
           }
+          const manualApply = body.manualApply === true;
           const valid = rawStore.getListed(body.id);
-          if (pinnedRaw && (!valid || valid.metadata.dataSha256 !== body.rawSha256)) throw rawSnapshotSuperseded();
+          if (pinnedRaw && (!valid || valid.metadata.dataSha256 !== body.rawSha256)) {
+            if (manualApply) throw new LiveEngineError(409, 'The RAW changed before Apply started.', 'RAW_APPLY_STALE');
+            throw rawSnapshotSuperseded();
+          }
           if (!valid) throw new Error('Candle file not found');
           if (body.chartId && body.chartId !== valid.chartId) throw new Error('Chart identity does not match the selected RAW file');
           const assertCacheNotCleared = calculationClearGuard(valid.symbol);
@@ -1399,6 +1483,12 @@ function localDataApi() {
           const tabId = body.tabId ?? null;
           if (tabId !== null && (typeof tabId !== 'string' || !/^[a-zA-Z0-9-]{8,80}$/.test(tabId))) {
             throw new Error('Invalid indicator tab identity');
+          }
+          if (manualApply) {
+            const pause = rawUpdateGate.pause(valid.chartId);
+            resumeRawUpdates = pause.release;
+            if (pause.drained) await pause.drained;
+            client.signal.throwIfAborted();
           }
           if (pinnedRaw && liveRequested && req.headers['x-qg-realtime-sync'] === '1') {
             historyRepair = beginRealtimeHistoryRepair(valid.chartId);
@@ -1532,16 +1622,25 @@ function localDataApi() {
         } catch (error) {
           if (res.destroyed) return;
           const problem = pinnedRaw && error instanceof RawInputChangedError ? rawSnapshotSuperseded() : error;
-          if (![RAW_SNAPSHOT_SUPERSEDED, 'ENGINE_CHANGED'].includes(problem.code))
+          if (![RAW_SNAPSHOT_SUPERSEDED, 'RAW_APPLY_STALE', 'ENGINE_CHANGED'].includes(problem.code))
             errorJournal.capture(res, 'CALCULATION_FAILED', problem, { requestId });
           publishProgress(requestId, { status: 'failed', label: problem.message });
           sendLiveCalculationFailure(req, res, problem, 400);
         } finally {
+          resumeRawUpdates?.();
           historyRepair?.release();
           releaseProgress();
           res.off('close', disconnect);
         }
       });
+      return () => {
+        server.middlewares.use((error, req, res, next) => {
+          const route = (req.originalUrl || req.url || '').split('?')[0];
+          if (!/^\/api(?:\/|$)/.test(route) || res.headersSent) return next(error);
+          errorJournal.capture(res, 'API_HANDLER_FAILED', error, { route, method: req.method });
+          return sendApiJson(res, 500, { code: 'API_HANDLER_FAILED', error: 'The local API operation failed. See Error log for the cause.' });
+        });
+      };
     },
   };
 }
@@ -1564,8 +1663,8 @@ function infoPage() {
 }
 
 export default defineConfig({
-  plugins: [localDataApi(), createFarazCandleApi({ workspaceRoot, localStateRoot: localState.root, rawStore,
-    isRealtimeHistoryRepairActive }),
+  plugins: [localDataApi(), createFarazCandleApi({ workspaceRoot, localStateRoot: localState.root, rawStore, rawUpdateGate,
+    isRealtimeHistoryRepairActive, reportDiagnostic: errorJournal.report }),
     infoPage(), preserveOpenChart({ workspaceRoot, engineStyles, engineSources: liveUpdateEngineSources }), apiNotFound()],
   server: {
     port: 5173,
