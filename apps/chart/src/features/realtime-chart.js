@@ -1,5 +1,6 @@
 import { icon } from "../ui/icons.js";
 import { positionAnchoredPopover, setAnchoredPopoverOpen } from "../ui/popover.js";
+import { marketSession } from "./market-sessions.js";
 
 const INTERVALS = new Map([
   [1_000, "1s"],
@@ -17,6 +18,8 @@ const FULL_VERIFICATION_INTERVAL_MS = 600_000;
 const FULL_VERIFICATION_RETRY_MS = 10_000;
 const FULL_VERIFICATION_RETRIES = 3;
 const POLL_OFFSET_MS = 2_000;
+const MARKET_POLL_MARGIN_MS = 300_000;
+const MARKET_VERIFY_MARGIN_MS = 310_000;
 
 function formatInterval(ms) {
   if (ms % 86_400_000 === 0) return `${ms / 86_400_000}d`;
@@ -41,7 +44,7 @@ function candleCoverage(verification) {
 }
 
 export function createRealtimeChartScheduler({ runUpdate, render, onVerificationComplete, connectBackgroundClock,
-  now = Date.now }) {
+  getMarketSession, now = Date.now }) {
   let chartId = null;
   let enabled = false;
   let minimumIntervalMs = 0;
@@ -57,6 +60,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
   let indicatorOperation = null;
   let indicatorProgress = null;
   let scope = new AbortController();
+  let pollingScope = new AbortController();
   let indicatorAbort = null;
   let failed = false;
   let verification = null;
@@ -66,12 +70,22 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
   let active = null;
   let queued = null;
   let verifyAllQueued = false;
+  let catchUpPending = false;
   let verificationRetry = null;
   let nextDue = null;
   let nextFullVerification = null;
   let timer;
   let hidden = false;
   let backgroundClock = null;
+  let market;
+  let marketReadAt = -Infinity;
+  let marketRefreshAt = Infinity;
+  let marketWakeAt = Infinity;
+  let marketVerifyAt = null;
+  let lastMarketVerification = -Infinity;
+  let standby = false;
+
+  const polling = () => enabled && !standby;
 
   function closeBackgroundClock() {
     const clock = backgroundClock;
@@ -79,29 +93,25 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     clock?.close();
   }
 
-  function syncBackgroundClock() {
-    if (!enabled || !hidden) {
+  function syncBackgroundClock(wakeAt) {
+    if (!enabled || !hidden || wakeAt === Infinity) {
       closeBackgroundClock();
       return;
     }
-    if (backgroundClock || !connectBackgroundClock) return;
-    const clock = { driving: false };
+    if (backgroundClock?.wakeAt === wakeAt || !connectBackgroundClock) return;
+    closeBackgroundClock();
+    const clock = { driving: false, wakeAt };
     backgroundClock = clock;
     clock.close = connectBackgroundClock(active => {
       if (backgroundClock !== clock) return;
       clock.driving = active;
       wake();
-    });
+    }, wakeAt);
   }
 
   function setHidden(nextHidden) {
     hidden = nextHidden;
-    syncBackgroundClock();
     wake();
-  }
-
-  function armTimer(delay) {
-    if (!backgroundClock?.driving) timer = setTimeout(wake, delay);
   }
 
   function nextBoundary(time) {
@@ -111,18 +121,20 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
 
   function notify() {
     const time = now();
-    const currentCheck = active?.signal === scope.signal ? active : null;
-    const verificationDue = verificationRetry?.due ?? nextFullVerification;
-    const verifyAllRemainingMs = verificationDue === null ? null : Math.max(0, verificationDue - time);
-    const verifyAllWaiting = verifyAllQueued || (Boolean(active) && verifyAllRemainingMs === 0);
+    const currentCheck = active?.chartSignal === scope.signal ? active : null;
+    const verificationDue = Math.min(
+      verificationRetry?.due ?? nextFullVerification ?? Infinity, marketVerifyAt ?? Infinity,
+    );
+    const verifyAllRemainingMs = Number.isFinite(verificationDue) ? Math.max(0, verificationDue - time) : null;
+    const verifyAllWaiting = verifyAllQueued || catchUpPending || (Boolean(active) && verifyAllRemainingMs === 0);
     const verifyAllState = currentCheck?.verifyAll ? "running" : verificationRetry ? "retrying"
       : verifyAllWaiting ? "queued" : verifyAllOutcome;
     render({
-      hasChart: Boolean(chartId), enabled, intervalMs, intervals, minimumIntervalMs,
+      hasChart: Boolean(chartId), enabled, standby, intervalMs, intervals, minimumIntervalMs,
       indicatorCalculation, indicatorError, indicatorProgress, liveCalculationError, realtimeError,
       status: failed ? status : [status, indicatorStatus].filter(Boolean).join(" "), failed,
       verification, verificationPercent: candleCoverage(verification), progress,
-      busy: enabled && Boolean(currentCheck && !currentCheck.verifyAll && !currentCheck.indicatorOnly),
+      busy: polling() && Boolean(currentCheck && !currentCheck.verifyAll && !currentCheck.indicatorOnly),
       verifyingAll: verifyAllWaiting || Boolean(currentCheck?.verifyAll || verificationRetry),
       nextPollAt: nextDue,
       remainingMs: nextDue === null ? null : Math.max(0, nextDue - time),
@@ -131,38 +143,74 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     });
   }
 
+  function refreshMarket(time) {
+    if (!enabled) return;
+    if (!market || time < marketReadAt || time >= marketRefreshAt) {
+      market = getMarketSession?.(time) ?? {};
+      marketRefreshAt = Math.min(market.nextAt ?? Infinity, market.validUntil ?? Infinity);
+    }
+    marketReadAt = time;
+    const closed = market.state === "closed";
+    const stopAt = closed ? (market.closedAt ?? -Infinity) + MARKET_POLL_MARGIN_MS : Infinity;
+    const resumeAt = closed ? (market.nextAt ?? Infinity) - MARKET_POLL_MARGIN_MS : Infinity;
+    const nextStandby = closed && time >= stopAt && time < resumeAt;
+    if (nextStandby !== standby) {
+      standby = nextStandby;
+      if (standby) {
+        pollingScope.abort();
+        pollingScope = new AbortController();
+        indicatorAbort?.abort();
+        indicatorAbort = null;
+        indicatorUpdate = null;
+        indicatorStatus = "";
+        resetIndicatorProgress();
+        queued = null;
+        if (verificationRetry && !verificationRetry.manual && !verificationRetry.catchUp
+            && verificationRetry.boundary == null) verificationRetry = null;
+        nextDue = nextFullVerification = null;
+      } else {
+        nextDue = time;
+        nextFullVerification = time + FULL_VERIFICATION_INTERVAL_MS;
+      }
+    }
+    const missedBoundary = marketVerifyAt !== null && marketVerifyAt > lastMarketVerification && marketVerifyAt <= time
+      ? marketVerifyAt : null;
+    const boundaries = closed ? [
+      (market.closedAt ?? -Infinity) + MARKET_VERIFY_MARGIN_MS,
+      (market.nextAt ?? Infinity) - MARKET_VERIFY_MARGIN_MS,
+    ].filter(at => Number.isFinite(at) && at >= stopAt && at < resumeAt && at > lastMarketVerification) : [];
+    marketVerifyAt = boundaries.findLast(at => at <= time) ?? boundaries[0] ?? missedBoundary;
+    marketWakeAt = Math.min(marketRefreshAt, stopAt > time ? stopAt : Infinity, resumeAt > time ? resumeAt : Infinity);
+  }
+
+  function verificationDue(time) {
+    return verifyAllQueued || catchUpPending || (marketVerifyAt !== null && marketVerifyAt <= time)
+      || (verificationRetry ? verificationRetry.due <= time
+        : polling() && nextFullVerification !== null && nextFullVerification <= time);
+  }
+
   function wake() {
-    if (!enabled && !verificationRetry) return;
     clearTimeout(timer);
     const time = now();
-    // Re-align after a backward clock jump. An overdue timer makes one check,
-    // then the next boundary is scheduled after that check finishes.
-    if (nextDue - time > intervalMs) nextDue = nextBoundary(time);
-    if (nextFullVerification - time > FULL_VERIFICATION_INTERVAL_MS)
+    refreshMarket(time);
+    // Re-align after a backward clock jump.
+    if (polling() && nextDue - time > intervalMs) nextDue = nextBoundary(time);
+    if (polling() && nextFullVerification - time > FULL_VERIFICATION_INTERVAL_MS)
       nextFullVerification = time + FULL_VERIFICATION_INTERVAL_MS;
-    if (active) {
-      notify();
-      if (time < nextFullVerification)
-        armTimer(Math.min(1000, nextFullVerification - time));
-      return;
-    }
-    const verificationDue = verificationRetry?.due ?? nextFullVerification ?? Infinity;
-    const remainingMs = nextDue === null ? Infinity : nextDue - time;
-    if (verificationRetry && time >= verificationDue) {
+    if (!active && verificationDue(time)) {
       void check("verify");
       return;
     }
-    if (remainingMs <= 0) {
-      nextDue = null;
-      void check(verificationDue <= time ? "verify" : "poll");
-      return;
-    }
-    if (time >= verificationDue) {
-      void check("verify");
+    if (!active && polling() && (queued || (nextDue !== null && nextDue <= time))) {
+      void check(queued ?? "poll");
       return;
     }
     notify();
-    armTimer(Math.min(remainingMs, verificationDue - time, 1000));
+    const next = Math.min(marketWakeAt, polling() ? time + 1_000 : Infinity, active ? Infinity
+      : Math.min(nextDue ?? Infinity, marketVerifyAt ?? Infinity,
+        verificationRetry?.due ?? nextFullVerification ?? Infinity));
+    syncBackgroundClock(standby ? next : null);
+    if (Number.isFinite(next) && !backgroundClock?.driving) timer = setTimeout(wake, Math.max(0, next - time));
   }
 
   function scheduleNext() {
@@ -194,27 +242,42 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
   }
 
   async function check(kind) {
-    const retry = kind === "verify" && verificationRetry?.due <= now() ? verificationRetry : null;
-    if (!chartId || (!enabled && !verifyAllQueued && !retry)) return;
+    const time = now();
+    refreshMarket(time);
+    if (!chartId || (kind !== "verify" && !polling())) return;
     if (active) {
       if (kind === "poll" || (kind === "indicator" && !queued)) queued = kind;
       status = "Waiting for the previous check to finish…";
       notify();
       return;
     }
+    const verifyAll = verificationDue(time);
+    if (kind === "verify" && !verifyAll) return;
     clearTimeout(timer);
-    if (kind === "poll") nextDue = null;
     queued = null;
-    const manualVerification = retry?.manual ?? verifyAllQueued;
-    const verifyAll = Boolean(retry || manualVerification ||
-      (enabled && !verificationRetry && nextFullVerification !== null && now() >= nextFullVerification));
-    verifyAllQueued = false;
-    if (retry) verificationRetry = null;
-    if (verifyAll && !retry && enabled) nextFullVerification = now() + FULL_VERIFICATION_INTERVAL_MS;
-    const { signal } = scope;
+    const retry = verifyAll && verificationRetry?.due <= time ? verificationRetry : null;
+    const manualVerification = verifyAllQueued || Boolean(retry?.manual);
+    const catchUp = catchUpPending || Boolean(retry?.catchUp);
+    const boundary = marketVerifyAt !== null && marketVerifyAt <= time ? marketVerifyAt : retry?.boundary;
+    if ((!verifyAll && kind === "poll") || (verifyAll && !retry && !manualVerification
+        && boundary == null && nextDue !== null && nextDue <= time)) {
+      nextDue = null;
+    }
+    if (verifyAll) {
+      verifyAllQueued = catchUpPending = false;
+      verificationRetry = null;
+      if (boundary != null) {
+        lastMarketVerification = Math.max(lastMarketVerification, boundary);
+        marketVerifyAt = null;
+      }
+      if (polling() && !retry) nextFullVerification = time + FULL_VERIFICATION_INTERVAL_MS;
+    }
+    const chartSignal = scope.signal;
+    const allowStandby = verifyAll && (manualVerification || catchUp || boundary != null);
+    const signal = allowStandby ? chartSignal : AbortSignal.any([chartSignal, pollingScope.signal]);
     const indicatorSignal = getIndicatorSignal();
     const indicatorOnly = kind === "indicator" && !verifyAll;
-    const checkRun = { verifyAll, indicatorOnly, signal };
+    const checkRun = { verifyAll, indicatorOnly, chartSignal };
     const setCheckProgress = value => {
       if (verifyAll) verifyAllProgress = value;
       else if (!indicatorOnly) progress = value;
@@ -250,8 +313,10 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
       notify();
     }
     const request = { chartId, signal, indicatorCalculation: Boolean(indicatorSignal), indicatorSignal, pollIntervalMs: intervalMs,
-      pollDeadline: kind === "poll" ? nextBoundary(now()) : undefined, reportIndicatorProgress,
+      pollDeadline: kind === "poll" && !verifyAll ? nextBoundary(time) : undefined, reportIndicatorProgress,
       ...(verifyAll ? { verifyAll: true, manualVerification, finalVerificationAttempt: retry?.count === FULL_VERIFICATION_RETRIES } : {}),
+      ...(catchUp ? { catchUp: true, catchUpThrough: market?.state === "closed" ? market.closedAt : undefined } : {}),
+      ...(boundary != null ? { verificationBoundary: boundary } : {}),
       ...(indicatorOnly ? { indicatorOnly: true } : { reportProgress, reportVerification }) };
     active = checkRun;
     setCheckProgress(0);
@@ -259,20 +324,22 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     if (!indicatorUpdate) indicatorStatus = "";
     status = verifyAll ? "Verifying all candles…" : kind === "indicator" ? "Updating indicator…" : "Checking for new candles…";
     failed = false;
-    notify();
-    if (enabled) armTimer(Math.min(1000, nextFullVerification - now()));
+    wake();
+    function queueVerificationRetry(count) {
+      verificationRetry = { count, due: now() + FULL_VERIFICATION_RETRY_MS, manual: manualVerification, catchUp, boundary };
+    }
     function scheduleVerificationRetry() {
       const retries = retry?.count ?? 0;
       if (retries < FULL_VERIFICATION_RETRIES) {
-        verificationRetry = { count: retries + 1, due: now() + FULL_VERIFICATION_RETRY_MS, manual: manualVerification };
-      } else if (enabled) {
+        queueVerificationRetry(retries + 1);
+      } else if (polling()) {
         nextFullVerification = now() + FULL_VERIFICATION_INTERVAL_MS;
       }
     }
     try {
       const result = await runUpdate(request);
       if (!signal.aborted && verifyAll && result?.pausedForApply) {
-        verificationRetry = { count: retry?.count ?? 0, due: now() + FULL_VERIFICATION_RETRY_MS, manual: manualVerification };
+        queueVerificationRetry(retry?.count ?? 0);
       } else if (!signal.aborted && verifyAll && result?.retryVerification) {
         verifyAllOutcome = "failed";
         scheduleVerificationRetry();
@@ -285,7 +352,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
         if (!indicatorOnly) {
           const offline = verification.status === "unavailable";
           setCheckProgress(offline ? null : 100);
-          if (offline && (verifyAll || (verifyAllOutcome === "idle" && !verificationRetry))) {
+          if (offline && (verifyAll || (polling() && verifyAllOutcome === "idle" && !verificationRetry))) {
             verifyAllOutcome = "offline";
             scheduleVerificationRetry();
           }
@@ -322,39 +389,40 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
       }
     } finally {
       active = null;
-      if (verifyAllQueued) void check("verify");
-      else if (enabled && !verifyAll && !verificationRetry && now() >= nextFullVerification) void check("verify");
-      else if (queued && enabled) void check(queued);
-      else if (enabled) {
+      if (polling()) {
         if (verifyAll && now() >= nextFullVerification) nextFullVerification = now() + FULL_VERIFICATION_INTERVAL_MS;
-        if (nextDue === null || (!verifyAll && nextDue < now())) scheduleNext();
-        else wake();
+        if (nextDue === null || (!verifyAll && nextDue < now())) nextDue = nextBoundary(now());
       }
-      else if (verificationRetry) wake();
-      else notify();
+      wake();
     }
   }
 
   function enable() {
     if (enabled || !chartId) return;
     enabled = true;
+    catchUpPending = true;
+    nextDue = nextBoundary(now());
     nextFullVerification = now() + FULL_VERIFICATION_INTERVAL_MS;
-    syncBackgroundClock();
-    if (active) { wake(); return; }
-    scheduleNext();
+    wake();
   }
 
   function stop() {
     enabled = false;
     closeBackgroundClock();
     queued = null;
-    verifyAllQueued = false;
+    verifyAllQueued = catchUpPending = false;
     verificationRetry = null;
     nextDue = null;
     nextFullVerification = null;
+    standby = false;
+    market = null;
+    marketWakeAt = marketRefreshAt = Infinity;
+    marketVerifyAt = null;
     clearTimeout(timer);
     scope.abort();
     scope = new AbortController();
+    pollingScope.abort();
+    pollingScope = new AbortController();
     indicatorAbort?.abort();
     indicatorAbort = null;
     indicatorUpdate = null;
@@ -372,6 +440,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
   }
 
   function contextChanged(nextChartId, sourceTimeframeSeconds, savedVerification = null, preferences = null) {
+    if (nextChartId !== chartId) lastMarketVerification = -Infinity;
     chartId = nextChartId;
     const sourceIntervalMs = sourceTimeframeSeconds * 1_000;
     minimumIntervalMs = chartId && Number.isSafeInteger(sourceIntervalMs) && sourceIntervalMs > 0 ? sourceIntervalMs : 0;
@@ -379,16 +448,10 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     const savedInterval = preferences?.intervalMs;
     intervalMs = intervals.some(({ ms, disabled }) => ms === savedInterval && !disabled)
       ? savedInterval : Math.max(DEFAULT_INTERVAL_MS, minimumIntervalMs);
-    indicatorCalculation = false;
+    indicatorCalculation = Boolean(preferences?.indicatorCalculation);
     verification = savedVerification;
     stop();
-    if (preferences?.enabled !== false) {
-      enable();
-      if (preferences?.indicatorCalculation) setIndicatorCalculation(true);
-    } else if (preferences.indicatorCalculation) {
-      indicatorCalculation = true;
-      notify();
-    }
+    if (preferences?.enabled !== false) enable();
   }
 
   function verifyAll() {
@@ -404,7 +467,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
       return;
     }
     intervalMs = nextInterval;
-    if (enabled && !active) scheduleNext();
+    if (polling() && !active) scheduleNext();
     else notify();
   }
 
@@ -430,15 +493,15 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
   }
 
   function getIndicatorSignal() {
-    return enabled && indicatorCalculation ? (indicatorAbort ||= new AbortController()).signal : undefined;
+    return polling() && indicatorCalculation ? (indicatorAbort ||= new AbortController()).signal : undefined;
   }
 
   function requestIndicatorUpdate({ repair = false } = {}) {
-    if (enabled && (indicatorCalculation || repair)) void check("indicator");
+    if (polling() && (indicatorCalculation || repair)) void check("indicator");
   }
 
   function requestCandleUpdate() {
-    if (enabled) void check("poll");
+    if (polling()) void check("poll");
   }
 
   function useStoredVerification(nextChartId, value) {
@@ -523,7 +586,7 @@ export async function requestRealtimeUpdate(payload, { signal, reportProgress, f
   }
 }
 
-export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChartId, getSourceTimeframeSeconds, getStoredVerification,
+export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChartId, getInstrument, getSourceTimeframeSeconds, getStoredVerification,
   getPreferences, savePreferences, onVerificationComplete, onStateChange }) {
   const document = trigger.ownerDocument;
   const window = document.defaultView;
@@ -704,8 +767,11 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
   const scheduler = createRealtimeChartScheduler({
     runUpdate,
     onVerificationComplete,
-    connectBackgroundClock: typeof window.EventSource === "function" ? onWake => {
-      const source = new window.EventSource("/api/candle-files/clock");
+    getMarketSession: time => marketSession(getInstrument?.(), time),
+    connectBackgroundClock: typeof window.EventSource === "function" ? (onWake, wakeAt) => {
+      const source = new window.EventSource(wakeAt === null ? "/api/candle-files/clock"
+        : `/api/candle-files/clock?wakeAt=${wakeAt}`);
+      source.onopen = () => onWake(true);
       source.onmessage = () => onWake(true);
       source.onerror = () => onWake(false);
       return () => source.close();
@@ -716,8 +782,9 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
       toggle.disabled = !view.hasChart;
       updateText(toggle, enabled ? "Disable" : "Enable");
       toggle.classList.toggle("primary", view.hasChart && !enabled);
-      liveMode.dataset.active = String(enabled);
-      updateText(liveMode, enabled ? "Live updates on" : view.hasChart ? "Paused" : "No RAW chart");
+      liveMode.dataset.active = String(enabled && !view.standby);
+      updateText(liveMode, view.standby ? "Standby · Market closed"
+        : enabled ? "Live updates on" : view.hasChart ? "Paused" : "No RAW chart");
       interval.disabled = !enabled;
       indicator.disabled = !enabled;
       if (view.intervals !== displayedIntervals) {
@@ -745,12 +812,15 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
       updateText(status, !view.hasChart ? "Open a RAW chart to enable live updates."
         : transient.includes(view.status) ? "" : view.status);
       status.classList.toggle("realtime-chart-error", view.failed);
-      trigger.classList.toggle("is-live", enabled);
+      trigger.classList.toggle("is-live", enabled && !view.standby);
+      trigger.classList.toggle("is-standby", view.standby);
       const verificationStatus = view.verification?.status;
       const offline = verificationStatus === "unavailable";
-      trigger.classList.toggle("verification-unavailable", offline);
-      trigger.title = offline ? "Real-time Chart · Candle verification unavailable"
+      trigger.classList.toggle("verification-unavailable", offline && !view.standby);
+      trigger.title = view.standby ? "Real-time Chart · Standby (market closed)"
+        : offline ? "Real-time Chart · Candle verification unavailable"
         : enabled ? "Real-time Chart (enabled)" : "Real-time Chart";
+      trigger.setAttribute("aria-label", view.standby ? "Real-time Chart · Standby (market closed)" : "Real-time Chart");
       verification.dataset.state = verificationStatus || "idle";
       verifyAll.disabled = !view.hasChart || view.verifyingAll;
       const { verifyAllState, verifyAllProgress, verifyAllRemainingMs } = view;
@@ -772,7 +842,8 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
       updateText(verificationValue, offline && view.verificationPercent !== null ? `${coverage} · Offline`
         : offline ? "Offline" : coverage);
 
-      const pollTime = view.busy ? "Checking…" : view.remainingMs === null ? "—" : formatCountdown(view.remainingMs);
+      const pollTime = view.standby ? "Standby" : view.busy ? "Checking…"
+        : view.remainingMs === null ? "—" : formatCountdown(view.remainingMs);
       updateText(countdown, pollTime);
       updateText(previewPoll, view.hasChart && !view.enabled ? "Paused" : pollTime);
       renderCountdownRing(view);
@@ -782,6 +853,7 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
 
   for (const button of triggers) {
     button.addEventListener("click", () => {
+      scheduler.wake();
       setOpen(!open || anchor !== button, false, button);
       if (open) (toggle.disabled ? menu : toggle).focus();
     });

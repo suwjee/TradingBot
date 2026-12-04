@@ -57,6 +57,7 @@ class PositionEvent:
     verdict: str | None
     number: int
     rank: tuple[int, int] | None
+    repeated: bool
 
     @property
     def confirmation_order(self):
@@ -94,6 +95,7 @@ def position_source_events(group, direction, timeframe, closed_through, source_e
             owners[source] = PositionEvent(
                 collection, source, formation, decision, row.get("decisionEventTime") or decision,
                 decision + timeframe, Decimal(raw_price), row.get("trueFalse"), number, rank,
+                row.get("trueFalseRepeated") is True,
             )
     return sorted(owners.values(), key=lambda event: event.source_time)
 
@@ -367,18 +369,16 @@ def liquidity_upgrade(origin, candidate):
 
 
 def position_windows(events, boundaries):
-    ready_at = 0
     window = []
     for event in events:
         if event.collection in boundaries:
             if window:
-                yield ready_at, window
-            ready_at = event.closed_at
+                yield window, event
             window = []
         else:
             window.append(event)
     if window:
-        yield ready_at, window
+        yield window, None
 
 
 def foundation_anchors(events):
@@ -437,32 +437,69 @@ def calculate_positions(group, close_at: Callable, first_crossing: Callable, *, 
     return sorted(output, key=lambda row: (row["entryTime"], row["type"], row["anchorSourceTime"]))
 
 
-def _liquidity_runs(events):
-    """Group identical F anchors until a larger Foundation rank ends their run."""
+def _liquidity_runs(events, *, stopalls):
+    """Keep same-rank F groups open until a larger behavior or a window reset."""
     active, runs = [], []
     for index, event in enumerate(events):
-        while active and active[-1][0] < event.rank:
+        rank = event.number if stopalls else event.rank
+        while active and active[-1][0] < rank:
             active.pop()
         if event.verdict != "F":
             continue
-        if not active or active[-1][0] != event.rank:
+        matching = bool(active) and active[-1][0] == rank
+        if stopalls and event.repeated and not matching:
+            continue
+        if not matching or (stopalls and not event.repeated):
             run = []
             runs.append(run)
-            active.append((event.rank, run))
+            active.append((rank, run))
         active[-1][1].append(index)
     return runs
 
 
+def _liquidity_windows(events, primary_key, limit):
+    """Keep Foundation and StopAll runs in their own boundary windows."""
+    stopall_events = [event for event in events if event.collection in ("stopAlls", primary_key)]
+    for stream, boundaries, terminal in (
+        (events, {"stopAlls", primary_key}, "stopAlls"),
+        (stopall_events, {primary_key}, primary_key),
+    ):
+        for window, boundary in position_windows(stream, boundaries):
+            confirmed = [event for event in window if event.closed_at <= limit]
+            runs = _liquidity_runs(confirmed, stopalls=terminal == primary_key)
+            if boundary is not None and boundary.collection == terminal and boundary.closed_at <= limit:
+                confirmed.append(boundary)
+            yield confirmed, runs
+
+
 def _liquidity_triggers(events, index, direct_sweep, bullish):
-    """Find closed S/E evidence in favorable source geometry before the breach."""
+    """Find confirmations from favorably placed sources formed before a direct sweep."""
     anchor = events[index]
+    stopall = anchor.collection == "stopAlls"
+    if stopall and anchor.repeated:
+        return None, None
+    ordinary = active = None
     for candidate_index in range(index + 1, len(events)):
         candidate = events[candidate_index]
         if direct_sweep is not None and candidate.formation_time >= direct_sweep:
             break
         favorable = candidate.price > anchor.price if bullish else candidate.price < anchor.price
-        if favorable:
-            yield max(anchor.closed_at, candidate.closed_at)
+        if not favorable:
+            continue
+        ready = max(anchor.closed_at, candidate.closed_at)
+        if stopall:
+            # The only non-StopAll candidate in this window is its closing PL or PH.
+            required_number = anchor.number + 1 if candidate.collection == "stopAlls" else 1
+            if candidate.number == required_number:
+                active = ready if active is None else min(active, ready)
+            continue
+        if candidate.rank is not None:
+            ordinary = ready if ordinary is None else min(ordinary, ready)
+            if candidate.rank <= anchor.rank:
+                continue
+        # A terminal StopAll can confirm the active line in the window it closes.
+        active = ready if active is None else min(active, ready)
+    return (active if stopall else ordinary), active
 
 
 def _liquidity_line_end(times, source, direct_sweep, timeframe):
@@ -481,7 +518,7 @@ def _liquidity_line_end(times, source, direct_sweep, timeframe):
 
 def calculate_liquidity(group, first_crossing, *, direction, timeframe,
                         closed_through, source_event_at, candle_times):
-    """Publish Foundation liquidity and its separate chart eligibility in one regime."""
+    """Publish liquidity and chart eligibility for Foundation and StopAll behaviors."""
     end = group.get("calculationEndTime")
     limit = closed_through if end is None else min(closed_through, end)
     events = position_source_events(group, direction, timeframe, limit, source_event_at)
@@ -489,9 +526,8 @@ def calculate_liquidity(group, first_crossing, *, direction, timeframe,
     primary_key = "primaryLows" if bullish else "primaryHighs"
     favorable_direction = "bearish" if bullish else "bullish"
     output = []
-    for _, window in position_windows(events, {"stopAlls", primary_key}):
-        confirmed = [event for event in window if event.closed_at <= limit]
-        for run in _liquidity_runs(confirmed):
+    for confirmed, runs in _liquidity_windows(events, primary_key, limit):
+        for run in runs:
             repeated = len(run) > 1
             group_time = confirmed[run[0]].source_time if repeated else None
             group_confirmation = (
@@ -514,21 +550,26 @@ def calculate_liquidity(group, first_crossing, *, direction, timeframe,
                 next_formation = anchor.formation_time
 
                 visible = None if group_confirmation is None else max(anchor.closed_at, group_confirmation)
+                active_visible = visible
                 if visible != anchor.closed_at:
-                    ordinary = min(_liquidity_triggers(confirmed, index, direct, bullish), default=None)
+                    ordinary, stronger = _liquidity_triggers(confirmed, index, direct, bullish)
                     if ordinary is not None:
                         visible = ordinary if visible is None else min(ordinary, visible)
-                if move is None and visible is None:
+                    if stronger is not None:
+                        active_visible = stronger if active_visible is None else min(stronger, active_visible)
+                display = visible if collected is not None else active_visible
+                if move is None and visible is None and display is None:
                     continue
                 output.append({
                     "sourceTime": anchor.source_time,
                     "price": price,
                     "movementTime": move,
                     "visibleFrom": visible,
+                    "activeLineVisibleFrom": active_visible,
                     "repeatGroupSourceTime": group_time,
                     "directSweepTime": direct,
                     "collectedTime": collected,
                     "lineEndTime": (_liquidity_line_end(candle_times, anchor.source_time, direct, timeframe)
-                                    if visible is not None else None),
+                                    if visible is not None or display is not None else None),
                 })
     return sorted(output, key=lambda row: row["sourceTime"])

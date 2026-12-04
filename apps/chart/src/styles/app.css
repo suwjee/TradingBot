@@ -335,6 +335,7 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
 .statusbar button:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
 .status-state { --status-color: #a87306; }
 .status-state:is([data-state="healthy"], [data-state="active"], [data-state="cold"]) { --status-color: #00894f; }
+.status-state[data-state="standby"] { --status-color: var(--ui-text-muted); }
 .status-state[data-state="cache"] { --status-color: #ad7800; }
 .status-state[data-state="error"] { --status-color: var(--ui-danger); }
 .status-state .dot {

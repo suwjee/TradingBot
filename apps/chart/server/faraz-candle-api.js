@@ -492,6 +492,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
   const temporaryOutputDir = path.join(localState.tmp, "faraz-candle-exports");
   const jobs = new Map();
   const realtimeFileIds = new Map();
+  const completedMarketVerifications = new Map();
   let browser = null;
   let context = null;
   let authPage = null;
@@ -721,6 +722,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
 
   async function checkRealtimeCandles(file, timeframeSeconds, closedTo, {
     verifyAll, phase, historyPacketLimit = AUTOMATIC_VERIFICATION_PACKETS, previousTail, version, signal, reportProgress,
+    catchUp, catchUpThrough,
   }) {
     const previous = file.metadata.candleVerification;
     const ranges = verifyAll ? [] : (previous?.ranges || []).map(range => [...range]);
@@ -737,15 +739,19 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
     const gapCandles = [];
     let checkedCount = 0;
     let correctedNewCount = 0;
+    let tailCandidates = [];
     let awaitingConfirmation = false;
     let verificationSnapshot;
     let unavailable = false;
     let checkedHistory = false;
     let cursor = verifyAll ? 0 : (previous?.nextIndex || 0);
+    const from = file.to + timeframeSeconds;
+    const latestTo = catchUpThrough === undefined ? closedTo
+      : Math.min(closedTo, file.to + (Math.floor((catchUpThrough / 1000 - file.to) / timeframeSeconds) - 1) * timeframeSeconds);
+    const readTail = (!verifyAll || catchUp) && phase !== "history" && phase !== "recent" && from <= latestTo;
     try {
-      const from = file.to + timeframeSeconds;
-      if (!verifyAll && phase !== "history" && phase !== "recent" && from <= closedTo) {
-        const candidates = await readHistory(from, closedTo, { fresh: false,
+      if (readTail) {
+        const candidates = await readHistory(from, latestTo, { fresh: false,
           onPacket: (done, total) => reportProgress(40 * done / total) });
         if (candidates.length) {
           // Validate the local RAW snapshot while the independent confirmation reads FARAZ.
@@ -762,9 +768,12 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           while (matched < candidates.length && candidates[matched].time === confirmed[matched]?.time) matched++;
           awaitingConfirmation = matched < candidates.length;
           candles = confirmed.slice(0, matched);
-          const comparison = recordVerifiedRows(ranges, file.count, candidates.slice(0, matched), candles);
-          checkedCount += comparison.checkedCount;
-          correctedNewCount = comparison.corrections.length;
+          tailCandidates = candidates.slice(0, matched);
+          if (!verifyAll) {
+            const comparison = recordVerifiedRows(ranges, file.count, tailCandidates, candles);
+            checkedCount += comparison.checkedCount;
+            correctedNewCount = comparison.corrections.length;
+          }
         }
       }
       const alreadyVerified = phase !== "latest" && phase !== "recent" && !verifyAll
@@ -814,7 +823,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
             index = end;
           }
         }
-        const historyStart = verifyAll || phase === "history" || phase === "recent" || from > closedTo ? 0 : 65;
+        const historyStart = readTail ? 65 : 0;
         const references = readChartPacketsInOrder(batches,
           ({ from, to }, packetSignal) => readHistory(from, to, { packetSignal }), signal);
         let batchIndex = 0;
@@ -837,7 +846,14 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
       unavailable = true;
     }
     if (verifyAll && unavailable && !checkedHistory && previous) {
-      return { candles, corrections, gapCandles, verification: previous, status: "unavailable", checkedCount, correctedCount: 0 };
+      if (!candles.length)
+        return { candles, corrections, gapCandles, verification: previous, status: "unavailable", checkedCount, correctedCount: 0 };
+      ranges.push(...previous.ranges.map(range => [...range]));
+    }
+    if (verifyAll && candles.length) {
+      const comparison = recordVerifiedRows(ranges, file.count + gapCandles.length, tailCandidates, candles);
+      checkedCount += comparison.checkedCount;
+      correctedNewCount = comparison.corrections.length;
     }
     corrections.sort((left, right) => left.time - right.time);
     const summary = summarizeVerifiedRows(ranges, file.count + candles.length + gapCandles.length);
@@ -1929,8 +1945,10 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           if (!params || typeof params !== "object") return json(res, 400, { error: "A RAW catch-up request is required." });
           const id = typeof params.id === "string" ? params.id.trim() : "";
           const chartId = typeof params.chartId === "string" ? params.chartId.trim() : "";
-          const { lastCandleTime, baseSha256, historyPacketLimit, previousTail } = params;
+          const { lastCandleTime, baseSha256, historyPacketLimit, previousTail, catchUpThrough, verificationBoundary } = params;
           const phase = params.phase;
+          const verifyAll = params.verifyAll === true;
+          const catchUp = verifyAll && params.catchUp === true;
           if (phase !== undefined && phase !== "latest" && phase !== "history" && phase !== "recent" && phase !== "replay") {
             return json(res, 400, { error: "The live update phase is invalid." });
           }
@@ -1945,6 +1963,12 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           if (phase === "recent" && (params.verifyAll === true || !Number.isSafeInteger(previousTail)
             || previousTail <= 0 || previousTail >= lastCandleTime)) {
             return json(res, 400, { error: "Recent verification requires the RAW tail before the append." });
+          }
+          if ((params.catchUp === true && (!verifyAll || phase !== undefined))
+            || (catchUpThrough !== undefined && (!catchUp || !Number.isSafeInteger(catchUpThrough) || catchUpThrough <= 0))
+            || (verificationBoundary !== undefined && (!verifyAll || phase !== undefined || !Number.isSafeInteger(verificationBoundary)
+              || verificationBoundary <= 0 || verificationBoundary > now()))) {
+            return json(res, 400, { error: "The live verification market boundary is invalid." });
           }
           if (shuttingDown) return json(res, 503, { error: "FARAZ service is shutting down." });
           if (phase !== "replay" && rawUpdateGate.isPaused(chartId)) return sendResult(409, rawApplyPaused);
@@ -1972,6 +1996,12 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           if (phase === "replay") return changed(file);
           if (busy) return catchingUp();
           if (file.to !== lastCandleTime || file.metadata.dataSha256 !== baseSha256) return changed(file);
+          if (!catchUp && verificationBoundary !== undefined && completedMarketVerifications.get(chartId) >= verificationBoundary
+            && file.metadata.candleVerification) {
+            const { status, verifiedCount, totalCount } = file.metadata.candleVerification;
+            return sendResult(200, { file: publicRawFile(file), candles: [], corrections: [], gapCandles: [],
+              verification: { status, verifiedCount, totalCount, checkedCount: 0, correctedCount: 0, recoveredCount: 0 } });
+          }
           if (params.verifyAll !== true && (phase === "latest" || phase === "recent") && isRealtimeHistoryRepairActive(chartId, phase)) {
             return sendResult(409, { code: "RAW_HISTORY_REPAIR", error: "An indicator is rebuilding from this RAW revision." });
           }
@@ -1983,7 +2013,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           finishUpdate = rawUpdateGate.startUpdate(chartId, controller);
           reportProgress(0);
           const checked = await checkRealtimeCandles(file, timeframeSeconds, to,
-            { verifyAll: params.verifyAll === true, phase, historyPacketLimit, previousTail, version, signal, reportProgress });
+            { verifyAll, phase, historyPacketLimit, previousTail, version, signal, reportProgress, catchUp, catchUpThrough });
           signal.throwIfAborted();
           if (!checked || rawStore.version(id) !== version) return changed();
           const current = rawStore.get(id);
@@ -1998,6 +2028,10 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
               { corrections, gapCandles, verification: verificationChanged ? verification : undefined, verificationSnapshot }) : current;
           if (!updated) return changed();
           if (updated.id !== id) realtimeFileIds.set(chartId, updated.id);
+          if (verificationBoundary !== undefined && status !== "unavailable") {
+            completedMarketVerifications.set(chartId,
+              Math.max(completedMarketVerifications.get(chartId) ?? 0, verificationBoundary));
+          }
           sendResult(200, { file: publicRawFile(updated), candles, corrections, gapCandles,
             verification: { status, verifiedCount: verification.verifiedCount, totalCount: verification.totalCount,
               checkedCount, correctedCount, recoveredCount: gapCandles.length } });

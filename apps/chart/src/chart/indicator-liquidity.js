@@ -13,8 +13,15 @@ export function liquidityEndpoints(item) {
   };
 }
 
+export function liquidityLineVisibleFrom(level) {
+  if (level.collectedTime == null && Object.hasOwn(level, "activeLineVisibleFrom")) {
+    return level.activeLineVisibleFrom;
+  }
+  return level.visibleFrom;
+}
+
 export function liquidityVisualObjects(group, direction) {
-  return (group.liquidity || []).filter(level => level.visibleFrom != null && level.lineEndTime != null)
+  return (group.liquidity || []).filter(level => liquidityLineVisibleFrom(level) != null && level.lineEndTime != null)
     .map(level => ({
       id: liquidityObjectId(direction, level.sourceTime), type: "indicator-liquidity", direction,
       name: level.collectedTime == null ? "Active liquidity" : "Collected liquidity",
@@ -33,7 +40,7 @@ export function drawLiquidityLines(ctx, levels, { settings, timeToX, priceToY, l
   const gapsBySize = new Map();
 
   for (const level of levels) {
-    if (level.visibleFrom == null || level.lineEndTime == null) continue;
+    if (liquidityLineVisibleFrom(level) == null || level.lineEndTime == null) continue;
     const visibility = level.collectedTime == null ? "liquidityActiveVisible" : "liquidityCollectedVisible";
     if (settings[visibility] === false) continue;
     if (level.repeatGroupSourceTime != null && settings.liquidityRepeatedVisible === false) continue;

@@ -1,6 +1,6 @@
 import { createErrorJournalClient } from "./features/error-journal.js";
 import { errorDetails, scrubDiagnostic } from "./features/diagnostic-details.js";
-import { liquidityEndpoints, liquidityVisualObjects } from "./chart/indicator-liquidity.js";
+import { liquidityEndpoints, liquidityLineVisibleFrom, liquidityVisualObjects } from "./chart/indicator-liquidity.js";
 import {
   createChart,
   CandlestickSeries,
@@ -1010,11 +1010,15 @@ function updateLiveFooter() {
   const realtimeError = view.enabled && navigator.onLine === false ? "Network unavailable" : view.realtimeError;
   const calculationError = view.enabled && (view.indicatorError || view.liveCalculationError);
   const calculationActive = view.enabled && view.indicatorCalculation;
-  setFooterState("#realtimeStatusFooter", realtimeError ? "error" : view.enabled ? "active" : "inactive",
-    realtimeError ? `Real-Time · ${realtimeError}` : `Real-Time · ${view.enabled ? "Enabled" : "Disabled"}`,
+  setFooterState("#realtimeStatusFooter", view.standby ? "standby" : realtimeError ? "error" : view.enabled ? "active" : "inactive",
+    view.standby ? "Real-Time · Standby (market closed)" : realtimeError ? `Real-Time · ${realtimeError}`
+      : `Real-Time · ${view.enabled ? "Enabled" : "Disabled"}`,
     { nativeTitle: false });
-  setFooterState("#liveCalculationStatusFooter", calculationError ? "error" : calculationActive ? "active" : "inactive",
-    calculationError ? `Live-Calculation · ${calculationError}` : `Live-Calculation · ${calculationActive ? "Enabled" : "Disabled"}`);
+  const calculationStandby = view.standby && calculationActive;
+  setFooterState("#liveCalculationStatusFooter", calculationStandby ? "standby"
+    : calculationError ? "error" : calculationActive ? "active" : "inactive",
+    calculationStandby ? "Live-Calculation · Standby (market closed)" : calculationError
+      ? `Live-Calculation · ${calculationError}` : `Live-Calculation · ${calculationActive ? "Enabled" : "Disabled"}`);
 }
 function updateFarazFooter() {
   const { connected, status } = farazFooterConnection || {};
@@ -5937,12 +5941,13 @@ function eventDetails(direction, group, type) {
     .map((event, index) => {
       if (type === "liquidity") {
         const time = value => value == null ? null : formatTehran(value, false);
+        const visibleFrom = liquidityLineVisibleFrom(event);
         const details = [
           event.collectedTime == null ? "Active" : `Collected ${time(event.collectedTime)}`,
-          event.visibleFrom == null ? "Awaiting line eligibility" : `Line confirmed ${time(event.visibleFrom)}`,
+          visibleFrom == null ? "Awaiting line eligibility" : `Line confirmed ${time(visibleFrom)}`,
           event.repeatGroupSourceTime != null && `Repeated group ${time(event.repeatGroupSourceTime)}`,
           event.directSweepTime != null && `Direct sweep ${time(event.directSweepTime)}`,
-          event.lineEndTime != null && `Line end ${time(event.lineEndTime)}`,
+          visibleFrom != null && event.lineEndTime != null && `Line end ${time(event.lineEndTime)}`,
         ];
         return `<li><b>${time(event.sourceTime)} • ${escapeHtml(event.price)}</b><span>${details.filter(Boolean).join(" • ")}</span></li>`;
       }
@@ -6984,9 +6989,10 @@ function applyRealtimeCandles(file, candles, corrections = [], gapCandles = []) 
 }
 
 async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, indicatorSignal, indicatorOnly, verifyAll, manualVerification,
+  catchUp, catchUpThrough, verificationBoundary,
   finalVerificationAttempt, pollDeadline, reportProgress, reportVerification, reportIndicatorProgress, refreshIndicatorSource = false }) {
   if (chartUpdateRunning || indicatorCalculationOwner) {
-    if (verifyAll) throw new Error("Chart is busy.");
+    if (verifyAll) return { status: "Verify All is waiting for the current chart operation.", pausedForApply: true };
     return "Chart is busy. Retrying at the next interval.";
   }
   const file = state.file;
@@ -7098,7 +7104,7 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
       const requestSignal = recentDeadline ? AbortSignal.any([candleSignal, recentDeadline]) : candleSignal;
       const response = await requestRealtimeUpdate({
         id: base.id, chartId, lastCandleTime: baseTail, baseSha256: base.metadata?.dataSha256,
-        ...(verifyAll ? { verifyAll: true } : { phase }),
+        ...(verifyAll ? { verifyAll: true, catchUp, catchUpThrough, verificationBoundary } : { phase }),
         ...(phase === "recent" ? { previousTail: recentVerification.previousTail } : {}),
       }, {
         signal: requestSignal, reportProgress: value => reportProgress?.(
@@ -7898,6 +7904,7 @@ realtimeChart = mountRealtimeChart({
   trigger: $("#realtimeChartBtn"),
   footerTrigger: $("#realtimeStatusFooter"),
   getChartId: () => symbolLoadController ? null : state.file?.chartId,
+  getInstrument: () => state.file,
   getSourceTimeframeSeconds: () => sourceTimeframeSeconds(),
   getStoredVerification: () => state.file?.metadata?.candleVerification,
   getPreferences: (chartId) => workspacePreferences.get(`realtime:${chartId}`, workspacePreferences.get("realtime-default")),
