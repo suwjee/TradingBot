@@ -997,9 +997,9 @@ function Write-Step([string]$Text, [ConsoleColor]$Color = 'Gray', [switch]$Child
   if (-not $ChildOutput -and $script:launcherDiagnosticInput -and $Color -in @('Red', 'Yellow')) {
     try {
       $level = if ($Color -eq 'Red') { 'ERROR' } else { 'WARN' }
-      $event = if ($Text -eq 'Internet connection lost.') { 'INTERNET_CONNECTION_LOST' } else { "LAUNCHER_$level" }
-      $message = if ($event -eq 'INTERNET_CONNECTION_LOST') { 'The launcher received no response from its Internet checks. Local Chart access is checked separately.' } else { $Text }
-      $script:launcherDiagnosticInput.WriteLine((@{ event = $event; level = $level; message = $message } | ConvertTo-Json -Compress))
+      $diagnosticEvent = if ($Text -eq 'Internet connection lost.') { 'INTERNET_CONNECTION_LOST' } else { "LAUNCHER_$level" }
+      $message = if ($diagnosticEvent -eq 'INTERNET_CONNECTION_LOST') { 'The launcher received no response from its Internet checks. Local Chart access is checked separately.' } else { $Text }
+      $script:launcherDiagnosticInput.WriteLine((@{ event = $diagnosticEvent; level = $level; message = $message } | ConvertTo-Json -Compress))
     } catch [IO.IOException] { }
   }
 }

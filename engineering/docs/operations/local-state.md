@@ -9,7 +9,7 @@ scope:
   - sessions
   - cache
   - raw
-last_modified_at: 2026-12-04T13:38:32+03:30
+last_modified_at: 2026-12-04T14:03:03+03:30
 ---
 
 # TradingBot Local State
@@ -80,7 +80,7 @@ Filesystem persistence under the Chart cache owner currently includes durable co
 
 The local server writes workstation preferences to `cache/workspace-preferences.json` under the configured Chart state root. Chart uses `GET /api/workspace-preferences` to restore the settings and `PATCH /api/workspace-preferences` to persist individual changes. Each write atomically replaces the preference file. Browser storage supplies the fallback. Pending edits replay on workspace load and after a healthy launcher check when a preference write loses its connection.
 
-Indicator appearance controls use workstation defaults. Calculation ranges, Real-time Chart settings and RAW bookmarks are keyed by permanent chart ID. A RAW filename change during acquisition or append retains the same identity. The prior workstation Real-time Chart setting remains the fallback for charts without saved settings. Drawing defaults, toolbar location, and tool order are workstation preferences. The calculation cache and drawing files retain their separate storage scopes. The local Error log journal stores browser, Engine and server errors. Warnings appear in the browser console through browser diagnostics and the runtime status response. Legacy warnings stay on disk until the journal is cleared and are excluded from the journal API and browser view. The journal reloads after a server restart. Browser storage retains unsent errors until the server acknowledges them. Calculation Report request failures retain the HTTP status, route, and stack in that queue. Server-supplied error text is displayed as text in the report page.
+Indicator appearance controls use workstation defaults. Calculation ranges, Real-time Chart settings and RAW bookmarks are keyed by permanent chart ID. A RAW filename change during acquisition or append retains the same identity. The prior workstation Real-time Chart setting remains the fallback for charts without saved settings. Drawing defaults, toolbar location, and tool order are workstation preferences. The calculation cache and drawing files retain their separate storage scopes. The local Error log journal stores browser, Engine and server errors. Warnings appear in the browser console through browser diagnostics and the runtime status response. Legacy warnings stay on disk until the journal is cleared and are excluded from the journal API and browser view. The journal reloads after a server restart. Browser storage retains unsent errors until the server acknowledges them. Calculation Report request failures retain the HTTP status, route, and stack in that queue. The report page displays server-supplied error text as plain text. The queued diagnostic derives its message from the HTTP status. The report treats the recognized `NO_SAVED_CALCULATION` response as a waiting state during Live refresh.
 
 Concurrent browser requests to reload the Error log share one operation. Reads and pending diagnostic writes retry a temporary network failure once. A write retry uses the same diagnostic ID so the server can acknowledge it without adding a duplicate. The Chart queues errors locally during a launcher outage and retries after reconnecting. Tabs on the same origin share the outage ID.
 

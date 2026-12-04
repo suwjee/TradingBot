@@ -210,7 +210,7 @@ test("filesystem preferences survive a fresh server and browser context", {
     assert.match(await visible.locator(".bridge-yaml").textContent(), /Fixture stop/);
     await report.unroute("**/api/info/**");
     const remoteDetail = "Report unavailable <strong>fixture response</strong>";
-    await report.route("**/api/info/**", route => route.fulfill({ status: 404, json: { error: remoteDetail } }));
+    await report.route("**/api/info/**", route => route.fulfill({ status: 404, json: { error: remoteDetail, code: "REMOTE_FIXTURE_CODE" } }));
     const [diagnostic] = await Promise.all([
       report.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/error-journal"),
       report.reload(),
@@ -218,6 +218,7 @@ test("filesystem preferences survive a fresh server and browser context", {
     const entry = diagnostic.postDataJSON();
     assert.equal(entry.event, "REPORT_LOAD_FAILED");
     assert.match(entry.error, /HTTP 404/);
+    assert.equal(entry.code, undefined);
     assert.ok(!JSON.stringify(entry).includes("fixture response"));
     assert.match(await report.locator("#review-loading p").textContent(), /<strong>fixture response<\/strong>/);
     await report.close();
