@@ -1,8 +1,8 @@
 # TradingBot Bearish Algorithm Reference — Current Standalone Specification
 
 **Document Version:** `5.4.33`  
-**Last Modified:** `2026-12-03T22:23:07+03:30`  
-**last_modified_at:** `2026-12-03T22:23:07+03:30`  
+**Last Modified:** `2026-12-04T18:45:53+03:30`  
+**last_modified_at:** `2026-12-04T18:45:53+03:30`  
 **document_role:** `reference`  
 **lifecycle:** `maintained`  
 **owner:** `engine/algorithms`  
@@ -142,7 +142,7 @@ The [position algorithm reference](TradingBot_Position_Algorithm_Reference.md#fo
 | `pipeline/direction_policy.py` | Direction Policy | `1.0.0` | 70 | 2282 | `a27ac63c2f066311c9381e2ead6fb44f0789f423a37b465da65c80e6329397ea` |
 | `pipeline/e_zone_detector.py` | S/E/Order lineage and parent stops | `6.16.2 (impl 6.20.5)` | 1553 | 70884 | `70d5983bca61fd73d8f8f6d280513b621636321763ae2e521aaf6628f703e0ff` |
 | `pipeline/lifecycle_engine.py` | Final S/E dominance, accepted strict behavior stops | `1.18.6 (impl 1.22.4)` | 1638 | 68419 | `9bf7357462e15e329e5123752f52f82f79e3d0c9f09bc72e5252c63829a6a6ac` |
-| `pipeline/order_audit_engine.py` | Physical Order identity and cause ledger | `1.8.2 (impl 1.9.5)` | 2733 | 119854 | `1ec3db75d7ad7069e626bbd8de58be1787e34276cf7d5ce0ec75aa944445d390` |
+| `pipeline/order_audit_engine.py` | Physical Order identity and cause ledger | `1.8.3 (impl 1.9.6)` | 2768 | 121841 | `7c79e9dc48b3930de1db1ad23f91932239767666ffc1dc6943eda91fbe758705` |
 | `pipeline/PL_PH_detector.py` | Primary High / Low / Matching Behavior Leg | `1.5.0` | 839 | 37487 | `4fcc4820ddd4d374440698d3fcc8fc827e618268b2e378581ac54b5e865b7e6f` |
 | `pipeline/reaction_engine.py` | Canonical First candidate, Break, strict Reset, lower-TF chronology | `9.9.1 (impl 9.13.4)` | 2907 | 127156 | `0b37fbf91a0f2cdd65fec85eee6c39095e835bc928a98c657f1fe808e204b066` |
 | `pipeline/s_zone_detector.py` | Accepted A stop, aligned Reaction, physical opposite Order | `4.20.1 (impl 4.22.2)` | 1551 | 66301 | `3da3424c2a292ee8fb0f08854462bce57f075721bb370c9619d3e795fd134b78` |
@@ -374,9 +374,9 @@ Only a strict better High replaces the current source, so equal extremes retain 
 
 ### 10.4 Reset and calculation-timeframe strict-break candle
 
-The reset Reaction must first produce its canonical Reset. A strict `High > HH` must occur after that Reset. The **configured calculation candle containing the first valid post-Reset strict crossing** is the Order_B break candle. Equality is not a break.
+The reset Reaction must first produce its canonical Reset. The ordinary gate uses the first later RAW row with a strict `High > HH`. The calculation candle containing the accepted crossing owns Order_B First eligibility. Equality at the break boundary does not qualify.
 
-Lower-timeframe RAW is consulted only when exact intrabar chronology is required: to prove that a crossing in the Reset candle happened after the exact Reset, to retain the exact crossing timestamp as `strict_break_time`, and to prove any same-candle confirmation occurs strictly after that crossing. The exact lower-timeframe timestamp does **not** postpone the Order_B First-candle gate beyond its owning calculation candle.
+If this Reaction's box is inside a previously selected Bullish Order_B whose First precedes the reset Reaction's First, that Order's BoxTop equals the frozen HH, and the Order confirms at the Reset timestamp, the shared RAW row may also own the next Order_B break. Require `Open <= ResetLevel < HH < High`. This represents the ordered levels at the available RAW resolution and records the shared timestamp without inventing sub-candle times. Use this gate when it supplies an earlier eligible canonical opposite Reaction or when the ordinary gate supplies none. When both gates select the same physical identity, retain the ordinary crossing timestamp and provenance. Accepted-A expiry still applies to the selected calculation candle, and the next physical Reaction must confirm strictly after the selected crossing.
 
 ### 10.5 Accepted-A expiry
 
@@ -566,7 +566,7 @@ This is the existing native Order contract, not a changed price comparator. The 
 
 - Reuse full-history `prepare_order_audit(detector, 0, final_index, s_detector, accepted_a_sources)`. It merges accepted S/E ledgers, removes rejected A creation causes, deduplicates exact physical `(FirstIndex, BreakIndex)` and applies the established one-physical-Order_A-per-parent-stop cause rule.
 - **Order_A** is accepted `parent-stop` provenance. **Order_B** is accepted `reset-leg` provenance. Native physical Reaction **Mode A/B is independent of creation type**; a Mode-B physical Reaction carrying only `parent-stop` is Order_A.
-- An unconfirmed structure crossing does **not** manufacture a physical Order or Order_B. The strict stop of an already confirmed PH is a genuine parent-stop event and creates native bearish-owner Order_A through the existing OrderAudit owner, as specified below. Order_B must already satisfy accepted A/S/E/StopAll lifecycle stop ownership, the correct directional Reset, the accepted geometric anchor and strictly extending LL/HH boundary, strict post-Reset boundary break, accepted-A expiry, canonical opposite physical Reaction, confirmation and native strict Order stop.
+- An unconfirmed structure crossing does **not** manufacture a physical Order or Order_B. The strict stop of an already confirmed PH is a genuine parent-stop event and creates native bearish-owner Order_A through the existing OrderAudit owner, as specified below. Order_B must already satisfy accepted A/S/E/StopAll lifecycle stop ownership, the correct directional Reset, the accepted geometric anchor and strictly extending LL/HH boundary, strict boundary break under Section 10.4, accepted-A expiry, canonical opposite physical Reaction, confirmation and native strict Order stop.
 - Logical initial PH-1 and logical PH-1 following a reset admit accepted Order_A and Order_B. Logical PH-2 and PH-3 admit accepted Order_A. An accepted Order_B can also confirm either point when its physical BoxTop is strictly above the preceding confirmed PH High. Final physical renumbering does not change this Order eligibility or replay the race.
 - **Every specified PL, including PL-1, admits both conceptual Bullish Order_A and Order_B.** This supersedes earlier B-only PL-1 teaching. For PL Order_A, the first eligible accepted canonical Bearish physical Reaction after the trigger supplies the direct candidate, even if its Order is still open; a later stopped Order_A must not replace this first valid candidate. Do not substitute an arbitrary unaccepted canonical Reaction; do not label noncanonical order-only geometry as a canonical PL candidate. Continue evaluating all eligible accepted Order_B candidates in the same race.
 - **PH consumption gate:** an already accepted native Order is eligible when its exact confirmation is **at or after** the structure crossing. Its physical First may precede that crossing. A joint confirmation/crossing in one finest RAW timestamp is eligible; do not invent an ordering between these compatible same-direction events. An Order confirmed strictly before the new crossing is not admitted by this rule. This applies to initial/reset PH-1 and subsequent PH with their existing creation-type restrictions. **PL keeps its existing gate:** First belongs to the trigger main candle or later, and confirmation is strictly after the crossing. The selected exact Order stop remains strictly after confirmation and the crossing. This consumption gate does not loosen the separate native creation rule for a new Order_A caused by stopping a confirmed PH.
@@ -1429,7 +1429,7 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 #### `pipeline/order_audit_engine.py`
 - Assignment `ORDER_AUDIT_ENGINE_VERSION = '1.8.2'` (L20).
 - Assignment `ORDER_AUDIT_ENGINE_IMPLEMENTATION_VERSION = '1.9.5'` (L21).
-- Assignment `ORDER_AUDIT_ENGINE_LAST_MODIFIED = '2026-11-20T22:00:58+03:30'` (L22).
+- Assignment `ORDER_AUDIT_ENGINE_LAST_MODIFIED = '2026-12-04T18:45:53+03:30'` (L22).
 - Function `relabel_primary_causes(causes, labels)` (L25-L37).
 - Class `PostBehaviorStop` (L40-L44).
 - Assignment `behavior_type: str` (L41).
@@ -1464,87 +1464,90 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 - Function `order_b_reset_event_time(direction: str, chronology: object, reset: object)` (L139-L167).
 - Function `_order_b_boundary(chronology, first: int, last: int, attribute: str)` (L170-L177).
 - Function `_order_b_crossing(chronology, attribute: str, left: int, boundary: Decimal)` (L180-L195).
-- Function `discover_order_b_reset_legs(direction: str, chronology: object, trend_reactions: Sequence[object], resets: Sequence[object], opposite_reactions: Sequence[object], post_stops: Sequence[PostBehaviorStop], a_formation_times: Sequence[datetime], *, behavior_anchors: Sequence[OrderBBehaviorAnchor]=(), _boundary=None, _crossing=None)` (L198-L375).
-- Class `LiveOrderBResetLegs` (L378-L439).
-- Function `LiveOrderBResetLegs.__init__(self, direction: str)` (L381-L388).
-- Function `LiveOrderBResetLegs.update(self, chronology, trend_reactions, resets, opposite_reactions, post_stops, a_formation_times, *, behavior_anchors, first_dirty_main: int)` (L390-L439).
-- Function `LiveOrderBResetLegs.update.boundary(first, last)` (L406-L414).
-- Function `LiveOrderBResetLegs.update.crossing(reset_time, level)` (L416-L429).
-- Function `discover_accepted_order_b_reset_legs(direction: str, chronology: object, trend_reactions: Sequence[object], trend_resets: Sequence[object], opposite_reactions: Sequence[object], a_zones: Sequence[object], invalid_a_identities: set[tuple[datetime, int]], s_zones: Sequence[object], e_zones: Sequence[object], stopalls: Sequence[object], s_detector: object, e_detector: object, priority: Callable[[object], int], *, reset_leg_finder=None)` (L442-L520).
-- Assignment `OrderMatch = tuple[int, object, datetime, Decimal, int, datetime, tuple[int, datetime, datetime] | None, tuple[str, ...], datetime | None]` (L523).
-- Function `order_b_leg_identity(items: Sequence[object])` (L530-L550).
-- Class `OrderAuditEngineMixin` (L554-L2308).
-- Function `OrderAuditEngineMixin._initialize_order_audit(self)` (L557-L652).
-- Function `OrderAuditEngineMixin._order_stop(self, number: int, reaction: object, context_start: datetime | None=None)` (L654-L680).
-- Function `OrderAuditEngineMixin.order_stop(self, reaction_number: int, reaction: object)` (L683-L687).
-- Function `OrderAuditEngineMixin._first_healthy_direct_geometry(self, start: datetime, allow_bounded_continue: bool=False)` (L690-L762).
-- Function `OrderAuditEngineMixin._trend_leg_direct_order(self, start: datetime)` (L765-L793).
-- Function `OrderAuditEngineMixin._trend_leg_order_position(self, confirmation: datetime, trend: object)` (L795-L807).
-- Function `OrderAuditEngineMixin._direct_parent_stop_order(self, start: datetime, continuous_deadline: datetime | None, allow_bounded_continue: bool, e_parent: bool=False, *, confirmation_after: datetime | None=None)` (L810-L828).
-- Function `OrderAuditEngineMixin._compute_direct_parent_stop_order(self, start: datetime, continuous_deadline: datetime | None, allow_bounded_continue: bool, e_parent: bool=False, *, confirmation_after: datetime | None=None)` (L830-L919).
-- Function `OrderAuditEngineMixin._merge_order_candidate(self, by_geometry: dict[tuple[int, int], OrderMatch], number: int, reaction: object, confirmation: datetime, *, parent_stop_cause_time: datetime)` (L922-L953).
-- Function `OrderAuditEngineMixin._enforce_single_parent_stop_owner(self, by_geometry: dict[tuple[int, int], OrderMatch])` (L956-L980).
-- Function `OrderAuditEngineMixin.order_candidates(self, start: datetime, continuous_deadline: datetime | None=None, allow_bounded_continue: bool=False, allow_trend_leg_continue: bool=False, e_parent: bool=False)` (L983-L1081).
-- Function `OrderAuditEngineMixin._first_order(self, start: datetime, continuous_deadline: datetime | None=None, allow_bounded_continue: bool=False, allow_trend_leg_continue: bool=False)` (L1084-L1097).
-- Function `OrderAuditEngineMixin._has_sequence_reset_between(self, start: datetime, end: datetime)` (L1100-L1108).
-- Function `OrderAuditEngineMixin._index_order_audit_identity(self, identity: tuple[int, int], confirmation: datetime)` (L1111-L1122).
-- Function `OrderAuditEngineMixin._clear_order_audit(self)` (L1125-L1129).
-- Function `OrderAuditEngineMixin._invalidate_carried_order_caches(self)` (L1131-L1138).
-- Function `OrderAuditEngineMixin._invalidate_post_stop_order_cache(self)` (L1140-L1143).
-- Function `OrderAuditEngineMixin.register_order_b_reset_legs(self, legs: Sequence[OrderBResetLeg])` (L1146-L1210).
-- Function `OrderAuditEngineMixin._reparent_primary_high_causes(self, parent, stop_event, direct_identity)` (L1213-L1259).
-- Function `OrderAuditEngineMixin.register_primary_high(self, parent)` (L1261-L1269).
-- Function `OrderAuditEngineMixin.register_primary_low(self, parent)` (L1271-L1275).
-- Function `OrderAuditEngineMixin._primary_parent_order(self, parent)` (L1277-L1286).
-- Function `OrderAuditEngineMixin.primary_order_dependency(self, parent)` (L1288-L1295).
-- Function `OrderAuditEngineMixin._register_primary_point(self, parent)` (L1297-L1321).
-- Function `OrderAuditEngineMixin.reconcile_primary_high_labels(self, highs)` (L1323-L1325).
-- Function `OrderAuditEngineMixin.reconcile_primary_low_labels(self, lows)` (L1327-L1329).
-- Function `OrderAuditEngineMixin._reconcile_primary_labels(self, points, prefix)` (L1331-L1348).
-- Function `OrderAuditEngineMixin._register_order_audit(self, parent_type: str, parent: object, parent_stop: datetime)` (L1350-L1448).
-- Function `OrderAuditEngineMixin.visual_order_lifecycle(self, start: datetime)` (L1452-L1471).
-- Function `OrderAuditEngineMixin._cross_order(self, start: datetime, level: Decimal)` (L1474-L1492).
-- Function `OrderAuditEngineMixin.cross_order(self, confirmation_time: datetime, stop_level: Decimal)` (L1495-L1499).
-- Function `OrderAuditEngineMixin._unconsumed_s_orders(self, parent: object, parent_stop: datetime)` (L1502-L1536).
-- Function `OrderAuditEngineMixin._initial_order_records(self)` (L1539-L1594).
-- Function `OrderAuditEngineMixin._initial_record_match(record: tuple[datetime, datetime, int, object, Decimal, int, datetime, tuple[int, datetime, datetime] | None], causes: tuple[str, ...])` (L1598-L1609).
-- Function `OrderAuditEngineMixin._initial_order_match(self, entry: dict[str, object], causes: tuple[str, ...])` (L1612-L1624).
-- Function `OrderAuditEngineMixin._gate_owned_initial_order(self, parent_stop: datetime)` (L1627-L1647).
-- Function `OrderAuditEngineMixin._carried_creation_events(entry: dict[str, object])` (L1651-L1657).
-- Function `OrderAuditEngineMixin._validated_carried_creation_index(self, entries)` (L1659-L1712).
-- Function `OrderAuditEngineMixin._extend_carried_creation_index(self)` (L1714-L1740).
-- Function `OrderAuditEngineMixin._carried_orders_for_parent(self, parent: object, parent_stop: datetime)` (L1742-L1815).
-- Function `OrderAuditEngineMixin._post_stop_accepted_orders_for_parent(self, parent: object, parent_stop: datetime)` (L1818-L1897).
-- Function `OrderAuditEngineMixin._post_stop_accepted_orders_for_parent.add_match(match: OrderMatch)` (L1832-L1849).
-- Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders(self, parent, parent_stop)` (L1899-L2037).
-- Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders.native_time(value)` (L1910-L1911).
-- Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders.native_match(match)` (L1913-L1925).
-- Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders.eligible(items, times, *, audit_rows=False)` (L2018-L2025).
-- Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders.accepted()` (L2027-L2035).
-- Function `OrderAuditEngineMixin._order_created_only_by_disowned_s(self, identity: tuple[int, int], source_times: set[datetime], prospective_source_time: datetime | None=None)` (L2040-L2053).
-- Function `OrderAuditEngineMixin._blocked_by_gate_owned_order(self, zone: EZone)` (L2055-L2063).
-- Function `OrderAuditEngineMixin._rebuild_accepted_order_audit(self, numbered: list[EZone], supplemental_s_zones: Sequence[object]=())` (L2066-L2251).
-- Function `OrderAuditEngineMixin._rebuild_accepted_order_audit.valid_parent_stop_cause(cause: tuple[object, ...])` (L2080-L2092).
-- Function `OrderAuditEngineMixin.rebuild_accepted_order_audit(self, zones: Sequence[EZone], supplemental_s_zones: Sequence[object]=())` (L2254-L2266).
-- Function `OrderAuditEngineMixin.ensure_accepted_order_audit(self, zones: Sequence[EZone], supplemental_s_zones: Sequence[object]=())` (L2269-L2308).
-- Function `_parent_stop_cause_key(cause: dict[str, object])` (L2311-L2317).
-- Function `_collect_s_ledger_entries(s_detector, accepted_a_sources: set[datetime] | None)` (L2320-L2349).
-- Function `_collect_e_ledger_entries(detector, accepted_a_sources: set[datetime] | None=None)` (L2352-L2378).
-- Function `_merge_prepared_identities(combined: list[tuple[dict[str, object], list[dict[str, object]]]], detector, start_index: int, end_index: int, required_identities: set[tuple[int, int]])` (L2381-L2421).
-- Function `_single_owner_parent_stop_causes(output: list[dict[str, object]])` (L2424-L2459).
-- Function `prepare_order_audit(detector, start_index: int, end_index: int, s_detector=None, accepted_a_sources: set[datetime] | None=None, required_identities: set[tuple[int, int]] | None=None)` (L2462-L2479).
-- Function `accepted_audit_entry(entry: dict[str, object], accepted_sources: set)` (L2482-L2512).
-- Function `accepted_audit_entries(order_audit: dict[tuple[int, int], dict[str, object]], accepted_sources: set[datetime])` (L2515-L2525).
-- Function `order_identity_is_internal(item, internal_identities)` (L2528-L2534).
-- Class `SOrderAuditMixin` (L2537-L2732).
-- Function `SOrderAuditMixin._initialize_stopped_a_order_lookup(self)` (L2540-L2564).
-- Function `SOrderAuditMixin._first_order_after(self, a_stop_event_time: datetime)` (L2566-L2618).
-- Function `SOrderAuditMixin._first_canonical_order_after(self, a_stop_event_time: datetime)` (L2621-L2640).
-- Function `SOrderAuditMixin._record_a_order_audit(self, zone: object, a_stop_event_time: datetime, order_match: tuple[int, object, datetime])` (L2642-L2674).
-- Function `SOrderAuditMixin._audit_stopped_a(self, zone: object)` (L2677-L2687).
-- Function `SOrderAuditMixin._order_stop(self, order_number: int, reaction: object)` (L2690-L2699).
-- Function `SOrderAuditMixin._order_stop_crossed(self, candle: object, level: Decimal)` (L2702-L2705).
-- Function `SOrderAuditMixin._shared_order_stop_cross(self, confirmation: datetime, level: Decimal)` (L2708-L2732).
+- Function `_order_b_crosses_at_reset(chronology, attribute, reset_time, reset_level, boundary)` (L198-L213).
+- Function `_order_b_encloses_reset(order, reset_reaction, attribute, boundary)` (L216-L223).
+- Function `discover_order_b_reset_legs(direction: str, chronology: object, trend_reactions: Sequence[object], resets: Sequence[object], opposite_reactions: Sequence[object], post_stops: Sequence[PostBehaviorStop], a_formation_times: Sequence[datetime], *, behavior_anchors: Sequence[OrderBBehaviorAnchor]=(), _boundary=None, _crossing=None)` (L226-L410).
+- Function `discover_order_b_reset_legs.select_physical(crossing, next_a_index)` (L319-L328).
+- Class `LiveOrderBResetLegs` (L413-L474).
+- Function `LiveOrderBResetLegs.__init__(self, direction: str)` (L416-L423).
+- Function `LiveOrderBResetLegs.update(self, chronology, trend_reactions, resets, opposite_reactions, post_stops, a_formation_times, *, behavior_anchors, first_dirty_main: int)` (L425-L474).
+- Function `LiveOrderBResetLegs.update.boundary(first, last)` (L441-L449).
+- Function `LiveOrderBResetLegs.update.crossing(reset_time, level)` (L451-L464).
+- Function `discover_accepted_order_b_reset_legs(direction: str, chronology: object, trend_reactions: Sequence[object], trend_resets: Sequence[object], opposite_reactions: Sequence[object], a_zones: Sequence[object], invalid_a_identities: set[tuple[datetime, int]], s_zones: Sequence[object], e_zones: Sequence[object], stopalls: Sequence[object], s_detector: object, e_detector: object, priority: Callable[[object], int], *, reset_leg_finder=None)` (L477-L555).
+- Assignment `OrderMatch = tuple[int, object, datetime, Decimal, int, datetime, tuple[int, datetime, datetime] | None, tuple[str, ...], datetime | None]` (L558).
+- Function `order_b_leg_identity(items: Sequence[object])` (L565-L585).
+- Class `OrderAuditEngineMixin` (L589-L2343).
+- Function `OrderAuditEngineMixin._initialize_order_audit(self)` (L592-L687).
+- Function `OrderAuditEngineMixin._order_stop(self, number: int, reaction: object, context_start: datetime | None=None)` (L689-L715).
+- Function `OrderAuditEngineMixin.order_stop(self, reaction_number: int, reaction: object)` (L718-L722).
+- Function `OrderAuditEngineMixin._first_healthy_direct_geometry(self, start: datetime, allow_bounded_continue: bool=False)` (L725-L797).
+- Function `OrderAuditEngineMixin._trend_leg_direct_order(self, start: datetime)` (L800-L828).
+- Function `OrderAuditEngineMixin._trend_leg_order_position(self, confirmation: datetime, trend: object)` (L830-L842).
+- Function `OrderAuditEngineMixin._direct_parent_stop_order(self, start: datetime, continuous_deadline: datetime | None, allow_bounded_continue: bool, e_parent: bool=False, *, confirmation_after: datetime | None=None)` (L845-L863).
+- Function `OrderAuditEngineMixin._compute_direct_parent_stop_order(self, start: datetime, continuous_deadline: datetime | None, allow_bounded_continue: bool, e_parent: bool=False, *, confirmation_after: datetime | None=None)` (L865-L954).
+- Function `OrderAuditEngineMixin._merge_order_candidate(self, by_geometry: dict[tuple[int, int], OrderMatch], number: int, reaction: object, confirmation: datetime, *, parent_stop_cause_time: datetime)` (L957-L988).
+- Function `OrderAuditEngineMixin._enforce_single_parent_stop_owner(self, by_geometry: dict[tuple[int, int], OrderMatch])` (L991-L1015).
+- Function `OrderAuditEngineMixin.order_candidates(self, start: datetime, continuous_deadline: datetime | None=None, allow_bounded_continue: bool=False, allow_trend_leg_continue: bool=False, e_parent: bool=False)` (L1018-L1116).
+- Function `OrderAuditEngineMixin._first_order(self, start: datetime, continuous_deadline: datetime | None=None, allow_bounded_continue: bool=False, allow_trend_leg_continue: bool=False)` (L1119-L1132).
+- Function `OrderAuditEngineMixin._has_sequence_reset_between(self, start: datetime, end: datetime)` (L1135-L1143).
+- Function `OrderAuditEngineMixin._index_order_audit_identity(self, identity: tuple[int, int], confirmation: datetime)` (L1146-L1157).
+- Function `OrderAuditEngineMixin._clear_order_audit(self)` (L1160-L1164).
+- Function `OrderAuditEngineMixin._invalidate_carried_order_caches(self)` (L1166-L1173).
+- Function `OrderAuditEngineMixin._invalidate_post_stop_order_cache(self)` (L1175-L1178).
+- Function `OrderAuditEngineMixin.register_order_b_reset_legs(self, legs: Sequence[OrderBResetLeg])` (L1181-L1245).
+- Function `OrderAuditEngineMixin._reparent_primary_high_causes(self, parent, stop_event, direct_identity)` (L1248-L1294).
+- Function `OrderAuditEngineMixin.register_primary_high(self, parent)` (L1296-L1304).
+- Function `OrderAuditEngineMixin.register_primary_low(self, parent)` (L1306-L1310).
+- Function `OrderAuditEngineMixin._primary_parent_order(self, parent)` (L1312-L1321).
+- Function `OrderAuditEngineMixin.primary_order_dependency(self, parent)` (L1323-L1330).
+- Function `OrderAuditEngineMixin._register_primary_point(self, parent)` (L1332-L1356).
+- Function `OrderAuditEngineMixin.reconcile_primary_high_labels(self, highs)` (L1358-L1360).
+- Function `OrderAuditEngineMixin.reconcile_primary_low_labels(self, lows)` (L1362-L1364).
+- Function `OrderAuditEngineMixin._reconcile_primary_labels(self, points, prefix)` (L1366-L1383).
+- Function `OrderAuditEngineMixin._register_order_audit(self, parent_type: str, parent: object, parent_stop: datetime)` (L1385-L1483).
+- Function `OrderAuditEngineMixin.visual_order_lifecycle(self, start: datetime)` (L1487-L1506).
+- Function `OrderAuditEngineMixin._cross_order(self, start: datetime, level: Decimal)` (L1509-L1527).
+- Function `OrderAuditEngineMixin.cross_order(self, confirmation_time: datetime, stop_level: Decimal)` (L1530-L1534).
+- Function `OrderAuditEngineMixin._unconsumed_s_orders(self, parent: object, parent_stop: datetime)` (L1537-L1571).
+- Function `OrderAuditEngineMixin._initial_order_records(self)` (L1574-L1629).
+- Function `OrderAuditEngineMixin._initial_record_match(record: tuple[datetime, datetime, int, object, Decimal, int, datetime, tuple[int, datetime, datetime] | None], causes: tuple[str, ...])` (L1633-L1644).
+- Function `OrderAuditEngineMixin._initial_order_match(self, entry: dict[str, object], causes: tuple[str, ...])` (L1647-L1659).
+- Function `OrderAuditEngineMixin._gate_owned_initial_order(self, parent_stop: datetime)` (L1662-L1682).
+- Function `OrderAuditEngineMixin._carried_creation_events(entry: dict[str, object])` (L1686-L1692).
+- Function `OrderAuditEngineMixin._validated_carried_creation_index(self, entries)` (L1694-L1747).
+- Function `OrderAuditEngineMixin._extend_carried_creation_index(self)` (L1749-L1775).
+- Function `OrderAuditEngineMixin._carried_orders_for_parent(self, parent: object, parent_stop: datetime)` (L1777-L1850).
+- Function `OrderAuditEngineMixin._post_stop_accepted_orders_for_parent(self, parent: object, parent_stop: datetime)` (L1853-L1932).
+- Function `OrderAuditEngineMixin._post_stop_accepted_orders_for_parent.add_match(match: OrderMatch)` (L1867-L1884).
+- Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders(self, parent, parent_stop)` (L1934-L2072).
+- Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders.native_time(value)` (L1945-L1946).
+- Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders.native_match(match)` (L1948-L1960).
+- Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders.eligible(items, times, *, audit_rows=False)` (L2053-L2060).
+- Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders.accepted()` (L2062-L2070).
+- Function `OrderAuditEngineMixin._order_created_only_by_disowned_s(self, identity: tuple[int, int], source_times: set[datetime], prospective_source_time: datetime | None=None)` (L2075-L2088).
+- Function `OrderAuditEngineMixin._blocked_by_gate_owned_order(self, zone: EZone)` (L2090-L2098).
+- Function `OrderAuditEngineMixin._rebuild_accepted_order_audit(self, numbered: list[EZone], supplemental_s_zones: Sequence[object]=())` (L2101-L2286).
+- Function `OrderAuditEngineMixin._rebuild_accepted_order_audit.valid_parent_stop_cause(cause: tuple[object, ...])` (L2115-L2127).
+- Function `OrderAuditEngineMixin.rebuild_accepted_order_audit(self, zones: Sequence[EZone], supplemental_s_zones: Sequence[object]=())` (L2289-L2301).
+- Function `OrderAuditEngineMixin.ensure_accepted_order_audit(self, zones: Sequence[EZone], supplemental_s_zones: Sequence[object]=())` (L2304-L2343).
+- Function `_parent_stop_cause_key(cause: dict[str, object])` (L2346-L2352).
+- Function `_collect_s_ledger_entries(s_detector, accepted_a_sources: set[datetime] | None)` (L2355-L2384).
+- Function `_collect_e_ledger_entries(detector, accepted_a_sources: set[datetime] | None=None)` (L2387-L2413).
+- Function `_merge_prepared_identities(combined: list[tuple[dict[str, object], list[dict[str, object]]]], detector, start_index: int, end_index: int, required_identities: set[tuple[int, int]])` (L2416-L2456).
+- Function `_single_owner_parent_stop_causes(output: list[dict[str, object]])` (L2459-L2494).
+- Function `prepare_order_audit(detector, start_index: int, end_index: int, s_detector=None, accepted_a_sources: set[datetime] | None=None, required_identities: set[tuple[int, int]] | None=None)` (L2497-L2514).
+- Function `accepted_audit_entry(entry: dict[str, object], accepted_sources: set)` (L2517-L2547).
+- Function `accepted_audit_entries(order_audit: dict[tuple[int, int], dict[str, object]], accepted_sources: set[datetime])` (L2550-L2560).
+- Function `order_identity_is_internal(item, internal_identities)` (L2563-L2569).
+- Class `SOrderAuditMixin` (L2572-L2767).
+- Function `SOrderAuditMixin._initialize_stopped_a_order_lookup(self)` (L2575-L2599).
+- Function `SOrderAuditMixin._first_order_after(self, a_stop_event_time: datetime)` (L2601-L2653).
+- Function `SOrderAuditMixin._first_canonical_order_after(self, a_stop_event_time: datetime)` (L2656-L2675).
+- Function `SOrderAuditMixin._record_a_order_audit(self, zone: object, a_stop_event_time: datetime, order_match: tuple[int, object, datetime])` (L2677-L2709).
+- Function `SOrderAuditMixin._audit_stopped_a(self, zone: object)` (L2712-L2722).
+- Function `SOrderAuditMixin._order_stop(self, order_number: int, reaction: object)` (L2725-L2734).
+- Function `SOrderAuditMixin._order_stop_crossed(self, candle: object, level: Decimal)` (L2737-L2740).
+- Function `SOrderAuditMixin._shared_order_stop_cross(self, confirmation: datetime, level: Decimal)` (L2743-L2767).
 
 #### `pipeline/PL_PH_detector.py`
 - Assignment `PL_PH_VERSION = '1.5.0'` (L21).
@@ -2106,7 +2109,7 @@ This matrix governs upstream directional transformation. Section 13.4b separatel
 | Order_B reset Reaction role | Bullish reset Reaction / `FirstRed` | Bearish reset Reaction / `FirstGreen` | directional |
 | Order_B frozen boundary | `LL = minimum Low(...)` | `HH = maximum High(...)` | directional |
 | Order_B anchor extension | `LL < anchor Low` | `HH > anchor High` | directional |
-| Order_B strict break after Reset | first calculation candle containing post-Reset `Low < LL` | first calculation candle containing post-Reset `High > HH` | directional |
+| Order_B strict break after Reset | first accepted `Low < LL` candle under Section 10.4 | first accepted `High > HH` candle under Section 10.4 | directional |
 | Order_B canonical opposite Reaction | first canonical Bearish Reaction | first canonical Bullish Reaction | directional |
 | DirectionPolicy `strict_cross` | `<` | `>` | directional |
 | DirectionPolicy `better_extreme` | `<` | `>` | directional |
@@ -2159,7 +2162,7 @@ This table makes the stage chain reconstructable without relying on examples. Th
 | S | accepted A, A stop, canonical physical Order context, Reactions/Resets/Blue | post-A-stop eligibility; choose order-free Type-3/4 or order-backed route | Type-3/4 and Simple/Advanced source rules in Section 7 | exact event race; Type-3 vs Type-4 earlier event wins, Type-3 only on exact tie; Order-stop/candidate same-position race gives no decision | S Blue on qualified candidate strict cross; S Red on accepted physical Order strict stop; accepted-Order reconciliation may convert open S to Red | accepted S begins provisional E1 chain; historical/invalid evidence may remain calculation context but not fabricate parentage |
 | E | accepted S/E parent, exact parent stop, canonical Order ledger | first strict parent stop + physical Order with exact strict stop | directional extreme over complete main candles containing parent stop through Order stop | winner Order is earliest stop; same stop uses larger FirstIndex; `decision_event=max(parent_stop,order_stop)` | recursive child starts only after preceding E strict stop; sequence reset may invalidate crossings spanning hard boundary | reconciled E feeds lifecycle/StopAll and canonical OrderAudit rebuild |
 | Order_A | accepted final strict behavior stop + canonical opposite-direction Reaction registry | parent-stop direct/bounded geometry that is canonically registered; A parent must survive S ownership/current invalid-A filtering | canonical Reaction identity; canonical Order stop from `MarketChronology` | competing parent-stop candidates: earliest confirmation, then FirstIndex, then BreakIndex | exact opposite-direction strict Order stop | identity-keyed physical Order with accepted `parent-stop` provenance; nonaccepted A cause is removed |
-| Order_B | accepted lifecycle stop + later reset same-direction Reaction + canonical Reset | eligible post-stop reset leg with accepted behavior anchor strictly before reset Reaction First | LL/HH from closed anchor-source .. reset-First range; strict extension beyond anchor | first calculation candle containing a strict post-Reset break owns the gate; next accepted A in/earlier than that main candle expires setup; opposite Reaction First may be in that same break candle while exact confirmation must remain after the strict crossing | physical Order then follows canonical opposite Order stop rules | adds `reset-leg` provenance to canonical physical identity; exact lower-TF break remains audit provenance and same-candle ordering evidence |
+| Order_B | accepted lifecycle stop + later reset same-direction Reaction + canonical Reset | eligible post-stop reset leg with accepted behavior anchor strictly before reset Reaction First | LL/HH from closed anchor-source .. reset-First range; strict extension beyond anchor | the calculation candle containing the crossing accepted under Section 10.4 owns the gate; next accepted A in/earlier than that main candle expires setup; opposite Reaction First may be in that same break candle while exact confirmation must remain after the strict crossing | physical Order then follows canonical opposite Order stop rules | adds `reset-leg` provenance to canonical physical identity; exact lower-TF break remains audit provenance and same-candle ordering evidence |
 | Lifecycle / StopAll | accepted S/E chronology and lower-TF strict stops | one exact highest owner; count `>=2` arms it; an E or qualified S Red donates StopAll after a completed stop | priority, exact identity, direct E-parent proof or independent same-bucket donor proof are direction-invariant; only strict price comparison mirrors | prior stop survives unrelated replacement; direct E child or qualifying independent physical E may use a stop inside its retrospectively labeled source candle | StopAll hard boundary clears owner/count/pending completed stop but retains history | final visibility/lineage closure and StopAll source map |
 | OrderAudit | physical identity ledger + accepted S/E/A causes + lifecycle results | merge accepted ledgers and reconcile current accepted causes | dedupe by `(FirstIndex, BreakIndex)`; provenance is attached to identity | stable cause/order sorting; retain pre-range identity when a visible behavior references it | strict stop computed only when not already authoritative; invalid parent cannot fabricate cause | canonical serialized physical Order history |
 | Serialization | finalized calculation state only | requested direction/presentation range | projection only; Decimal values stringified under existing contract | stable source ordering; presentation filtering occurs after calculation | never recalculates trading decisions | response envelope + optional read-only Bridge Output |
@@ -11684,9 +11687,9 @@ def visible_a_zones(a_zones: Sequence[object], s_zones: Sequence[object]) -> lis
 
 ### 16.12 `pipeline/order_audit_engine.py` — Physical Order identity and cause ledger
 
-**SHA-256:** `1ec3db75d7ad7069e626bbd8de58be1787e34276cf7d5ce0ec75aa944445d390`  
-**Bytes:** `119854`  
-**LF count:** `2733`
+**SHA-256:** `7c79e9dc48b3930de1db1ad23f91932239767666ffc1dc6943eda91fbe758705`  
+**Bytes:** `121841`  
+**LF count:** `2768`
 
 <!-- EXACT-SOURCE-BEGIN:pipeline/order_audit_engine.py -->
 ````python
@@ -11709,9 +11712,9 @@ from core_utils import as_decimal, order_identity, reaction_identity
 if TYPE_CHECKING:
     from e_zone_detector import EZone
 
-ORDER_AUDIT_ENGINE_VERSION = "1.8.2"
-ORDER_AUDIT_ENGINE_IMPLEMENTATION_VERSION = "1.9.5"
-ORDER_AUDIT_ENGINE_LAST_MODIFIED = "2026-11-20T22:00:58+03:30"
+ORDER_AUDIT_ENGINE_VERSION = "1.8.3"
+ORDER_AUDIT_ENGINE_IMPLEMENTATION_VERSION = "1.9.6"
+ORDER_AUDIT_ENGINE_LAST_MODIFIED = "2026-12-04T18:45:53+03:30"
 
 
 def relabel_primary_causes(causes, labels):
@@ -11887,6 +11890,34 @@ def _order_b_crossing(chronology, attribute: str, left: int, boundary: Decimal):
     return chronology.second_times[position] if position is not None else None
 
 
+def _order_b_crosses_at_reset(chronology, attribute, reset_time, reset_level, boundary):
+    """Accept two ordered strict price levels crossed from inside on the Reset RAW row."""
+    if not (boundary < reset_level if attribute == "low" else boundary > reset_level):
+        return False
+    index = bisect_left(chronology.second_times, reset_time)
+    if index == len(chronology.second_times) or chronology.second_times[index] != reset_time:
+        return False
+    row = chronology.seconds[index]
+    opening = getattr(row, "open", None)
+    if opening is None:
+        return False
+    start = as_decimal(opening)
+    extreme = as_decimal(getattr(row, attribute))
+    if attribute == "low":
+        return extreme < boundary < reset_level <= start
+    return start <= reset_level < boundary < extreme
+
+
+def _order_b_encloses_reset(order, reset_reaction, attribute, boundary):
+    top, bottom = getattr(order, "box_top", None), getattr(order, "box_bottom", None)
+    inner_top = getattr(reset_reaction, "box_top", None)
+    inner_bottom = getattr(reset_reaction, "box_bottom", None)
+    if None in (top, bottom, inner_top, inner_bottom):
+        return False
+    top, bottom, inner_top, inner_bottom = map(as_decimal, (top, bottom, inner_top, inner_bottom))
+    return (bottom if attribute == "low" else top) == boundary and bottom <= inner_bottom <= inner_top <= top
+
+
 def discover_order_b_reset_legs(
     direction: str,
     chronology: object,
@@ -11913,8 +11944,8 @@ def discover_order_b_reset_legs(
     first main candle containing a strict post-Reset boundary crossing opens
     the opposite-Reaction gate, and a canonical opposite Reaction whose First
     is that same main candle is eligible.  Lower-timeframe chronology is kept
-    only to prove that the crossing occurs after the exact Reset and, when
-    needed, that confirmation occurs strictly after the crossing.
+    to establish the ordered price crossings and to require confirmation
+    strictly after the recorded boundary crossing.
     """
     if direction not in {"bullish", "bearish"}:
         raise ValueError("Direction must be 'bullish' or 'bearish'.")
@@ -11980,7 +12011,19 @@ def discover_order_b_reset_legs(
     anchor_times = [item.behavior_source_time for item in anchors]
     a_times = sorted(a_formation_times)
 
+    def select_physical(crossing, next_a_index):
+        if crossing is None:
+            return None
+        break_index = chronology.main_index(crossing, clamp=True)
+        if next_a_index is not None and next_a_index <= break_index:
+            return None
+        return next((
+            item for item in opposite_direction
+            if break_index <= item[1] and crossing < item[0]
+        ), None)
+
     found: list[OrderBResetLeg] = []
+    enclosing_orders_by_confirmation: dict[datetime, list[tuple[int, object]]] = {}
     for reset_time, reset_first, _ordinal, reset in reset_events:
         current_candidates = [
             item for item in same_by_first.get(reset_first, ())
@@ -12015,36 +12058,31 @@ def discover_order_b_reset_legs(
         if source_index >= current[1]:
             continue
 
-        strict_break_time = crossing_after(reset_time, boundary)
-        if strict_break_time is None:
-            continue
-        strict_break_index = chronology.main_index(strict_break_time, clamp=True)
-
-        # Order_B is a calculation-timeframe rule.  The exact lower-TF crossing
-        # proves the break happened after Reset and remains audit provenance,
-        # but it must not disqualify a canonical opposite Reaction whose First
-        # belongs to the same calculation candle as that strict break.
-        #
-        # A newly formed accepted A is likewise compared by its owning main
-        # candle.  This keeps lifecycle expiry on the configured calculation
-        # timeframe while preserving lower-TF chronology only where exact
-        # within-candle ordering is genuinely required.
+        reset_level = as_decimal(getattr(reset, "broken_level"))
+        # A newer accepted A expires an Order_B window by calculation candle.
         next_a_position = bisect_right(a_times, current_first_time)
-        if (
-            next_a_position < len(a_times)
-            and chronology.main_index(a_times[next_a_position], clamp=True)
-            <= strict_break_index
-        ):
-            continue
+        next_a_index = (
+            chronology.main_index(a_times[next_a_position], clamp=True)
+            if next_a_position < len(a_times) else None
+        )
+        strict_break_time = crossing_after(reset_time, boundary)
+        physical = select_physical(strict_break_time, next_a_index)
 
-        physical = next((
-            item for item in opposite_direction
-            if strict_break_index <= item[1]
-            and strict_break_time < item[0]
-        ), None)
+        # A previous Order_B can confirm through its boundary on the same
+        # RAW row that resets the Reaction inside that Order's box.
+        enclosing_order_confirms = any(
+            first < current[1] and _order_b_encloses_reset(order, current[4], attribute, boundary)
+            for first, order in enclosing_orders_by_confirmation.get(reset_time, ())
+        )
+        if enclosing_order_confirms and _order_b_crosses_at_reset(chronology, attribute, reset_time, reset_level, boundary):
+            earlier = select_physical(reset_time, next_a_index)
+            # Keep the existing break provenance when both gates select the same Order.
+            if earlier is not None and (physical is None or earlier[1:3] != physical[1:3]):
+                strict_break_time, physical = reset_time, earlier
         if physical is None:
             continue
 
+        enclosing_orders_by_confirmation.setdefault(physical[0], []).append((physical[1], physical[4]))
         found.append(OrderBResetLeg(
             post_stop=post_stop,
             anchor_behavior_type=anchor.behavior_type,
@@ -12054,7 +12092,7 @@ def discover_order_b_reset_legs(
             reset_reaction=current[4],
             reset_confirmation_time=current[0],
             reset_source_index=int(getattr(reset, "index")),
-            reset_broken_level=as_decimal(getattr(reset, "broken_level")),
+            reset_broken_level=reset_level,
             reset_time=reset_time,
             leg_boundary=boundary,
             leg_source_index=source_index,

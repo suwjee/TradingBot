@@ -24,10 +24,10 @@ export function calculatePositionLevels(type, entryPrice, targetPrice, stopPrice
   const anchor = Number(targetPrice);
   if (!["long", "short"].includes(type) || !Number.isFinite(entry) || !Number.isFinite(anchor)) return null;
   const distance = Math.abs(anchor - entry) || Math.max(Math.abs(entry) * 0.01, Number.EPSILON);
-  const long = type === "long";
-  const target = long ? entry + distance : entry - distance;
-  const stop = stopPrice === undefined ? (long ? entry - distance : entry + distance) : Number(stopPrice);
-  const risk = (entry - stop) * (long ? 1 : -1);
+  const sign = type === "long" ? 1 : -1;
+  const target = (anchor - entry) * sign > 0 ? anchor : entry + sign * distance;
+  const stop = stopPrice === undefined ? entry - sign * distance : Number(stopPrice);
+  const risk = (entry - stop) * sign;
   if (!Number.isFinite(stop) || risk <= 0) return null;
   const reward = Math.abs(target - entry);
   return { entry, target, stop, risk, reward, riskReward: reward / risk };
@@ -52,8 +52,18 @@ export function initialPositionLevels(type, entryPrice, targetPrice) {
 export function editPositionLevel(drawing, level, price) {
   const value = Number(price);
   const levels = positionLevels(drawing);
-  if (!levels || !Number.isFinite(value) || !["target", "stop"].includes(level)) return null;
+  if (!levels || !Number.isFinite(value)) return null;
   const sign = drawing.type === "long" ? 1 : -1;
+  if (level === "entry") {
+    if (value === levels.entry || (value - levels.stop) * sign <= 0 || (levels.target - value) * sign <= 0) return null;
+    return {
+      ...drawing,
+      a: { ...drawing.a, price: value },
+      b: { ...drawing.b, price: levels.target },
+      stopPrice: levels.stop,
+    };
+  }
+  if (level !== "target" && level !== "stop") return null;
   if ((value - levels.entry) * sign * (level === "target" ? 1 : -1) <= 0) return null;
   return {
     ...drawing,

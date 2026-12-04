@@ -117,6 +117,34 @@ test("position width counts actual candles across market gaps and supports futur
   assert.equal(drawingMath.positionEndTime([], 1000, 30), 1600);
 });
 
+test("editing the position entry preserves visible stops, targets and times", () => {
+  for (const type of ["long", "short"]) {
+    const sign = type === "long" ? 1 : -1;
+    const manual = { type, a: { time: 1000, price: 100 }, b: { time: 1600, price: 100 + 20 * sign }, stopPrice: 100 - 5 * sign };
+    const legacy = { ...manual, b: { ...manual.b, price: 100 - 20 * sign }, stopPrice: undefined };
+    for (const drawing of [manual, legacy, { ...manual, finalizedPosition: true }]) {
+      const { target, stop } = drawingMath.positionLevels(drawing);
+      for (const entry of [100 + 2 * sign, 100 - 2 * sign]) {
+        const edited = drawingMath.editPositionLevel(drawing, "entry", entry);
+        assert.ok(edited);
+        assert.deepEqual(edited.a, { time: 1000, price: entry });
+        assert.deepEqual(edited.b, { time: 1600, price: target });
+        const levels = drawingMath.positionLevels(edited);
+        assert.equal(levels.stop, stop);
+        assert.equal(levels.target, target);
+        assert.equal(levels.riskReward, Math.abs(target - entry) / Math.abs(entry - stop));
+      }
+      for (const invalid of [stop - sign, stop, target, target + sign, NaN]) {
+        assert.equal(drawingMath.editPositionLevel(drawing, "entry", invalid), null);
+      }
+      assert.equal(drawing.a.price, 100);
+    }
+  }
+  const short = { type: "short", a: { price: 0.15 }, b: { price: 0.1 }, stopPrice: 2 };
+  const edited = drawingMath.editPositionLevel(short, "entry", 1);
+  assert.equal(drawingMath.positionLevels(edited).target, 0.1);
+});
+
 test("horizontal position handles change only their own time boundary", () => {
   assert.equal(typeof drawingMath.editPositionTime, "function");
   for (const type of ["long", "short"]) {

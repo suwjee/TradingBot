@@ -467,6 +467,17 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
     assert.ok(moved.entry < Number(position.entryPrice));
     assert.equal(moved.bars, 40);
 
+    for (const [handleIndex, towardIndex] of [[4, 0], [5, 2]]) {
+      const before = (await readOverride()).positionEdit;
+      const entryHandles = (await paint()).handles;
+      const handle = entryHandles[handleIndex];
+      const dy = (entryHandles[towardIndex].y - handle.y) * 0.35;
+      await drag(handle, 1, dy);
+      const after = (await readOverride()).positionEdit;
+      assert.ok((before.entry - after.entry) * dy > 0, "The indicator entry should follow the vertical drag");
+      assert.deepEqual({ ...after, entry: before.entry }, before);
+    }
+    const verticalEntry = (await readOverride()).positionEdit.entry;
     const handles = (await paint()).handles;
     assert.equal(handles.length, 6);
     const [leftEntry, rightEntry] = handles.slice(-2);
@@ -481,7 +492,7 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
     const resized = (await readOverride()).positionEdit;
     assert.ok(resized.bars > leftResized.bars);
     assert.equal(resized.time, leftResized.time);
-    assert.equal(resized.entry, moved.entry);
+    assert.equal(resized.entry, verticalEntry);
     await page.locator("#undoBtn").click();
     assert.deepEqual((await readOverride()).positionEdit, leftResized);
     await page.locator("#redoBtn").click();

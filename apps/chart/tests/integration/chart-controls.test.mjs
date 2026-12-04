@@ -418,6 +418,28 @@ test("chart navigation, locked positions, screenshots and saved price alerts wor
       await page.mouse.click(x, plotBounds.y + plotBounds.height * entry);
       await page.mouse.click(x + 24, plotBounds.y + plotBounds.height * target);
       assert.equal(await page.locator("#positionBars").inputValue(), "200");
+      await page.locator("#positionBars").fill("55");
+      await page.locator("#positionBars").press("Tab");
+      const selectedPosition = () => page.evaluate(() => {
+        const { state, positionGeometry } = window.chartControlFixture;
+        const drawing = state.drawings.find(item => item.id === state.selected);
+        return { drawing, geometry: positionGeometry(drawing) };
+      });
+      for (const [handleIndex, toward] of [[4, "target"], [5, "stop"]]) {
+        const before = await selectedPosition();
+        const handle = before.geometry.handles[handleIndex];
+        const dy = (before.geometry[toward] - handle.y) * 0.4;
+        const handleX = plotBounds.x + handle.x, handleY = plotBounds.y + handle.y;
+        await page.mouse.move(handleX, handleY);
+        await page.mouse.down();
+        await page.mouse.move(handleX + 1, handleY + dy, { steps: 5 });
+        await page.mouse.up();
+        const after = await selectedPosition();
+        assert.ok((after.geometry.entry - before.geometry.entry) * dy > 0, `${type} ${toward} entry drag`);
+        assert.deepEqual({ ...after.drawing.a, price: before.drawing.a.price }, before.drawing.a);
+        assert.deepEqual(after.drawing.b, before.drawing.b);
+        assert.equal(after.drawing.stopPrice, before.drawing.stopPrice);
+      }
     }
     await page.locator("#lockDrawing").click();
     const lockedSample = () => page.evaluate(() => {

@@ -8,6 +8,8 @@ from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "engine" / "pipeline"))
 
@@ -90,6 +92,34 @@ def discover(**kwargs):
     ])
 
 
+def nested_order_b_scenario(direction):
+    bullish = direction == "bullish"
+    values = scenario(direction=direction, crossing_low="8" if bullish else "32", opposite_first=4)
+    chronology, trend, resets, opposite, _, _ = values
+    previous, current = trend
+    previous.first_idx = previous.break_idx = 2
+    previous.confirmed_at = chronology.second_times[13]
+    resets.insert(0, SimpleNamespace(index=3, from_first_idx=2, second_time=None,
+                                    broken_level=Decimal("11" if bullish else "25")))
+    if bullish:
+        chronology.candles[1].low = Decimal("10")
+        chronology.seconds[18].low = Decimal("10.5")
+        chronology.seconds[19].low = Decimal("9.5")
+        outer_top, outer_bottom, inner_top, inner_bottom = "13", "9", "12", "11"
+    else:
+        chronology.candles[1].high = Decimal("26")
+        chronology.seconds[18].high = Decimal("26")
+        chronology.seconds[19].high = Decimal("30")
+        outer_top, outer_bottom, inner_top, inner_bottom = "31", "27", "30", "29"
+    current.box_top = Decimal(inner_top)
+    current.box_bottom = Decimal(inner_bottom)
+    preferred = opposite[0]
+    opposite.insert(0, SimpleNamespace(first_idx=3, break_idx=4, confirmed_at=chronology.second_times[28],
+                                      box_top=Decimal(outer_top), box_bottom=Decimal(outer_bottom)))
+    opposite.append(SimpleNamespace(first_idx=5, break_idx=6, confirmed_at=preferred.confirmed_at + timedelta(seconds=5)))
+    return values, preferred
+
+
 def test_strict_lower_crossing_and_inclusive_leg_source():
     matches = discover()
     assert len(matches) == 1
@@ -116,6 +146,68 @@ def test_opposite_first_in_strict_break_main_candle_is_eligible():
     assert match.physical_confirmation_time == datetime(2026, 9, 27, 12, 3, 15)
     # First opens at 12:02:30. The later 12:02:35 RAW break belongs to it.
     assert match.physical_reaction.break_idx == 6
+
+
+@pytest.mark.parametrize("direction,opening,extreme", [
+    ("bearish", "29", "32"), ("bullish", "12", "8"),
+])
+def test_order_b_uses_first_opposite_reaction_when_reset_and_boundary_share_raw(
+    direction, opening, extreme,
+):
+    values, preferred = nested_order_b_scenario(direction)
+    chronology, _, _, opposite, _, _ = values
+    reset_row = chronology.seconds[28]
+    reset_row.open = Decimal(opening)
+    setattr(reset_row, "high" if direction == "bearish" else "low", Decimal(extreme))
+    anchor = OrderBBehaviorAnchor("A", 0, chronology.times[0], 0, 1)
+
+    previous, match = discover_order_b_reset_legs(direction, *values, behavior_anchors=[anchor])
+
+    assert previous.physical_reaction is opposite[0]
+    assert match.physical_reaction is preferred
+    assert match.reset_time == match.strict_break_time == chronology.second_times[28]
+
+
+def test_order_b_keeps_the_existing_crossing_and_does_not_admit_a_confirmation_tie():
+    values, preferred = nested_order_b_scenario("bearish")
+    chronology, _, _, opposite, _, _ = values
+    chronology.seconds[28].open = Decimal("29")
+    chronology.seconds[28].high = Decimal("32")
+    preferred.confirmed_at = chronology.second_times[28]
+    anchor = OrderBBehaviorAnchor("A", 0, chronology.times[0], 0, 1)
+    _, match = discover_order_b_reset_legs("bearish", *values, behavior_anchors=[anchor])
+    assert match.physical_reaction is opposite[-1]
+    assert match.strict_break_time == chronology.second_times[31]
+
+
+def test_order_b_does_not_promote_a_reaction_outside_the_previous_order_box():
+    values, preferred = nested_order_b_scenario("bearish")
+    chronology, trend, _, opposite, _, _ = values
+    chronology.seconds[28].open = Decimal("29")
+    chronology.seconds[28].high = Decimal("32")
+    trend[-1].box_bottom = Decimal("26")
+    anchor = OrderBBehaviorAnchor("A", 0, chronology.times[0], 0, 1)
+    _, match = discover_order_b_reset_legs("bearish", *values, behavior_anchors=[anchor])
+    assert match.physical_reaction is opposite[-1]
+    assert match.physical_reaction is not preferred
+    assert match.strict_break_time == chronology.second_times[31]
+
+
+@pytest.mark.parametrize("opening,extreme,reset_level", [
+    ("30.5", "32", "30"), ("29", "31", "30"), ("29", "32", "31"),
+])
+def test_order_b_does_not_infer_same_raw_chronology_without_ordered_strict_crossings(
+    opening, extreme, reset_level,
+):
+    values, _ = nested_order_b_scenario("bearish")
+    chronology, _, resets, _, _, _ = values
+    resets[-1].broken_level = Decimal(reset_level)
+    row = chronology.seconds[28]
+    row.open, row.high = Decimal(opening), Decimal(extreme)
+    anchor = OrderBBehaviorAnchor("A", 0, chronology.times[0], 0, 1)
+    _, match = discover_order_b_reset_legs("bearish", *values, behavior_anchors=[anchor])
+    assert match.physical_reaction is values[3][-1]
+    assert match.strict_break_time == chronology.second_times[31]
 
 
 def test_next_a_formation_expires_incomplete_candidate():

@@ -17,9 +17,9 @@ from core_utils import as_decimal, order_identity, reaction_identity
 if TYPE_CHECKING:
     from e_zone_detector import EZone
 
-ORDER_AUDIT_ENGINE_VERSION = "1.8.2"
-ORDER_AUDIT_ENGINE_IMPLEMENTATION_VERSION = "1.9.5"
-ORDER_AUDIT_ENGINE_LAST_MODIFIED = "2026-11-20T22:00:58+03:30"
+ORDER_AUDIT_ENGINE_VERSION = "1.8.3"
+ORDER_AUDIT_ENGINE_IMPLEMENTATION_VERSION = "1.9.6"
+ORDER_AUDIT_ENGINE_LAST_MODIFIED = "2026-12-04T18:45:53+03:30"
 
 
 def relabel_primary_causes(causes, labels):
@@ -195,6 +195,34 @@ def _order_b_crossing(chronology, attribute: str, left: int, boundary: Decimal):
     return chronology.second_times[position] if position is not None else None
 
 
+def _order_b_crosses_at_reset(chronology, attribute, reset_time, reset_level, boundary):
+    """Accept two ordered strict price levels crossed from inside on the Reset RAW row."""
+    if not (boundary < reset_level if attribute == "low" else boundary > reset_level):
+        return False
+    index = bisect_left(chronology.second_times, reset_time)
+    if index == len(chronology.second_times) or chronology.second_times[index] != reset_time:
+        return False
+    row = chronology.seconds[index]
+    opening = getattr(row, "open", None)
+    if opening is None:
+        return False
+    start = as_decimal(opening)
+    extreme = as_decimal(getattr(row, attribute))
+    if attribute == "low":
+        return extreme < boundary < reset_level <= start
+    return start <= reset_level < boundary < extreme
+
+
+def _order_b_encloses_reset(order, reset_reaction, attribute, boundary):
+    top, bottom = getattr(order, "box_top", None), getattr(order, "box_bottom", None)
+    inner_top = getattr(reset_reaction, "box_top", None)
+    inner_bottom = getattr(reset_reaction, "box_bottom", None)
+    if None in (top, bottom, inner_top, inner_bottom):
+        return False
+    top, bottom, inner_top, inner_bottom = map(as_decimal, (top, bottom, inner_top, inner_bottom))
+    return (bottom if attribute == "low" else top) == boundary and bottom <= inner_bottom <= inner_top <= top
+
+
 def discover_order_b_reset_legs(
     direction: str,
     chronology: object,
@@ -221,8 +249,8 @@ def discover_order_b_reset_legs(
     first main candle containing a strict post-Reset boundary crossing opens
     the opposite-Reaction gate, and a canonical opposite Reaction whose First
     is that same main candle is eligible.  Lower-timeframe chronology is kept
-    only to prove that the crossing occurs after the exact Reset and, when
-    needed, that confirmation occurs strictly after the crossing.
+    to establish the ordered price crossings and to require confirmation
+    strictly after the recorded boundary crossing.
     """
     if direction not in {"bullish", "bearish"}:
         raise ValueError("Direction must be 'bullish' or 'bearish'.")
@@ -288,7 +316,19 @@ def discover_order_b_reset_legs(
     anchor_times = [item.behavior_source_time for item in anchors]
     a_times = sorted(a_formation_times)
 
+    def select_physical(crossing, next_a_index):
+        if crossing is None:
+            return None
+        break_index = chronology.main_index(crossing, clamp=True)
+        if next_a_index is not None and next_a_index <= break_index:
+            return None
+        return next((
+            item for item in opposite_direction
+            if break_index <= item[1] and crossing < item[0]
+        ), None)
+
     found: list[OrderBResetLeg] = []
+    enclosing_orders_by_confirmation: dict[datetime, list[tuple[int, object]]] = {}
     for reset_time, reset_first, _ordinal, reset in reset_events:
         current_candidates = [
             item for item in same_by_first.get(reset_first, ())
@@ -323,36 +363,31 @@ def discover_order_b_reset_legs(
         if source_index >= current[1]:
             continue
 
-        strict_break_time = crossing_after(reset_time, boundary)
-        if strict_break_time is None:
-            continue
-        strict_break_index = chronology.main_index(strict_break_time, clamp=True)
-
-        # Order_B is a calculation-timeframe rule.  The exact lower-TF crossing
-        # proves the break happened after Reset and remains audit provenance,
-        # but it must not disqualify a canonical opposite Reaction whose First
-        # belongs to the same calculation candle as that strict break.
-        #
-        # A newly formed accepted A is likewise compared by its owning main
-        # candle.  This keeps lifecycle expiry on the configured calculation
-        # timeframe while preserving lower-TF chronology only where exact
-        # within-candle ordering is genuinely required.
+        reset_level = as_decimal(getattr(reset, "broken_level"))
+        # A newer accepted A expires an Order_B window by calculation candle.
         next_a_position = bisect_right(a_times, current_first_time)
-        if (
-            next_a_position < len(a_times)
-            and chronology.main_index(a_times[next_a_position], clamp=True)
-            <= strict_break_index
-        ):
-            continue
+        next_a_index = (
+            chronology.main_index(a_times[next_a_position], clamp=True)
+            if next_a_position < len(a_times) else None
+        )
+        strict_break_time = crossing_after(reset_time, boundary)
+        physical = select_physical(strict_break_time, next_a_index)
 
-        physical = next((
-            item for item in opposite_direction
-            if strict_break_index <= item[1]
-            and strict_break_time < item[0]
-        ), None)
+        # A previous Order_B can confirm through its boundary on the same
+        # RAW row that resets the Reaction inside that Order's box.
+        enclosing_order_confirms = any(
+            first < current[1] and _order_b_encloses_reset(order, current[4], attribute, boundary)
+            for first, order in enclosing_orders_by_confirmation.get(reset_time, ())
+        )
+        if enclosing_order_confirms and _order_b_crosses_at_reset(chronology, attribute, reset_time, reset_level, boundary):
+            earlier = select_physical(reset_time, next_a_index)
+            # Keep the existing break provenance when both gates select the same Order.
+            if earlier is not None and (physical is None or earlier[1:3] != physical[1:3]):
+                strict_break_time, physical = reset_time, earlier
         if physical is None:
             continue
 
+        enclosing_orders_by_confirmation.setdefault(physical[0], []).append((physical[1], physical[4]))
         found.append(OrderBResetLeg(
             post_stop=post_stop,
             anchor_behavior_type=anchor.behavior_type,
@@ -362,7 +397,7 @@ def discover_order_b_reset_legs(
             reset_reaction=current[4],
             reset_confirmation_time=current[0],
             reset_source_index=int(getattr(reset, "index")),
-            reset_broken_level=as_decimal(getattr(reset, "broken_level")),
+            reset_broken_level=reset_level,
             reset_time=reset_time,
             leg_boundary=boundary,
             leg_source_index=source_index,

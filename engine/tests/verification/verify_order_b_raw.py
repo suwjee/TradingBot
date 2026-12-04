@@ -8,13 +8,10 @@ from bisect import bisect_left, bisect_right
 from decimal import Decimal
 from pathlib import Path
 
-import orjson
-
-
 def verify(raw_path: Path, payload_path: Path, timeframe: int) -> dict[str, int]:
-    raw = orjson.loads(raw_path.read_bytes())
+    raw = json.loads(raw_path.read_bytes(), parse_float=Decimal)
     payload = json.loads(payload_path.read_bytes())
-    lower: list[tuple[int, Decimal, Decimal]] = []
+    lower: list[tuple[int, Decimal, Decimal, Decimal]] = []
     main: list[tuple[int, Decimal, Decimal]] = []
     for row in raw:
         timestamp = int(row["time"])
@@ -22,9 +19,9 @@ def verify(raw_path: Path, payload_path: Path, timeframe: int) -> dict[str, int]
         high = Decimal(str(row["high"]))
         if lower and lower[-1][0] == timestamp:
             prior = lower[-1]
-            lower[-1] = (timestamp, min(prior[1], low), max(prior[2], high))
+            lower[-1] = (timestamp, min(prior[1], low), max(prior[2], high), prior[3])
         else:
-            lower.append((timestamp, low, high))
+            lower.append((timestamp, low, high, Decimal(str(row["open"]))))
         bucket = timestamp // timeframe * timeframe
         if main and main[-1][0] == bucket:
             prior = main[-1]
@@ -39,6 +36,7 @@ def verify(raw_path: Path, payload_path: Path, timeframe: int) -> dict[str, int]
             (item["index"], item["fromFirstIndex"], item["brokenLevel"]): item
             for item in result["resets"]
         }
+        reactions = {(row["firstIndex"], row["breakIndex"]): row for row in result["reactions"]}
         for order in result["orderAudit"]:
             for cause in order["causes"]:
                 if cause["kind"] != "reset-leg":
@@ -59,7 +57,7 @@ def verify(raw_path: Path, payload_path: Path, timeframe: int) -> dict[str, int]
                 assert (
                     cause["postBehaviorStopTime"]
                     < cause["resetTime"]
-                    < strict_break
+                    <= strict_break
                     < cause["physicalOrderConfirmationTime"]
                 )
                 assert strict_break < main[first_index][0] + timeframe
@@ -104,13 +102,36 @@ def verify(raw_path: Path, payload_path: Path, timeframe: int) -> dict[str, int]
                 assert Decimal(cause["legBoundary"]) == boundary
                 assert cause["legBoundarySourceIndex"] == source_index
                 assert cause["legBoundarySourceTime"] == main[source_index][0]
-                left = bisect_right(lower_times, cause["resetTime"])
-                first_cross = next((
-                    item[0] for item in lower[left:]
-                    if (item[1] < boundary if direction == "bullish"
-                        else item[2] > boundary)
-                ), None)
-                assert first_cross == cause["strictBreakTime"]
+                if strict_break == cause["resetTime"]:
+                    stamp, low, high, opening = lower[bisect_left(lower_times, strict_break)]
+                    level = Decimal(reset["brokenLevel"])
+                    assert stamp == strict_break
+                    if direction == "bullish":
+                        assert low < boundary < level <= opening
+                    else:
+                        assert opening <= level < boundary < high
+                    inner = reactions[tuple(current)]
+                    assert any(
+                        previous["firstIndex"] < current[0]
+                        and Decimal(previous["boxBottom"]) <= Decimal(inner["boxBottom"])
+                        <= Decimal(inner["boxTop"]) <= Decimal(previous["boxTop"])
+                        and Decimal(previous["boxBottom" if direction == "bullish" else "boxTop"]) == boundary
+                        and any(
+                            prior_cause["kind"] == "reset-leg"
+                            and prior_cause["resetTime"] < cause["resetTime"]
+                            and prior_cause["physicalOrderConfirmationTime"] == strict_break
+                            for prior_cause in previous["causes"]
+                        )
+                        for previous in result["orderAudit"]
+                    )
+                else:
+                    left = bisect_right(lower_times, cause["resetTime"])
+                    first_cross = next((
+                        item[0] for item in lower[left:]
+                        if (item[1] < boundary if direction == "bullish"
+                            else item[2] > boundary)
+                    ), None)
+                    assert first_cross == strict_break
                 validated += 1
         counts[direction] = validated
     return counts

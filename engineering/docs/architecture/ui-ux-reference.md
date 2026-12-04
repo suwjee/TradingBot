@@ -11,7 +11,7 @@ scope:
   - manual-review
   - faraz-ui
   - responsive-accessibility
-last_modified_at: 2026-12-03T11:11:15+03:30
+last_modified_at: 2026-12-04T14:21:40+03:30
 ---
 
 # TradingBot UI/UX Reference
@@ -289,7 +289,7 @@ The Object Tree provides a shared inspection/selection surface for user drawings
 
 Selecting an object can focus it in the Chart context. Object visibility, locking, grouping/organization, and deletion actions remain UI concerns.
 
-Finalized Buy and Sell positions appear in the Object Tree under their compact type labels. The position object supports selection, locking, visibility and deletion through the same Chart controls. Chart draws the position to the first later candle that reaches the stop or target, up to 200 chart candles from entry. Unlock the object to move its time and price coordinates or adjust its stop, target and width. Drag either horizontal handle or edit the Bars field to set a custom width without a maximum candle count. Configuration includes a Positions section with separate Buy and Sell lists and one visibility switch per type. The type switch acts on the whole type, and the Object Tree acts on one drawing.
+Finalized Buy and Sell positions appear in the Object Tree under their compact type labels. The position object supports selection, locking, visibility and deletion through the same Chart controls. Chart draws the position to the first later candle that reaches the stop or target, up to 200 chart candles from entry. Unlock the object to move its time and price coordinates or adjust its stop, target and width. Drag either entry handle horizontally or edit the Bars field to set a custom width without a maximum candle count. For both manual and indicator positions, a vertical drag on either entry handle changes the entry price within the stop and target. The two boundary prices and the width stay fixed, and the risk-to-reward ratio updates from the new entry. Configuration includes a Positions section with separate Buy and Sell lists and one visibility switch per type. The type switch acts on the whole type, and the Object Tree acts on one drawing.
 
 The 2.3 visibility controls also toggle the corresponding dashed purple breakout reference and its position-related N/A labels. Those labels follow the existing StopAll and secondary verdict settings. Chart retains position edits and deletions by the finalized position ID. They are applied when the same position is available on a subsequent Apply, Live update or chart reload. Editing the chart changes its presentation geometry. The Engine result and Manual Review evidence keep the finalized values. See the [position algorithm reference](../../../engine/algorithms/TradingBot_Position_Algorithm_Reference.md) for the Engine contract.
 
