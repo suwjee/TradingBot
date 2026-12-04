@@ -3,7 +3,7 @@ title: TradingBot Release Operations
 document_role: procedure
 lifecycle: maintained
 owner: release-tooling
-last_modified_at: 2026-12-03T08:55:34+03:30
+last_modified_at: 2026-12-05T02:09:34+03:30
 ---
 
 # TradingBot release operations
@@ -62,7 +62,7 @@ Check release coverage whenever project files change. The release-inventory chec
 
 Both branch inventories are passed to Git as UTF-8, NUL-delimited files of literal paths. Their size is independent of Windows' native command-line length limit, and filenames containing spaces, Unicode, or brackets retain their exact identities.
 
-A tagged production snapshot generates root `readme.md` from the exact selected runtime tree. The Markdown summary presents release, Chart, timestamp, and provenance information. Its fenced JSON block defines schema version 1 and includes the runtime count and SHA-256 hashes of the Engine and selected launch and Chart files. A hidden legacy marker keeps existing launchers compatible. Subsequent production snapshots refresh the metadata using the prior release tag until a new production tag is supplied.
+A tagged production snapshot generates root `readme.md` from the exact selected runtime tree. The Markdown summary presents release, Chart, timestamp, and provenance information. Its fenced JSON block defines schema version 1 and includes the runtime count and SHA-256 hashes of the Engine and selected launch and Chart files. The hashes come from a Git archive of the staged runtime tree. The archive uses LF for implicit text and honors explicit line-ending attributes, matching the GitHub source ZIP independently of the publisher's checkout settings. A hidden legacy marker keeps existing launchers compatible. Subsequent production snapshots refresh the metadata using the prior release tag until a new production tag is supplied.
 
 The launcher reads the installed release tag from `readme.md` and verifies the published production version through the GitHub HTTPS API. A production ZIP installation downloads the current and target archives by commit, checks the installed files and release ancestry, and updates in place. The workstation can perform this update without Git, GitHub CLI, or `.git`. The development release workflow continues to use Git. Details shows available metadata from the installed and published READMEs. A second launcher for the same checkout shows the running launcher's PID. Press `Y` to replace it or Enter to keep it. Use `K` to inspect and stop selected launcher instances and Esc to return to Activity.
 

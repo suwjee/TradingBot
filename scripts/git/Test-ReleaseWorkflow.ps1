@@ -396,6 +396,10 @@ function Invoke-SnapshotTests {
     & git -C $fixture.Root tag -d fixture-remote-only | Out-Null
     Write-FixtureFile $fixture.Root 'engineering/docs/intentional-dirty.md' 'valid user-owned dirty work'
     Write-FixtureFile $fixture.Root 'scripts/start.ps1' 'changed source main'
+    & git -C $fixture.Root config core.autocrlf true
+    Assert-True ($LASTEXITCODE -eq 0) 'configure CRLF checkout for the release checksum fixture'
+    Write-FixtureFile $fixture.Root 'apps/chart/package.json' "{}`n"
+    Write-FixtureFile $fixture.Root 'scripts/launch.bat' "@echo off`n"
     $sourceSha = Commit-Fixture $fixture.Root
     $tag = 'snapshot-fixture-tag'
     $preflight = Test-ReleasePreflight -Root $fixture.Root -Tag $tag
@@ -406,7 +410,7 @@ function Invoke-SnapshotTests {
 
     $policy = @{
       Production = @{
-    MandatoryPaths = @('scripts/launch.bat', 'scripts/start.ps1', 'apps/chart/package.json', 'apps/chart/package-lock.json', 'apps/chart/vite.config.js', 'apps/chart/index.html', 'apps/chart/review.html', 'engine/bridge/trading_pipeline.py', 'engine/pipeline/detector.py')
+    MandatoryPaths = @('.gitattributes', 'scripts/launch.bat', 'scripts/start.ps1', 'apps/chart/package.json', 'apps/chart/package-lock.json', 'apps/chart/vite.config.js', 'apps/chart/index.html', 'apps/chart/review.html', 'engine/bridge/trading_pipeline.py', 'engine/pipeline/detector.py')
         RuntimeRoots = @('apps/chart/src/', 'apps/chart/server/', 'engine/bridge/', 'engine/pipeline/')
         ExcludedPathPatterns = @('apps/chart/state/**', 'apps/chart/tests/**', 'engine/tests/**', 'engineering/**', 'scripts/git/**')
       }
@@ -426,6 +430,14 @@ function Invoke-SnapshotTests {
     Assert-True ($releaseMetadata -match '(?m)^Release-Tag: v1\.2\.3\r?$' -and $json.schemaVersion -eq 1 -and
       $json.releaseTag -eq 'v1.2.3' -and $json.branch -eq 'production' -and
       $json.sha256.'engine/bridge/trading_pipeline.py' -match '^[a-f0-9]{64}$') 'production metadata exposes a stable JSON schema, release tag and Engine SHA-256'
+    $sha256 = [Security.Cryptography.SHA256]::Create()
+    try {
+      foreach ($expected in @(@('apps/chart/package.json', "{}`n"), @('scripts/launch.bat', "@echo off`r`n"))) {
+        $digest = [BitConverter]::ToString($sha256.ComputeHash([Text.Encoding]::UTF8.GetBytes($expected[1]))).Replace('-', '').ToLowerInvariant()
+        $actual = $json.sha256.PSObject.Properties[$expected[0]].Value
+        Assert-True ($actual -ceq $digest) "checksum uses archive line endings for $($expected[0])"
+      }
+    } finally { $sha256.Dispose() }
     Assert-True (-not (@(Get-GitTreePaths -Root $fixture.Root -Commitish $sourceSha) -ccontains 'readme.md')) 'generated release metadata is absent from main'
     $snapshotStatePaths = @(Get-GitTreePaths -Root $fixture.Root -Commitish $snapshot.ProductionSha | Where-Object { $_ -like 'apps/chart/state/**' })
     Assert-True ($snapshotStatePaths.Count -eq 0) ("snapshot excludes local state: " + ($snapshotStatePaths -join ', '))

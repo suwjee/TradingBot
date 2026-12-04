@@ -571,15 +571,31 @@ function Write-ProductionReleaseMetadata {
   $checksums = [ordered]@{}
   $keyPaths = @('.gitattributes', 'scripts/start.ps1', 'scripts/launch.bat', 'apps/chart/package.json',
     'apps/chart/package-lock.json', 'apps/chart/vite.config.js', 'apps/chart/src/main.js')
+  $tree = Invoke-ReleaseGit -Root $Context.Root -WorkingDirectory $Context.WorktreePath -Arguments @('write-tree')
+  Assert-ReleaseCondition ($tree.ExitCode -eq 0) 'Could not resolve the staged production runtime tree for release checksums.'
+  $archivePath = Join-Path $Context.TemporaryRoot 'runtime-metadata.zip'
+  # Match GitHub archives: use LF for implicit text and honor explicit eol attributes.
+  $archived = Invoke-ReleaseGit -Root $Context.Root -WorkingDirectory $Context.WorktreePath -Arguments @(
+    '-c', 'core.autocrlf=false', '-c', 'core.eol=lf', 'archive', '--format=zip',
+    "--output=$archivePath", $tree.StdOut.Trim()
+  )
+  Assert-ReleaseCondition ($archived.ExitCode -eq 0) 'Could not archive the staged production runtime tree for release checksums.'
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $archive = [IO.Compression.ZipFile]::OpenRead($archivePath)
   $sha256 = [Security.Cryptography.SHA256]::Create()
   try {
     foreach ($runtimePath in $FileSet.Paths | Where-Object { $_ -like 'engine/*' -or $_ -cin $keyPaths } | Sort-Object) {
-      $file = [IO.File]::OpenRead((Join-Path $Context.WorktreePath $runtimePath))
-      try { $hash = [BitConverter]::ToString($sha256.ComputeHash($file)).Replace('-', '').ToLowerInvariant() }
-      finally { $file.Dispose() }
+      $entry = $archive.GetEntry($runtimePath)
+      Assert-ReleaseCondition ($null -ne $entry) "Release archive is missing a checksum target: $runtimePath"
+      $stream = $entry.Open()
+      try { $hash = [BitConverter]::ToString($sha256.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
+      finally { $stream.Dispose() }
       $checksums[$runtimePath] = $hash
     }
-  } finally { $sha256.Dispose() }
+  } finally {
+    $sha256.Dispose()
+    $archive.Dispose()
+  }
   $metadata = [ordered]@{
     schemaVersion = 1
     branch = 'production'
