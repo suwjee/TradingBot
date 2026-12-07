@@ -164,7 +164,7 @@ export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, ed
     const positioned = [];
     let moving;
     ctx.save();
-    ctx.strokeStyle = color || "#2962ff";
+    ctx.strokeStyle = `color-mix(in srgb, ${color || "#2962ff"} 90%, black)`;
     ctx.globalAlpha = 1;
     ctx.lineWidth = .5;
     ctx.setLineDash([.65, 4]);

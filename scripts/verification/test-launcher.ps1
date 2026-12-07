@@ -50,8 +50,16 @@ function Start-Process {
 }
 
 function New-InstalledDependencies {
-  foreach ($relative in @('vite\package.json', 'vite\bin\vite.js', 'lightweight-charts\package.json', 'playwright-core\package.json', 'fflate\package.json')) {
-    $file = Join-Path $ChartRoot ('node_modules\' + $relative)
+  $manifest = Get-Content -LiteralPath (Join-Path $ChartRoot 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+  $files = @(
+    $ViteCommand
+    foreach ($group in @($manifest.dependencies, $manifest.devDependencies)) {
+      foreach ($name in $group.PSObject.Properties.Name) {
+        Join-Path $ChartRoot "node_modules/$name/package.json"
+      }
+    }
+  )
+  foreach ($file in $files) {
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $file))
     [IO.File]::WriteAllText($file, '{}')
   }
@@ -562,9 +570,9 @@ try {
   [void](Update-LauncherProbeState $true ([ref]$misses) 0)
   foreach ($outage in @(
       @{ LastMiss = 28; Recovery = 29; Tones = '' }
-      @{ LastMiss = 29; Recovery = 30; Tones = '' }
-      @{ LastMiss = 29; Recovery = 31; Tones = 'True' }
-      @{ LastMiss = 32; Recovery = 33; Tones = 'False,True' }
+      @{ LastMiss = 119; Recovery = 120; Tones = '' }
+      @{ LastMiss = 120; Recovery = 121; Tones = 'False,True' }
+      @{ LastMiss = 150; Recovery = 151; Tones = 'False,True' }
     )) {
     $script:connectionTones.Clear()
     $lostAt = 100 * $outage.Recovery * $second
@@ -572,24 +580,24 @@ try {
     Assert-Launcher (Update-LauncherProbeState $false ([ref]$misses) ($lostAt + 2 * $second)) 'Two consecutive misses must disconnect.'
     Assert-Launcher ($script:lastActivityMessage -eq 'Internet connection lost.') 'Confirming the loss must write the launcher activity log immediately.'
     Assert-Launcher ($script:connectionTones.Count -eq 0) 'Confirming the loss must not play an immediate tone.'
-    foreach ($elapsed in @(5, 17, 28, 29, 30, 31, 32) | Where-Object { $_ -le $outage.LastMiss }) {
+    foreach ($elapsed in @(5, 17, 28, 30, 119, 120, 121, 145, 150) | Where-Object { $_ -le $outage.LastMiss }) {
       Assert-Launcher (-not (Update-LauncherProbeState $false ([ref]$misses) ($lostAt + $elapsed * $second))) 'Repeated misses must leave an offline connection offline.'
-      $expectedTones = if ($elapsed -gt 30) { 'False' } else { '' }
-      Assert-Launcher (($script:connectionTones -join ',') -ceq $expectedTones) "Expected one loss tone only after 30 seconds while still offline ($elapsed seconds)."
+      $expectedTones = if ($elapsed -ge 120) { 'False' } else { '' }
+      Assert-Launcher (($script:connectionTones -join ',') -ceq $expectedTones) "Expected one loss tone at or after 120 seconds while still offline ($elapsed seconds)."
     }
     $restoredAt = $lostAt + $outage.Recovery * $second
     Assert-Launcher (Update-LauncherProbeState $true ([ref]$misses) $restoredAt) 'A successful probe must restore connectivity.'
     Assert-Launcher ($script:lastActivityMessage -eq 'Internet connection restored.') 'Restoring the connection must write the launcher activity log immediately.'
     [void](Update-LauncherProbeState $true ([ref]$misses) ($restoredAt + $second))
-    Assert-Launcher (($script:connectionTones -join ',') -ceq $outage.Tones) "Recovery must play one tone only after more than 30 offline seconds ($($outage.Recovery) seconds)."
+    Assert-Launcher (($script:connectionTones -join ',') -ceq $outage.Tones) "Recovery must play a separate tone only if the loss tone was already played ($($outage.Recovery) seconds)."
   }
   $script:connectionTones.Clear()
   $script:runner.Internet = 'Checking'
   $lostAt = 4000 * $second
   Assert-Launcher (Update-LauncherProbeState $false ([ref]$misses) $lostAt) 'An offline startup must show the disconnected state after its first failed probe.'
-  Assert-Launcher ($script:connectionTones.Count -eq 0) 'An offline startup must be silent during the first 30 seconds.'
-  [void](Update-LauncherProbeState $false ([ref]$misses) ($lostAt + 31 * $second))
-  [void](Update-LauncherProbeState $true ([ref]$misses) ($lostAt + 32 * $second))
+  Assert-Launcher ($script:connectionTones.Count -eq 0) 'An offline startup must be silent during the first two minutes.'
+  [void](Update-LauncherProbeState $false ([ref]$misses) ($lostAt + 120 * $second))
+  [void](Update-LauncherProbeState $true ([ref]$misses) ($lostAt + 121 * $second))
   Assert-Launcher (($script:connectionTones -join ',') -ceq 'False,True') 'A prolonged outage must trigger both tones even if the launcher started offline.'
   Add-Type -AssemblyName System.Net.Http
   $reachable = [Net.Http.HttpResponseMessage]::new([Net.HttpStatusCode]::Forbidden)
@@ -811,18 +819,20 @@ try {
   } finally { $env:Path = $previousPath }
   if ($script:OnWindows) { Test-LauncherRuntimeBootstrap }
 
-  New-InstalledDependencies
+  [void][IO.Directory]::CreateDirectory($ChartRoot)
   Copy-Item -LiteralPath (Join-Path $repoRoot 'apps/chart/package.json') -Destination $ChartRoot
+  New-InstalledDependencies
   $lockfile = Join-Path $ChartRoot 'package-lock.json'
   $stamp = Join-Path $ChartRoot 'node_modules\.tradingbot-lock-sha256'
   [IO.File]::WriteAllText($lockfile, '{"lockfileVersion":3}')
   [IO.File]::WriteAllText($stamp, (Get-FileHash -LiteralPath $lockfile).Hash)
 
-  Remove-Item -LiteralPath @($ViteCommand, (Join-Path $ChartRoot 'node_modules/fflate/package.json'))
+  $providerManifest = Join-Path $ChartRoot 'node_modules/undici/package.json'
+  Remove-Item -LiteralPath @($ViteCommand, $providerManifest)
   Ensure-NpmDependencies 'Invoke-FakeNpm'
   Assert-Launcher ($script:installCalls.Count -eq 1 -and $script:installCalls[0] -eq 'ci --include=dev --prefer-offline --no-audit --no-fund') 'A missing dependency must trigger a locked install that includes development dependencies.'
   Assert-Launcher ((Test-Path -LiteralPath $ViteCommand -PathType Leaf) -and
-    (Test-Path -LiteralPath (Join-Path $ChartRoot 'node_modules/fflate/package.json'))) 'The Vite CLI and the missing direct dependency must be repaired.'
+    (Test-Path -LiteralPath $providerManifest)) 'The Vite CLI and the missing provider dependency must be repaired.'
   Ensure-NpmDependencies 'Invoke-FakeNpm'
   Assert-Launcher ($script:installCalls.Count -eq 1) 'A complete warm install must not rerun npm.'
   [IO.File]::AppendAllText($lockfile, ' ')

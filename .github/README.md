@@ -3,7 +3,7 @@ title: TradingBot
 document_role: reference
 lifecycle: maintained
 owner: project-navigation
-last_modified_at: 2026-12-03T08:55:34+03:30
+last_modified_at: 2026-12-07T16:31:57+03:30
 ---
 
 # TradingBot
@@ -30,6 +30,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
 Use `pwsh -NoProfile -File ./scripts/start.ps1` with PowerShell 7 on Linux. Press **C** to copy the actual local address, **H** to check the Chart HTTP response, **R** to restart Chart, or **Q / Ctrl+C** to quit. The server prefers port 5173, and browser storage is specific to the URL origin.
 
 The launcher starts Chart offline when the required runtimes and packages are installed. After Chart responds over HTTP, the launcher probes internet reachability every three seconds. It checks the published `production` revision in the background on connection and repeats the check every five minutes while the launcher is open and online.
+
+After startup, the launcher restarts an exited or unresponsive Chart service on its original port. A supervisor restarts the launcher itself if it exits unexpectedly. Open Chart tabs reconnect to the same address, and old and new errors stay in the local journal. Press **Q** or **Ctrl+C** for an intentional stop. Internet loss plays one tone after two continuous minutes offline.
 
 An available update appears in Activity and highlights the GitHub version in bold red with a warning icon. Press **Esc** to dismiss that release's warning. In an extracted GitHub production release ZIP, **U** reads the installed version from `readme.md` and checks the published version over HTTPS. The launcher checks both tagged archives before applying source changes and restarting Chart in the same terminal. Git, GitHub CLI, and a `.git` directory are unnecessary on the workstation. If installed source differs from the tagged release, the launcher defers the update and preserves the local files. Workstation state stays in place. Development checkouts report the production version without applying archive updates.
 

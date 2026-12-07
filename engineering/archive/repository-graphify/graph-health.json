@@ -1,212 +1,415 @@
 {
-  "created_at": "2026-10-04T03:38:42+03:30",
-  "last_modified_at": "2026-10-04T03:38:42+03:30",
-  "broken_doc_references": [
-    {
-      "source": "engineering/archive/documentation/technical-architecture-audit-2026-09-22.md",
-      "target": "engineering/archive/operations/local-state.md",
-      "line": 1,
-      "lifecycle": "historical"
+  "generated_at": "2026-12-07T16:54:45+03:30",
+  "base_commit": "94b39ae0881ce690df180939dc58c65eaa9fbf75",
+  "scope_counts": {
+    "Engine Pipeline": 16,
+    "Chart Application": 84,
+    "Engine Tests": 48,
+    "Chart Tests": 66,
+    "Algorithm References": 13,
+    "Chart Server": 29,
+    "Release Workflow": 10,
+    "Engine Bridge": 6,
+    "Project Governance": 11,
+    "Engineering Documentation": 10,
+    "Repository Checks": 4,
+    "Workstation Startup": 2,
+    "Engine Styles": 1
+  },
+  "raw_ast": {
+    "node_count": 3476,
+    "unverified_node_count": 0,
+    "raw_edge_count": 10353,
+    "non_object_edges": 0,
+    "missing_endpoint_edges": 0,
+    "dangling_endpoint_edges": 768,
+    "self_loop_edges": 1,
+    "valid_candidate_edges": 9585,
+    "exact_duplicate_edges": 160,
+    "directed_unique_endpoint_pairs": 8985,
+    "directed_same_endpoint_collapsed_edges": 600,
+    "undirected_unique_endpoint_pairs": 8980,
+    "undirected_same_endpoint_collapsed_edges": 605,
+    "same_endpoint_group_count": 368,
+    "relation_variant_groups": 109,
+    "source_file_variant_groups": 0,
+    "source_location_variant_groups": 124,
+    "context_variant_groups": 69,
+    "post_build_graph_type": "DiGraph",
+    "post_build_node_count": 3476,
+    "post_build_edge_count": 9100,
+    "post_build_error": "",
+    "producer_suppression": {
+      "path": "C:\\Users\\msadr\\.codex\\runtimes\\graphify\\Lib\\site-packages\\graphify\\extract.py",
+      "total_sites": 11,
+      "sites": [
+        {
+          "line": 1144,
+          "name": "seen_ids",
+          "tuple_arity": 0,
+          "sample": "seen_ids = {n[\"id\"] for n in nodes}"
+        },
+        {
+          "line": 1410,
+          "name": "seen_ids",
+          "tuple_arity": 0,
+          "sample": "seen_ids = {n[\"id\"] for n in nodes}"
+        },
+        {
+          "line": 1412,
+          "name": "seen_doc_refs",
+          "tuple_arity": 0,
+          "sample": "seen_doc_refs: set[str] = set()"
+        },
+        {
+          "line": 1772,
+          "name": "seen_ids",
+          "tuple_arity": 0,
+          "sample": "seen_ids: set[str] = {n[\"id\"] for n in nodes}"
+        },
+        {
+          "line": 2262,
+          "name": "seen_keys",
+          "tuple_arity": 0,
+          "sample": "seen_keys: set[tuple] = set()"
+        },
+        {
+          "line": 2431,
+          "name": "seen_keys",
+          "tuple_arity": 0,
+          "sample": "seen_keys: set[tuple] = set()"
+        },
+        {
+          "line": 3837,
+          "name": "seen_ids",
+          "tuple_arity": 0,
+          "sample": "seen_ids: set[str] = set()"
+        },
+        {
+          "line": 3945,
+          "name": "seen_ids",
+          "tuple_arity": 0,
+          "sample": "seen_ids: set[str] = set()"
+        },
+        {
+          "line": 4024,
+          "name": "seen_ids",
+          "tuple_arity": 0,
+          "sample": "seen_ids: set[str] = set()"
+        },
+        {
+          "line": 4539,
+          "name": "seen_ids",
+          "tuple_arity": 0,
+          "sample": "seen_ids: set[str] = set()"
+        },
+        {
+          "line": 4540,
+          "name": "seen_edges",
+          "tuple_arity": 4,
+          "sample": "seen_edges: set[tuple[str, str, str, str | None]] = set()"
+        }
+      ],
+      "error": ""
     },
-    {
-      "source": "engineering/archive/documentation/ui-ux-audit-2026-09-22.md",
-      "target": "engineering/archive/operations/local-state.md",
-      "line": 1,
-      "lifecycle": "historical"
-    }
-  ],
-  "circular_dependencies": [],
-  "duplicates_basename": [
-    {
-      "name": "case-01.json.gz",
-      "paths": [
-        "engineering/archive/docs/order-architecture-2026-09-27/PHASE_1_DIAGNOSTIC_INTERRUPTED/case-01.json.gz",
-        "engineering/archive/docs/order-architecture-2026-09-27/PHASE_1_FINAL_BASELINE/case-01.json.gz",
-        "engineering/archive/docs/order-architecture-2026-09-27/PHASE_2_FINAL_REGRESSION/case-01.json.gz",
-        "engineering/archive/docs/order-architecture-2026-09-27/phase2-cache-targeted/case-01.json.gz",
-        "engineering/archive/docs/order-architecture-2026-09-27/phase2-extract-smoke/case-01.json.gz",
-        "engineering/archive/docs/order-architecture-2026-09-27/phase2-extract-targeted/case-01.json.gz",
-        "engineering/archive/docs/order-architecture-2026-09-27/phase2-s-extract-smoke/case-01.json.gz",
-        "engineering/archive/docs/order-architecture-2026-09-27/recovery-smoke/case-01.json.gz",
-        "engineering/archive/docs/order-architecture-2026-09-27/smoke-precision/case-01.json.gz",
-        "engineering/archive/docs/order-architecture-2026-09-27/smoke-usoil-precision/case-01.json.gz",
-        "engineering/verification/perf-zero-diff-2026-10-02/order-reg/case-01.json.gz"
-      ]
-    },
-    {
-      "name": "case-01.stderr.log",
-      "paths": [
-        "engineering/archive/docs/order-architecture-2026-09-27/PHASE_1_DIAGNOSTIC_INTERRUPTED/case-01.stderr.log",
-        "engineering/archive/docs/order-architecture-2026-09-27/PHASE_1_FINAL_BASELINE/case-01.stderr.log",
-        "engineering/archive/docs/order-architecture-2026-09-27/PHASE_2_FINAL_REGRESSION/case-01.stderr.log",
-        "engineering/archive/docs/order-architecture-2026-09-27/phase2-cache-targeted/case-01.stderr.log",
-        "engineering/archive/docs/order-architecture-2026-09-27/phase2-extract-smoke/case-01.stderr.log",
-        "engineering/archive/docs/order-architecture-2026-09-27/phase2-extract-targeted/case-01.stderr.log",
-        "engineering/archive/docs/order-architecture-2026-09-27/phase2-s-extract-smoke/case-01.stderr.log",
-        "engineering/archive/docs/order-architecture-2026-09-27/recovery-smoke/case-01.stderr.log",
-        "engineering/archive/docs/order-architecture-2026-09-27/smoke-precision/case-01.stderr.log",
-        "engineering/archive/docs/order-architecture-2026-09-27/smoke-usoil-precision/case-01.stderr.log",
-        "engineering/verification/perf-zero-diff-2026-10-02/order-reg/case-01.stderr.log"
-      ]
-    }
-  ],
-  "duplicates_content": [
-    [
-      "engine/before-refactor/bridge/__init__.py",
-      "engine/bridge/__init__.py"
-    ],
-    [
-      "engine/before-refactor/pipeline/__init__.py",
-      "engine/pipeline/__init__.py"
-    ],
-    [
-      "engine/before-refactor/pipeline/direction_policy.py",
-      "engine/pipeline/direction_policy.py"
-    ],
-    [
-      "engine/before-refactor/pipeline/s_zone_detector.py",
-      "engine/pipeline/s_zone_detector.py"
+    "examples": [
+      {
+        "source": "apps_chart_tests_unit_realtime_chart_test",
+        "target": "apps_chart_tests_unit_realtime_chart_test_runupdate",
+        "edge_count": 15,
+        "relations": [
+          "contains"
+        ],
+        "source_files": [
+          "apps/chart/tests/unit/realtime-chart.test.mjs"
+        ],
+        "source_locations": [
+          "L127",
+          "L153",
+          "L294",
+          "L343",
+          "L368",
+          "L379",
+          "L401",
+          "L431",
+          "L467",
+          "L524",
+          "L61",
+          "L633",
+          "L880",
+          "L899",
+          "L988"
+        ],
+        "contexts": [
+          ""
+        ]
+      },
+      {
+        "source": "apps_chart_tests_unit_progress_channels_test",
+        "target": "apps_chart_tests_unit_progress_channels_test_end",
+        "edge_count": 13,
+        "relations": [
+          "contains"
+        ],
+        "source_files": [
+          "apps/chart/tests/unit/progress-channels.test.mjs"
+        ],
+        "source_locations": [
+          "L10",
+          "L111",
+          "L125",
+          "L134",
+          "L33",
+          "L45",
+          "L54",
+          "L62",
+          "L74",
+          "L75",
+          "L82",
+          "L90",
+          "L98"
+        ],
+        "contexts": [
+          ""
+        ]
+      },
+      {
+        "source": "apps_chart_tests_unit_indicator_renderer_test",
+        "target": "apps_chart_tests_unit_indicator_renderer_test_save",
+        "edge_count": 9,
+        "relations": [
+          "contains"
+        ],
+        "source_files": [
+          "apps/chart/tests/unit/indicator-renderer.test.mjs"
+        ],
+        "source_locations": [
+          "L103",
+          "L162",
+          "L200",
+          "L246",
+          "L301",
+          "L32",
+          "L338",
+          "L381",
+          "L55"
+        ],
+        "contexts": [
+          ""
+        ]
+      },
+      {
+        "source": "apps_chart_tests_unit_indicator_renderer_test",
+        "target": "apps_chart_tests_unit_indicator_renderer_test_restore",
+        "edge_count": 9,
+        "relations": [
+          "contains"
+        ],
+        "source_files": [
+          "apps/chart/tests/unit/indicator-renderer.test.mjs"
+        ],
+        "source_locations": [
+          "L104",
+          "L162",
+          "L200",
+          "L246",
+          "L301",
+          "L32",
+          "L338",
+          "L381",
+          "L55"
+        ],
+        "contexts": [
+          ""
+        ]
+      },
+      {
+        "source": "apps_chart_tests_unit_indicator_renderer_test",
+        "target": "apps_chart_tests_unit_indicator_renderer_test_filltext",
+        "edge_count": 8,
+        "relations": [
+          "contains"
+        ],
+        "source_files": [
+          "apps/chart/tests/unit/indicator-renderer.test.mjs"
+        ],
+        "source_locations": [
+          "L111",
+          "L164",
+          "L201",
+          "L254",
+          "L304",
+          "L339",
+          "L34",
+          "L384"
+        ],
+        "contexts": [
+          ""
+        ]
+      }
     ]
-  ],
-  "no_direct_test_link": [
-    "apps/chart/vite.config.js",
-    "apps/chart/scripts/dev-server.mjs",
-    "apps/chart/src/main.js",
-    "apps/chart/src/algorithm/mirror.js",
-    "apps/chart/src/algorithm/page.js",
-    "apps/chart/src/algorithm/content/bridge-content.js",
-    "apps/chart/src/algorithm/content/calculation-guides.js",
-    "apps/chart/src/algorithm/content/content.js",
-    "apps/chart/src/algorithm/content/glossary.js",
-    "apps/chart/src/algorithm/content/i18n.js",
-    "apps/chart/src/algorithm/content/module-summaries.js",
-    "apps/chart/src/algorithm/content/object-catalog.js",
-    "apps/chart/src/algorithm/content/type-module-summaries.js",
-    "apps/chart/src/chart/lod.js",
-    "apps/chart/src/chart/progress.js",
-    "apps/chart/src/chart/state.js",
-    "apps/chart/src/features/candle-export.js",
-    "apps/chart/src/features/manual-review/entry.js",
-    "apps/chart/src/features/manual-review/tab.js",
-    "apps/chart/src/platform/browser-compat.js",
-    "apps/chart/src/ui/icons.js",
-    "engine/__init__.py",
-    "engine/before-refactor/bridge/__init__.py",
-    "engine/before-refactor/bridge/trading_pipeline.py",
-    "engine/before-refactor/pipeline/__init__.py",
-    "engine/before-refactor/pipeline/a_zone_detector.py",
-    "engine/before-refactor/pipeline/blue_line_detector.py",
-    "engine/before-refactor/pipeline/core_utils.py",
-    "engine/before-refactor/pipeline/direction_policy.py",
-    "engine/before-refactor/pipeline/e_zone_detector.py",
-    "engine/before-refactor/pipeline/lifecycle_engine.py",
-    "engine/before-refactor/pipeline/order_audit_engine.py",
-    "engine/before-refactor/pipeline/reaction_engine.py",
-    "engine/before-refactor/pipeline/s_zone_detector.py",
-    "engine/bridge/__init__.py",
-    "engine/bridge/trading_pipeline.py",
-    "engine/pipeline/__init__.py",
-    "engine/pipeline/a_zone_detector.py",
-    "engine/pipeline/blue_line_detector.py",
-    "engine/pipeline/core_utils.py",
-    "engine/pipeline/direction_policy.py"
-  ],
-  "orphan_tests": [
-    "apps/chart/tests/unit/chart-update-contract.test.mjs",
-    "apps/chart/tests/unit/vite-state-policy.test.mjs",
-    "engine/tests/benchmarks/bench.py",
-    "engine/tests/benchmarks/generate_fixture.py",
-    "engine/tests/regression/compare_order_regressions.py",
-    "engine/tests/regression/hpzr2_regression.py",
-    "engine/tests/regression/hpzr2_verify_saved.py",
-    "engine/tests/regression/order_regression.py",
-    "engine/tests/unit/test_hpzr2_regression.py",
-    "engine/tests/verification/verify_order_b_raw.py",
-    "engine/tests/verification/verify_order_references.py"
-  ],
-  "orphan_nodes": [
-    ".sonarcloud.properties",
-    "sonar-project.properties",
-    " Folders/My-Projects/TradingBot/apps/chart/.vite/deps/_metadata.json",
-    " Folders/My-Projects/TradingBot/apps/chart/.vite/deps/package.json",
-    ".github/workflows/anti-drift.yml",
-    ".pytest_cache/.gitignore",
-    ".pytest_cache/CACHEDIR.TAG",
-    ".pytest_cache/README.md",
-    ".pytest_cache/v/cache/lastfailed",
-    ".pytest_cache/v/cache/nodeids",
-    "engine/before-refactor.zip",
-    "engine/before-refactor/algorithms/TradingBot_Bearish_Algorithm_Reference_V5.4.19_EX1_Source_Synchronized.md",
-    "engine/before-refactor/algorithms/TradingBot_Bullish_Algorithm_Reference_V5.4.19_EX1_Source_Synchronized.md",
-    "engine/before-refactor/bridge/__init__.py",
-    "graphify-out/cache/stat-index.json"
-  ],
-  "dangling_edges": 0,
-  "raw_graphify_ast_dangling_edges": 355,
-  "raw_graphify_ast_self_loops": 22,
-  "raw_graphify_ast_unresolved_nodes": [
-    "apps_chart_src_algorithm_styles",
-    "apps_chart_src_drawings_drawing",
-    "apps_chart_src_drawings_object_tree",
-    "apps_chart_src_styles_app",
-    "apps_chart_src_styles_candle_export",
-    "apps_chart_src_styles_qg_modern",
-    "apps_chart_src_styles_tokens",
-    "argparse",
-    "array",
-    "bisect",
-    "collections",
-    "contextlib",
-    "core_utils",
-    "ctypes",
-    "dataclasses",
-    "datetime",
-    "decimal",
-    "direction_policy",
-    "e_zone_detector",
-    "engine_styles_reaction_detector",
-    "gzip",
-    "hashlib",
-    "hpzr2_regression",
-    "importlib_util",
-    "io",
-    "json",
-    "lifecycle_engine",
-    "order_audit_engine",
-    "orjson",
-    "os",
-    "pathlib",
-    "posixpath",
-    "pytest",
-    "re",
-    "reaction_engine",
-    "ref_node_assert_strict",
-    "ref_node_child_process",
-    "ref_node_crypto",
-    "ref_node_fs",
-    "ref_node_http",
-    "ref_node_net",
-    "ref_node_os",
-    "ref_node_path",
-    "ref_node_perf_hooks",
-    "ref_node_stream",
-    "ref_node_string_decoder",
-    "ref_node_test",
-    "ref_node_url",
-    "s_zone_detector",
-    "statistics",
-    "subprocess",
-    "sys",
-    "tempfile",
-    "time",
-    "tracemalloc",
-    "types",
-    "typing",
-    "unicodedata",
-    "unittest",
-    "urllib_parse",
-    "verify_order_b_raw",
-    "zipfile",
-    "zoneinfo"
-  ]
+  },
+  "integrated_extraction": {
+    "node_count": 3772,
+    "unverified_node_count": 0,
+    "raw_edge_count": 10285,
+    "non_object_edges": 0,
+    "missing_endpoint_edges": 0,
+    "dangling_endpoint_edges": 0,
+    "self_loop_edges": 1,
+    "valid_candidate_edges": 10285,
+    "exact_duplicate_edges": 0,
+    "directed_unique_endpoint_pairs": 10285,
+    "directed_same_endpoint_collapsed_edges": 0,
+    "undirected_unique_endpoint_pairs": 10228,
+    "undirected_same_endpoint_collapsed_edges": 57,
+    "same_endpoint_group_count": 0,
+    "relation_variant_groups": 0,
+    "source_file_variant_groups": 0,
+    "source_location_variant_groups": 0,
+    "context_variant_groups": 0,
+    "post_build_graph_type": "DiGraph",
+    "post_build_node_count": 3772,
+    "post_build_edge_count": 10284,
+    "post_build_error": "",
+    "producer_suppression": {
+      "path": "C:\\Users\\msadr\\.codex\\runtimes\\graphify\\Lib\\site-packages\\graphify\\extract.py",
+      "total_sites": 11,
+      "sites": [
+        {
+          "line": 1144,
+          "name": "seen_ids",
+          "tuple_arity": 0,
+          "sample": "seen_ids = {n[\"id\"] for n in nodes}"
+        },
+        {
+          "line": 1410,
+          "name": "seen_ids",
+          "tuple_arity": 0,
+          "sample": "seen_ids = {n[\"id\"] for n in nodes}"
+        },
+        {
+          "line": 1412,
+          "name": "seen_doc_refs",
+          "tuple_arity": 0,
+          "sample": "seen_doc_refs: set[str] = set()"
+        },
+        {
+          "line": 1772,
+          "name": "seen_ids",
+          "tuple_arity": 0,
+          "sample": "seen_ids: set[str] = {n[\"id\"] for n in nodes}"
+        },
+        {
+          "line": 2262,
+          "name": "seen_keys",
+          "tuple_arity": 0,
+          "sample": "seen_keys: set[tuple] = set()"
+        },
+        {
+          "line": 2431,
+          "name": "seen_keys",
+          "tuple_arity": 0,
+          "sample": "seen_keys: set[tuple] = set()"
+        },
+        {
+          "line": 3837,
+          "name": "seen_ids",
+          "tuple_arity": 0,
+          "sample": "seen_ids: set[str] = set()"
+        },
+        {
+          "line": 3945,
+          "name": "seen_ids",
+          "tuple_arity": 0,
+          "sample": "seen_ids: set[str] = set()"
+        },
+        {
+          "line": 4024,
+          "name": "seen_ids",
+          "tuple_arity": 0,
+          "sample": "seen_ids: set[str] = set()"
+        },
+        {
+          "line": 4539,
+          "name": "seen_ids",
+          "tuple_arity": 0,
+          "sample": "seen_ids: set[str] = set()"
+        },
+        {
+          "line": 4540,
+          "name": "seen_edges",
+          "tuple_arity": 4,
+          "sample": "seen_edges: set[tuple[str, str, str, str | None]] = set()"
+        }
+      ],
+      "error": ""
+    },
+    "examples": []
+  },
+  "exports": {
+    "nodes": 3772,
+    "links": 10284,
+    "additional_evidence": 706,
+    "communities": 163,
+    "confidence_counts": {
+      "AMBIGUOUS": 767,
+      "EXTRACTED": 8738,
+      "INFERRED": 779
+    },
+    "hyperedges": 0
+  },
+  "unresolved_reference_count": 110,
+  "missing_local_document_targets": [],
+  "benchmark": {
+    "corpus_tokens": 1015361,
+    "corpus_words": 761521,
+    "nodes": 3772,
+    "edges": 10284,
+    "avg_query_tokens": 139,
+    "reduction_ratio": 7304.8,
+    "per_question": [
+      {
+        "question": "recoverRawPublications",
+        "query_tokens": 172,
+        "reduction": 5903.3
+      },
+      {
+        "question": "fetchProvider",
+        "query_tokens": 51,
+        "reduction": 19909.0
+      },
+      {
+        "question": "Test-ReleasePreflight",
+        "query_tokens": 194,
+        "reduction": 5233.8
+      }
+    ]
+  },
+  "artifact_sha256": {
+    ".graphify_labels.json": "5c367503cab0aa2a1ccd2834f095896ab371d1f6a3286d0e2e1b87ff0305a8f4",
+    "cost.json": "02212accfc56148a76711e660c0681e2c29bb93f3eec9804b504202c7a7d7c38",
+    "full-file-inventory.json": "32739ba437093354831b0a0c14e2ea03652eb15788e2e3fea48a010528d5c21c",
+    "graph.html": "aeb726d5f85b990ce20bfcc131357623372538ffb8213e9422e43e0a71227240",
+    "graph.json": "790ec8c520e6a7accba5a5f43bfb6dc2519861c1408df8bb6299fa66a0190a79",
+    "GRAPH_HEALTH.md": "74ee8537c099e1942c2769547aace7df1662af1fa32f0216b1006759eea19ab5",
+    "GRAPH_REPORT.md": "acd26d5129208a7ebb9e3a6f73160450c1c76475f476c401146fe03f422b0d70",
+    "manifest.json": "865fc91942742e46dd47f9fb69a2fca037a13039a5ad308e2c170d0a1c56fd89",
+    "README.md": "d2818b6a49626952f495c7ff8825ec00ed752ddd05853bb04f0fb219a30d81b9"
+  },
+  "verified": {
+    "graphify_cli_query": "PASS",
+    "chrome_canvas_and_node_search": "PASS",
+    "git_repository_coverage_regression": "PASS"
+  },
+  "cleanup": {
+    "byte_identical_reports_removed_from_active_directory": [
+      "reports/architecture-report.md",
+      "reports/dependency-report.md",
+      "reports/documentation-report.md",
+      "reports/ownership-report.md",
+      "reports/test-impact-report.md"
+    ],
+    "preserved_snapshot": "snapshots/rebuild-2026-10-04_032629"
+  }
 }

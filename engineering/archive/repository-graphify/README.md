@@ -3,20 +3,31 @@ title: TradingBot Graphify Archive Navigation
 document_role: reference
 lifecycle: maintained
 owner: generated-evidence-navigation
-last_modified_at: 2026-10-28T18:08:26+03:30
+last_modified_at: 2026-12-07T16:56:27+03:30
 ---
 
 # TradingBot Graphify artifacts
 
-The latest preserved whole-repository graph is [the 2026-10-04 dated snapshot](snapshots/rebuild-2026-10-04_032629/). It describes that execution, not the current checkout. The top-level `graph.json`, `graph.html`, reports, health files, inventory, and manifest are compatibility mirrors of that snapshot. The dated snapshot owns the reproducible `tools/` scripts and is the provenance anchor for those mirrors.
+This directory holds the current repository graph and the dated runs used as historical evidence. The active graph was rebuilt from the live checkout on 2026-12-07. It covers the Chart and server, FARAZ, Engine, tests, tooling, governance, and project documentation. For the input commit, local working-tree coverage, extraction method, and limits, see the [graph report](GRAPH_REPORT.md).
 
-## Recorded snapshot scope
+| File | Purpose |
+| --- | --- |
+| [graph.html](graph.html) | Interactive search and community navigation. The viewer loads its integrity-pinned visualization library from a CDN. |
+| [graph.json](graph.json) | Directed Graphify node-link data and source locations. |
+| [GRAPH_HEALTH.md](GRAPH_HEALTH.md) and [graph-health.json](graph-health.json) | Extraction diagnostics, verification, benchmark, and output hashes. |
+| [full-file-inventory.json](full-file-inventory.json) and [manifest.json](manifest.json) | Git-visible file inventory and the portable Graphify change-detection baseline. |
+| [Community labels](.graphify_labels.json) and [cost.json](cost.json) | Community names and available token accounting. |
 
-- The recorded Graphify 0.9.63 execution extracted the code then present in Chart, Engine, and project scripts. The graph also inventories that physical repository tree, including archived, verification, generated, dependency, and local-state paths as classified metadata.
-- The generating snapshot and Git internals are excluded from the physical inventory to avoid self-reference. Local-state, dependency, archive, and verification contents were not semantically indexed. The detector-sensitive `apps/chart/src/styles/tokens.css` is path-only.
-- Maintained Markdown contributes structural local links and explicit path references. Semantic LLM extraction of documents was not run. Inferred and ambiguous relationships remain labeled in the graph and do not establish trading semantics or runtime correctness.
-- Read [GRAPH_REPORT.md](GRAPH_REPORT.md) for counts and coverage, [GRAPH_HEALTH.md](GRAPH_HEALTH.md) for integrity results, and [manifest.json](manifest.json) for output hashes. Paths in the manifest are relative to the dated snapshot.
+Run this query from the repository root:
+
+```powershell
+graphify query "recoverRawPublications" --graph "engineering/archive/repository-graphify/graph.json"
+```
+
+[Root AGENTS.md](../../../AGENTS.md) governs Graphify authorization. The current [repository integrity procedure](../../docs/verification/repository-integrity.md) defines how to use generated evidence. Verify important relationships directly against maintained documentation and live Source.
 
 ## Historical evidence
 
-The earlier `rebuild-2026-09-19/`, `rebuild-2026-09-23/`, and `snapshots/` entries remain historical evidence. The root `.graphify_labels.json` and `cost.json` are historical sidecars from the prior Graphify build; no new community labeling or semantic token accounting was performed for the recorded structural rebuild. These generated artifacts support navigation only. Root [`AGENTS.md`](../../../AGENTS.md), maintained documentation, accepted references, and live Source retain their respective authority. Validate important relationships directly against current Source. Every new Graphify execution requires explicit user approval for that execution.
+- [2026-10-04 repository snapshot](snapshots/rebuild-2026-10-04_032629/README.md) includes the previous graph, scope, reproduction scripts, and specialist reports under [reports](snapshots/rebuild-2026-10-04_032629/reports/).
+- [Dated snapshots](snapshots/), [2026-09-23 rebuild](rebuild-2026-09-23/README.md), and [2026-09-19 rebuild](rebuild-2026-09-19/README.md) retain earlier executions.
+- [2026-09 cleanup record](CLEANUP_REPORT.md) and [historical Engine audit](engine-audit-evidence.md) preserve earlier findings.

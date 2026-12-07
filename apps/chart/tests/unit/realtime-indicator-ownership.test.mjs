@@ -26,6 +26,7 @@ function fixture({ candles = [{ time: 330 }], corrections = [], onContinue, chec
     file: { id: "old.json", chartId: "chart", to: 300, timeframe: "5S", metadata: { dataSha256: "old" } },
     raw: [{ time: 300 }],
     data: [{ time: 300 }],
+    inventory: [],
     tf: 30,
     indicator: {
       enabled: true,
@@ -677,7 +678,7 @@ test("new candles reach the chart while recent verification waits for the histor
   assert.equal(chart.state.indicator.resultContext.to, 330);
 });
 
-test("a continuation waits for an overlapping verification and cannot publish superseded prices", async () => {
+test("a continuation publishes the current RAW during Full verification and a repair rebuilds its history", async () => {
   let finishVerification;
   const advances = [];
   const chart = fixture({ alertsReady: true,
@@ -698,18 +699,19 @@ test("a continuation waits for an overlapping verification and cannot publish su
     headers: new Map([["X-QG-Source-Fingerprint", "source"], ["X-QG-Live-Proof", JSON.stringify(proof(to))]]) });
   complete(advances[0], 330);
   await new Promise(resolve => setImmediate(resolve));
-  assert.equal(chart.state.indicator.results, chart.originalResult);
-  assert.deepEqual(chart.alertPublications, []);
+  assert.equal(chart.state.indicator.results, chart.payload);
+  assert.equal(chart.state.indicator.resultContext.to, 330);
+  assert.deepEqual(chart.alertPublications.map(item => item.kind), ["advance"]);
   finishVerification({ file: { ...chart.state.file, metadata: { dataSha256: "corrected" } }, candles: [], corrections: [{ time: 300, close: 42 }] });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(chart.state.raw[0].close, 42);
-  assert.equal(chart.state.indicator.results, chart.originalResult);
   assert.equal(advances.length, 2);
   assert.equal(advances[1].url, "/api/reactions");
-  complete(advances[1], 300);
+  complete(advances[1], 330);
   await Promise.all([first, verification]);
-  assert.equal(chart.state.indicator.resultContext.to, 300);
-  assert.deepEqual(chart.alertPublications, [{ kind: "baseline", time: 330 }]);
+  assert.equal(chart.state.indicator.resultContext.to, 330);
+  assert.deepEqual(chart.alertPublications.map(({ kind, time }) => ({ kind, time })),
+    [{ kind: "advance", time: 330 }, { kind: "baseline", time: 330 }]);
 });
 
 test("recovery under a changed Engine source establishes a new alert baseline", async () => {

@@ -196,7 +196,7 @@ async function indicator(response) {
   return withoutTimings(payload);
 }
 
-test("a background Chart receives 5S candles and publishes Live while its browser timers are throttled", {
+test("a background Chart receives 5S candles and publishes Live during Full verification", {
   skip: process.platform !== "win32" && "Live recovery uses Windows named pipes",
   timeout: 45_000,
 }, async t => {
@@ -216,7 +216,7 @@ test("a background Chart receives 5S candles and publishes Live while its browse
   const raw = store.get(store.write({ broker: "TEST", symbol: "BACKGROUND", timeframe: "5S", candles: rows.slice(0, 25) }).id);
   const marketFixture = path.join(stateRoot, "market.json");
   const secrets = path.join(stateRoot, "secret");
-  let server, browser;
+  let server, browser, releaseVerification;
   try {
     await fs.mkdir(secrets);
     await fs.writeFile(path.join(secrets, "faraz-session.dpapi.json"), JSON.stringify({ format: "clear-text",
@@ -236,6 +236,16 @@ test("a background Chart receives 5S candles and publishes Live while its browse
     browser = await chromium.launch({ executablePath, headless: true });
     const context = await browser.newContext();
     const page = await context.newPage();
+    const holdVerification = new Promise(resolve => { releaseVerification = resolve; });
+    let verificationBoundary;
+    await page.route("**/api/candle-files/realtime", async route => {
+      const request = route.request().postDataJSON();
+      if (!request.verifyAll || verificationBoundary !== undefined) return route.continue();
+      verificationBoundary = request.verificationThrough;
+      const response = await route.fetch();
+      await holdVerification;
+      return route.fulfill({ response });
+    });
     const observations = [];
     page.on("pageerror", error => observations.push(error.message));
     await page.addInitScript(() => {
@@ -263,6 +273,7 @@ test("a background Chart receives 5S candles and publishes Live while its browse
     }
     const [first, second] = [...new Set(pollCursors.filter(cursor => cursor > cutoff))];
     assert.equal(second - first, 5);
+    assert.equal(verificationBoundary, cutoff);
     // Use the server's inventory so the check observes a completed RAW commit.
     const readLatestRaw = async () => {
       const response = await fetch(`${server.origin}/api/symbols`);
@@ -294,7 +305,12 @@ test("a background Chart receives 5S candles and publishes Live while its browse
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     assert.equal(await page.locator("#liveCalculationStatusFooter").getAttribute("data-state"), "active");
+    const verification = page.waitForResponse(response => response.url().endsWith("/api/candle-files/realtime")
+      && response.request().postDataJSON().verifyAll);
+    releaseVerification();
+    assert.equal((await verification).status(), 200);
   } finally {
+    releaseVerification?.();
     if (browser) await browser.close();
     if (server) await server.stop();
     assert.equal(path.dirname(stateRoot), directory);

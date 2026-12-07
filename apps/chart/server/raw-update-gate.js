@@ -6,30 +6,35 @@ export const rawApplyPaused = Object.freeze({
 export function createRawUpdateGate() {
   const pauses = new Map();
   const updates = new Map();
+  const verifications = new Map();
 
   function pause(chartId) {
-    pauses.set(chartId, (pauses.get(chartId) ?? 0) + 1);
-    const active = updates.get(chartId);
-    if (active && !active.done) {
-      active.done = new Promise(resolve => { active.finish = resolve; });
-      active.controller.abort(rawApplyPaused);
+    let pause = pauses.get(chartId);
+    if (pause) {
+      pause.count++;
+    } else {
+      const active = [updates.get(chartId), verifications.get(chartId)].filter(Boolean);
+      const drained = active.length > 1 ? Promise.all(active.map(operation => operation.done)) : active[0]?.done;
+      pause = { count: 1, drained };
+      pauses.set(chartId, pause);
+      for (const operation of active) operation.controller.abort(rawApplyPaused);
     }
     return {
-      drained: active?.done,
+      drained: pause.drained,
       release() {
-        const remaining = pauses.get(chartId) - 1;
-        if (remaining > 0) pauses.set(chartId, remaining);
-        else pauses.delete(chartId);
+        if (--pause.count === 0) pauses.delete(chartId);
       },
     };
   }
 
-  function startUpdate(chartId, controller) {
+  function startUpdate(chartId, controller, verification = false) {
+    const lane = verification ? verifications : updates;
     const active = { controller };
-    updates.set(chartId, active);
+    active.done = new Promise(resolve => { active.finish = resolve; });
+    lane.set(chartId, active);
     return () => {
-      updates.delete(chartId);
-      active.finish?.();
+      lane.delete(chartId);
+      active.finish();
     };
   }
 
@@ -39,9 +44,11 @@ export function createRawUpdateGate() {
     isPaused: chartId => pauses.has(chartId),
     hasPauses: () => pauses.size > 0,
     isUpdating: chartId => updates.has(chartId),
-    hasUpdates: () => updates.size > 0,
+    isVerifying: chartId => verifications.has(chartId),
+    currentUpdate: chartId => updates.get(chartId)?.done,
+    hasUpdates: () => updates.size > 0 || verifications.size > 0,
     abortUpdates() {
-      for (const { controller } of updates.values()) controller.abort();
+      for (const { controller } of [...updates.values(), ...verifications.values()]) controller.abort();
     },
   };
 }

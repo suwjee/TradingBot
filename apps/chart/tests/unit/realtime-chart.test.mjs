@@ -116,7 +116,7 @@ test("loading an enabled chart during standby catches up through the close and a
   assert.equal(fixture.requests.length, 0);
 });
 
-test("resuming polling waits for the already-running pre-open verification without starting it twice", async t => {
+test("resuming polling overlaps the pre-open verification without starting it twice", async t => {
   const instrument = { broker: "FOREXCOM", symbol: "XAUUSD" };
   const reopenAt = Date.parse("2026-11-22T23:00:00Z");
   let time = reopenAt - 310_001;
@@ -136,11 +136,45 @@ test("resuming polling waits for the already-running pre-open verification witho
   time = reopenAt - 300_000;
   fixture.scheduler.wake();
   assert.equal(fixture.view.standby, false);
-  assert.equal(fixture.requests.length, 1);
+  assert.equal(fixture.requests.length, 2);
+  assert.equal(fixture.requests[1].verifyAll, undefined);
+  assert.equal(fixture.view.verifyingAll, true);
   finishVerification();
   await settle();
   assert.equal(fixture.requests.length, 2);
   assert.equal(fixture.requests[1].verifyAll, undefined);
+});
+
+test("Full verification leaves successive Live checks enabled and retains its boundary on retry", async t => {
+  let release;
+  const windows = [];
+  const fixture = await createScheduler(t, { sourceTimeframeSeconds: 5,
+    preferences: { enabled: true, intervalMs: 5_000, indicatorCalculation: true },
+    runUpdate({ verifyAll, verificationWindow, indicatorSignal }) {
+      assert.equal(indicatorSignal?.aborted, false);
+      if (!verifyAll) return {};
+      windows.push(verificationWindow);
+      if (windows.length === 1) {
+        verificationWindow.through = 100;
+        return new Promise(resolve => { release = resolve; });
+      }
+      return { verification: { status: "verified" } };
+    },
+  });
+  fixture.scheduler.verifyAll();
+  for (const delay of [2_000, 5_000]) {
+    t.mock.timers.tick(delay);
+    await settle();
+  }
+  assert.equal(fixture.view.verifyingAll, true);
+  assert.deepEqual(fixture.requests.map(({ verifyAll }) => Boolean(verifyAll)), [true, false, false]);
+  release({ retryVerification: true });
+  await settle();
+  t.mock.timers.tick(10_000);
+  await settle();
+  assert.equal(windows.length, 2);
+  assert.equal(windows[1], windows[0]);
+  assert.equal(windows[1].through, 100);
 });
 
 test("the server clock keeps five-second polls and Live enabled without hidden browser timers", async t => {
@@ -308,13 +342,13 @@ test("an automatic verification retry leaves the next five-second poll available
   const attempts = [];
   const fixture = await createScheduler(t, { sourceTimeframeSeconds: 5, runUpdate(request) {
     attempts.push([Date.now(), Boolean(request.verifyAll)]);
-    if (Date.now() === 600_000) throw new Error("Temporary RAW error");
+    if (request.verifyAll && Date.now() === 600_000) throw new Error("Temporary RAW error");
     return { verification: { status: "verified" } };
   } });
   fixture.scheduler.setInterval(5_000);
   t.mock.timers.tick(600_000);
   await settle();
-  assert.deepEqual(attempts.at(-1), [600_000, true]);
+  assert.ok(attempts.some(([time, full]) => time === 600_000 && full));
   t.mock.timers.tick(2_000);
   await settle();
   assert.deepEqual(attempts.at(-1), [602_000, false]);

@@ -10,7 +10,7 @@ scope:
   - engine
   - runtime-boundaries
   - state-and-transport
-last_modified_at: 2026-12-05T01:49:19+03:30
+last_modified_at: 2026-12-07T16:31:57+03:30
 ---
 
 # TradingBot Technical Architecture
@@ -99,6 +99,8 @@ Expected synchronization states retain their existing HTTP contracts. Browser an
 
 After a confirmed outage, Chart refreshes inventory and asks the current realtime scheduler to catch up. Preference writes retry pending data on healthy checks. Realtime candle acquisition owns retries using the same RAW identity. The browser diagnostics layer still reports HTTP API errors while these operations handle recoverable transport failures.
 
+Server-side requests to FARAZ and Forex Factory share an HTTP/1.1 dispatcher to avoid a Node.js HTTP/2 idle-session failure that can terminate the local service. The dispatcher preserves the runtime's opt-in environment proxy settings.
+
 The local server refreshes the official Forex Factory weekly export on an hourly schedule while the Launcher runs. It persists matched events and retains accumulated weeks so Chart can open the latest saved calendar offline. The news popup displays up to 20 available past events and 20 available upcoming events for its symbol. Only time-confirmed events can produce chart markers and the five-minute warning.
 
 ### 5.2 Trading calculation
@@ -139,7 +141,9 @@ Cache restoration follows the stable chart identity if a committed live append r
 
 Real-time verification independently reads closed native-timeframe OHLC from FARAZ. A second read confirms an ordered prefix of newly acquired rows before it is written to RAW. After the chart receives a regular committed append, it rechecks the preceding candle and up to 1,000 earlier stored candles for each appended candle. It combines overlapping windows within a batch and excludes the new tail from this historical pass. A source outage leaves the pending window eligible for retry. The polling interval is at least the RAW timeframe.
 
-Real-time Chart starts a full verification with tail acquisition when it is enabled or restored for a RAW chart. This request stages confirmed appends and historical gap repairs in the same RAW revision. While regular polling runs, an independent ten-minute schedule runs Verify All across the entire closed RAW grid. Known market hours suspend polling from five minutes after close until five minutes before reopen. Market-boundary Verify All runs five minutes and ten seconds after close and five minutes and ten seconds before reopen. Concurrent tabs share completed market-boundary verification for the same RAW on the local server. During Standby, a hidden tab uses the local clock endpoint for its next deadline rather than a once-per-second wake stream. An unknown market schedule retains regular polling.
+While the market is active, enabling or restoring Real-time Chart starts tail acquisition and Full verification independently. Manual and scheduled Full verification pin the last committed closed candle at admission and retain that boundary through retries. Latest-candle acquisition, RAW appends and Live continuation keep running during the scan. Verification briefly takes the RAW write slot at publication and rebases its historical repairs and coverage onto compatible appends. Recent-window checks defer while the full scan owns that history.
+
+An independent ten-minute schedule runs Verify All while regular polling is enabled. Known market hours suspend polling from five minutes after close until five minutes before reopen. Activation during Standby can catch up through the market close in a single publication. Market-boundary Verify All runs five minutes and ten seconds after close and five minutes and ten seconds before reopen. Concurrent tabs share completed market-boundary verification for the same RAW on the local server. During Standby, a hidden tab uses the local clock endpoint for its next deadline rather than a once-per-second wake stream. An unknown market schedule retains regular polling.
 
 Both checks use bounded native-timeframe packets, and Verify All also inserts missing candles supplied by FARAZ. The RAW sidecar records matched row ranges against the file digest. Corrections retain candle timestamps and are published with the corresponding RAW and metadata changes.
 
@@ -147,7 +151,7 @@ Each verification pass may have four packet reads in flight. The shared FARAZ re
 
 The browser checks the latest-candle response for recent verification support before requesting that phase. During a mixed-version workstation session, candle polling and Verify All remain available. The browser keeps the pending recent window until the server supports it or a full verification covers it.
 
-Manual Apply pauses candle acquisition and RAW updates by stable chart identity across tabs on the local server. The server cancels and drains an active check before opening the calculation input. Overlapping Applies keep the RAW paused until each request has finished, failed, or cancelled. Other RAW files continue on their own schedules. If Real-time Chart is enabled, the applying tab requests a candle catch-up after the result is applied. The regular checks resume from the last committed candle and feed verified appends through the existing Live session. Verify All waits through the pause without counting it as a failed verification. If a commit wins before the server admits Apply, Chart synchronizes the input and resubmits the same selection once.
+Manual Apply pauses candle acquisition and RAW updates by stable chart identity across tabs on the local server. The server cancels and drains both active candle acquisition and Full verification before opening the calculation input. Overlapping Applies keep the RAW paused until each request has finished, failed, or cancelled. Other RAW files continue on their own schedules. If Real-time Chart is enabled, the applying tab requests a candle catch-up after the result is applied. The regular checks resume from the last committed candle and feed verified appends through the existing Live session. Verify All waits through the pause without counting it as a failed verification. If a commit wins before the server admits Apply, Chart synchronizes the input and resubmits the same selection once.
 
 A committed verification correction or restored gap requests a rebuild from the start of the applied range. Chart keeps the last successful result visible while the rebuild is pending or deferred. After the server pins the repair input, latest-only candle polls may append verified candles and publish them to the chart during the rebuild. Recent history verification waits across tabs until the repair settles. Publication accepts an intervening append only through verified RAW lineage. Committed append replay and explicit Verify All remain available. With automatic continuation enabled, the rebuild covers its pinned RAW tail at the chart timeframe and subsequent continuation catches up. Otherwise the rebuild retains the applied end boundary. An accepted rebuild replaces the result and Live session and refreshes the alert baseline.
 

@@ -3,6 +3,47 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
+
+test("startup finishes interrupted same-name repairs and renamed RAW publications", async t => {
+  const moduleUrl = new URL("../../server/raw-resource-store.js", import.meta.url).href;
+  const { createRawResourceStore } = await import(moduleUrl);
+  const candle = time => ({ time, open: 1, high: 3, low: 1, close: 2 });
+  for (const kind of ["repair", "append"]) await t.test(kind, t => {
+    const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "raw-interrupted-"));
+    t.after(() => fs.rmSync(rootDir, { recursive: true, force: true }));
+    const store = createRawResourceStore({ rootDir });
+    const original = store.write({ broker: "TEST", symbol: "RECOVERY", timeframe: "5S", candles: [candle(100)] });
+    const crashed = spawnSync(process.execPath, ["--input-type=module", "-e", `
+      import fs from "node:fs";
+      import { createRawResourceStore } from ${JSON.stringify(moduleUrl)};
+      const [rootDir, id, type] = process.argv.slice(1);
+      const store = createRawResourceStore({ rootDir });
+      const raw = store.get(id);
+      const rename = fs.renameSync;
+      fs.renameSync = (from, to) => {
+        rename(from, to);
+        if (from.endsWith(".data.tmp")) process.exit(77);
+      };
+      const row = { time: type === "repair" ? 100 : 105, open: 1, high: 3, low: 1, close: 3 };
+      const latest = type === "append" ? [row] : [];
+      const repairs = type === "repair" ? [row] : [];
+      await store.appendLatest(raw, latest, 5, store.version(id), new AbortController().signal, {
+        corrections: repairs, verification: { schemaVersion: 1, status: "verified", nextIndex: 0,
+          ranges: [[0, latest.length]], verifiedCount: 1 + latest.length, totalCount: 1 + latest.length },
+      });
+    `, rootDir, original.id, kind], { encoding: "utf8", timeout: 5000 });
+    assert.equal(crashed.status, 77, crashed.stderr);
+    const restarted = createRawResourceStore({ rootDir });
+    const [recovered] = restarted.list();
+    assert.deepEqual(restarted.list().map(raw => raw.chartId), [original.chartId]);
+    assert.equal(recovered.metadata.candleVerification.status, "verified");
+    const expected = kind === "repair" ? [{ ...candle(100), close: 3 }] : [candle(100), { ...candle(105), close: 3 }];
+    assert.deepEqual(restarted.read(recovered.id), expected);
+    assert.ok(!fs.readdirSync(path.dirname(recovered.dataPath)).some(name => name.startsWith(".update-")));
+    assert.deepEqual(createRawResourceStore({ rootDir }).list().map(raw => raw.id), [recovered.id]);
+  });
+});
 
 test("direct inventory lookup only accepts exactly listed regular RAW paths", async t => {
   const { createRawResourceStore } = await import("../../server/raw-resource-store.js");

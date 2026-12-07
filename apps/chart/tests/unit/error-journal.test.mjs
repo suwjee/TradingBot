@@ -1,6 +1,27 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { createErrorJournalClient } from "../../src/features/error-journal.js";
+import { createErrorJournal } from "../../server/error-journal.js";
+
+test("a torn journal line preserves prior and subsequent diagnostics across restart", async t => {
+  const cache = fs.mkdtempSync(path.join(os.tmpdir(), "error-journal-torn-"));
+  t.after(() => fs.rmSync(cache, { force: true, recursive: true }));
+  const previous = createErrorJournal(cache);
+  previous.report("ERROR", "BEFORE_TERMINATION", new Error("Before termination"));
+  fs.appendFileSync(path.join(cache, "error-journal.jsonl"), '{"incomplete');
+  createErrorJournal(cache).report("ERROR", "AFTER_RESTART", new Error("After restart"));
+  let body;
+  await createErrorJournal(cache).api({ method: "GET" }, {
+    writeHead(status) { assert.equal(status, 200); },
+    end(text) { body = JSON.parse(text); },
+  });
+  assert.deepEqual(body.entries.map(item => item.event), [
+    "BEFORE_TERMINATION", "DAMAGED_JOURNAL_RECORD", "AFTER_RESTART",
+  ]);
+});
 
 test("overlapping journal reloads share a request and recover after a timeout", async () => {
   const saved = { id: "stored-diagnostic", recordedAt: 1, level: "ERROR" };

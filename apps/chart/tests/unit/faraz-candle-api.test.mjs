@@ -116,13 +116,52 @@ async function realtimeFixture(t, fetchImpl, { nowSeconds = 120, last = 100, row
   const old = rawStore.write({ broker: "TEST", symbol: "PAIR", timeframe, candles: rows, source: "test" });
   const origin = await listenForApi(t, createFarazCandleApi({ workspaceRoot, rawStore, fetchImpl, now: () => nowSeconds * 1000 }));
   const post = ({ baseSha256 = old.dataSha256, file = old, lastCandleTime = file.to ?? old.actualRange.to, verifyAll = false,
-    phase, historyPacketLimit, previousTail, catchUp, catchUpThrough, verificationBoundary, ...options } = {}) => fetch(`${origin}/api/candle-files/realtime`, {
+    phase, historyPacketLimit, previousTail, catchUp, catchUpThrough, verificationBoundary, verificationThrough, ...options } = {}) => fetch(`${origin}/api/candle-files/realtime`, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ id: file.id, chartId: file.chartId, lastCandleTime, baseSha256, verifyAll, phase, historyPacketLimit,
-      previousTail, catchUp, catchUpThrough, verificationBoundary }), ...options,
+      previousTail, catchUp, catchUpThrough, verificationBoundary, verificationThrough }), ...options,
   });
   return { rawStore, old, post };
 }
+
+test("bounded Full verification commits repairs without dropping candles appended while it was running", async t => {
+  const scanning = deferred();
+  const release = deferred();
+  const requests = [];
+  const start = { ...realtimeCandle(100), close: 1 };
+  const { old, post, rawStore } = await realtimeFixture(t, async url => {
+    const from = Number(url.searchParams.get("from"));
+    const to = Number(url.searchParams.get("to"));
+    requests.push([from, to]);
+    if (from === 100) {
+      scanning.resolve();
+      await release.promise;
+    }
+    return historyResponse([100, 105, 110, 115, 120].filter(time => time >= from && time < to));
+  }, { nowSeconds: 125, last: 110, rows: [start, realtimeCandle(110)] });
+  const pending = post({ verifyAll: true, verificationThrough: 110, signal: AbortSignal.timeout(4_000) });
+  let appended;
+  try {
+    await Promise.race([scanning.promise, pending.then(() => assert.fail("Full verification ended before reading history."))]);
+    const response = await post({ phase: "latest" });
+    assert.equal(response.status, 200);
+    appended = await response.json();
+    assert.deepEqual(appended.candles.map(row => row.time), [115, 120]);
+    assert.deepEqual(rawStore.read(appended.file.id).map(row => row.time), [100, 110, 115, 120]);
+  } finally { release.resolve(); }
+  const response = await pending;
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.deepEqual(requests, [[100, 115], [115, 125], [115, 125]]);
+  assert.equal(result.verificationThrough, 110);
+  assert.equal(result.baseSha256, appended.file.metadata.dataSha256);
+  assert.deepEqual(result.candles, []);
+  assert.deepEqual(result.corrections, [realtimeCandle(100)]);
+  assert.deepEqual(result.gapCandles, [realtimeCandle(105)]);
+  assert.equal(result.verification.checkedCount, 2);
+  assert.deepEqual(rawStore.read(result.file.id), [100, 105, 110, 115, 120].map(realtimeCandle));
+  assert.deepEqual(result.file.metadata.candleVerification.ranges, [[0, 4]]);
+});
 
 test("activation verifies the whole RAW and catches up through the last close with one publication", async t => {
   const calls = [];

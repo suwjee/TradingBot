@@ -6989,9 +6989,10 @@ function applyRealtimeCandles(file, candles, corrections = [], gapCandles = []) 
 }
 
 async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, indicatorSignal, indicatorOnly, verifyAll, manualVerification,
-  catchUp, catchUpThrough, verificationBoundary,
+  catchUp, catchUpThrough, verificationBoundary, verificationWindow = {},
   finalVerificationAttempt, pollDeadline, reportProgress, reportVerification, reportIndicatorProgress, refreshIndicatorSource = false }) {
-  if (chartUpdateRunning || indicatorCalculationOwner) {
+  const parallelVerification = verifyAll && !(catchUp && catchUpThrough !== undefined);
+  if ((chartUpdateRunning && !parallelVerification) || indicatorCalculationOwner) {
     if (verifyAll) return { status: "Verify All is waiting for the current chart operation.", pausedForApply: true };
     return "Chart is busy. Retrying at the next interval.";
   }
@@ -7066,6 +7067,63 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
     return { status: candleStatus, verification, indicatorUpdate };
   }
   if (indicatorOnly) return updateIndicator("");
+  if (parallelVerification) {
+    verificationWindow.through ??= lastCandleTime;
+    const verificationThrough = verificationWindow.through;
+    const synchronize = () => refreshSymbolInventory({ background: true })
+      .catch(error => log.chart.warn("SYMBOL_INVENTORY_REFRESH_FAILED", { message: error.message }));
+    try {
+      if (verificationThrough > lastCandleTime) {
+        await synchronize();
+        return { status: "Synchronizing the verification boundary with the current RAW.", retryVerification: true };
+      }
+      const request = requestRealtimeUpdate({
+        id: file.id, chartId, lastCandleTime, baseSha256: file.metadata?.dataSha256,
+        verifyAll: true, verificationThrough, verificationBoundary,
+      }, { signal, reportProgress });
+      if (catchUp) realtimeChart?.requestCandleUpdate();
+      const { status, result } = await request;
+      if (status !== 200) {
+        if (result.code === "RAW_APPLY_PAUSED") return { pausedForApply: true, status: "Verify All is waiting for Apply." };
+        if (result.code === "RAW_BUSY" || result.code === "RAW_CHANGED") {
+          if (result.code === "RAW_CHANGED") await synchronize();
+          return { retryVerification: true, status: "Synchronizing with the latest RAW." };
+        }
+        throw Object.assign(new Error(result.error || "Could not verify the RAW file."), { status });
+      }
+      while (chartIsCurrent() && realtimeUpdateOwner) await realtimeUpdateOwner.finished;
+      if (!chartIsCurrent()) return { pausedForApply: true };
+      const { file: updatedFile, corrections = [], gapCandles = [], verification } = result;
+      const currentSha = state.file.metadata?.dataSha256;
+      const historicalChange = corrections.length || gapCandles.length;
+      if (updatedFile?.chartId !== chartId) throw new Error("The verification response references a different chart.");
+      if (currentSha === (result.baseSha256 ?? file.metadata?.dataSha256) && updatedFile.count === state.raw.length + gapCandles.length
+          && updatedFile.to === state.raw.at(-1)?.time) {
+        if (historicalChange) {
+          invalidateRealtimeIndicatorHistory();
+          applyRealtimeCandles(updatedFile, [], corrections, gapCandles);
+        } else {
+          state.file = updatedFile;
+          state.inventory = state.inventory.map(item => item.chartId === chartId ? updatedFile : item);
+        }
+      } else if (currentSha !== updatedFile.metadata?.dataSha256) {
+        await synchronize();
+      }
+      const candleStatus = [
+        corrections.length ? `Corrected ${corrections.length.toLocaleString("en-US")} candle${corrections.length === 1 ? "" : "s"}.` : "",
+        gapCandles.length ? `Filled ${gapCandles.length.toLocaleString("en-US")} missing candle${gapCandles.length === 1 ? "" : "s"}.` : "",
+      ].filter(Boolean).join(" ");
+      return updateIndicator(candleStatus, verification);
+    } catch (error) {
+      if (signal.aborted) return;
+      if (error instanceof TypeError || error.name === "TimeoutError" || [401, 429, 502, 503, 504].includes(error.status)) {
+        if (finalVerificationAttempt) log.chart.warn("REALTIME_CANDLE_CHECK_DEFERRED", { chartId, phase: "verify-all", ...errorDetails(error) });
+        return { verification: { status: "unavailable" } };
+      }
+      log.chart.error("REALTIME_CHART_UPDATE_FAILED", error, { chartId });
+      throw error;
+    }
+  }
   let finished;
   const candleAbort = new AbortController();
   const candleSignal = AbortSignal.any([signal, candleAbort.signal]);

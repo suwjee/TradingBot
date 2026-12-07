@@ -228,17 +228,26 @@ test("chart navigation, locked positions, screenshots and saved price alerts wor
     const lineStyle = await page.evaluate(() => {
       const { drawAll } = window.chartControlFixture;
       const ctx = document.querySelector("#draw").getContext("2d");
+      const sample = document.createElement("canvas").getContext("2d");
       const stroke = ctx.stroke;
       let found;
       ctx.stroke = function (...args) {
         const dash = this.getLineDash().map(value => Number(value.toFixed(2)));
-        if (dash[0] === .65) found = [this.lineWidth, this.strokeStyle, dash, Number(this.globalAlpha.toFixed(2))];
+        if (dash[0] === .65) {
+          sample.fillStyle = this.strokeStyle;
+          sample.fillRect(0, 0, 1, 1);
+          const color = [...sample.getImageData(0, 0, 1, 1).data];
+          found = [this.lineWidth, color, dash, Number(this.globalAlpha.toFixed(2))];
+        }
         return stroke.apply(this, args);
       };
       try { drawAll(); } finally { ctx.stroke = stroke; }
       return found;
     });
-    assert.deepEqual(lineStyle, [.5, "#2962ff", [.65, 4], 1]);
+    const [thickness, color, dash, opacity] = lineStyle;
+    assert.deepEqual([thickness, dash, opacity], [.5, [.65, 4], 1]);
+    assert.ok([41, 98, 255].every((channel, index) => Math.abs(color[index] - channel * 0.9) <= 1));
+    assert.equal(color[3], 255);
     const toolbar = page.getByRole("group", { name: "alert-1 at 156" });
     await toolbar.hover();
     await page.waitForFunction(() => getComputedStyle(document.querySelector(".price-alert-line-actions")).opacity === "1");

@@ -13,6 +13,7 @@ import { createRawUpdateGate, rawApplyPaused } from "./raw-update-gate.js";
 import { buildRawFilename, formatTehranMetadataTime, parseRawFilename } from "../src/features/raw-file-contract.js";
 import { readBoundedBody } from "./request-body.js";
 import { mergeChartUpdateCandles } from "./chart-update-merge.js";
+import { fetchProvider } from "./provider-fetch.js";
 import { firstUnverifiedRow, recordVerifiedGapBatch, recordVerifiedRows, summarizeVerifiedRows } from "./candle-verification.js";
 
 const HISTORY_PATH = "/api/customer/trading-view/history";
@@ -481,7 +482,7 @@ export function normalizeClearTextSession(value) {
   return { storageState, credentials, historyAuth };
 }
 
-export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", ".."), localStateRoot, launchBrowser, fetchImpl = globalThis.fetch, rawStore: sharedRawStore, now = Date.now,
+export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", ".."), localStateRoot, launchBrowser, fetchImpl = fetchProvider, rawStore: sharedRawStore, now = Date.now,
   isRealtimeHistoryRepairActive = () => false, rawUpdateGate = createRawUpdateGate(), reportDiagnostic } = {}) {
   const localState = resolveLocalStatePaths(workspaceRoot, localStateRoot);
   const secretDir = localState.secret;
@@ -722,7 +723,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
 
   async function checkRealtimeCandles(file, timeframeSeconds, closedTo, {
     verifyAll, phase, historyPacketLimit = AUTOMATIC_VERIFICATION_PACKETS, previousTail, version, signal, reportProgress,
-    catchUp, catchUpThrough,
+    catchUp, catchUpThrough, verificationThrough,
   }) {
     const previous = file.metadata.candleVerification;
     const ranges = verifyAll ? [] : (previous?.ranges || []).map(range => [...range]);
@@ -744,6 +745,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
     let verificationSnapshot;
     let unavailable = false;
     let checkedHistory = false;
+    let boundedCount;
     let cursor = verifyAll ? 0 : (previous?.nextIndex || 0);
     const from = file.to + timeframeSeconds;
     const latestTo = catchUpThrough === undefined ? closedTo
@@ -788,7 +790,8 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
         const batches = [];
         if (phase !== "recent" && (cursor >= rows.length || rows[cursor].time > closedTo)) cursor = 0;
         let index = cursor;
-        const rangeEnd = Math.min(file.to, closedTo);
+        const rangeEnd = Math.min(file.to, closedTo, verificationThrough ?? Infinity);
+        if (verificationThrough !== undefined) boundedCount = rows.findLastIndex(row => row.time <= rangeEnd) + 1;
         if (verifyAll && file.from <= rangeEnd) {
           // Cover the entire native grid, including gaps wider than a packet.
           for (const packet of chunkRange(file.from, rangeEnd, timeframeSeconds, CHART_UPDATE_PACKET_SIZE)) {
@@ -856,14 +859,14 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
       correctedNewCount = comparison.corrections.length;
     }
     corrections.sort((left, right) => left.time - right.time);
-    const summary = summarizeVerifiedRows(ranges, file.count + candles.length + gapCandles.length);
+    const summary = summarizeVerifiedRows(ranges, (boundedCount ?? file.count) + candles.length + gapCandles.length);
     const verification = { schemaVersion: 1, ...summary, nextIndex: verifyAll && unavailable ? 0 : cursor };
     if (verification.verifiedCount || verifyAll || previous) {
       verification.verifiedAt = verifyAll || corrections.length || summary.verifiedCount !== previous?.verifiedCount
         ? formatTehranMetadataTime(Math.floor(now() / 1000)) : previous?.verifiedAt;
     }
     const status = awaitingConfirmation ? "pending" : verification.status;
-    return { candles, corrections, gapCandles, verification, verificationSnapshot, status: unavailable ? "unavailable" : status,
+    return { candles, corrections, gapCandles, verification, verificationSnapshot, boundedCount, status: unavailable ? "unavailable" : status,
       checkedCount, correctedCount: corrections.length + correctedNewCount };
   }
 
@@ -1936,7 +1939,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
         const { signal } = controller;
         const onClose = () => controller.abort();
         res.once("close", onClose);
-        let finishUpdate;
+        let finishUpdate, finishVerification;
         try {
           let params;
           try { params = await readJson(req); }
@@ -1945,10 +1948,11 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           if (!params || typeof params !== "object") return json(res, 400, { error: "A RAW catch-up request is required." });
           const id = typeof params.id === "string" ? params.id.trim() : "";
           const chartId = typeof params.chartId === "string" ? params.chartId.trim() : "";
-          const { lastCandleTime, baseSha256, historyPacketLimit, previousTail, catchUpThrough, verificationBoundary } = params;
+          const { lastCandleTime, baseSha256, historyPacketLimit, previousTail, catchUpThrough, verificationBoundary, verificationThrough } = params;
           const phase = params.phase;
           const verifyAll = params.verifyAll === true;
           const catchUp = verifyAll && params.catchUp === true;
+          const parallelVerification = verificationThrough !== undefined;
           if (phase !== undefined && phase !== "latest" && phase !== "history" && phase !== "recent" && phase !== "replay") {
             return json(res, 400, { error: "The live update phase is invalid." });
           }
@@ -1966,19 +1970,23 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           }
           if ((params.catchUp === true && (!verifyAll || phase !== undefined))
             || (catchUpThrough !== undefined && (!catchUp || !Number.isSafeInteger(catchUpThrough) || catchUpThrough <= 0))
+            || (parallelVerification && (!verifyAll || catchUp || phase !== undefined || !Number.isSafeInteger(verificationThrough)
+              || verificationThrough <= 0 || verificationThrough > lastCandleTime))
             || (verificationBoundary !== undefined && (!verifyAll || phase !== undefined || !Number.isSafeInteger(verificationBoundary)
               || verificationBoundary <= 0 || verificationBoundary > now()))) {
             return json(res, 400, { error: "The live verification market boundary is invalid." });
           }
           if (shuttingDown) return json(res, 503, { error: "FARAZ service is shutting down." });
           if (phase !== "replay" && rawUpdateGate.isPaused(chartId)) return sendResult(409, rawApplyPaused);
-          const busy = phase !== "replay" && rawUpdateGate.isUpdating(chartId);
+          const verifying = rawUpdateGate.isVerifying(chartId);
+          const busy = parallelVerification ? verifying : phase !== "replay"
+            && (rawUpdateGate.isUpdating(chartId) || (verifying && phase !== "latest"));
           const catchingUp = () => sendResult(409, { code: "RAW_BUSY", error: "This RAW file is already catching up." });
           const changed = (file) => sendResult(409, {
             code: "RAW_CHANGED", error: "The selected RAW file changed. Reload its current version before retrying.",
             ...(file?.chartId === chartId ? { file: publicRawFile(file) } : {}),
           });
-          const version = rawStore.version(id);
+          let version = rawStore.version(id);
           const file = rawStore.get(id);
           if (!file || file.chartId !== chartId) {
             const latest = rawStore.get(realtimeFileIds.get(chartId));
@@ -2009,16 +2017,42 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           const closedSteps = Math.floor((now() / 1000 - file.to) / timeframeSeconds) - 1;
           const to = file.to + closedSteps * timeframeSeconds;
 
-          if (!version) return changed();
-          finishUpdate = rawUpdateGate.startUpdate(chartId, controller);
+          if (!version || (parallelVerification && verificationThrough < file.from)) return changed(file);
+          if (parallelVerification) finishVerification = rawUpdateGate.startUpdate(chartId, controller, true);
+          else finishUpdate = rawUpdateGate.startUpdate(chartId, controller);
           reportProgress(0);
           const checked = await checkRealtimeCandles(file, timeframeSeconds, to,
-            { verifyAll, phase, historyPacketLimit, previousTail, version, signal, reportProgress, catchUp, catchUpThrough });
+            { verifyAll, phase, historyPacketLimit, previousTail, version, signal, reportProgress, catchUp, catchUpThrough, verificationThrough });
           signal.throwIfAborted();
-          if (!checked || rawStore.version(id) !== version) return changed();
-          const current = rawStore.get(id);
-          if (current?.chartId !== chartId || current.metadata.dataSha256 !== baseSha256) return changed(current);
-          const { candles, corrections, gapCandles, verification, verificationSnapshot, status, checkedCount, correctedCount } = checked;
+          if (!checked) return changed();
+          let current = rawStore.get(id);
+          const { candles, corrections, gapCandles, status, checkedCount, correctedCount, boundedCount } = checked;
+          let { verification, verificationSnapshot } = checked;
+          if (parallelVerification) {
+            let publication;
+            while ((publication = rawUpdateGate.currentUpdate(chartId))) await publication;
+            signal.throwIfAborted();
+            finishUpdate = rawUpdateGate.startUpdate(chartId, controller);
+            current = rawStore.get(realtimeFileIds.get(chartId)) ?? rawStore.get(id);
+            if (current?.chartId !== chartId || current.from !== file.from || current.to < verificationThrough) return changed(current);
+            version = rawStore.version(current.id);
+            if (boundedCount === undefined) {
+              const prior = current.metadata.candleVerification;
+              return sendResult(200, { file: publicRawFile(current), candles: [], corrections: [], gapCandles: [],
+                baseSha256: current.metadata.dataSha256,
+                verification: { status: "unavailable", verifiedCount: prior?.verifiedCount ?? 0, totalCount: current.count,
+                  checkedCount: 0, correctedCount: 0, recoveredCount: 0 } });
+            }
+            const rebased = await rawStore.rebaseVerification(verificationSnapshot, file, current, version, boundedCount, signal);
+            if (!rebased) return changed(current);
+            verificationSnapshot = rebased.snapshot;
+            const suffix = (current.metadata.candleVerification?.ranges || [])
+              .filter(([, last]) => last >= boundedCount)
+              .map(([first, last]) => [Math.max(first, boundedCount) + gapCandles.length, last + gapCandles.length]);
+            verification = { ...verification, ...summarizeVerifiedRows([...verification.ranges, ...suffix], current.count + gapCandles.length) };
+          } else if (rawStore.version(id) !== version || current?.chartId !== chartId || current.metadata.dataSha256 !== baseSha256) {
+            return changed(current);
+          }
           if (status !== "unavailable") reportProgress(95);
           const oldVerification = current.metadata.candleVerification;
           const verificationChanged = (verification.verifiedCount || verification.nextIndex || oldVerification)
@@ -2033,7 +2067,9 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
               Math.max(completedMarketVerifications.get(chartId) ?? 0, verificationBoundary));
           }
           sendResult(200, { file: publicRawFile(updated), candles, corrections, gapCandles,
-            verification: { status, verifiedCount: verification.verifiedCount, totalCount: verification.totalCount,
+            ...(parallelVerification ? { baseSha256: current.metadata.dataSha256, verificationThrough } : {}),
+            verification: { status: parallelVerification && status !== "unavailable" ? verification.status : status,
+              verifiedCount: verification.verifiedCount, totalCount: verification.totalCount,
               checkedCount, correctedCount, recoveredCount: gapCandles.length } });
         } catch (error) {
           if (signal.reason === rawApplyPaused && !res.destroyed) return sendResult(409, rawApplyPaused);
@@ -2042,6 +2078,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
         } finally {
           res.off("close", onClose);
           finishUpdate?.();
+          finishVerification?.();
         }
       });
 
