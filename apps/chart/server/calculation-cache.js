@@ -6,7 +6,7 @@ export function writeAtomicCalculationCache(file, output) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temporary = `${file}.${randomUUID()}.tmp`;
   try {
-    fs.writeFileSync(temporary, output, { encoding: 'utf8', flag: 'wx' });
+    fs.writeFileSync(temporary, output, { encoding: 'utf8', flag: 'wx', flush: true });
     fs.renameSync(temporary, file);
   } finally {
     fs.rmSync(temporary, { force: true });
@@ -44,6 +44,6 @@ export function writeCalculationCache(resultPath, rawSha256, result) {
   } catch (error) {
     if (error?.code !== 'ENOENT') throw error;
   }
-  fs.writeFileSync(resultPath, result, 'utf8');
-  fs.writeFileSync(rawDigestPath(resultPath), rawSha256, 'utf8');
+  writeAtomicCalculationCache(resultPath, result);
+  writeAtomicCalculationCache(rawDigestPath(resultPath), rawSha256);
 }

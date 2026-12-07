@@ -54,7 +54,9 @@ export function createErrorJournal(cacheRoot) {
     const entry = makeEntry(input);
     if (known.has(entry.id)) return;
     fs.mkdirSync(cacheRoot, { recursive: true });
-    fs.appendFileSync(file, JSON.stringify(entry) + "\n", "utf8");
+    // A previous process may have stopped halfway through a record. Give
+    // each new entry its own line even if that write lost its final newline.
+    fs.appendFileSync(file, "\n" + JSON.stringify(entry) + "\n", { encoding: "utf8", flush: true });
     known.add(entry.id);
   }
 

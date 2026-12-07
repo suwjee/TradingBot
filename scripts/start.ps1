@@ -7,6 +7,8 @@ param(
   [switch]$WideWindow,
   [switch]$CurrentWindow,
   [string]$TerminalHandoff,
+  [switch]$Supervised,
+  [ValidateRange(0, 65535)][int]$RecoverPort = 0,
   [switch]$Dashboard = $true
 )
 
@@ -46,6 +48,9 @@ if ($AfterUpdate) {
 $script:activitySnapshot = $null
 $script:addresses = @('Waiting for the Chart server')
 $script:openedBrowserUrl = ''
+$script:stableChartPort = $RecoverPort
+$script:lastServerReadyAt = $null
+$script:supervisorStatus = $null
 $script:launcherResources = $null
 $script:controls = 'Ctrl+C  Stop'
 $script:processView = $null
@@ -89,8 +94,11 @@ $ChartFiles = @(
 $ServerProgram = @'
 import { createServer } from 'vite';
 import { createInterface } from 'node:readline';
+const requestedPort = Number(process.argv.find(arg => arg.startsWith('--port='))?.slice(7));
 async function listen(host) {
-  const instance = await createServer({ configLoader: 'native', server: { host } });
+  const instance = await createServer({ configLoader: 'native', server: {
+    host, ...(requestedPort ? { port: requestedPort, strictPort: true } : {}),
+  } });
   try {
     await instance.listen();
     return instance;
@@ -1051,14 +1059,14 @@ function Play-LauncherConnectionTone([bool]$Online) {
 function Set-LauncherConnectionState([string]$Status, [long]$At = [Diagnostics.Stopwatch]::GetTimestamp()) {
   $previous = $script:runner.Internet
   if ($Status -eq 'Disconnected' -and $null -eq $script:connectionLostAt) { $script:connectionLostAt = $At }
-  $longOutage = $null -ne $script:connectionLostAt -and ($At - $script:connectionLostAt) -gt (30 * [Diagnostics.Stopwatch]::Frequency)
+  $longOutage = $null -ne $script:connectionLostAt -and ($At - $script:connectionLostAt) -ge (120 * [Diagnostics.Stopwatch]::Frequency)
   if ($previous -ne $Status) {
     Write-LauncherEvent 'Internet' $Status
     if ($Status -eq 'Disconnected' -and $previous -eq 'Online') {
       Write-Step 'Internet connection lost.' Yellow
     } elseif ($Status -eq 'Online' -and $previous -eq 'Disconnected') {
       Write-Step 'Internet connection restored.' Green
-      if ($longOutage) { Play-LauncherConnectionTone $true }
+      if ($script:connectionLossTonePlayed) { Play-LauncherConnectionTone $true }
     }
   }
   if ($Status -eq 'Online') {
@@ -1609,6 +1617,7 @@ function Start-DevServer([string]$Node, [string]$Python) {
 
   $serverArgs = @('--input-type=module', '--eval', $ServerProgram, '--')
   if ($Loopback) { $serverArgs += '--loopback' }
+  if ($script:stableChartPort) { $serverArgs += "--port=$script:stableChartPort" }
   $processInfo = New-LauncherProcessInfo $Node $ChartRoot $serverArgs
   $processInfo.EnvironmentVariables['TRADINGBOT_LAUNCHER_PID'] = [string]$PID
   $processInfo.RedirectStandardInput = $true
@@ -1629,6 +1638,9 @@ function Start-DevServer([string]$Node, [string]$Python) {
   $nextProductionCheck = [TimeSpan]::Zero
   $productionCheck = $null
   $discardProductionResult = $false
+  $healthClient = $null
+  $healthTask = $null
+  $healthMisses = 0
   $script:launcherResources = $null
   try {
     $script:addresses = @('Waiting for the Chart server')
@@ -1657,6 +1669,12 @@ function Start-DevServer([string]$Node, [string]$Python) {
           if ($stream -eq 'Log' -and $line -match '^TRADINGBOT_VITE_READY ([0-9]{1,5})$') {
             $ready = $true
             $port = [int]$Matches[1]
+            $script:stableChartPort = $port
+            $script:lastServerReadyAt = [DateTime]::UtcNow
+            if ($script:supervisorStatus) {
+              try { [IO.File]::WriteAllText($script:supervisorStatus, [string]$port) } catch [IO.IOException] {}
+            }
+            $nextHealthProbe = $script:lastServerReadyAt.AddSeconds(5)
             $nextAddressRefresh = [DateTime]::UtcNow.AddSeconds(5)
             Write-LauncherEvent 'Ready' ([string]$port) Green
             Write-Step 'TradingBot responded over HTTP.' Green
@@ -1757,6 +1775,28 @@ function Start-DevServer([string]$Node, [string]$Python) {
       $now = [DateTime]::UtcNow
       $connectionChanged = $false
       if ($ready) {
+        if ($healthTask -and $healthTask.IsCompleted) {
+          try {
+            $response = $healthTask.GetAwaiter().GetResult()
+            try {
+              if (!$response.IsSuccessStatusCode) { throw "Local runtime returned HTTP $([int]$response.StatusCode)." }
+              $healthMisses = 0
+            } finally { $response.Dispose() }
+          } catch { $healthMisses++ }
+          $healthTask = $null
+          if ($healthMisses -ge 3) { throw 'The local Chart API stopped responding to health checks.' }
+        }
+        if (!$healthTask -and $now -ge $nextHealthProbe) {
+          if (!$healthClient) {
+            Add-Type -AssemblyName System.Net.Http
+            $handler = [Net.Http.HttpClientHandler]::new()
+            $handler.UseProxy = $false
+            $healthClient = [Net.Http.HttpClient]::new($handler)
+            $healthClient.Timeout = [TimeSpan]::FromSeconds(3)
+          }
+          $healthTask = $healthClient.GetAsync("http://127.0.0.1:$port/api/runtime")
+          $nextHealthProbe = $now.AddSeconds(5)
+        }
         if ($connectionTasks.Count -and -not ($connectionTasks | Where-Object { -not $_.IsCompleted })) {
           $online = Complete-LauncherInternetProbe $connectionTasks
           $connectionTasks = @()
@@ -1868,6 +1908,7 @@ function Start-DevServer([string]$Node, [string]$Python) {
       try { [void]$productionCheck.Worker.BeginStop($null, $null) } catch {}
     }
     if ($resourceMonitor) { $resourceMonitor.Dispose() }
+    if ($healthClient) { $healthClient.Dispose() }
     $script:runner.ServerPid = $null
     $script:runner.ServerSince = $null
     try {
@@ -1958,6 +1999,11 @@ function Get-LauncherInstances {
       try {
         $started = $process.StartTime.ToUniversalTime().Ticks
         if (-not $candidate.CreationDate -or [Math]::Abs($started - $candidate.CreationDate.ToUniversalTime().Ticks) -gt [TimeSpan]::TicksPerSecond) { continue }
+        try {
+          $supervisor = [Threading.EventWaitHandle]::OpenExisting("TradingBot-supervisor-$id-$started")
+          $supervisor.Dispose()
+          continue
+        } catch [Threading.WaitHandleCannotBeOpenedException] {}
         if (-not $scriptFiles[$file]) {
           try { $identity = [Threading.EventWaitHandle]::OpenExisting("TradingBot-stop-$id-$started"); $identity.Dispose() }
           catch { continue }
@@ -2621,17 +2667,74 @@ function Initialize-LauncherDependencies {
     return $tools
 }
 
+function Write-PersistentLauncherFailure([string]$Event, [string]$Message) {
+  if (!$LocalStateRoot) { return }
+  try {
+    $file = Join-Path $LocalStateRoot 'cache/error-journal.jsonl'
+    $entry = @{
+      id = [guid]::NewGuid().ToString()
+      recordedAt = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+      scope = 'SERVER'; level = 'ERROR'; event = $Event; component = 'Launcher'; error = $Message
+    } | ConvertTo-Json -Compress
+    $encoded = [Text.Encoding]::UTF8.GetBytes("`n$entry`n")
+    $output = [IO.FileStream]::new($file, [IO.FileMode]::Append, [IO.FileAccess]::Write, [IO.FileShare]::Read)
+    try { $output.Write($encoded, 0, $encoded.Length); $output.Flush($true) }
+    finally { $output.Dispose() }
+  } catch { Write-LauncherText "Could not save the launcher recovery event. $($_.Exception.Message)" Yellow }
+}
+
+function Wait-LauncherRecovery([int]$Seconds) {
+  $clock = [Diagnostics.Stopwatch]::StartNew()
+  $interactiveInput = -not [Console]::IsInputRedirected
+  if ($interactiveInput) {
+    $previous = [Console]::TreatControlCAsInput
+    [Console]::TreatControlCAsInput = $true
+  }
+  try {
+    while ($clock.Elapsed.TotalSeconds -lt $Seconds) {
+      if (($script:stopSignal -and $script:stopSignal.WaitOne(0)) -or (Read-LauncherKey) -in @('Q', 'Ctrl+C')) { return $false }
+      if ($script:screenActive) { Show-LauncherFrame }
+      Start-Sleep -Milliseconds 100
+    }
+    return $true
+  } finally { if ($interactiveInput) { [Console]::TreatControlCAsInput = $previous } }
+}
+
 function Invoke-LauncherStartup {
   try {
     if ($AfterUpdate) { Write-UpdateProgress 'Checking project and dependencies' 66 100 }
     $tools = Initialize-LauncherDependencies
+    if ($RecoverPort -and -not $AfterUpdate) {
+      Write-PersistentLauncherFailure 'LAUNCHER_PROCESS_RESTART' 'The launcher process stopped unexpectedly. The supervisor restarted it.'
+      $script:openedBrowserUrl = "http://localhost:$RecoverPort/"
+    }
     if ($SkipUpdateCheck) {
       Write-LauncherEvent 'Latest' 'Not checked'
       Write-LauncherEvent 'Update' 'Check skipped'
     }
     if ($AfterUpdate) { Write-UpdateProgress 'Starting the updated Chart' 85 100 }
+    $recoveryDelay = 1
     do {
-      $action = Start-DevServer $tools.Node $tools.Python
+      try {
+        $action = Start-DevServer $tools.Node $tools.Python
+        if ($action -eq 'Exited' -and $script:lastServerReadyAt) { throw 'Vite stopped without a launcher shutdown request.' }
+      } catch {
+        if (!$script:stableChartPort) { throw }
+        if ($script:lastServerReadyAt -and [DateTime]::UtcNow - $script:lastServerReadyAt -gt [TimeSpan]::FromMinutes(1)) { $recoveryDelay = 1 }
+        $reason = $_.Exception.Message
+        Write-PersistentLauncherFailure 'LAUNCHER_SERVER_RESTART' $reason
+        Write-Step $reason Red
+        Write-LauncherEvent 'Server' 'Recovering' Yellow
+        Write-Step "Restarting TradingBot on the same address in $recoveryDelay second(s)." Yellow
+        $script:controls = '[Q] Stop recovery'
+        if (!(Wait-LauncherRecovery $recoveryDelay)) { return 0 }
+        $recoveryDelay = [Math]::Min(30, 2 * $recoveryDelay)
+        try { $tools = Initialize-LauncherDependencies }
+        catch {
+          Write-Step "Recovery dependency check failed. $($_.Exception.Message)" Yellow
+        }
+        $action = 'Restart'
+      }
       if ($action -eq 'Update') {
         try {
           Install-LauncherPendingUpdate
@@ -2700,6 +2803,63 @@ function Confirm-LauncherWindow([string]$Name) {
   }
 }
 
+function Invoke-LauncherSupervisor {
+  $self = Get-Process -Id $PID
+  try {
+    $executable = $self.Path
+    $identity = if ($script:OnWindows) {
+      [Threading.EventWaitHandle]::new($false, 'ManualReset', "TradingBot-supervisor-$PID-$($self.StartTime.ToUniversalTime().Ticks)")
+    }
+  } finally { $self.Dispose() }
+  $childArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-CurrentWindow', '-Supervised')
+  if ($Console -or -not $Dashboard) { $childArgs += '-Console' }
+  if ($Loopback) { $childArgs += '-Loopback' }
+  if ($SkipUpdateCheck) { $childArgs += '-SkipUpdateCheck' }
+  $status = [IO.Path]::GetTempFileName()
+  $priorStatus = $env:TRADINGBOT_SUPERVISED_STATUS_FILE
+  $env:TRADINGBOT_SUPERVISED_STATUS_FILE = $status
+  $port = 0
+  $delay = 1
+  try {
+    while ($true) {
+      [IO.File]::WriteAllText($status, '')
+      $arguments = if ($port) { $childArgs + @('-RecoverPort', [string]$port) } else { $childArgs }
+      $started = [DateTime]::UtcNow
+      $info = New-LauncherProcessInfo $executable $Root $arguments
+      $info.CreateNoWindow = $false
+      $info.RedirectStandardOutput = $false
+      $info.RedirectStandardError = $false
+      $info.StandardOutputEncoding = $null
+      $info.StandardErrorEncoding = $null
+      $child = [Diagnostics.Process]::Start($info)
+      $stop = $null
+      try {
+        if ($script:OnWindows -and !$child.HasExited) {
+          try { $stop = [Threading.EventWaitHandle]::new($false, 'ManualReset', "TradingBot-stop-$($child.Id)-$($child.StartTime.ToUniversalTime().Ticks)") }
+          catch [InvalidOperationException] {}
+        }
+        $child.WaitForExit()
+        $code = $child.ExitCode
+        if ($code -eq 0 -or ($stop -and $stop.WaitOne(0))) { return 0 }
+      } finally {
+        if ($stop) { $stop.Dispose() }
+        $child.Dispose()
+      }
+      $reported = 0
+      if ([int]::TryParse([IO.File]::ReadAllText($status), [ref]$reported) -and $reported -ge 1 -and $reported -le 65535) { $port = $reported }
+      if (!$port) { return $code }
+      if ([DateTime]::UtcNow - $started -gt [TimeSpan]::FromMinutes(1)) { $delay = 1 }
+      Write-Host "TradingBot launcher exited with code $code. Restarting on port $port in $delay second(s)." -ForegroundColor Yellow
+      if (!(Wait-LauncherRecovery $delay)) { return 0 }
+      $delay = [Math]::Min(30, 2 * $delay)
+    }
+  } finally {
+    if ($identity) { $identity.Dispose() }
+    $env:TRADINGBOT_SUPERVISED_STATUS_FILE = $priorStatus
+    [IO.File]::Delete($status)
+  }
+}
+
 $interactive = $false
 $mutex = $null
 $ownsMutex = $false
@@ -2727,6 +2887,8 @@ try {
       }
     } catch { Write-Step "Could not open a larger terminal: $($_.Exception.Message)" Yellow }
   }
+  if (!$Supervised -and !$AfterUpdate) { exit (Invoke-LauncherSupervisor) }
+  if ($Supervised) { $script:supervisorStatus = $env:TRADINGBOT_SUPERVISED_STATUS_FILE }
   $sha = [Security.Cryptography.SHA256]::Create()
   $lockPath = if ($script:OnWindows) { $Root.ToUpperInvariant() } else { $Root }
   try { $checkoutId = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($lockPath))).Replace('-', '') }
@@ -2838,6 +3000,9 @@ if ($exitCode -eq 75) {
   $restart = @{}
   $restart['AfterUpdate'] = $true
   $restart['CurrentWindow'] = $true
+  $restart['Supervised'] = $Supervised
+  $restart['RecoverPort'] = $script:stableChartPort
+  if ($SkipUpdateCheck) { $restart['SkipUpdateCheck'] = $true }
   if ($Console -or -not $Dashboard) { $restart['Console'] = $true }
   if ($Loopback) { $restart['Loopback'] = $true }
   $TradingBotLauncherRestartActivity = $script:activity.ToArray()

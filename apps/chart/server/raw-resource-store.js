@@ -3,6 +3,7 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import { summarizeVerifiedRows } from "./candle-verification.js";
+import { recordRawPublication, recoverRawPublications } from "./raw-publication.js";
 import { mergeFarazCoverageRanges } from "../src/features/candle-update.js";
 import { buildRawFilename, formatTehranMetadataTime, parseRawFilename, parseTehranMetadataTime } from "../src/features/raw-file-contract.js";
 
@@ -35,9 +36,8 @@ function assertCandles(candles, timeframeSeconds) {
 function atomicWrite(filePath, text) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   const temporary = path.join(path.dirname(filePath), `.${path.basename(filePath)}.${randomUUID()}.tmp`);
-  fs.writeFileSync(temporary, text, "utf8");
   try {
-    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    fs.writeFileSync(temporary, text, { encoding: "utf8", flag: "wx", flush: true });
     fs.renameSync(temporary, filePath);
   } finally {
     if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
@@ -168,6 +168,13 @@ export function createRawResourceStore({ rootDir }) {
   const inventoryCache = new Map();
   const recentAppends = new Map();
   const verificationSnapshots = new WeakMap();
+  let recoveryPending = true;
+
+  function recoverPendingPublications() {
+    if (!recoveryPending) return;
+    recoveryPending = false;
+    recoverRawPublications(root);
+  }
 
   function fileVersion(stat) {
     return `${stat.dev}:${stat.ino}:${stat.size}:${stat.birthtimeNs}:${stat.mtimeNs}:${stat.ctimeNs}`;
@@ -181,6 +188,7 @@ export function createRawResourceStore({ rootDir }) {
   }
 
   function resolve(id) {
+    recoverPendingPublications();
     const logicalId = safeId(id);
     if (!logicalId || !logicalId.toLowerCase().endsWith(".json") || logicalId.toLowerCase().endsWith(".meta.json")) return null;
     const dataPath = path.resolve(root, ...logicalId.split("/"));
@@ -195,6 +203,7 @@ export function createRawResourceStore({ rootDir }) {
   }
 
   function write({ broker, symbol, timeframe, candles, requestedRange = null, source = "local", chartId = null, farazCoverage = undefined, createdAt = undefined }) {
+    recoverPendingPublications();
     assertCandles(candles);
     const brokerSegment = segment(broker, "UNKNOWN").toUpperCase();
     const symbolSegment = segment(symbol, "UNNAMED").toUpperCase();
@@ -203,10 +212,9 @@ export function createRawResourceStore({ rootDir }) {
     const id = `${brokerSegment}/${symbolSegment}/${filename}`;
     const dataPath = path.join(root, brokerSegment, symbolSegment, filename);
     const serialized = JSON.stringify(candles);
-    if (fs.existsSync(dataPath)) {
+    const alreadyPublished = fs.existsSync(dataPath);
+    if (alreadyPublished) {
       if (fs.readFileSync(dataPath, "utf8") !== serialized) throw new Error(`A different RAW file already exists at ${id}.`);
-    } else {
-      atomicWrite(dataPath, serialized);
     }
     let existing = {};
     const metadataPath = sidecarPath(dataPath);
@@ -221,6 +229,7 @@ export function createRawResourceStore({ rootDir }) {
       updatedAt: existing.updatedAt, previousSha256: existing.dataSha256,
     });
     atomicWrite(sidecarPath(dataPath), `${JSON.stringify(metadata, null, 2)}\n`);
+    if (!alreadyPublished) atomicWrite(dataPath, serialized);
     inventoryCache.delete(id);
     return { id, dataPath, metaPath: sidecarPath(dataPath), ...runtimeMetadata(metadata), chartId: metadata.chartId, count: candles.length, bytes: Buffer.byteLength(serialized) };
   }
@@ -253,6 +262,7 @@ export function createRawResourceStore({ rootDir }) {
   }
 
   function findReadSuccessor(id, chartId) {
+    recoverPendingPublications();
     const logicalId = safeId(id);
     if (!logicalId || logicalId !== id || !validChartId(chartId)) return null;
     const identity = parseRawFilename(path.posix.basename(logicalId));
@@ -314,6 +324,7 @@ export function createRawResourceStore({ rootDir }) {
   }
 
   function list() {
+    recoverPendingPublications();
     if (!fs.existsSync(root)) return [];
     const items = [];
     const seen = new Set();
@@ -420,6 +431,21 @@ export function createRawResourceStore({ rootDir }) {
       && isCurrent(newest.file));
   }
 
+  async function rebaseVerification(snapshot, original, current, expectedVersion, prefixCount, signal) {
+    if (original.metadata.dataSha256 === current.metadata.dataSha256) return { snapshot };
+    if (appendChain(current.chartId, original.metadata.dataSha256, current.metadata.dataSha256)) return {};
+    // Long verifications can outlive the in-memory append history. Confirm the
+    // checked prefix against the latest bytes before reusing any observations.
+    const before = verificationSnapshots.get(snapshot)?.rows;
+    if (!before) return null;
+    const latest = await readForVerification(current, expectedVersion, signal);
+    if (!latest || latest.rows.length < prefixCount) return null;
+    for (let index = 0; index < prefixCount; index++) {
+      if (CANDLE_KEYS.some(key => before[index][key] !== latest.rows[index][key])) return null;
+    }
+    return { snapshot: latest.snapshot };
+  }
+
   async function appendLatest(file, incoming, timeframeSeconds, expectedVersion, signal, {
     corrections = [], gapCandles = [], verification, verificationSnapshot,
   } = {}) {
@@ -488,8 +514,8 @@ export function createRawResourceStore({ rootDir }) {
     const stagedMeta = `${temporary}.meta.tmp`;
     try {
       signal.throwIfAborted();
-      if (dataChanged) await fs.promises.writeFile(stagedData, [prefix, suffix, trailing], { flag: "wx", signal });
-      await fs.promises.writeFile(stagedMeta, `${JSON.stringify(metadata, null, 2)}\n`, { encoding: "utf8", flag: "wx", signal });
+      if (dataChanged) await fs.promises.writeFile(stagedData, [prefix, suffix, trailing], { flag: "wx", signal, flush: true });
+      await fs.promises.writeFile(stagedMeta, `${JSON.stringify(metadata, null, 2)}\n`, { encoding: "utf8", flag: "wx", signal, flush: true });
       for (const [attempt, delay] of RAW_PUBLISH_RETRY_DELAYS_MS.entries()) {
         if (delay) await wait(delay, undefined, { signal });
         signal.throwIfAborted();
@@ -497,20 +523,33 @@ export function createRawResourceStore({ rootDir }) {
         if (!renamed) {
           // Both files are already staged. Restore the original bytes if the
           // sidecar replacement fails after the RAW replacement succeeds.
-          if (dataChanged) fs.renameSync(stagedData, dataPath);
-          try { fs.renameSync(stagedMeta, metaPath); }
+          const marker = dataChanged ? recordRawPublication(temporary, dataPath, snapshot.dataSha256, undefined, previous.dataSha256) : null;
+          let publishedData = false;
+          try {
+            if (dataChanged) { fs.renameSync(stagedData, dataPath); publishedData = true; }
+            fs.renameSync(stagedMeta, metaPath);
+          }
           catch (error) {
-            if (dataChanged) {
-              fs.writeFileSync(stagedData, originalContents, { flag: "wx" });
-              fs.renameSync(stagedData, dataPath);
+            if (publishedData) {
+              const rollback = `${temporary}.rollback.tmp`;
+              try {
+                fs.writeFileSync(rollback, originalContents, { flag: "wx", flush: true });
+                fs.renameSync(rollback, dataPath);
+              } finally { fs.rmSync(rollback, { force: true }); }
             }
+            if (marker) fs.rmSync(marker, { force: true });
             throw error;
+          }
+          if (marker) {
+            try { fs.rmSync(marker, { force: true }); }
+            catch { /* Startup can finish cleanup of the repaired RAW. */ }
           }
           return cacheItem({ id, dataPath, metaPath }, metadata, snapshot, cached.timeframeSeconds);
         }
         if (fs.existsSync(dataPath) || fs.existsSync(metaPath)) throw new Error("A RAW file with the updated name already exists.");
         let publishedMeta = false;
         let publishedData = false;
+        const marker = recordRawPublication(temporary, dataPath, snapshot.dataSha256, file.dataPath, previous.dataSha256);
         try {
           // Inventory discovers a resource through its data file. Install its sidecar first.
           fs.renameSync(stagedMeta, metaPath);
@@ -518,21 +557,27 @@ export function createRawResourceStore({ rootDir }) {
           fs.renameSync(stagedData, dataPath);
           publishedData = true;
           fs.unlinkSync(file.dataPath);
-          break;
         } catch (error) {
           // Restore both staged files before yielding. The old pair remains live
           // during backoff, and a competing write invalidates the next attempt.
           if (publishedData) fs.renameSync(dataPath, stagedData);
           if (publishedMeta) fs.renameSync(metaPath, stagedMeta);
+          fs.rmSync(marker, { force: true });
           if (!RAW_PUBLISH_RETRY_ERRORS.has(error.code) || attempt === RAW_PUBLISH_RETRY_DELAYS_MS.length - 1) throw error;
+          continue;
         }
+        try {
+          fs.rmSync(file.metaPath, { force: true });
+          fs.rmSync(marker, { force: true });
+        } catch { /* Startup can finish cleanup of the committed RAW. */ }
+        break;
       }
     } finally {
-      fs.rmSync(stagedData, { force: true });
-      fs.rmSync(stagedMeta, { force: true });
+      if (!fs.existsSync(`${temporary}.commit`)) {
+        fs.rmSync(stagedData, { force: true });
+        fs.rmSync(stagedMeta, { force: true });
+      }
     }
-    // A sidecar whose old RAW path no longer exists is invisible to inventory.
-    try { fs.rmSync(file.metaPath, { force: true }); } catch { /* The new pair is already committed. */ }
     inventoryCache.delete(file.id);
     const committed = cacheItem({ id, dataPath, metaPath }, metadata, snapshot, timeframeSeconds);
     if (!corrections.length && !gapCandles.length && suffix.length <= MAX_APPEND_BYTES) {
@@ -637,6 +682,6 @@ export function createRawResourceStore({ rootDir }) {
     inventoryCache.delete(item.id);
     return true;
   }
-  return { root, resolve, version, get, getListed, findReadSuccessor, write, list, read, prepareVerificationSnapshot, readForVerification, appendLatest, readAppendDelta,
+  return { root, resolve, version, get, getListed, findReadSuccessor, write, list, read, prepareVerificationSnapshot, readForVerification, rebaseVerification, appendLatest, readAppendDelta,
     readCommittedCandleAppend, canServeAppendSnapshot, cut, recordFarazCoverage, remove };
 }

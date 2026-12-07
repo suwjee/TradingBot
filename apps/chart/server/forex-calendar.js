@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { writeAtomicCalculationCache } from "./calculation-cache.js";
 import { relevantForexEvents } from "../src/features/forex-events.js";
 import { sendApiJson } from "./api-routing.js";
+import { fetchProvider } from "./provider-fetch.js";
 
 // The official XML export carries the event detail URLs; its timestamps are UTC.
 const SOURCE = "https://nfs.faireconomy.media/ff_calendar_thisweek.xml";
@@ -44,7 +45,7 @@ function weekStart(dayAt) {
   return dayAt - new Date(dayAt).getUTCDay() * DAY;
 }
 
-export function createForexCalendar(cacheRoot, { warn, fetcher = globalThis.fetch, now = Date.now } = {}) {
+export function createForexCalendar(cacheRoot, { warn, fetcher = fetchProvider, now = Date.now } = {}) {
   const file = path.join(cacheRoot, "forex-calendar.json");
   let state = null;
   let nextAttempt = 0;
