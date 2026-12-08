@@ -8,7 +8,7 @@ import { pipeline } from "node:stream/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { useExactApi } from "./api-routing.js";
 import { resolveLocalStatePaths } from "./local-state-paths.js";
-import { createRawResourceStore } from "./raw-resource-store.js";
+import { createRawResourceStore, RawPublicationBusy } from "./raw-resource-store.js";
 import { createRawUpdateGate, rawApplyPaused } from "./raw-update-gate.js";
 import { buildRawFilename, formatTehranMetadataTime, parseRawFilename } from "../src/features/raw-file-contract.js";
 import { readBoundedBody } from "./request-body.js";
@@ -2074,6 +2074,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
         } catch (error) {
           if (signal.reason === rawApplyPaused && !res.destroyed) return sendResult(409, rawApplyPaused);
           if (signal.aborted || res.destroyed) return;
+          if (error instanceof RawPublicationBusy) return sendResult(503, { code: "RAW_PUBLICATION_BUSY", error: error.message });
           sendResult(500, { error: error.message });
         } finally {
           res.off("close", onClose);

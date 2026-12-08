@@ -1,6 +1,6 @@
 const HEARTBEAT_MS = 3_000;
 const RETRY_MS = 450;
-const OUTAGE_NOTICE_MS = 60_000;
+const OUTAGE_NOTICE_MS = 5 * 60_000;
 
 export function mountLauncherHealth({ shell, reportOutage, onRestored, onHealthy, publishWarnings }) {
   shell.insertAdjacentHTML("beforeend", `<section class="launcher-disconnected" role="alert" hidden>
@@ -21,7 +21,7 @@ export function mountLauncherHealth({ shell, reportOutage, onRestored, onHealthy
 
   function outage(firstFailure, message, cause) {
     outageSince ??= firstFailure;
-    const elapsedMs = Date.now() - outageSince;
+    const elapsedMs = performance.now() - outageSince;
     if (warning.hidden && elapsedMs > OUTAGE_NOTICE_MS) {
       warning.hidden = false;
       reportOutage?.(new Error(message, { cause }), { elapsedMs, route: "/api/runtime",
@@ -31,7 +31,7 @@ export function mountLauncherHealth({ shell, reportOutage, onRestored, onHealthy
   }
 
   async function runCheck() {
-    const started = Date.now();
+    const started = performance.now();
     let result;
     try { result = await probe(); }
     catch (error) {
@@ -40,10 +40,10 @@ export function mountLauncherHealth({ shell, reportOutage, onRestored, onHealthy
         try { result = await probe(); }
         catch (retryError) { error = retryError; }
       }
-      if (!result) return outage(started, `Chart has been unable to reach its local service at ${location.origin} for more than a minute.`, error);
+      if (!result) return outage(started, `Chart has been unable to reach its local service at ${location.origin} for more than five minutes.`, error);
     }
-    if (result.launcherAlive === false) return outage(started, "The TradingBot launcher process has been stopped for more than a minute.");
-    if (!result.ready) return outage(started, "The local Chart API has been unready for more than a minute.");
+    if (result.launcherAlive === false) return outage(started, "The TradingBot launcher process has been stopped for more than five minutes.");
+    if (!result.ready) return outage(started, "The local Chart API has been unready for more than five minutes.");
     const restored = outageSince !== null;
     outageSince = null;
     warning.hidden = true;

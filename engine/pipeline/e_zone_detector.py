@@ -31,6 +31,9 @@ E_ZONE_VERSION = "6.16.2"
 E_ZONE_IMPLEMENTATION_VERSION = "6.20.5"
 E_ZONE_LAST_MODIFIED = "2026-12-03T22:21:18+03:30"
 
+_E_PARENT_STOP_CACHE_LIMIT = 65536
+_NOT_CACHED = object()
+
 
 @dataclass(frozen=True, slots=True)
 class EZone:
@@ -120,6 +123,8 @@ class LiveEContinuation:
         self._previous_extremes: dict[tuple, tuple[int, datetime, Decimal]] = {}
         self._zones: dict[tuple, EZone] = {}
         self._previous_zones: dict[tuple, EZone] = {}
+        self._zone_reprs: dict[int, tuple[EZone, str]] = {}
+        self._previous_zone_reprs: dict[int, tuple[EZone, str]] = {}
         self._reconciled: dict[tuple, _ReconciledE] = {}
         self._previous_reconciled: dict[tuple, _ReconciledE] = {}
         self._scoped_reconciliations: dict[tuple, _ReconciledE] = {}
@@ -139,6 +144,7 @@ class LiveEContinuation:
         self._previous_stops, self._stops = (self._stops if same_market else {}), {}
         self._previous_extremes, self._extremes = (self._extremes if same_market else {}), {}
         self._previous_zones, self._zones = (self._zones if same_market else {}), {}
+        self._previous_zone_reprs, self._zone_reprs = (self._zone_reprs if same_market else {}), {}
         self._previous_reconciled, self._reconciled = (self._reconciled if same_market else {}), {}
         self._previous_scoped, self._scoped_reconciliations = (
             self._scoped_reconciliations if same_market else {}
@@ -184,9 +190,13 @@ class LiveEContinuation:
             result = self._previous_extremes.get(key)
         if result is None:
             if self._main_index is None:
-                from reaction_engine import LowerTimeframeIndex
+                prepared = getattr(detector.chronology, "main_range_index", None)
+                if getattr(prepared, "candles", None) is detector.candles:
+                    self._main_index = prepared
+                else:
+                    from reaction_engine import LowerTimeframeIndex
 
-                self._main_index = LowerTimeframeIndex(detector.candles)
+                    self._main_index = LowerTimeframeIndex(detector.candles)
             query = (self._main_index.range_minimum if detector.direction == "bullish"
                      else self._main_index.range_maximum)
             price, position = query(start_index, end_index + 1)
@@ -218,6 +228,20 @@ class LiveEContinuation:
         self._zones[key] = zone
         return zone
 
+    def _zone_repr(self, zone: EZone) -> str:
+        # Native E zones are immutable. Reuse their exact representation across
+        # feedback passes and the adjacent append without holding older zones.
+        if type(zone) is not EZone:
+            return repr(zone)
+        identity = id(zone)
+        cached = self._zone_reprs.get(identity)
+        if cached is None:
+            cached = self._previous_zone_reprs.get(identity)
+            if cached is None:
+                cached = zone, repr(zone)
+            self._zone_reprs[identity] = cached
+        return cached[1]
+
     def reconcile(self, detector: EZoneDetector, candidates: list[EZone]) -> list[EZone]:
         self._dirty_time(detector)
         if not candidates:
@@ -235,7 +259,7 @@ class LiveEContinuation:
         for zone in candidates:
             order = (zone.order_first_index, zone.order_break_index)
             dependency = (
-                repr(zone), ledger[order], detector._blocked_by_gate_owned_order(zone),
+                self._zone_repr(zone), ledger[order], detector._blocked_by_gate_owned_order(zone),
                 detector.sequence_priority(zone.parent_type, "red"),
                 detector.sequence_priority(zone.parent_type, "blue"),
                 zone.parent_source_index if zone.parent_type == "E" else zone.source_index,
@@ -509,13 +533,28 @@ class EZoneDetector(OrderAuditEngineMixin):
         self, source_time: datetime, level: Decimal
     ) -> tuple[int, datetime] | None:
         start = max(source_time, self.range_start)
-        if self._live_continuation is None:
-            event = self._search_parent_stop(start, self.range_end, level)
-        else:
+        if self._live_continuation is not None:
             event = self._live_continuation.first_stop(
                 self, start, level, less=self.direction == "bullish", search=self._search_parent_stop,
             )
-        return (self._main_index(event), event) if event is not None else None
+            return (self._main_index(event), event) if event is not None else None
+
+        # Cold feedback passes share this immutable chronology. Retain the
+        # market lookup only, scoped by the strict comparison and exact range.
+        cache = getattr(self.chronology, "_e_parent_stops", None)
+        if cache is None:
+            event = self._search_parent_stop(start, self.range_end, level)
+            return (self._main_index(event), event) if event is not None else None
+        key = self.direction, start, self.range_end, level
+        found = cache.get(key, _NOT_CACHED)
+        if found is not _NOT_CACHED:
+            return found
+        event = self._search_parent_stop(start, self.range_end, level)
+        found = (self._main_index(event), event) if event is not None else None
+        if len(cache) >= _E_PARENT_STOP_CACHE_LIMIT:
+            cache.clear()
+        cache[key] = found
+        return found
 
     def _search_parent_stop(
         self, start: datetime, end: datetime, level: Decimal,
@@ -653,7 +692,8 @@ class EZoneDetector(OrderAuditEngineMixin):
             (item for route in (direct, inherited, carried) for item in route if item[6] is not None),
             key=choice_key,
         )
-        choices = merge(choices, post_stop_choices(), key=choice_key)
+        accepted_choices = post_stop_choices()
+        choices = merge(choices, accepted_choices, key=choice_key) if choices else accepted_choices
         owned_sources = e_owned_source_times if e_owned_source_times is not None else {
             source_time for source_time, _index in self._accepted_e_source_identities
         }

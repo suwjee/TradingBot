@@ -1148,6 +1148,7 @@ class MarketChronology:
         "_confirmation_cache",
         "_reset_time_cache",
         "_e_main_extremes",
+        "_e_parent_stops",
     )
 
     def __init__(
@@ -1176,6 +1177,7 @@ class MarketChronology:
         # E feedback detectors share only immutable main-candle geometry.
         # Each batch/regime/append creates its own chronology and cache.
         self._e_main_extremes: dict[str, tuple] = {}
+        self._e_parent_stops: dict[tuple, tuple[int, datetime] | None] = {}
 
     @staticmethod
     def opposite_direction(direction: str) -> str:

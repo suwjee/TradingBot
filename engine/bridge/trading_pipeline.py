@@ -18,7 +18,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
-from functools import partial
+from functools import lru_cache, partial
 from pathlib import Path
 from time import perf_counter
 from typing import Callable, Iterable, Sequence
@@ -194,9 +194,13 @@ def build_candle_buckets(rows: list[dict], timeframe: int, *, lower_only: bool =
     """Normalize raw rows once, preserving lower and selected-timeframe buckets."""
     to_decimal = as_decimal
     decimal_cache: dict[tuple[type, object], Decimal] = {}
+    decimal_prices: dict[Decimal, Decimal] = {}
 
     def cached_decimal(value: object) -> Decimal:
-        # Keep the first normalized representation for each type/value pair.
+        # Exact JSON prices are already Decimal. Preserve the first equivalent
+        # representation with one lookup, including its exponent and sign.
+        if type(value) is Decimal:
+            return decimal_prices.setdefault(value, value)
         key = (type(value), value)
         try:
             return decimal_cache[key]
@@ -1847,12 +1851,22 @@ def market_segment(market, start, stop, *, initial_bullish_trend=None,
                  else market.candles[-1].timestamp + market.chronology.timeframe)
     left = bisect_left(market.chronology.second_times, first_time)
     right = bisect_left(market.chronology.second_times, stop_time)
+    def reindex(rows):
+        if indexed_reaction is None:
+            return [replace(row, index=index) for index, row in enumerate(rows)]
+        candle = indexed_reaction.Candle
+        return [
+            candle(index, row.timestamp, row.display_time, row.tag, row.open, row.high, row.low, row.close)
+            if type(row) is candle else replace(row, index=index)
+            for index, row in enumerate(rows)
+        ]
+
     candles = market.candles[start:stop]
     seconds = market.seconds[left:right]
     if indexed_reaction is None or start:
-        candles = [replace(row, index=index) for index, row in enumerate(candles)]
+        candles = reindex(candles)
     if indexed_reaction is None or left:
-        seconds = [replace(row, index=index) for index, row in enumerate(seconds)]
+        seconds = reindex(seconds)
     indexes = ()
     if indexed_reaction is not None:
         lower = MarketIndexWindow(market.lower_index, seconds, left, right)
@@ -2023,6 +2037,12 @@ def load_engines(args, timings: dict[str, float]) -> EngineBundle:
     return EngineBundle(reaction, blue_line, a_zone, s_zone, e_zone, lifecycle, primary)
 
 
+def decode_raw_json(data: bytes):
+    # This cache is local to one decode and keyed by the original token.
+    # Equal Decimal values with different scales or signs keep their bytes.
+    return json.loads(data, parse_float=lru_cache(maxsize=65_536)(Decimal))
+
+
 def prepare_market_context(
     args, engines: EngineBundle, timings: dict[str, float]
 ) -> MarketContext:
@@ -2036,7 +2056,7 @@ def prepare_market_context(
     source_bytes = source_bytes.removeprefix(b"\xef\xbb\xbf")
     source_rows = timed(
         timings, "Parse source JSON",
-        lambda: json.loads(source_bytes, parse_float=Decimal),
+        lambda: decode_raw_json(source_bytes),
     )
     return _prepare_market_context_from_rows(args, engines, timings, source_rows)
 
@@ -2083,7 +2103,8 @@ def _prepare_market_context_from_buckets(
             timings, "Build timeframe candle views",
             lambda: build_candle_objects(reaction, timeframe_buckets),
         )
-        chronology = reaction.MarketChronology(candles, seconds, args.timeframe, lower_index)
+        main_index = lower_index if candles is seconds else reaction.shared_lower_timeframe_index(candles)
+        chronology = reaction.MarketChronology(candles, seconds, args.timeframe, lower_index, main_index)
     else:
         assert bucket_delta is not None
         live_views.update(reaction, args.timeframe, second_buckets, timeframe_buckets, bucket_delta, timings)
@@ -3305,12 +3326,15 @@ def serialize_primary_structures(primary, market):
     final_primary = (resolve_primary_lows if bullish else resolve_primary_highs)(
         primary, through_index=market.end_index)
     cycles = getattr(primary, "cycles", None) or [primary]
-    first_cycle_id = getattr(cycles[0], "cycle_id", None)
+    first_matching_cycle = next((cycle for cycle in cycles if cycle.mbl is not None), cycles[0])
+    first_cycle_id = getattr(first_matching_cycle, "cycle_id", None)
     def cycle_identity(value):
         if value and offset:
             parts = value.split(":")
             if len(parts) == 4 and parts[1] == "cycle":
                 return f"{parts[0]}:cycle:{int(parts[2])+offset}:{int(parts[3])+offset}"
+            if len(parts) == 3 and parts[1] == "primary":
+                return f"{parts[0]}:primary:{int(parts[2])+offset}"
         return value
     def point(item):
         order = relabel_primary_order(item.order, final_primary)
@@ -3343,9 +3367,10 @@ def serialize_primary_structures(primary, market):
     visible_cycles = []
     for cycle in cycles:
         leg = cycle.mbl
-        if leg is None or leg.trigger_index > market.end_index:
-            continue
-        visible_cycles.append(cycle)
+        origin = getattr(cycle, "origin", None)
+        trigger_index = leg.trigger_index if leg is not None else origin[1] if origin else None
+        if trigger_index is not None and trigger_index <= market.end_index:
+            visible_cycles.append(cycle)
     for cycle, confirmation in formed_matching_legs(primary, through_index=market.end_index):
         leg = cycle.mbl
         row = {
@@ -3381,13 +3406,21 @@ def serialize_primary_structures(primary, market):
             cycle_identity(item.cycle_id) for item in main_points
             if item.source_index == row["sourceIndex"] and epoch(item.source_time) == row["sourceTime"]
             and item.decision_index <= market.end_index and getattr(item, "cycle_id", None) is not None))
+    def cycle_origin(cycle):
+        if cycle.mbl is None:
+            reference, trigger, event = cycle.origin
+            return {"referenceStopAllIndex": reference, "secondBehaviorIndex": None,
+                    "triggerIndex": trigger, "triggerTime": epoch(market.candles[trigger].timestamp),
+                    "triggerEventTime": epoch(event)}
+        leg = cycle.mbl
+        return {"referenceStopAllIndex": leg.reference_stopall_index,
+                "secondBehaviorIndex": leg.second_behavior_index,
+                "triggerIndex": leg.trigger_index,
+                "triggerTime": epoch(market.candles[leg.trigger_index].timestamp),
+                "triggerEventTime": epoch(leg.trigger_event_time)}
     cycle_rows = [{
         "id": cycle_identity(cycle.cycle_id), "direction": direction, "status": cycle.status,
-        "referenceStopAllIndex": cycle.mbl.reference_stopall_index,
-        "secondBehaviorIndex": cycle.mbl.second_behavior_index,
-        "triggerIndex": cycle.mbl.trigger_index,
-        "triggerTime": epoch(market.candles[cycle.mbl.trigger_index].timestamp),
-        "triggerEventTime": epoch(cycle.mbl.trigger_event_time),
+        **cycle_origin(cycle),
         "highCount": len(selected(cycle.highs)),
         "lowIds" if bullish else "highIds": list(dict.fromkeys(
             by_source[(item.source_index, epoch(item.source_time))]["id"]
@@ -3406,7 +3439,8 @@ def serialize_primary_structures(primary, market):
             if getattr(cycle, "cycle_id", None) is not None:
                 row["cycleId"] = cycle_identity(cycle.cycle_id)
             post_orders.append(row)
-    qualification = getattr(primary, "qualification_event_time", None)
+    qualification = min(filter(None, (getattr(primary, "qualification_event_time", None),
+                                      getattr(primary, "reference_ready_event_time", None))), default=None)
     horizon = market.candles[market.end_index].timestamp + market.chronology.timeframe
     status = (visible_cycles[-1].status if visible_cycles else
               "waiting-for-stopall-break" if qualification is not None and qualification < horizon
@@ -3555,7 +3589,9 @@ def build_reversed_trend_outputs(args, engines, market, transition, timings, *,
     current = market
     incoming = None
     current_direction = "bearish" if getattr(transition, "target_direction", "bullish") == "bullish" else "bullish"
-    indexed_reaction = engines.reaction if closed_regime is not None else None
+    indexed_reaction = (
+        engines.reaction if getattr(market.chronology, "main_range_index", None) is not None else None
+    )
     resolve_closed = live.closed_regime if live is not None else closed_regime
 
     def calculate(context, direction, continuation=None, *, omit_replaced=False):

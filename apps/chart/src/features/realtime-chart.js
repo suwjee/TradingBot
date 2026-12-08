@@ -21,6 +21,41 @@ const POLL_OFFSET_MS = 2_000;
 const MARKET_POLL_MARGIN_MS = 300_000;
 const MARKET_VERIFY_MARGIN_MS = 310_000;
 
+export function connectBackgroundClock(window, onWake, wakeAt) {
+  function connectDirectly() {
+    const source = new window.EventSource(wakeAt === null ? "/api/candle-files/clock"
+      : `/api/candle-files/clock?wakeAt=${wakeAt}`);
+    source.onopen = source.onmessage = () => onWake(true);
+    source.onerror = () => onWake(false);
+    return () => source.close();
+  }
+  if (typeof window.SharedWorker !== "function") return connectDirectly();
+  let worker;
+  try {
+    worker = new SharedWorker(new URL("./realtime-clock.shared.js", import.meta.url), { type: "module", name: "tradingbot-realtime-clock" });
+  } catch {
+    return connectDirectly();
+  }
+  let closeFallback;
+  function unsubscribe() {
+    worker.port.postMessage(false);
+    worker.port.onmessage = null;
+    worker.port.close();
+    worker.onerror = null;
+  }
+  worker.port.onmessage = ({ data }) => onWake(data);
+  worker.onerror = event => {
+    event.preventDefault();
+    unsubscribe();
+    closeFallback = connectDirectly();
+  };
+  worker.port.postMessage(wakeAt);
+  return () => {
+    if (closeFallback) closeFallback();
+    else unsubscribe();
+  };
+}
+
 function formatInterval(ms) {
   if (ms % 86_400_000 === 0) return `${ms / 86_400_000}d`;
   if (ms % 3_600_000 === 0) return `${ms / 3_600_000}h`;
@@ -775,14 +810,7 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
     runUpdate,
     onVerificationComplete,
     getMarketSession: time => marketSession(getInstrument?.(), time),
-    connectBackgroundClock: typeof window.EventSource === "function" ? (onWake, wakeAt) => {
-      const source = new window.EventSource(wakeAt === null ? "/api/candle-files/clock"
-        : `/api/candle-files/clock?wakeAt=${wakeAt}`);
-      source.onopen = () => onWake(true);
-      source.onmessage = () => onWake(true);
-      source.onerror = () => onWake(false);
-      return () => source.close();
-    } : undefined,
+    connectBackgroundClock: typeof window.EventSource === "function" ? (onWake, wakeAt) => connectBackgroundClock(window, onWake, wakeAt) : undefined,
     render(view) {
       currentPreferences = { enabled: view.enabled, intervalMs: view.intervalMs };
       enabled = view.enabled;
@@ -929,6 +957,8 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
   });
   const updateVisibility = () => scheduler.setHidden(document.hidden);
   document.addEventListener("visibilitychange", updateVisibility);
+  window.addEventListener("pagehide", () => scheduler.setHidden(false));
+  window.addEventListener("pageshow", updateVisibility);
   updateVisibility();
 
   function contextChanged(resumeLive) {

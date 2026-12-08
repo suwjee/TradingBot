@@ -1147,6 +1147,15 @@ function Test-LauncherConnection {
   Complete-LauncherInternetProbe $tasks
 }
 
+function Test-LauncherHealthRestart([bool]$Healthy, [ref]$OutageSince, [long]$Started, [long]$At = [Diagnostics.Stopwatch]::GetTimestamp()) {
+  if ($Healthy) {
+    $OutageSince.Value = $null
+    return $false
+  }
+  if ($null -eq $OutageSince.Value) { $OutageSince.Value = $Started }
+  return ($At - $OutageSince.Value) -ge (30 * [Diagnostics.Stopwatch]::Frequency)
+}
+
 function Write-NativeLog {
   process {
     $line = [string]$_
@@ -1640,7 +1649,8 @@ function Start-DevServer([string]$Node, [string]$Python) {
   $discardProductionResult = $false
   $healthClient = $null
   $healthTask = $null
-  $healthMisses = 0
+  $healthOutageSince = $null
+  $healthProbeStarted = 0L
   $script:launcherResources = $null
   try {
     $script:addresses = @('Waiting for the Chart server')
@@ -1776,15 +1786,16 @@ function Start-DevServer([string]$Node, [string]$Python) {
       $connectionChanged = $false
       if ($ready) {
         if ($healthTask -and $healthTask.IsCompleted) {
+          $healthy = $false
           try {
             $response = $healthTask.GetAwaiter().GetResult()
-            try {
-              if (!$response.IsSuccessStatusCode) { throw "Local runtime returned HTTP $([int]$response.StatusCode)." }
-              $healthMisses = 0
-            } finally { $response.Dispose() }
-          } catch { $healthMisses++ }
+            try { $healthy = $response.IsSuccessStatusCode }
+            finally { $response.Dispose() }
+          } catch { }
           $healthTask = $null
-          if ($healthMisses -ge 3) { throw 'The local Chart API stopped responding to health checks.' }
+          if (Test-LauncherHealthRestart $healthy ([ref]$healthOutageSince) $healthProbeStarted) {
+            throw 'The local Chart API stopped responding to health checks for at least 30 seconds.'
+          }
         }
         if (!$healthTask -and $now -ge $nextHealthProbe) {
           if (!$healthClient) {
@@ -1794,6 +1805,7 @@ function Start-DevServer([string]$Node, [string]$Python) {
             $healthClient = [Net.Http.HttpClient]::new($handler)
             $healthClient.Timeout = [TimeSpan]::FromSeconds(3)
           }
+          $healthProbeStarted = [Diagnostics.Stopwatch]::GetTimestamp()
           $healthTask = $healthClient.GetAsync("http://127.0.0.1:$port/api/runtime")
           $nextHealthProbe = $now.AddSeconds(5)
         }

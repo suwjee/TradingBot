@@ -322,10 +322,14 @@ def discover_order_b_reset_legs(
         break_index = chronology.main_index(crossing, clamp=True)
         if next_a_index is not None and next_a_index <= break_index:
             return None
-        return next((
-            item for item in opposite_direction
-            if break_index <= item[1] and crossing < item[0]
-        ), None)
+        # Confirmation is the leading sort key. Skip every row that cannot
+        # confirm strictly after the crossing, retaining the original tie order.
+        position = bisect_right(opposite_direction, crossing, key=itemgetter(0))
+        for index in range(position, len(opposite_direction)):
+            item = opposite_direction[index]
+            if break_index <= item[1]:
+                return item
+        return None
 
     found: list[OrderBResetLeg] = []
     enclosing_orders_by_confirmation: dict[datetime, list[tuple[int, object]]] = {}
@@ -621,6 +625,7 @@ class OrderAuditEngineMixin:
             tuple[int, datetime, datetime] | None,
         ], ...]] | None = None
         self._order_b_first_index = None
+        self._reset_order_window = None
         self._order_candidates_cache: dict[
             tuple[datetime, datetime | None, bool, bool, bool], tuple[OrderMatch, ...]
         ] = {}
@@ -1015,6 +1020,91 @@ class OrderAuditEngineMixin:
                 del by_geometry[identity]
 
 
+    def _index_reset_order_window(self, legs):
+        """Index chronological native reset Orders without changing first ownership."""
+        if len(legs) < 16:
+            return None
+        from reaction_engine import Candidate, MarketChronology
+
+        if type(self.chronology) is not MarketChronology:
+            return None
+        rows = []
+        by_identity = {}
+        for leg in legs:
+            if type(leg) is not OrderBResetLeg:
+                return None
+            number = leg.reaction_number
+            reaction = leg.physical_reaction
+            confirmation = leg.physical_confirmation_time
+            if (type(reaction) is not Candidate or not 1 <= number <= len(self.opposite_reactions)
+                    or self.opposite_reactions[number - 1] is not reaction
+                    or self._opposite_confirmations[number - 1] != confirmation):
+                return None
+            first_time = self._opposite_first_times[number - 1]
+            identity = reaction_identity(reaction)
+            if identity in by_identity:
+                if rows[by_identity[identity]][3] != number:
+                    return None
+                continue
+            if rows and (rows[-1][0] > first_time or rows[-1][1] > confirmation):
+                return None
+            by_identity[identity] = len(rows)
+            rows.append((first_time, confirmation, identity, number, reaction))
+
+        first_times = []
+        confirmation_times = []
+        matches = []
+        for first_time, confirmation, identity, number, reaction in rows:
+            level, source, source_time = self._order_stop(number, reaction)
+            crossed = self._cross_order(confirmation, level)
+            first_times.append(first_time)
+            confirmation_times.append(confirmation)
+            matches.append((identity, (number, reaction, confirmation, level, source, source_time,
+                                       crossed, ("reset-leg",), None)))
+
+        # At most two direct identities can shadow reset-leg geometry. Keep
+        # the earliest three physical stops in every strictly future suffix.
+        suffix_stops = [()] * (len(matches) + 1)
+        earliest = ()
+        for index in range(len(matches) - 1, -1, -1):
+            identity, match = matches[index]
+            if match[6] is not None:
+                earliest = tuple(sorted((*earliest, (match[6][2], identity)))[:3])
+            suffix_stops[index] = earliest
+        return first_times, confirmation_times, matches, by_identity, suffix_stops
+
+    def _use_reset_order_window(self, by_geometry, start, continuous_deadline):
+        legs = self.order_b_legs
+        indexed = self._reset_order_window
+        if indexed is None or indexed[0] is not legs:
+            indexed = self._reset_order_window = (legs, self._index_reset_order_window(legs))
+        if indexed[1] is None:
+            return None
+
+        firsts, confirmations, matches, by_identity, suffix_stops = indexed[1]
+        left = bisect_right(firsts, start)
+        shadowed = set(by_geometry)
+        for identity, match in by_geometry.items():
+            if by_identity.get(identity, -1) >= left:
+                by_geometry[identity] = (*match[:7], (*match[7], "reset-leg"), match[8])
+        self._enforce_single_parent_stop_owner(by_geometry)
+        reset_stop = next((stop for stop, identity in suffix_stops[left] if identity not in shadowed), None)
+        direct_stops = [item[6][2] for item in by_geometry.values() if item[6] is not None]
+        if reset_stop is not None:
+            direct_stops.append(reset_stop)
+        deadline = min(direct_stops) if direct_stops else self.range_end
+        if continuous_deadline is not None:
+            deadline = min(deadline, continuous_deadline)
+
+        # The old stable sort sees direct rows first and reset rows in native
+        # insertion order. Do not materialize resets confirmed past the race.
+        right = bisect_right(confirmations, deadline, lo=left)
+        for index in range(left, right):
+            identity, match = matches[index]
+            if identity not in shadowed:
+                by_geometry[identity] = match
+        return deadline
+
     def order_candidates(
         self,
         start: datetime,
@@ -1054,6 +1144,12 @@ class OrderAuditEngineMixin:
                     *trend_direct,
                     parent_stop_cause_time=start,
                 )
+
+        deadline = self._use_reset_order_window(by_geometry, start, continuous_deadline)
+        if deadline is not None:
+            result = self._rank_order_candidates(by_geometry, deadline)
+            self._order_candidates_cache[cache_key] = tuple(result)
+            return result
 
         # Reset-leg provenance is independent of the one-Order-per-parent
         # parent-stop rule, but shares the canonical physical identity.
@@ -1101,19 +1197,18 @@ class OrderAuditEngineMixin:
         decision_deadline = min(stopped) if stopped else self.range_end
         if continuous_deadline is not None:
             decision_deadline = min(decision_deadline, continuous_deadline)
-        eligible = [
-            item for item in by_geometry.values()
-            if item[2] <= decision_deadline
-        ]
-        result = sorted(
-            eligible,
+        result = self._rank_order_candidates(by_geometry, decision_deadline)
+        self._order_candidates_cache[cache_key] = tuple(result)
+        return result
+
+    def _rank_order_candidates(self, by_geometry, decision_deadline):
+        return sorted(
+            (item for item in by_geometry.values() if item[2] <= decision_deadline),
             key=lambda item: (
                 item[6][2] if item[6] is not None else self.range_end,
                 self._reaction_first_time(item[1]),
             ),
         )
-        self._order_candidates_cache[cache_key] = tuple(result)
-        return result
 
 
     def _first_order(

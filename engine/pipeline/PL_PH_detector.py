@@ -18,8 +18,8 @@ from core_utils import as_decimal
 from lifecycle_engine import advance_dominant_behavior
 from order_audit_engine import relabel_primary_causes
 
-PL_PH_VERSION = "1.5.0"
-PL_PH_LAST_MODIFIED = "2026-11-21T11:08:13+03:30"
+PL_PH_VERSION = "1.6.0"
+PL_PH_LAST_MODIFIED = "2026-12-09T00:50:55+03:30"
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,6 +96,9 @@ class PrimaryResult:
     qualification_event_time: datetime | None = None
     transition: TrendTransition | None = None
     direction: str = "bearish"
+    # Reference index, first trigger index, and exact trigger without an MBL.
+    origin: tuple[int, int, datetime] | None = None
+    reference_ready_event_time: datetime | None = None
 
 
 def first_bullish_transition(chronology, primary, *, cross=None):
@@ -314,13 +317,32 @@ def detect_bearish(
         crossed = cross(chronology, qualification, level, True)
         if crossed is not None:
             activated.append((crossed, reference, second, qualification))
+    # A qualified matching cycle already covers its own exact reference break.
+    matching_breaks = {(int(reference.source_index), reference.source_time, crossed[1])
+                       for crossed, reference, _, _ in activated}
+    referenced = set()
+    for reference in stopalls:
+        if int(reference.number) < 3:
+            continue
+        identity = int(reference.source_index), reference.source_time
+        if identity in referenced:
+            continue
+        referenced.add(identity)
+        ready = reference.decision_event_time
+        if result.reference_ready_event_time is None or ready < result.reference_ready_event_time:
+            result.reference_ready_event_time = ready
+        level = as_decimal(chronology.candles[identity[0]].high)
+        crossed = cross(chronology, ready, level, True)
+        if crossed is not None and (*identity, crossed[1]) not in matching_breaks:
+            activated.append((crossed, reference, None, ready))
     activated.sort(key=lambda row: (
-        row[0][1], row[3], row[1].source_index, row[2].source_index,
+        row[0][1], row[3], row[1].source_index,
+        row[2].source_index if row[2] is not None else -1,
     ))
     if _run is not None:
         _run.schedule = tuple(_activation_identity(row) for row in activated)
     if not activated:
-        if qualified:
+        if qualified or result.reference_ready_event_time is not None:
             result.status = "waiting-for-stopall-break"
         return result
     checkpoints = []
@@ -404,7 +426,7 @@ def detect_bearish(
 
     result.cycles = [pending[index][0].result if index in pending else checkpoint.result
                      for index, checkpoint in enumerate(checkpoints)]
-    result.mbl = result.cycles[0].mbl
+    result.mbl = next((cycle.mbl for cycle in result.cycles if cycle.mbl is not None), None)
     result.status = result.cycles[-1].status
     if result.transition is not None:
         result.status = "reversed-to-bullish"
@@ -432,7 +454,8 @@ def _activation_identity(activation):
     crossed, reference, second, qualification = activation
     return (
         crossed[1], crossed[0], int(reference.source_index), reference.source_time,
-        int(second.source_index), second.source_time, qualification,
+        int(second.source_index) if second is not None else None,
+        second.source_time if second is not None else None, qualification,
     )
 
 
@@ -489,6 +512,8 @@ class _PrimaryRun:
 
 def _refresh_cycle_mbl(chronology, checkpoint, cross):
     mbl = checkpoint.result.mbl
+    if mbl is None:
+        return checkpoint
     stop = cross(chronology, mbl.trigger_event_time, mbl.price, False)
     stop_index, stop_time = stop or (None, None)
     if (stop_index, stop_time) == (mbl.stop_index, mbl.stop_event_time):
@@ -499,19 +524,29 @@ def _refresh_cycle_mbl(chronology, checkpoint, cross):
 
 def _activate_cycle(chronology, activation, *, cross=strict_cross):
     crossed, reference, second, qualification = activation
-    result = PrimaryResult(
-        cycle_id=f"bearish:cycle:{reference.source_index}:{second.source_index}",
-        qualification_event_time=qualification,
-    )
-    reference_price = as_decimal(chronology.candles[int(reference.source_index)].high)
+    reference_index = int(reference.source_index)
+    reference_price = as_decimal(chronology.candles[reference_index].high)
     gate_index, cursor = crossed
-    source, floor = _extreme(chronology, int(second.source_index), gate_index, False)
-    broken = cross(chronology, cursor, floor, False)
-    result.mbl = MatchingBehaviorLeg(
-        source, chronology.times[source], floor, int(reference.source_index),
-        int(second.source_index), gate_index, cursor,
-        broken[0] if broken else None, broken[1] if broken else None,
-    )
+    if second is None:
+        result = PrimaryResult(
+            cycle_id=f"bearish:primary:{reference_index}",
+            origin=(reference_index, gate_index, cursor),
+            reference_ready_event_time=qualification,
+        )
+    else:
+        second_index = int(second.source_index)
+        result = PrimaryResult(
+            cycle_id=f"bearish:cycle:{reference_index}:{second_index}",
+            qualification_event_time=qualification,
+            reference_ready_event_time=reference.decision_event_time,
+        )
+        source, floor = _extreme(chronology, second_index, gate_index, False)
+        broken = cross(chronology, cursor, floor, False)
+        result.mbl = MatchingBehaviorLeg(
+            source, chronology.times[source], floor, reference_index,
+            second_index, gate_index, cursor,
+            broken[0] if broken else None, broken[1] if broken else None,
+        )
     return _CycleCheckpoint(result, reference_price, gate_index, cursor)
 
 
@@ -526,7 +561,8 @@ def _next_point(chronology, checkpoint, orders, *, before_event=None, cross=stri
                      post_pl3_orders=list(checkpoint.result.post_pl3_orders))
     phase, reset_high = checkpoint.phase, checkpoint.reset_high
     gate_index, cursor = checkpoint.gate_index, checkpoint.cursor
-    reference_price, floor = checkpoint.reference_price, result.mbl.price
+    reference_price = checkpoint.reference_price
+    floor = result.mbl.price if result.mbl is not None else None
     prospective = replace(checkpoint, result=result)
     # Every iteration consumes a strictly later RAW event. No arbitrary
     # feedback-pass cap is part of this algorithm. The PH3 transition is an
@@ -538,7 +574,7 @@ def _next_point(chronology, checkpoint, orders, *, before_event=None, cross=stri
         low_number = result.lows[-1].number + 1 if result.lows else 1
         if phase == "seek":
             up = cross(chronology, cursor, high_level, True)
-            down = cross(chronology, cursor, low_level, False)
+            down = cross(chronology, cursor, low_level, False) if low_level is not None else None
             if up is None and down is None:
                 result.status = "waiting-for-structure-break"
                 return prospective, None
@@ -556,18 +592,27 @@ def _next_point(chronology, checkpoint, orders, *, before_event=None, cross=stri
         # The normal parent-stop route remains eligible. A reset-leg Order can
         # also continue the primary if its box strictly extends the prior point.
         # In bullish markets the shared detector sees the reflected BoxBottom.
-        candidates = [item for item in orders(phase, number, gate_index, cursor)
-                      if order_meets_structure_gate(phase, item.first_index,
-                          item.confirmation_event_time, gate_index, cursor)
+        standing_since = (result.reference_ready_event_time
+                          if phase == "PH" and not result.highs and not reset_high else None)
+        if standing_since is not None and hasattr(orders, "first_primary_orders"):
+            available = orders.first_primary_orders(phase, gate_index, cursor, standing_since)
+        else:
+            available = orders(phase, number, gate_index, cursor)
+        candidates = [item for item in available
+                      if (item.confirmation_event_time >= standing_since if standing_since is not None
+                          else order_meets_structure_gate(phase, item.first_index,
+                              item.confirmation_event_time, gate_index, cursor))
                       and (not continues_primary or "parent-stop" in item.causes or (
                           "reset-leg" in item.causes and item.box_top is not None
                           and item.box_top > high_level
                       ))
-                      and item.stop_event_time > item.confirmation_event_time]
+                      and item.stop_event_time > max(item.confirmation_event_time, cursor)]
         winner = min(candidates, key=lambda item: (
             item.stop_event_time, -item.first_index, item.break_index
         ), default=None)
-        cancel = cross(chronology, cursor, floor if phase == "PH" else high_level, phase == "PL")
+        cancel_level = floor if phase == "PH" else high_level
+        cancel = (cross(chronology, cursor, cancel_level, phase == "PL")
+                  if cancel_level is not None else None)
         cancel_is_next = cancel and (
             (phase == "PL" and number > 3)
             or winner is None or cancel[1] < winner.stop_event_time
@@ -642,6 +687,13 @@ class NativePrimaryOrders:
             self.on_high(point)
 
     def __call__(self, kind, number, gate_index, event):
+        return self._select(kind, gate_index, event)
+
+    def first_primary_orders(self, kind, gate_index, event, reference_decision):
+        """Include accepted orders already open at the first directional break."""
+        return self._select(kind, gate_index, event, reference_decision)
+
+    def _select(self, kind, gate_index, event, reference_decision=None):
         owner = "bearish" if kind == "PH" else "bullish"
         is_primary = kind == ("PL" if self.direction == "bullish" else "PH")
         physical_direction = self.chronology.opposite_direction(owner)
@@ -653,8 +705,11 @@ class NativePrimaryOrders:
             confirmation = self.chronology.reaction_confirmation(physical_direction, reaction)
             stopped = prepared["crossed"]
             causes = tuple(dict.fromkeys(cause["kind"] for cause in prepared["causes"]))
-            if not order_meets_structure_gate("PH" if is_primary else "PL",
-                                             first, confirmation, gate_index, event):
+            if reference_decision is not None:
+                if confirmation < reference_decision:
+                    continue
+            elif not order_meets_structure_gate("PH" if is_primary else "PL",
+                                               first, confirmation, gate_index, event):
                 continue
             # PL Order_A's first valid downward Reaction must be canonical.
             if not is_primary and int(entry["reaction_number"]) <= 0:
@@ -750,7 +805,7 @@ def detect_bullish(chronology, s_zones, e_zones, stopalls, orders, *, _run=None)
     point_cache = {}
 
     def cycle_id(value):
-        return value.replace("bearish:cycle:", "bullish:cycle:", 1) if value else value
+        return value.replace("bearish:", "bullish:", 1) if value else value
 
     def point(item):
         if id(item) not in point_cache:
@@ -787,6 +842,13 @@ def detect_bullish(chronology, s_zones, e_zones, stopalls, orders, *, _run=None)
         def __call__(self, kind, number, gate, event):
             actual_kind = "PL" if kind == "PH" else "PH"
             return [_reflect_structure_order(row) for row in orders(actual_kind, number, gate, event)]
+
+        def first_primary_orders(self, kind, gate_index, event, reference_decision):
+            native = getattr(orders, "first_primary_orders", None)
+            if native is None:
+                return self(kind, 1, gate_index, event)
+            return [_reflect_structure_order(row) for row in
+                    native("PL", gate_index, event, reference_decision)]
 
         def confirm_high(self, item):
             callback = getattr(orders, "confirm_high", None)

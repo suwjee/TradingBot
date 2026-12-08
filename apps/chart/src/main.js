@@ -196,6 +196,7 @@ const liveIndicatorTabId = createUniqueId();
 const DRAWING_TOOL_ORDER_KEY = "qg:drawing-tool-order:v1";
 const workspacePreferences = createWorkspacePreferences({
   storage: localStorage,
+  canSync: () => !launcherHealth?.isDisconnected(),
   onDeferred(key, error) {
     log.chart.warn("WORKSPACE_PREFERENCE_WRITE_DEFERRED", { key, route: "/api/workspace-preferences",
       action: "The browser kept this preference. Synchronization retries when the local service is reachable.", ...errorDetails(error) });
@@ -7088,6 +7089,7 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
       const { status, result } = await request;
       if (status !== 200) {
         if (result.code === "RAW_APPLY_PAUSED") return { pausedForApply: true, status: "Verify All is waiting for Apply." };
+        if (result.code === "RAW_PUBLICATION_BUSY") return { retryVerification: true, status: result.error };
         if (result.code === "RAW_BUSY" || result.code === "RAW_CHANGED") {
           if (result.code === "RAW_CHANGED") await synchronize();
           return { retryVerification: true, status: "Synchronizing with the latest RAW." };
@@ -7183,6 +7185,9 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
         if (result.code === "RAW_APPLY_PAUSED") return {
           ...earlyIndicator, verification, status: "Candle updates are paused while Apply calculates this RAW.", pausedForApply: true,
         };
+        if (result.code === "RAW_PUBLICATION_BUSY") return verifyAll
+          ? { retryVerification: true, status: result.error }
+          : finishCheck(result.error, verification);
         if (result.code === "RAW_HISTORY_REPAIR") return {
           ...earlyIndicator, status: phase === "latest" ? "The indicator is opening its RAW snapshot. Retrying at the next check."
             : "Recent candle verification is waiting for the history repair." };
