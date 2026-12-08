@@ -10,6 +10,7 @@ import { chromium } from "playwright-core";
 import { createServer } from "vite";
 import { createRawResourceStore } from "../../server/raw-resource-store.js";
 import { useExactApi } from "../../server/api-routing.js";
+import { createRealtimeClock } from "../../server/realtime-clock.js";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const executablePath = [process.env.TRADINGBOT_TEST_CHROMIUM, "C:/Program Files/Google/Chrome/Application/chrome.exe",
@@ -60,6 +61,9 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     });
     await server.listen();
     const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+    const icon = await fetch(origin + "/favicon.ico");
+    assert.equal(icon.status, 200);
+    assert.match(icon.headers.get("content-type"), /image\/(?:x-icon|vnd\.microsoft\.icon)/);
     const viteClient = await (await fetch(origin + "/@vite/client")).text();
     assert.doesNotMatch(viteClient, /await waitForSuccessfulPing\(url\.href\);\s*location\.reload\(\);/);
     const usage = await (await fetch(origin + "/api/app-cache/usage")).json();
@@ -224,7 +228,11 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     assert(!seen.some(([, message]) => message.includes("SYMBOL_INVENTORY_REFRESH_FAILED")));
     await page.unroute("**/api/candles?*");
     await page.unroute("**/api/candle-files/realtime");
-    await server.restart();
+    const streamBodies = (await Promise.all([
+      fetch(origin + "/api/candle-files/clock"),
+      fetch(origin + "/api/reactions/progress?requestId=shutdown-fixture"),
+    ])).map(response => response.text());
+    await Promise.all([server.restart(), ...streamBodies]);
     assert.equal(server.httpServer.address().port, Number(new URL(origin).port));
     await Promise.all([
       page.waitForResponse(response => response.url().endsWith("/api/runtime") && response.ok()),
@@ -257,9 +265,9 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     for (const tab of [page, companion]) {
       await tab.locator("#loading").waitFor({ state: "hidden" });
       await tab.evaluate(() => {
-        const now = Date.now();
+        const now = performance.now();
         window.outageTestOffset = 0;
-        Date.now = () => now + window.outageTestOffset;
+        performance.now = () => now + window.outageTestOffset;
         window.outageTestChart = document.querySelector("#chart canvas");
       });
     }
@@ -276,12 +284,23 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
         }, milliseconds),
       ]);
     }
-    for (const tab of [page, companion]) {
+    const tabs = [page, companion];
+    for (const tab of tabs) {
       const notice = tab.getByRole("alert").getByText("Launcher disconnected");
       await probeAt(tab, 0);
-      await probeAt(tab, 60_000);
+      await probeAt(tab, 299_999);
+      await probeAt(tab, 300_000);
       assert.equal(await notice.isVisible(), false);
-      await probeAt(tab, 61_000);
+    }
+    process.env.TRADINGBOT_LAUNCHER_PID = String(process.pid);
+    for (const tab of tabs) await probeAt(tab, 300_000);
+    process.env.TRADINGBOT_LAUNCHER_PID = String(launcher.pid);
+    for (const tab of tabs) {
+      const notice = tab.getByRole("alert").getByText("Launcher disconnected");
+      await probeAt(tab, 300_001);
+      await probeAt(tab, 600_001);
+      assert.equal(await notice.isVisible(), false);
+      await probeAt(tab, 600_002);
       await notice.waitFor();
       assert.equal(await tab.locator("#chart").isVisible(), true);
       assert.equal(await tab.locator("#loading").isVisible(), false);
@@ -290,7 +309,7 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     assert.equal(seen.filter(([, message]) => message.includes("LAUNCHER_DISCONNECTED")).length, 1);
     process.env.TRADINGBOT_LAUNCHER_PID = String(process.pid);
     for (const tab of [page, companion]) {
-      await probeAt(tab, 62_000);
+      await probeAt(tab, 601_000);
       await tab.getByText("Launcher disconnected", { exact: true }).waitFor({ state: "hidden" });
       assert(await tab.evaluate(() => window.outageTestChart === document.querySelector("#chart canvas")));
     }
@@ -313,5 +332,59 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     if (previousLauncher === undefined) delete process.env.TRADINGBOT_LAUNCHER_PID;
     else process.env.TRADINGBOT_LAUNCHER_PID = previousLauncher;
     await fs.rm(stateRoot, { recursive: true, force: true });
+  }
+});
+
+test("eight hidden Chart subscriptions share a clock and leave the browser free to reach the local API", {
+  skip: !executablePath && "Chromium or Edge is required", timeout: 25_000,
+}, async () => {
+  let openClocks = 0;
+  const clock = createRealtimeClock();
+  const server = await createServer({ root, configFile: false, server: { host: "127.0.0.1", port: 0, watch: null, ws: false },
+    plugins: [{ name: "test-shared-clock", configureServer(instance) {
+      useExactApi(instance.middlewares, "/clock-fixture", (_req, res) => {
+        res.writeHead(200, { "Content-Type": "text/html" }).end("<!doctype html><title>Clock fixture</title>");
+      });
+      useExactApi(instance.middlewares, "/api/candle-files/clock", (req, res) => {
+        openClocks++;
+        res.once("close", () => openClocks--);
+        clock(req, res);
+      });
+      useExactApi(instance.middlewares, "/api/runtime", (_req, res) => res.end("ready"));
+    } }],
+  });
+  let browser;
+  try {
+    await server.listen();
+    const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+    browser = await chromium.launch({ executablePath });
+    const context = await browser.newContext();
+    const pages = await Promise.all(Array.from({ length: 8 }, async () => {
+      const tab = await context.newPage();
+      await tab.goto(origin + "/clock-fixture");
+      await tab.evaluate(async () => {
+        const { connectBackgroundClock } = await import("/src/features/realtime-chart.js");
+        await new Promise(resolve => {
+          window.closeTestClock = connectBackgroundClock(window, active => { if (active) resolve(); }, null);
+        });
+      });
+      return tab;
+    }));
+    assert.equal(openClocks, 1);
+    assert.deepEqual(await Promise.all(pages.map(tab => tab.evaluate(() =>
+      fetch("/api/runtime", { signal: AbortSignal.timeout(3_000) }).then(res => res.text())))), Array(8).fill("ready"));
+    await Promise.all(pages.map(tab => tab.evaluate(() => window.closeTestClock())));
+    await new Promise((resolve, reject) => {
+      const until = Date.now() + 3_000;
+      function check() {
+        if (openClocks === 0) return resolve();
+        if (Date.now() >= until) return reject(new Error("The shared clock did not release its last subscription."));
+        setTimeout(check, 25);
+      }
+      check();
+    });
+  } finally {
+    await browser?.close();
+    await server.close();
   }
 });

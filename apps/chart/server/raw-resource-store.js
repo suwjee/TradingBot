@@ -11,8 +11,19 @@ const CANDLE_KEYS = ["time", "open", "high", "low", "close"];
 const UNIT_SECONDS = { S: 1, M: 60, H: 3600, D: 86400, W: 604800 };
 const MAX_RECENT_APPENDS = 128;
 const MAX_APPEND_BYTES = 256 * 1024;
-const RAW_PUBLISH_RETRY_DELAYS_MS = [0, 25, 50, 100, 200, 400];
+const RAW_PUBLISH_RETRY_DELAYS_MS = [0, 25, 50, 100, 200, 400, 800, 1000, 1000];
 const RAW_PUBLISH_RETRY_ERRORS = new Set(["EPERM", "EACCES", "EBUSY"]);
+
+export class RawPublicationBusy extends Error {
+  constructor(cause) {
+    super("The RAW file is locked. Candle publication was deferred.", { cause });
+  }
+}
+
+function retryPublication(error, canRetry) {
+  if (!RAW_PUBLISH_RETRY_ERRORS.has(error.code)) throw error;
+  if (!canRetry) throw new RawPublicationBusy(error);
+}
 
 function segment(value, fallback) {
   const result = String(value || "").trim().replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 80);
@@ -520,6 +531,7 @@ export function createRawResourceStore({ rootDir }) {
         if (delay) await wait(delay, undefined, { signal });
         signal.throwIfAborted();
         if (version(file.id) !== expectedVersion || inventorySignature(file.dataPath, file.metaPath) !== signature) return null;
+        const hasNextAttempt = attempt < RAW_PUBLISH_RETRY_DELAYS_MS.length - 1;
         if (!renamed) {
           // Both files are already staged. Restore the original bytes if the
           // sidecar replacement fails after the RAW replacement succeeds.
@@ -538,7 +550,10 @@ export function createRawResourceStore({ rootDir }) {
               } finally { fs.rmSync(rollback, { force: true }); }
             }
             if (marker) fs.rmSync(marker, { force: true });
-            throw error;
+            // A rollback replaces the file revision. Let the next check read
+            // it again before attempting a repair against that revision.
+            retryPublication(error, !publishedData && hasNextAttempt);
+            continue;
           }
           if (marker) {
             try { fs.rmSync(marker, { force: true }); }
@@ -563,7 +578,7 @@ export function createRawResourceStore({ rootDir }) {
           if (publishedData) fs.renameSync(dataPath, stagedData);
           if (publishedMeta) fs.renameSync(metaPath, stagedMeta);
           fs.rmSync(marker, { force: true });
-          if (!RAW_PUBLISH_RETRY_ERRORS.has(error.code) || attempt === RAW_PUBLISH_RETRY_DELAYS_MS.length - 1) throw error;
+          retryPublication(error, hasNextAttempt);
           continue;
         }
         try {
@@ -574,8 +589,14 @@ export function createRawResourceStore({ rootDir }) {
       }
     } finally {
       if (!fs.existsSync(`${temporary}.commit`)) {
-        fs.rmSync(stagedData, { force: true });
-        fs.rmSync(stagedMeta, { force: true });
+        for (const staged of [stagedData, stagedMeta]) {
+          try { fs.rmSync(staged, { force: true }); }
+          catch (error) {
+            // A sharing lock can also block deletion. An unpublished temp
+            // file stays outside the inventory and cannot be recovered as RAW.
+            if (!RAW_PUBLISH_RETRY_ERRORS.has(error.code)) throw error;
+          }
+        }
       }
     }
     inventoryCache.delete(file.id);

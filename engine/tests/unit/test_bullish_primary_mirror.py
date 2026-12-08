@@ -23,6 +23,33 @@ def run_bullish(values, choices):
     return primary.detect_bullish(*values, resolve)
 
 
+@pytest.mark.parametrize("direction", ["bearish", "bullish"])
+def test_first_primary_uses_the_earliest_eligible_stop_without_matching_behavior(direction):
+    values = fixture(initial())
+    if direction == "bullish":
+        values = mirror_values(values)
+    market, _, _, stopalls = values
+    kind = "PH" if direction == "bearish" else "PL"
+    early_stop = replace(order(market, 5, 10), stop_level=Decimal("98.250"))
+    formed_first = order(market, 4, 12, "reset-leg")
+    stopped_before_break = order(market, 3, 7)
+    predates_reference = order(market, 0, 9)
+    native = [formed_first, stopped_before_break, predates_reference, early_stop]
+    detect = primary.detect_bearish if direction == "bearish" else primary.detect_bullish
+
+    def orders(requested_kind, number, gate, event):
+        assert (requested_kind, number, gate, event) == (kind, 1, 8, market.times[8])
+        return native
+
+    result = detect(market, [], [], stopalls, orders)
+    points = result.highs if direction == "bearish" else result.lows
+    assert [(p.kind, p.number, p.source_index, p.decision_index) for p in points] == [(kind, 1, 9, 10)]
+    assert points[0].price == (Decimal("110") if direction == "bearish" else Decimal("-110"))
+    assert points[0].order == early_stop
+    assert result.mbl is None
+    assert list(primary.formed_matching_legs(result, through_index=10)) == []
+
+
 def test_bullish_stopall_low_break_selects_minimum_pl_and_fixed_maximum_mbl():
     values = mirror_values(fixture(initial()))
     result = run_bullish(values, {("PL", 8): [(10,)]})
@@ -129,6 +156,24 @@ def test_native_pl_continuation_exposes_reset_leg_order_for_the_primary_gate():
         direction="bullish")
     assert resolver("PL", 2, 4, moment(125))[0].causes == ("reset-leg",)
     assert resolver("PL", 1, 4, moment(125))[0].causes == ("reset-leg",)
+
+
+@pytest.mark.parametrize("direction,kind", [("bearish", "PH"), ("bullish", "PL")])
+def test_first_primary_ledger_admits_an_earlier_order_only_while_it_remains_open(direction, kind):
+    from test_order_audit_lifecycle_contracts import detector_state, moment
+    from test_pl_ph_detector import accepted_order
+    service, _, physical = detector_state(direction)
+    resolver = primary.NativePrimaryOrders(service.chronology,
+        {direction: {"OrderAudit": [accepted_order(service, physical, "reset-leg")]}},
+        direction=direction)
+    selected, = resolver.first_primary_orders(kind, 6, moment(195), moment(125))
+    assert selected.confirmation_event_time == moment(190)
+    assert selected.stop_event_time == moment(215)
+    assert selected.direction == service.order_direction
+    assert (selected.first_index, selected.break_index) == (5, 6)
+    assert not resolver.first_primary_orders(kind, 7, moment(215), moment(125))
+    assert not resolver.first_primary_orders(kind, 6, moment(195), moment(191))
+    assert not resolver(kind, 2, 6, moment(195))
 
 
 @pytest.mark.parametrize("direction", ["bullish", "bearish"])

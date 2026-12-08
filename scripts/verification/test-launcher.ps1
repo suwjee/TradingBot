@@ -543,6 +543,7 @@ $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $repoRoot '
 Assert-Launcher ($errors.Count -eq 0) 'The launcher must parse in Windows PowerShell.'
 foreach ($name in @('Get-LauncherLayout', 'Get-LauncherShortcutRows', 'Format-LauncherProgress', 'New-LauncherRow',
     'Get-LauncherBanner', 'Get-LauncherClockText', 'New-LauncherFooterRow', 'Set-LauncherConnectionState', 'Update-LauncherProbeState', 'Complete-LauncherInternetProbe',
+    'Test-LauncherHealthRestart',
     'ConvertFrom-LauncherReleaseReadme', 'Read-LauncherReleaseMetadata', 'Get-PublishedReleaseMetadata',
     'New-LauncherPanelRow', 'New-LauncherPanelTop', 'New-LauncherPanelBottom', 'Get-LauncherActivityLines', 'Get-LauncherDetailsLines', 'Get-LauncherUptime',
     'Get-LauncherResourceUsage', 'Get-LauncherResourceRows', 'Get-LauncherNetworkRows', 'Join-LauncherPanels',
@@ -567,6 +568,12 @@ try {
   $script:runner.Internet = 'Checking'
   $misses = 0
   $second = [Diagnostics.Stopwatch]::Frequency
+  $outage = $null
+  Assert-Launcher (-not (Test-LauncherHealthRestart $false ([ref]$outage) $second (4 * $second))) 'A timed-out local probe must begin the outage.'
+  Assert-Launcher (-not (Test-LauncherHealthRestart $false ([ref]$outage) (26 * $second) (30 * $second))) 'A short blocked local API must not restart Chart.'
+  Assert-Launcher (-not (Test-LauncherHealthRestart $true ([ref]$outage) (30 * $second) (32 * $second)) -and $null -eq $outage) 'A good response resets the watchdog before restarting.'
+  Assert-Launcher (-not (Test-LauncherHealthRestart $false ([ref]$outage) (33 * $second) (36 * $second))) 'A subsequent outage starts a new window.'
+  Assert-Launcher (Test-LauncherHealthRestart $false ([ref]$outage) (61 * $second) (63 * $second)) 'Thirty seconds of continuous local failure must restart Chart.'
   [void](Update-LauncherProbeState $true ([ref]$misses) 0)
   foreach ($outage in @(
       @{ LastMiss = 28; Recovery = 29; Tones = '' }

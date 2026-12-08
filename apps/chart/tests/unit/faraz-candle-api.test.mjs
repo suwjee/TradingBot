@@ -751,7 +751,7 @@ test("a sharing violation during RAW publication retries with the old pair still
   const originalRename = fs.renameSync;
   let attempts = 0;
   t.mock.method(fs, "renameSync", (source, target) => {
-    if (source.endsWith(".data.tmp") && ++attempts < 3) {
+    if (source.endsWith(".data.tmp") && ++attempts <= 6) {
       assert.deepEqual(rawStore.read(old.id), [realtimeCandle(100)]);
       assert.equal(fs.readFileSync(old.metaPath, "utf8"), originalSidecar);
       throw Object.assign(new Error("Simulated Windows RAW sharing violation."), { code: "EPERM" });
@@ -761,7 +761,7 @@ test("a sharing violation during RAW publication retries with the old pair still
   const response = await post();
   assert.equal(response.status, 200);
   const { file } = await response.json();
-  assert.equal(attempts, 3);
+  assert.equal(attempts, 7);
   assert.equal(file.chartId, old.chartId);
   assert.notEqual(file.id, old.id);
   assert.deepEqual(rawStore.read(file.id), [100, 105, 110, 115].map(realtimeCandle));
@@ -769,6 +769,34 @@ test("a sharing violation during RAW publication retries with the old pair still
   assert.equal(committed.id, file.id);
   assert.equal(committed.metadata.dataSha256, createHash("sha256").update(fs.readFileSync(committed.dataPath)).digest("hex"));
   assert.deepEqual(fs.readdirSync(path.dirname(old.dataPath)).sort(), [path.basename(committed.dataPath), path.basename(committed.metaPath)].sort());
+});
+
+test("an exhausted RAW sharing violation defers publication and the next poll can commit", async (t) => {
+  const { rawStore, old, post } = await realtimeFixture(t, async () => historyResponse([105, 110, 115]));
+  const originalSidecar = fs.readFileSync(old.metaPath, "utf8");
+  const originalRename = fs.renameSync;
+  let locked = true;
+  t.mock.method(fs, "renameSync", (source, target) => {
+    if (locked && source.endsWith(".data.tmp")) {
+      throw Object.assign(new Error("Simulated Windows RAW sharing violation."), { code: "EPERM" });
+    }
+    return originalRename(source, target);
+  });
+
+  const response = await post({ headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" } });
+  const outcome = (await response.text()).trim().split("\n").map(JSON.parse).at(-1);
+  assert.equal(outcome.status, 503);
+  assert.equal(outcome.result.code, "RAW_PUBLICATION_BUSY");
+  assert.deepEqual(rawStore.read(old.id), [realtimeCandle(100)]);
+  assert.equal(fs.readFileSync(old.metaPath, "utf8"), originalSidecar);
+  assert.deepEqual(fs.readdirSync(path.dirname(old.dataPath)).sort(), [path.basename(old.dataPath), path.basename(old.metaPath)].sort());
+
+  locked = false;
+  const retried = await post();
+  assert.equal(retried.status, 200);
+  const { file } = await retried.json();
+  assert.equal(file.chartId, old.chartId);
+  assert.deepEqual(rawStore.read(file.id), [100, 105, 110, 115].map(realtimeCandle));
 });
 
 test("disconnecting during real-time RAW staging prevents publication", async (t) => {

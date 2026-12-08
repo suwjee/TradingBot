@@ -96,6 +96,61 @@ def parent_causes(detector: EZoneDetector):
         for cause in entry["causes"]
     }
 
+@pytest.mark.parametrize("direction", ("bullish", "bearish"))
+def test_indexed_reset_order_races_match_the_full_candidate_scan(direction, monkeypatch):
+    import reaction_engine as reaction
+
+    candles = [candle(index, index * 30) for index in range(32)]
+    chronology = reaction.MarketChronology(candles, candles, 30)
+    opposite = []
+    for index in range(1, 25):
+        template = candidate(index, index + 1)
+        opposite.append(reaction.Candidate(**{
+            field.name: getattr(template, field.name) for field in fields(template)
+        }))
+
+    def make_detector():
+        detector = EZoneDetector(direction, [], opposite, [], [], chronology, sequence_priority=sequence_priority)
+        confirmations = detector._opposite_confirmations
+        post_stop = PostBehaviorStop("A", 0, moment(0), moment(1))
+        legs = [
+            OrderBResetLeg(
+                post_stop, "A", 0, moment(0), Decimal("100"), item,
+                moment(0), 0, Decimal("100"), moment(0), Decimal("100"), 0,
+                moment(0), moment(1), number, item, confirmations[number - 1],
+            )
+            for number, item in enumerate(opposite, 1)
+        ]
+        detector.order_b_legs = (*legs[:5], legs[4], *legs[5:])
+        monkeypatch.setattr(detector, "_order_stop", lambda number, _item: (
+            Decimal(number), number, candles[number].timestamp,
+        ))
+
+        def cross(confirmation, level):
+            number = int(level)
+            if number % 7 == 0:
+                return None
+            event = confirmation + timedelta(seconds=(number % 5) * 15)
+            return number, candles[number].timestamp, event
+
+        monkeypatch.setattr(detector, "_cross_order", cross)
+        monkeypatch.setattr(detector, "_direct_parent_stop_order",
+                            lambda *_args, **_kwargs: (5, opposite[4], confirmations[4]))
+        monkeypatch.setattr(detector, "_trend_leg_direct_order",
+                            lambda _start: (6, opposite[5], confirmations[5]))
+        return detector
+
+    indexed, full = make_detector(), make_detector()
+    monkeypatch.setattr(full, "_index_reset_order_window", lambda _legs: None)
+    for start in range(0, 800, 15):
+        for deadline in (None, moment(start + 60), moment(start + 180)):
+            for trend in (False, True):
+                options = {"allow_trend_leg_continue": trend}
+                assert indexed.order_candidates(moment(start), deadline, **options) == full.order_candidates(
+                    moment(start), deadline, **options,
+                )
+    assert indexed._reset_order_window[1] is not None
+
 
 @pytest.mark.parametrize("direction", ("bullish", "bearish"))
 @pytest.mark.parametrize(("interior_low", "blue_low", "expected_color"), (

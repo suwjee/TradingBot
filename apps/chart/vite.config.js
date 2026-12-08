@@ -6,6 +6,8 @@ import { spawn } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { finished } from 'node:stream/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import { createFarazCandleApi, parseResolutionToSeconds } from './server/faraz-candle-api.js';
 import { createChartTransferBundle, importChartTransferBundle } from './server/chart-transfer.js';
 import { runIndicatorRangeCalculation, withIndicatorRawSnapshot } from './server/indicator-range-input.js';
@@ -695,6 +697,26 @@ function localDataApi() {
   return {
     name: 'local-candle-data-api',
     configureServer(server) {
+      const streams = new Set();
+      const trackStream = handler => (req, res) => {
+        streams.add(res);
+        res.once('close', () => streams.delete(res));
+        return handler(req, res);
+      };
+      const closeServer = server.close.bind(server);
+      let closing;
+      server.close = () => closing ??= (async () => {
+        // Give open SSE responses time to flush their final chunk before Vite destroys sockets.
+        if (streams.size) {
+          const drained = Promise.allSettled([...streams].map(res => {
+            const flushed = finished(res, { cleanup: true });
+            res.end();
+            return flushed;
+          }));
+          await Promise.race([drained, delay(250, undefined, { ref: false })]);
+        }
+        return closeServer();
+      })();
       const forex = createForexCalendar(localState.cache, {
         warn: (event, error, context) => errorJournal.report('WARN', event, error, context),
       });
@@ -745,7 +767,7 @@ function localDataApi() {
         if (req.method !== 'GET') return sendApiJson(res, 405, { error: 'GET is required.' }, { Allow: 'GET' });
         return sendApiJson(res, 200, { layers: projectCacheUsage(localState) });
       });
-      useExactApi(server.middlewares, '/api/candle-files/clock', createRealtimeClock());
+      useExactApi(server.middlewares, '/api/candle-files/clock', trackStream(createRealtimeClock()));
       useExactApi(server.middlewares, '/api/workspace-preferences', createWorkspacePreferencesApi(localState.cache));
       useExactApi(server.middlewares, '/api/chart-screenshot', createChartScreenshotApi({
         findChart: chartId => inventory().find(file => file.chartId === chartId),
@@ -850,7 +872,7 @@ function localDataApi() {
           res.off('close', onClose);
         }
       });
-      useExactApi(server.middlewares, '/api/reactions/progress', (req, res) => {
+      useExactApi(server.middlewares, '/api/reactions/progress', trackStream((req, res) => {
         const requestId = new URL(req.url ?? '', 'http://localhost').searchParams.get('requestId');
         if (!requestId || !/^[a-zA-Z0-9-]{8,80}$/.test(requestId)) { res.statusCode = 400; res.end('Invalid progress request'); return; }
         if (progressChannels.shouldStopReconnect(requestId)) {
@@ -862,7 +884,7 @@ function localDataApi() {
         res.write(': connected\n\n');
         const detach = progressChannels.attach(requestId, res);
         res.once('close', detach);
-      });
+      }));
       useExactApi(server.middlewares, '/api/symbols', (req, res) => {
         if (req.method !== 'GET') return sendApiJson(res, 405, { error: 'GET is required.' }, { Allow: 'GET' });
         return sendApiJson(res, 200, inventory());

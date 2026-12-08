@@ -137,6 +137,33 @@ test("RAW publication discards its staged pair when the original changes during 
   assert.deepEqual(fs.readdirSync(path.dirname(initial.dataPath)).sort(), [path.basename(initial.dataPath), path.basename(initial.metaPath)].sort());
 });
 
+test("same-name RAW repairs retry a lock before replacing the current data", async t => {
+  const { createRawResourceStore } = await import("../../server/raw-resource-store.js");
+  const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "raw-sharing-repair-"));
+  t.after(() => fs.rmSync(rootDir, { recursive: true, force: true }));
+  const store = createRawResourceStore({ rootDir });
+  const row = { time: 100, open: 1, high: 3, low: 1, close: 2 };
+  const initial = store.get(store.write({ broker: "TEST", symbol: "PAIR", timeframe: "5S", candles: [row] }).id);
+  const originalRename = fs.renameSync;
+  let attempts = 0;
+  t.mock.method(fs, "renameSync", (source, target) => {
+    if (source.endsWith(".data.tmp") && ++attempts === 1) {
+      throw Object.assign(new Error("Simulated Windows RAW sharing violation."), { code: "EBUSY" });
+    }
+    return originalRename(source, target);
+  });
+
+  const corrected = { ...row, close: 3 };
+  const result = await store.appendLatest(initial, [], 5, store.version(initial.id), new AbortController().signal,
+    { corrections: [corrected] });
+  assert.equal(attempts, 2);
+  assert.equal(result.chartId, initial.chartId);
+  assert.equal(result.id, initial.id);
+  assert.deepEqual(store.read(result.id), [corrected]);
+  assert.notEqual(result.metadata.dataSha256, initial.metadata.dataSha256);
+  assert.deepEqual(fs.readdirSync(path.dirname(initial.dataPath)).sort(), [path.basename(initial.dataPath), path.basename(initial.metaPath)].sort());
+});
+
 test("RAW store writes compact candles with a broker and symbol metadata sidecar", async (t) => {
   const { createRawResourceStore } = await import("../../server/raw-resource-store.js");
   const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "raw-store-"));

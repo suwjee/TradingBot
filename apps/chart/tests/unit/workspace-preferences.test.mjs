@@ -93,6 +93,32 @@ test("a dropped preference write retries on a healthy heartbeat without reloadin
   assert.equal(writes.length, 3);
 });
 
+test("preferences wait locally during a known outage and retry a transient server failure", async () => {
+  const writes = [];
+  let online = false;
+  let now = 0;
+  const preferences = createWorkspacePreferences({
+    canSync: () => online,
+    now: () => now,
+    async fetcher(_url, request) {
+      writes.push(JSON.parse(request.body));
+      return writes.length === 1 ? { ok: false, status: 503 } : { ok: true, status: 200 };
+    },
+  });
+  preferences.set("indicator-enabled", false);
+  preferences.set("indicator-enabled", true);
+  await preferences.retryPending();
+  assert.deepEqual(writes, []);
+  online = true;
+  await preferences.retryPending();
+  await preferences.retryPending();
+  assert.deepEqual(writes.map(write => write.value), [true]);
+  now += 3_000;
+  await preferences.retryPending();
+  await preferences.retryPending();
+  assert.deepEqual(writes.map(write => write.value), [true, true]);
+});
+
 test("bookmarked RAW files are listed ahead of newer RAW and creation time beats append time", () => {
   const files = [
     { id: "recently-appended", createdAt: "2026-11-24 08:00:00 Asia/Tehran", savedAt: Infinity },

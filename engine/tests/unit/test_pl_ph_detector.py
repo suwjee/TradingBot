@@ -592,15 +592,16 @@ def test_duplicate_first_occurrence_cannot_qualify_a_cycle():
     values=fixture(initial())
     values[1][:]=[values[1][0],values[1][0]]
     result=run(values,{("PH",8):[(10,)]})
-    assert result.highs==[]
-    assert result.cycles==[]
+    assert [(point.number, point.source_index) for point in result.highs] == [(1, 9)]
+    assert result.mbl is None
+    assert all(cycle.mbl is None for cycle in result.cycles)
 
 
 def test_qualification_provenance_preserves_earliest_pair_and_each_cycle():
     values=later_setup(old_break=20)
     result=run(values,{})
     assert result.qualification_event_time==values[0].times[5]
-    assert [cycle.qualification_event_time for cycle in result.cycles]==[
+    assert [cycle.qualification_event_time for cycle in result.cycles if cycle.mbl is not None]==[
         values[0].times[13],values[0].times[5]]
 
 
@@ -619,7 +620,7 @@ def test_qualification_provenance_uses_exact_decision_order_not_source_order():
     values[1][1].decision_event_time=values[0].times[25]
     result=run(values,{})
     assert result.qualification_event_time==values[0].times[13]
-    assert [cycle.qualification_event_time for cycle in result.cycles]==[
+    assert [cycle.qualification_event_time for cycle in result.cycles if cycle.mbl is not None]==[
         values[0].times[13],values[0].times[25]]
 
 

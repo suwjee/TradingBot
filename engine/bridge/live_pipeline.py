@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from bisect import bisect_left
 from copy import copy
-from decimal import Decimal
 import hashlib
 import json
 import os
@@ -12,7 +11,7 @@ from pathlib import Path
 import sys
 
 from trading_pipeline import (
-    LiveMarketBuckets, LiveMarketViews, calculate_live_from_buckets, emit_progress, load_engines, parse_arguments, progress_events_to,
+    LiveMarketBuckets, LiveMarketViews, calculate_live_from_buckets, decode_raw_json, emit_progress, load_engines, parse_arguments, progress_events_to,
 )
 
 
@@ -82,7 +81,7 @@ class LiveRawDeltaMismatch(ValueError):
 
 
 def _decode_raw(data):
-    rows = json.loads(data, parse_float=Decimal)
+    rows = decode_raw_json(data)
     if not isinstance(rows, list) or not rows:
         raise LiveRawChanged("The RAW source is empty. Use Apply again.")
     return rows

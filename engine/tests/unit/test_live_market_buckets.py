@@ -5,12 +5,23 @@ import sys
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "bridge"))
-from trading_pipeline import LiveMarketBuckets, build_candle_buckets
+from trading_pipeline import LiveMarketBuckets, build_candle_buckets, decode_raw_json
 
 
 def row(time, opening, high, low, close):
     return dict(zip(("time", "open", "high", "low", "close"),
                     (time, *map(Decimal, (opening, high, low, close)))))
+
+
+def test_raw_decoder_preserves_decimal_lexemes_while_reusing_repeated_tokens():
+    rows = decode_raw_json(b'[{"time":1,"open":1.00,"high":1E+0,"low":-0.00,"close":0.00},'
+                           b'{"time":2,"open":1.00,"high":1e-1,"low":-0.000,"close":1}]')
+    expected = ("1.00", "1E+0", "-0.00", "0.00", "1.00", "1e-1", "-0.000")
+    values = (*[rows[0][key] for key in ("open", "high", "low", "close")],
+              *[rows[1][key] for key in ("open", "high", "low")])
+    assert tuple(value.as_tuple() for value in values) == tuple(Decimal(token).as_tuple() for token in expected)
+    assert rows[0]["open"] is rows[1]["open"]
+    assert type(rows[0]["time"]) is int and type(rows[1]["close"]) is int
 
 
 @pytest.mark.parametrize("timeframe", (1, 5, 30))

@@ -4,7 +4,7 @@ const API = "/api/workspace-preferences";
 const STORAGE_PREFIX = "qg:workspace-preference:v1:";
 const RETRY_DELAY_MS = 3_000;
 
-export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage, now = Date.now, onDeferred } = {}) {
+export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage, now = Date.now, canSync = () => true, onDeferred } = {}) {
   const values = new Map();
   const saving = new Set();
   const retryAt = new Map();
@@ -26,6 +26,10 @@ export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage
 
   async function save(key) {
     if (saving.has(key)) return;
+    if (!canSync()) {
+      retryAt.set(key, now());
+      return;
+    }
     saving.add(key);
     const revisionAtSave = revision;
     try {
@@ -40,6 +44,10 @@ export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage
           signal: AbortSignal.timeout(5_000),
         });
         if (revision !== revisionAtSave) return;
+        if (response.status >= 500) {
+          retryAt.set(key, now() + RETRY_DELAY_MS);
+          return;
+        }
         retryAt.delete(key);
         if (!response.ok) return;
         if (values.get(key) === entry) {
