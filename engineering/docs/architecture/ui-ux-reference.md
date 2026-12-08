@@ -11,7 +11,7 @@ scope:
   - manual-review
   - faraz-ui
   - responsive-accessibility
-last_modified_at: 2026-12-05T01:49:19+03:30
+last_modified_at: 2026-12-08T16:05:31+03:30
 ---
 
 # TradingBot UI/UX Reference
@@ -140,6 +140,8 @@ Additional navigation includes:
 - centering the first or last available candle horizontally and vertically. Both buttons restore default candle spacing and derive the vertical zoom from the neighboring candles;
 - using the crosshair/OHLC presentation to inspect candle values.
 
+In cursor mode, double-click a candle body or wick to copy its color and opening time in Tehran as `Red 2026-12-08 13:06:30` or `Green 2026-12-09 22:09:00`. A doji copies as `Green`. Zoom in until individual candles are visible when the renderer groups bars.
+
 Chart clips drawing and indicator paint to the plot area, leaving the price and time axes unobstructed. The current visible viewport is a presentation concern. It is not automatically the indicator calculation range.
 
 ### 6.4 Screenshot and chart transfer
@@ -156,7 +158,7 @@ The compact dropdown and settings dialog share three collapsible groups with rul
 
 A rule triggers when candle closes cross its price in either direction, including for previously saved directional rules. Rules support one-time or repeated delivery, a custom message, and optional Tehran-time expiration through the shared picker. In-app and system notifications are selected by default. System delivery uses browser permission. Telegram and SMS appear as unavailable options. New rules default to five seconds of Chime at full volume. Five sounds support volume adjustment, preview, timed playback, or continuous playback until manually stopped.
 
-Rules follow the stable chart ID and are saved in the browser. Each rule has a unique name. Active rules draw a 0.5 px dotted blue line at full opacity. Controls by the price scale stack vertically in price order and open the editor, duplicate the rule above the saved level, or confirm deletion in two steps. Dragging any of the controls moves the line, shows the exact preview price on the right axis, and saves the adjusted price on release. Duplicates append ` - copy` and a number when needed.
+Rules follow the stable chart ID and are saved in the browser. Each rule has a unique name. Active rules draw a 0.6 px dotted black line at full opacity from the right edge of the plot back to the earliest of the last 1,000 candles in the selected timeframe. Hovering over an alert’s controls extends its dotted line across the plot. The extension fades when the pointer leaves and disappears immediately with reduced motion enabled. Controls by the price scale stack vertically in price order and open the editor, duplicate the rule above the saved level, or confirm deletion in two steps. Dragging any of the controls moves the line, shows the exact preview price on the right axis, and saves the adjusted price on release. Duplicates append ` - copy` and a number when needed.
 
 An in-app banner appears above the plot when a rule triggers. The banner ends with the configured playback time or stays visible for manual-stop alerts. Dismissing a banner stops the sound for that occurrence.
 

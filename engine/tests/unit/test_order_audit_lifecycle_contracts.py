@@ -12,6 +12,7 @@ from dataclasses import fields, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -21,8 +22,8 @@ sys.path.insert(0, str(PIPELINE))
 from e_zone_detector import EZoneDetector
 from lifecycle_engine import reconcile_stopall_lifecycle, sequence_priority
 from order_audit_engine import OrderBResetLeg, PostBehaviorStop, prepare_order_audit
-from reaction_engine import Candle, Candidate, MarketChronology
-from s_zone_detector import SZone
+from reaction_engine import Candle, Candidate, MarketChronology, mirror_candle, mirror_candidate
+from s_zone_detector import SZone, SZoneDetector
 
 
 BASE = datetime(2000, 1, 1)
@@ -94,6 +95,44 @@ def parent_causes(detector: EZoneDetector):
         for entry in detector.order_audit.values()
         for cause in entry["causes"]
     }
+
+
+@pytest.mark.parametrize("direction", ("bullish", "bearish"))
+@pytest.mark.parametrize(("interior_low", "blue_low", "expected_color"), (
+    ("90", "96", "red"),
+    ("96", "96", "blue"),
+    ("100", "105", "blue"),
+))
+def test_order_backed_blue_requires_interior_extreme_beyond_both_sources(
+    direction, interior_low, blue_low, expected_color, monkeypatch,
+):
+    lows = ("100", interior_low, interior_low, blue_low, "80", "95")
+    main = [candle(i, i * 30, low) for i, low in enumerate(lows)]
+    order = candidate(3, 4)
+    sign = 1
+    if direction == "bearish":
+        main = [mirror_candle(item) for item in main]
+        order = mirror_candidate(order)
+        sign = -1
+    detector = SZoneDetector(direction, [], [], [], [], MarketChronology(main, main, 30))
+    a = SimpleNamespace(source_index=0, source_time=moment(0))
+    confirmation = moment(120)
+    monkeypatch.setattr(detector, "_order_stop", lambda *_: (sign * Decimal("120"), 3, moment(90)))
+    monkeypatch.setattr(detector, "_candidate_timing", lambda *_: "after")
+    monkeypatch.setattr(detector, "_nested_trend_reaction", lambda *_: (1, object(), confirmation))
+    monkeypatch.setattr(detector, "_decision", lambda *_: ("blue", 4, confirmation, confirmation))
+
+    result = detector._build_order_backed_zone(
+        a, 1, sign * Decimal("100"), (1, moment(30), moment(30)), (0, order, confirmation),
+    )
+    assert result is not None
+    assert result.color == expected_color
+    assert result.decision_event_time == confirmation
+    assert (result.source_index, result.source_time, result.price) == (
+        (1, moment(30), sign * Decimal(interior_low)) if expected_color == "red"
+        else (3, moment(90), sign * Decimal(blue_low))
+    )
+    assert (result.order_first_index, result.order_break_index) == (3, 4)
 
 
 @pytest.mark.parametrize("direction", ["bullish", "bearish"])

@@ -1,8 +1,8 @@
 # TradingBot Bullish Algorithm Reference — Current Standalone Specification
 
 **Document Version:** `5.4.33`  
-**Last Modified:** `2026-12-04T18:45:53+03:30`  
-**last_modified_at:** `2026-12-05T01:14:18+03:30`  
+**Last Modified:** `2026-12-08T13:28:49+03:30`  
+**last_modified_at:** `2026-12-08T13:28:49+03:30`  
 **document_role:** `reference`  
 **lifecycle:** `maintained`  
 **owner:** `engine/algorithms`  
@@ -145,7 +145,7 @@ The position algorithm reference defines [Foundation liquidity](TradingBot_Posit
 | `pipeline/order_audit_engine.py` | Physical Order identity and cause ledger | `1.8.3 (impl 1.9.6)` | 2768 | 121841 | `7c79e9dc48b3930de1db1ad23f91932239767666ffc1dc6943eda91fbe758705` |
 | `pipeline/PL_PH_detector.py` | Primary High / Low / Matching Behavior Leg | `1.5.0` | 839 | 37487 | `4fcc4820ddd4d374440698d3fcc8fc827e618268b2e378581ac54b5e865b7e6f` |
 | `pipeline/reaction_engine.py` | Canonical First candidate, Break, strict Reset, lower-TF chronology | `9.9.1 (impl 9.13.4)` | 2907 | 127156 | `0b37fbf91a0f2cdd65fec85eee6c39095e835bc928a98c657f1fe808e204b066` |
-| `pipeline/s_zone_detector.py` | Accepted A stop, aligned Reaction, physical opposite Order | `4.20.1 (impl 4.22.2)` | 1551 | 66301 | `3da3424c2a292ee8fb0f08854462bce57f075721bb370c9619d3e795fd134b78` |
+| `pipeline/s_zone_detector.py` | Accepted A stop, aligned Reaction, physical opposite Order | `4.21.0 (impl 4.23.0)` | 1571 | 67244 | `9341b76dade255860c1c529c83dee93711ba6e764755e2a87fa7c375ba69aaea` |
 | `pipeline/true_false.py` | Independent final behavior T/F and strict repair evidence | `unversioned` | 224 | 8451 | `e4be32f9654d15fed33100c9ee40856ddf6996fa629386eca280eec0fbec9579` |
 | `buy_algorithm.py` | Bullish Buy entry point | `unversioned` | 13 | 790 | `a6b74258febf3fdc1337df7085da0e2d91902e1802871f501a0d16b41c66002a` |
 | `pipeline/position_rules.py` | Shared mirrored positions, strict stops and liquidity | `unversioned` | 575 | 24952 | `cd3de201ac741b0930bcbcc94ac250167db0d33c09d0a3654016f10c7885d17f` |
@@ -299,6 +299,8 @@ After Order confirmation, two strict lower-TF events compete:
 An exact same lower-TF position for both crossings produces no decision. Otherwise the earlier event wins. The legacy pre-Order Simple fallback may initially observe an unqualified candidate cross; if later qualification exists by that exact event it becomes Blue, otherwise the fallback path is rebuilt through normal ownership rather than inventing a family.
 
 When a Red decision wins, Red source geometry is recalculated from Order Break through the Red decision main candle unless the accepted pre-Order source is itself authoritative.
+
+After an order-backed candidate qualifies as Blue, inspect the main candles strictly between the A source and the Blue candidate source. If their minimum Low is strictly lower than the Low of both source candles, the earliest candle at that extreme owns S Red. The existing candidate decision event confirms this Red, and its physical Order and formation route retain their identities. The Blue candidate is replaced before S ownership and E calculation. The ordinary race continues to govern all other cases.
 
 ### 7.6 Shared accepted-Order stop reconciliation
 
@@ -1896,9 +1898,9 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 - Function `LiveReactionContinuation._extend(self, candles: Sequence[Candle], lower: Sequence[Candle], *, commit: bool)` (L2873-L2905).
 
 #### `pipeline/s_zone_detector.py`
-- Assignment `S_ZONE_VERSION = '4.20.1'` (L22).
-- Assignment `S_ZONE_IMPLEMENTATION_VERSION = '4.22.2'` (L23).
-- Assignment `S_ZONE_LAST_MODIFIED = '2026-11-19T01:08:03+03:30'` (L24).
+- Assignment `S_ZONE_VERSION = '4.21.0'` (L22).
+- Assignment `S_ZONE_IMPLEMENTATION_VERSION = '4.23.0'` (L23).
+- Assignment `S_ZONE_LAST_MODIFIED = '2026-12-08T13:27:52+03:30'` (L24).
 - Class `SZone` (L28-L63).
 - Assignment `direction: str` (L29).
 - Assignment `color: str` (L30).
@@ -1935,7 +1937,7 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 - Assignment `decision_index: int` (L61).
 - Assignment `decision_time: datetime` (L62).
 - Assignment `decision_event_time: datetime` (L63).
-- Class `SZoneDetector` (L66-L1421).
+- Class `SZoneDetector` (L66-L1441).
 - Function `SZoneDetector.__init__(self, direction: str, trend_reactions: Sequence[object], opposite_reactions: Sequence[object], trend_blue_lines: Sequence[object], a_zones: Sequence[object], chronology: object, start_index: int | None=None, end_index: int | None=None, opposite_resets: Sequence[object]=(), initial_order_geometry: Callable[[int, datetime, int], object | None] | None=None)` (L67-L176).
 - Function `SZoneDetector._main_index(self, timestamp: datetime)` (L178-L179).
 - Function `SZoneDetector._lower_window(self, start: datetime, end: datetime | None)` (L181-L184).
@@ -1950,43 +1952,44 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 - Function `SZoneDetector._resolved_order_backed_zone(self, zone: object, a_ordinal: int, a_price: Decimal, a_stop: tuple[int, datetime, datetime], first_order_match: tuple[int, object, datetime])` (L260-L276).
 - Function `SZoneDetector._candidate_source(self, start_index: int, end_index: int)` (L279-L292).
 - Function `SZoneDetector._candidate_source_last(self, start_index: int, end_index: int)` (L294-L312).
-- Function `SZoneDetector._first_trend_reaction_after_order(self, order_confirmation_time: datetime)` (L314-L331).
-- Function `SZoneDetector._nested_trend_reaction(self, order: object, order_confirmation_time: datetime)` (L334-L367).
-- Function `SZoneDetector._simple_candidate(self, order: object, reaction: object)` (L369-L376).
-- Function `SZoneDetector._type3_reset_leg(self, reset: object)` (L378-L392).
-- Function `SZoneDetector._type3_has_trend_reaction(self, a_stop_event: datetime, crossing: datetime)` (L394-L401).
-- Function `SZoneDetector._first_type3(self, a_stop_event: datetime, deadline: datetime)` (L403-L450).
-- Function `SZoneDetector._type4_has_blue(self, candidate_source_index: int, crossing_event: datetime)` (L453-L462).
-- Function `SZoneDetector._first_type4(self, a_stop: tuple[int, datetime, datetime], deadline: datetime)` (L464-L532).
-- Function `SZoneDetector._build_type4_zone(self, zone: object, a_ordinal: int, a_price: Decimal, a_stop: tuple[int, datetime, datetime], type4: tuple[int, datetime, Decimal, int, datetime, int, datetime])` (L534-L584).
-- Function `SZoneDetector._candidate_after_order(self, order_confirmation_time: datetime, reaction: object)` (L587-L626).
-- Function `SZoneDetector._a_source_event_time(self, zone: object)` (L628-L635).
-- Function `SZoneDetector._a_owned_by_s(self, zone: object)` (L637-L676).
-- Function `SZoneDetector._a_pair_is_reset_reset(self, zone: object)` (L678-L689).
-- Function `SZoneDetector.eligible_a_zones(self)` (L692-L694).
-- Function `SZoneDetector._candidate_timing(self, a_stop_index: int, order: object, order_confirmation_time: datetime, a_stop_event_time: datetime | None=None)` (L696-L739).
-- Function `SZoneDetector._candidate_before_order(self, a_stop_index: int, order: object, a_stop_event_time: datetime | None=None)` (L741-L783).
-- Function `SZoneDetector._candidate_event_time(self, source_index: int, level: Decimal, not_before: datetime)` (L785-L798).
-- Function `SZoneDetector.candidate_event_time(self, source_index: int, price: Decimal, fallback: datetime)` (L800-L804).
-- Function `SZoneDetector._blue_formation_time(self, line: object)` (L807-L835).
-- Function `SZoneDetector._candidate_cross_has_blue(self, reaction_number: int, event_time: datetime)` (L837-L852).
-- Function `SZoneDetector._has_ordinary_trend_reaction(self, behavior_start: datetime, event_time: datetime)` (L854-L862).
-- Function `SZoneDetector._candidate_crossed(self, candle: object, level: Decimal)` (L865-L867).
-- Function `SZoneDetector._decision(self, candidate_level: Decimal, order_stop_level: Decimal, start: datetime, trend_reaction_number: int, behavior_start: datetime, candidate_start: datetime | None=None, fallback_on_unqualified_cross: bool=False)` (L870-L993).
-- Function `SZoneDetector._build_type3_zone(self, zone: object, a_ordinal: int, a_price: Decimal, a_stop: tuple[int, datetime, datetime], type3: tuple[int, datetime, Decimal, int, datetime, int, datetime, datetime])` (L996-L1052).
-- Function `SZoneDetector._build_order_backed_zone(self, zone: object, a_ordinal: int, a_price: Decimal, a_stop: tuple[int, datetime, datetime], order_match: tuple[int, object, datetime])` (L1054-L1223).
-- Function `SZoneDetector._resolve_candidate(self, zone: object, a_ordinal: int, a_price: Decimal, a_stop: tuple[int, datetime, datetime], order_match: tuple[int, object, datetime] | None)` (L1225-L1246).
-- Function `SZoneDetector.detect(self)` (L1248-L1249).
-- Function `SZoneDetector._detect(self, resolve_candidate: Callable[..., SZone | None])` (L1251-L1304).
-- Function `SZoneDetector.reconcile_shared_order_stops(self, zones: Sequence[SZone], order_entries: Sequence[dict[str, object]])` (L1307-L1421).
-- Function `_s_reaction_inputs(item: object)` (L1424-L1430).
-- Class `LiveSZoneContinuation` (L1433-L1525).
-- Function `LiveSZoneContinuation.__init__(self)` (L1443-L1446).
-- Function `LiveSZoneContinuation._current_dependencies(detector: SZoneDetector)` (L1449-L1466).
-- Function `LiveSZoneContinuation._settled_through(detector: SZoneDetector, zone: SZone, order_match: tuple[int, object, datetime] | None)` (L1469-L1490).
-- Function `LiveSZoneContinuation.update(self, detector: SZoneDetector, *, first_dirty_main: int)` (L1492-L1525).
-- Function `LiveSZoneContinuation.update.resolve(zone, ordinal, price, stop, order)` (L1509-L1521).
-- Function `detect_s_zones(direction: str, trend_reactions: Sequence[object], opposite_reactions: Sequence[object], trend_blue_lines: Sequence[object], a_zones: Sequence[object], chronology: object, start_index: int | None=None, end_index: int | None=None, opposite_resets: Sequence[object]=(), initial_order_geometry: Callable[[int, datetime, int], object | None] | None=None)` (L1528-L1551).
+- Function `SZoneDetector._interior_extreme_beyond_sources(self, a_index: int, blue_index: int)` (L314-L325).
+- Function `SZoneDetector._first_trend_reaction_after_order(self, order_confirmation_time: datetime)` (L327-L344).
+- Function `SZoneDetector._nested_trend_reaction(self, order: object, order_confirmation_time: datetime)` (L347-L380).
+- Function `SZoneDetector._simple_candidate(self, order: object, reaction: object)` (L382-L389).
+- Function `SZoneDetector._type3_reset_leg(self, reset: object)` (L391-L405).
+- Function `SZoneDetector._type3_has_trend_reaction(self, a_stop_event: datetime, crossing: datetime)` (L407-L414).
+- Function `SZoneDetector._first_type3(self, a_stop_event: datetime, deadline: datetime)` (L416-L463).
+- Function `SZoneDetector._type4_has_blue(self, candidate_source_index: int, crossing_event: datetime)` (L466-L475).
+- Function `SZoneDetector._first_type4(self, a_stop: tuple[int, datetime, datetime], deadline: datetime)` (L477-L545).
+- Function `SZoneDetector._build_type4_zone(self, zone: object, a_ordinal: int, a_price: Decimal, a_stop: tuple[int, datetime, datetime], type4: tuple[int, datetime, Decimal, int, datetime, int, datetime])` (L547-L597).
+- Function `SZoneDetector._candidate_after_order(self, order_confirmation_time: datetime, reaction: object)` (L600-L639).
+- Function `SZoneDetector._a_source_event_time(self, zone: object)` (L641-L648).
+- Function `SZoneDetector._a_owned_by_s(self, zone: object)` (L650-L689).
+- Function `SZoneDetector._a_pair_is_reset_reset(self, zone: object)` (L691-L702).
+- Function `SZoneDetector.eligible_a_zones(self)` (L705-L707).
+- Function `SZoneDetector._candidate_timing(self, a_stop_index: int, order: object, order_confirmation_time: datetime, a_stop_event_time: datetime | None=None)` (L709-L752).
+- Function `SZoneDetector._candidate_before_order(self, a_stop_index: int, order: object, a_stop_event_time: datetime | None=None)` (L754-L796).
+- Function `SZoneDetector._candidate_event_time(self, source_index: int, level: Decimal, not_before: datetime)` (L798-L811).
+- Function `SZoneDetector.candidate_event_time(self, source_index: int, price: Decimal, fallback: datetime)` (L813-L817).
+- Function `SZoneDetector._blue_formation_time(self, line: object)` (L820-L848).
+- Function `SZoneDetector._candidate_cross_has_blue(self, reaction_number: int, event_time: datetime)` (L850-L865).
+- Function `SZoneDetector._has_ordinary_trend_reaction(self, behavior_start: datetime, event_time: datetime)` (L867-L875).
+- Function `SZoneDetector._candidate_crossed(self, candle: object, level: Decimal)` (L878-L880).
+- Function `SZoneDetector._decision(self, candidate_level: Decimal, order_stop_level: Decimal, start: datetime, trend_reaction_number: int, behavior_start: datetime, candidate_start: datetime | None=None, fallback_on_unqualified_cross: bool=False)` (L883-L1006).
+- Function `SZoneDetector._build_type3_zone(self, zone: object, a_ordinal: int, a_price: Decimal, a_stop: tuple[int, datetime, datetime], type3: tuple[int, datetime, Decimal, int, datetime, int, datetime, datetime])` (L1009-L1065).
+- Function `SZoneDetector._build_order_backed_zone(self, zone: object, a_ordinal: int, a_price: Decimal, a_stop: tuple[int, datetime, datetime], order_match: tuple[int, object, datetime])` (L1067-L1243).
+- Function `SZoneDetector._resolve_candidate(self, zone: object, a_ordinal: int, a_price: Decimal, a_stop: tuple[int, datetime, datetime], order_match: tuple[int, object, datetime] | None)` (L1245-L1266).
+- Function `SZoneDetector.detect(self)` (L1268-L1269).
+- Function `SZoneDetector._detect(self, resolve_candidate: Callable[..., SZone | None])` (L1271-L1324).
+- Function `SZoneDetector.reconcile_shared_order_stops(self, zones: Sequence[SZone], order_entries: Sequence[dict[str, object]])` (L1327-L1441).
+- Function `_s_reaction_inputs(item: object)` (L1444-L1450).
+- Class `LiveSZoneContinuation` (L1453-L1545).
+- Function `LiveSZoneContinuation.__init__(self)` (L1463-L1466).
+- Function `LiveSZoneContinuation._current_dependencies(detector: SZoneDetector)` (L1469-L1486).
+- Function `LiveSZoneContinuation._settled_through(detector: SZoneDetector, zone: SZone, order_match: tuple[int, object, datetime] | None)` (L1489-L1510).
+- Function `LiveSZoneContinuation.update(self, detector: SZoneDetector, *, first_dirty_main: int)` (L1512-L1545).
+- Function `LiveSZoneContinuation.update.resolve(zone, ordinal, price, stop, order)` (L1529-L1541).
+- Function `detect_s_zones(direction: str, trend_reactions: Sequence[object], opposite_reactions: Sequence[object], trend_blue_lines: Sequence[object], a_zones: Sequence[object], chronology: object, start_index: int | None=None, end_index: int | None=None, opposite_resets: Sequence[object]=(), initial_order_geometry: Callable[[int, datetime, int], object | None] | None=None)` (L1548-L1571).
 
 #### `pipeline/true_false.py`
 - Assignment `VERDICT = 'trueFalse'` (L13).
@@ -18236,9 +18239,9 @@ class LiveReactionContinuation:
 
 ### 16.15 `pipeline/s_zone_detector.py` — Accepted A stop, aligned Reaction, physical opposite Order
 
-**SHA-256:** `3da3424c2a292ee8fb0f08854462bce57f075721bb370c9619d3e795fd134b78`  
-**Bytes:** `66301`  
-**LF count:** `1551`
+**SHA-256:** `9341b76dade255860c1c529c83dee93711ba6e764755e2a87fa7c375ba69aaea`  
+**Bytes:** `67244`  
+**LF count:** `1571`
 
 <!-- EXACT-SOURCE-BEGIN:pipeline/s_zone_detector.py -->
 ````python
@@ -18263,9 +18266,9 @@ from order_audit_engine import SOrderAuditMixin
 from direction_policy import policy_for
 
 
-S_ZONE_VERSION = "4.20.1"
-S_ZONE_IMPLEMENTATION_VERSION = "4.22.2"
-S_ZONE_LAST_MODIFIED = "2026-11-19T01:08:03+03:30"
+S_ZONE_VERSION = "4.21.0"
+S_ZONE_IMPLEMENTATION_VERSION = "4.23.0"
+S_ZONE_LAST_MODIFIED = "2026-12-08T13:27:52+03:30"
 
 
 @dataclass(frozen=True, slots=True)
@@ -18554,6 +18557,19 @@ class SZoneDetector(SOrderAuditMixin):
                 source = item
                 value = candidate
         return int(getattr(source, "index")), getattr(source, "timestamp"), value
+
+    def _interior_extreme_beyond_sources(
+        self, a_index: int, blue_index: int
+    ) -> tuple[int, datetime, Decimal] | None:
+        if a_index + 1 >= blue_index:
+            return None
+        candidate = self._candidate_source(a_index + 1, blue_index - 1)
+        if (
+            self.policy.better_extreme(candidate[2], self._trend_extreme(self.candles[a_index]))
+            and self.policy.better_extreme(candidate[2], self._trend_extreme(self.candles[blue_index]))
+        ):
+            return candidate
+        return None
 
     def _first_trend_reaction_after_order(
         self, order_confirmation_time: datetime
@@ -19408,6 +19424,7 @@ class SZoneDetector(SOrderAuditMixin):
             return None
 
         color, decision_index, decision_time, decision_event_time = decision
+        a_source_index = int(getattr(zone, "source_index"))
         order_break_index = int(getattr(order, "break_idx"))
         if color == "red":
             if use_pre_order_candidate and red_source is not None:
@@ -19416,6 +19433,12 @@ class SZoneDetector(SOrderAuditMixin):
                 source_index, source_time, price = self._candidate_source(
                     order_break_index, decision_index
                 )
+        elif color == "blue":
+            interior_extreme = self._interior_extreme_beyond_sources(a_source_index, source_index)
+            if interior_extreme is not None:
+                # Resolve the family before the candidate can enter S/E lifecycle state.
+                source_index, source_time, price = interior_extreme
+                color = "red"
 
         order_first_index = int(getattr(order, "first_idx"))
         box_top_source_index = int(getattr(order, "box_top_source_idx"))
@@ -19425,7 +19448,7 @@ class SZoneDetector(SOrderAuditMixin):
             color=color,
             formation_type=formation_type,
             a_ordinal=a_ordinal,
-            a_source_index=int(getattr(zone, "source_index")),
+            a_source_index=a_source_index,
             a_source_time=getattr(zone, "source_time"),
             a_price=a_price,
             a_stop_index=a_stop_index,

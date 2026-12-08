@@ -1,8 +1,11 @@
 import { icon } from "../../ui/icons.js";
 
+const DOT_LENGTH = .65;
+const EXTENSION_FADE_MS = 180;
+
 export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, edit, duplicate, remove, movePrice }) {
   const entries = new Map();
-  const color = getComputedStyle(shell).getPropertyValue("--ui-accent").trim();
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const axisPrice = document.createElement("output");
   axisPrice.className = "price-alert-axis-price";
   axisPrice.setAttribute("aria-hidden", "true");
@@ -35,19 +38,26 @@ export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, ed
     const gear = toolbar.querySelector("[data-edit]");
     const copy = toolbar.querySelector("[data-copy]");
     const cross = toolbar.querySelector("[data-remove]");
-    const entry = { toolbar, rule, gesture: null };
-    let fade;
+    const entry = { toolbar, rule, gesture: null, hovered: false, extensionFadeStartedAt: -Infinity };
+    let toolbarFade;
     let ignoreClick = false;
-    toolbar.onpointerenter = () => {
-      clearTimeout(fade);
+    toolbar.onpointerenter = event => {
+      clearTimeout(toolbarFade);
       toolbar.classList.add("is-revealed");
+      if (event.pointerType === "touch") return;
+      entry.hovered = true;
+      redraw();
     };
     toolbar.onpointerleave = () => {
-      fade = setTimeout(() => toolbar.classList.remove("is-revealed"), 2_000);
+      toolbarFade = setTimeout(() => toolbar.classList.remove("is-revealed"), 2_000);
+      if (!entry.hovered) return;
+      entry.hovered = false;
+      entry.extensionFadeStartedAt = performance.now();
+      redraw();
     };
     entry.dispose = () => {
       if (confirming === entry) cancelConfirmation();
-      clearTimeout(fade);
+      clearTimeout(toolbarFade);
       toolbar.remove();
     };
     entry.refresh = next => {
@@ -156,18 +166,21 @@ export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, ed
     }
   }
 
-  function paint(ctx, width, height, coordinateAt) {
+  function paint(ctx, width, height, coordinateAt, startX) {
     if (!entries.size) {
       axisPrice.hidden = true;
       return;
     }
     const positioned = [];
+    const left = Math.max(0, startX);
+    const paintLine = Number.isFinite(startX) && left < width;
     let moving;
     ctx.save();
-    ctx.strokeStyle = `color-mix(in srgb, ${color || "#2962ff"} 90%, black)`;
+    ctx.strokeStyle = "#000";
     ctx.globalAlpha = 1;
-    ctx.lineWidth = .5;
-    ctx.setLineDash([.65, 4]);
+    ctx.lineWidth = .6;
+    ctx.setLineDash([DOT_LENGTH, 4]);
+    ctx.lineDashOffset = 0;
     ctx.beginPath();
     for (const entry of entries.values()) {
       const price = entry.gesture?.price ?? entry.pendingPrice ?? entry.rule.price;
@@ -176,12 +189,31 @@ export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, ed
         entry.toolbar.hidden = true;
         continue;
       }
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
+      if (paintLine) {
+        ctx.moveTo(left, y);
+        ctx.lineTo(width, y);
+      }
       if (entry.gesture?.moved) moving = { price, y };
-      positioned.push({ toolbar: entry.toolbar, y });
+      positioned.push({ entry, y });
     }
     ctx.stroke();
+    const extensionRight = Math.min(left, width);
+    if (Number.isFinite(startX) && extensionRight > 0) {
+      const now = performance.now();
+      // Start with a gap where the backward extension meets the permanent dots.
+      ctx.lineDashOffset = paintLine ? DOT_LENGTH : 0;
+      for (const { entry, y } of positioned) {
+        const remaining = 1 - (now - entry.extensionFadeStartedAt) / EXTENSION_FADE_MS;
+        const opacity = entry.hovered ? 1 : (reduceMotion.matches ? 0 : remaining);
+        if (opacity <= 0) continue;
+        ctx.globalAlpha = opacity;
+        ctx.beginPath();
+        ctx.moveTo(extensionRight, y);
+        ctx.lineTo(0, y);
+        ctx.stroke();
+        if (!entry.hovered) redraw();
+      }
+    }
     ctx.restore();
     axisPrice.hidden = !moving;
     if (moving) {
@@ -195,7 +227,7 @@ export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, ed
     const bottomEdge = height - topEdge;
     const visible = Math.min(positioned.length, Math.max(0, Math.floor(height / rowHeight)));
     let nextTop = topEdge;
-    for (const [index, { toolbar, y }] of positioned.entries()) {
+    for (const [index, { entry: { toolbar }, y }] of positioned.entries()) {
       toolbar.hidden = width < 85 || index >= visible;
       if (toolbar.hidden) continue;
       const top = Math.max(nextTop, Math.min(y, bottomEdge - (visible - index - 1) * rowHeight));
