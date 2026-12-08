@@ -19,9 +19,9 @@ from order_audit_engine import SOrderAuditMixin
 from direction_policy import policy_for
 
 
-S_ZONE_VERSION = "4.20.1"
-S_ZONE_IMPLEMENTATION_VERSION = "4.22.2"
-S_ZONE_LAST_MODIFIED = "2026-11-19T01:08:03+03:30"
+S_ZONE_VERSION = "4.21.0"
+S_ZONE_IMPLEMENTATION_VERSION = "4.23.0"
+S_ZONE_LAST_MODIFIED = "2026-12-08T13:27:52+03:30"
 
 
 @dataclass(frozen=True, slots=True)
@@ -310,6 +310,19 @@ class SZoneDetector(SOrderAuditMixin):
                 source = item
                 value = candidate
         return int(getattr(source, "index")), getattr(source, "timestamp"), value
+
+    def _interior_extreme_beyond_sources(
+        self, a_index: int, blue_index: int
+    ) -> tuple[int, datetime, Decimal] | None:
+        if a_index + 1 >= blue_index:
+            return None
+        candidate = self._candidate_source(a_index + 1, blue_index - 1)
+        if (
+            self.policy.better_extreme(candidate[2], self._trend_extreme(self.candles[a_index]))
+            and self.policy.better_extreme(candidate[2], self._trend_extreme(self.candles[blue_index]))
+        ):
+            return candidate
+        return None
 
     def _first_trend_reaction_after_order(
         self, order_confirmation_time: datetime
@@ -1164,6 +1177,7 @@ class SZoneDetector(SOrderAuditMixin):
             return None
 
         color, decision_index, decision_time, decision_event_time = decision
+        a_source_index = int(getattr(zone, "source_index"))
         order_break_index = int(getattr(order, "break_idx"))
         if color == "red":
             if use_pre_order_candidate and red_source is not None:
@@ -1172,6 +1186,12 @@ class SZoneDetector(SOrderAuditMixin):
                 source_index, source_time, price = self._candidate_source(
                     order_break_index, decision_index
                 )
+        elif color == "blue":
+            interior_extreme = self._interior_extreme_beyond_sources(a_source_index, source_index)
+            if interior_extreme is not None:
+                # Resolve the family before the candidate can enter S/E lifecycle state.
+                source_index, source_time, price = interior_extreme
+                color = "red"
 
         order_first_index = int(getattr(order, "first_idx"))
         box_top_source_index = int(getattr(order, "box_top_source_idx"))
@@ -1181,7 +1201,7 @@ class SZoneDetector(SOrderAuditMixin):
             color=color,
             formation_type=formation_type,
             a_ordinal=a_ordinal,
-            a_source_index=int(getattr(zone, "source_index")),
+            a_source_index=a_source_index,
             a_source_time=getattr(zone, "source_time"),
             a_price=a_price,
             a_stop_index=a_stop_index,

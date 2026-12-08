@@ -1,8 +1,8 @@
 # TradingBot production release
 
 <!--
-Release-Tag: v2.17.0
-Source-Main-Tree: 8c648ab94dc50ad17b3d93f5bbe0311074596804
+Release-Tag: v2.18.0
+Source-Main-Tree: bcbfc36b2fbfae3c9baece098845170eaccb23cb
 -->
 
 ## Release summary
@@ -10,8 +10,8 @@ Source-Main-Tree: 8c648ab94dc50ad17b3d93f5bbe0311074596804
 | Field | Value |
 | --- | --- |
 | Update branch | `production` |
-| Release tag | [v2.17.0](https://github.com/suwjee/TradingBot/releases/tag/v2.17.0) |
-| Snapshot prepared | `2026-12-07T18:17:26+03:30` |
+| Release tag | [v2.18.0](https://github.com/suwjee/TradingBot/releases/tag/v2.18.0) |
+| Snapshot prepared | `2026-12-08T17:52:28+03:30` |
 | Chart package | `3.4.1` |
 | Runtime files | 139 |
 
@@ -19,8 +19,8 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
 
 ## Source and verification
 
-- Source main tree `8c648ab94dc50ad17b3d93f5bbe0311074596804`. The production commit trailer `TradingBot-Main-Source` records the exact source commit.
-- Previous production commit [`e492032f7e0edc9f02342dff469aacc15adff164`](https://github.com/suwjee/TradingBot/commit/e492032f7e0edc9f02342dff469aacc15adff164) created at `2026-12-05T02:14:48+03:30`.
+- Source main tree `bcbfc36b2fbfae3c9baece098845170eaccb23cb`. The production commit trailer `TradingBot-Main-Source` records the exact source commit.
+- Previous production commit [`0c81febd11018b4e0e5be07b2e515d36a1130f9c`](https://github.com/suwjee/TradingBot/commit/0c81febd11018b4e0e5be07b2e515d36a1130f9c) created at `2026-12-07T18:18:06+03:30`.
 - Run `git rev-parse HEAD` and `git log -1 --format=%cI` to identify this checkout. GitHub records publication time on the release page.
 
 <details>
@@ -30,20 +30,20 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
 {
     "schemaVersion":  1,
     "branch":  "production",
-    "releaseTag":  "v2.17.0",
-    "preparedAt":  "2026-12-07T18:17:26+03:30",
+    "releaseTag":  "v2.18.0",
+    "preparedAt":  "2026-12-08T17:52:28+03:30",
     "chartVersion":  "3.4.1",
-    "sourceMainTree":  "8c648ab94dc50ad17b3d93f5bbe0311074596804",
+    "sourceMainTree":  "bcbfc36b2fbfae3c9baece098845170eaccb23cb",
     "previousProduction":  {
-                               "commit":  "e492032f7e0edc9f02342dff469aacc15adff164",
-                               "committedAt":  "2026-12-05T02:14:48+03:30"
+                               "commit":  "0c81febd11018b4e0e5be07b2e515d36a1130f9c",
+                               "committedAt":  "2026-12-07T18:18:06+03:30"
                            },
     "runtimeFileCount":  139,
     "sha256":  {
                    ".gitattributes":  "98e4c7f1e72998765aad6d9c62f42f22c9b3c8ec007638ae363be4e5e6019152",
                    "apps/chart/package.json":  "ccc67bd56221067690f27e5ca441af2f737a2147fe0020ffc9ed0c3f68b0b169",
                    "apps/chart/package-lock.json":  "70b1ee1b6b8155c7e5cce06f24852f463406aead4e657938f92e3b723eaeacaf",
-                   "apps/chart/src/main.js":  "568b2adee592d35b292c56d10211e1db24a25b632a8ce92bbc10327fa54e61bf",
+                   "apps/chart/src/main.js":  "2e95e0037f526d10d985f00e79554298135a7510b2e5809375007993a975670d",
                    "apps/chart/vite.config.js":  "372bc6da0c429c121cc24fbc8691a023b86fe28bf79e0088b48acbc023758728",
                    "engine/__init__.py":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                    "engine/bridge/__init__.py":  "2bc59770b9d4313c0e6306287d074487b9e1672dbaf3ada9a8be381e7123f0b8",
@@ -64,7 +64,7 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
                    "engine/pipeline/PL_PH_detector.py":  "4fcc4820ddd4d374440698d3fcc8fc827e618268b2e378581ac54b5e865b7e6f",
                    "engine/pipeline/position_rules.py":  "cd3de201ac741b0930bcbcc94ac250167db0d33c09d0a3654016f10c7885d17f",
                    "engine/pipeline/reaction_engine.py":  "0b37fbf91a0f2cdd65fec85eee6c39095e835bc928a98c657f1fe808e204b066",
-                   "engine/pipeline/s_zone_detector.py":  "3da3424c2a292ee8fb0f08854462bce57f075721bb370c9619d3e795fd134b78",
+                   "engine/pipeline/s_zone_detector.py":  "9341b76dade255860c1c529c83dee93711ba6e764755e2a87fa7c375ba69aaea",
                    "engine/pipeline/true_false.py":  "e4be32f9654d15fed33100c9ee40856ddf6996fa629386eca280eec0fbec9579",
                    "engine/sell_algorithm.py":  "26c7869e5a9cb017d133c9c766944e03977baddba94ff1a1eec38febc466eb6a",
                    "engine/styles/reaction-detector.css":  "e222faa3b2c6313e497951cdd631a0df09983a12e0148186911d38cfbe873a2a",

@@ -2610,6 +2610,7 @@ const chartElement = $("#chart"),
   canvas = $("#draw"),
   ctx = canvas.getContext("2d"),
   shell = $(".chart-shell");
+const PRICE_ALERT_CANDLE_LIMIT = 1_000;
 const findAlertChart = id => state.inventory.find(item => item.chartId === id)
   || (state.file?.chartId === id ? state.file : null);
 const priceAlerts = mountPriceAlerts({
@@ -3921,7 +3922,9 @@ function drawOverlay(width, height, plotWidth, plotHeight) {
     ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
     ctx.restore();
   }
-  priceAlerts.paint(ctx, plotWidth, plotHeight, overlayPriceCoordinate);
+  const alertStartIndex = state.data.length ? Math.max(0, state.data.length - PRICE_ALERT_CANDLE_LIMIT) : null;
+  const alertStartX = rawIndexToCoordinate(alertStartIndex, overlayFrame.anchors);
+  priceAlerts.paint(ctx, plotWidth, plotHeight, overlayPriceCoordinate, alertStartX);
   if (state.selected || state.indicator.selectedObjectId)
     scheduleDrawingToolbarPosition();
 }
@@ -7884,11 +7887,58 @@ function behaviorCopyLabel(label, family, verdict) {
   const color = family ? family[0].toUpperCase() + family.slice(1) : "";
   return [label, color, verdict && `(${verdict})`].filter(Boolean).join(" ");
 }
+function candleAtPlotPoint({ x, y }) {
+  const scale = chart.timeScale();
+  const { barSpacing } = scale.options();
+  const pixelRatio = window.devicePixelRatio;
+  const pixelSpacing = barSpacing * pixelRatio;
+  // Skip display aggregates whose pixels cannot identify a single candle.
+  if (state.chartRender?.stride !== 1 || pixelSpacing < 1) return null;
+
+  const index = scale.coordinateToLogical(x);
+  const candle = index == null ? null : series.dataByIndex(index);
+  if (!candle) return null;
+
+  // Match the candlestick renderer's pixel alignment and body width. Its
+  // built-in range hit test includes the blank space beside both wicks.
+  const wickWidth = Math.floor(pixelRatio);
+  const widthRatio = 1 - 0.4 * Math.atan(Math.max(0, barSpacing - 4)) / Math.PI;
+  let bodyWidth = Math.max(wickWidth, Math.floor(pixelSpacing * widthRatio));
+  if (barSpacing >= 2.5 && barSpacing <= 4) bodyWidth = Math.floor(3 * pixelRatio);
+  if (bodyWidth >= 2 && bodyWidth % 2 !== wickWidth % 2) bodyWidth--;
+
+  const toPixelY = price => Math.round(series.priceToCoordinate(price) * pixelRatio);
+  const open = toPixelY(candle.open), close = toPixelY(candle.close);
+  const pixelY = Math.floor(y * pixelRatio);
+  if (pixelY < toPixelY(candle.high) || pixelY > toPixelY(candle.low)) return null;
+  const onBodyRow = pixelY >= Math.min(open, close) && pixelY <= Math.max(open, close);
+  const width = onBodyRow ? bodyWidth : wickWidth;
+  const center = Math.round(scale.logicalToCoordinate(index) * pixelRatio);
+  const left = center - Math.floor(width / 2);
+  const pixelX = Math.floor(x * pixelRatio);
+  return pixelX >= left && pixelX < left + width ? candle : null;
+}
 shell.addEventListener("dblclick", async (event) => {
-  if (state.tool !== "cursor" || !state.indicator.enabled || event.target.closest("#drawingToolbar")) return;
+  if (state.tool !== "cursor" || !chartWorkspaceActive() || chartControl(event.target)
+    || event.target.closest("#drawingToolbar")) return;
   const p = point(event);
   if (!isDrawingSurface(p) || hitTest(p)) return;
-  const item = indicatorHitTest(p);
+  const item = state.indicator.enabled ? indicatorHitTest(p) : null;
+  if (!item && (chartElement.contains(event.target) || event.target === canvas)) {
+    const candle = candleAtPlotPoint(p);
+    if (!candle) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const color = candle.close < candle.open ? "Red" : "Green";
+    try {
+      await copyTextToClipboard(`${color} ${inputFromTehran(candle.time).replace("T", " ")}`);
+      toast("Candle information copied", "success");
+    } catch (error) {
+      log.chart.error("CANDLE_COPY_FAILED", error, { time: candle.time });
+      toast("Unable to copy candle information", "error");
+    }
+    return;
+  }
   if (!item) return;
   event.preventDefault();
   event.stopImmediatePropagation();
