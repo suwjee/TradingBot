@@ -164,6 +164,35 @@ test("same-name RAW repairs retry a lock before replacing the current data", asy
   assert.deepEqual(fs.readdirSync(path.dirname(initial.dataPath)).sort(), [path.basename(initial.dataPath), path.basename(initial.metaPath)].sort());
 });
 
+test("RAW cleanup preserves the original publication failure and attempts both staged files", async t => {
+  const { createRawResourceStore } = await import("../../server/raw-resource-store.js");
+  const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "raw-cleanup-failure-"));
+  t.after(() => fs.rmSync(rootDir, { recursive: true, force: true }));
+  const store = createRawResourceStore({ rootDir });
+  const row = { time: 100, open: 1, high: 3, low: 1, close: 2 };
+  const initial = store.get(store.write({ broker: "TEST", symbol: "PAIR", timeframe: "5S", candles: [row] }).id);
+  const previousMetadata = fs.readFileSync(initial.metaPath);
+  const originalRename = fs.renameSync;
+  const originalRemove = fs.rmSync;
+  const publicationFailure = Object.assign(new Error("RAW publication failed."), { code: "ENOSPC" });
+  let removedStagedMetadata = false;
+  t.mock.method(fs, "renameSync", (source, target) => {
+    if (source.endsWith(".data.tmp")) throw publicationFailure;
+    return originalRename(source, target);
+  });
+  t.mock.method(fs, "rmSync", (file, options) => {
+    if (file.endsWith(".data.tmp")) throw Object.assign(new Error("RAW cleanup failed."), { code: "EIO" });
+    if (file.endsWith(".meta.tmp")) removedStagedMetadata = true;
+    return originalRemove(file, options);
+  });
+
+  await assert.rejects(store.appendLatest(initial, [{ ...row, time: 105 }], 5,
+    store.version(initial.id), new AbortController().signal), error => error === publicationFailure);
+  assert.equal(removedStagedMetadata, true);
+  assert.deepEqual(store.read(initial.id), [row]);
+  assert.deepEqual(fs.readFileSync(initial.metaPath), previousMetadata);
+});
+
 test("RAW store writes compact candles with a broker and symbol metadata sidecar", async (t) => {
   const { createRawResourceStore } = await import("../../server/raw-resource-store.js");
   const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "raw-store-"));

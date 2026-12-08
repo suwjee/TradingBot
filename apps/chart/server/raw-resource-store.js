@@ -523,6 +523,7 @@ export function createRawResourceStore({ rootDir }) {
     const temporary = path.join(directory, `.update-${randomUUID()}`);
     const stagedData = `${temporary}.data.tmp`;
     const stagedMeta = `${temporary}.meta.tmp`;
+    let cleanupFailure;
     try {
       signal.throwIfAborted();
       if (dataChanged) await fs.promises.writeFile(stagedData, [prefix, suffix, trailing], { flag: "wx", signal, flush: true });
@@ -594,11 +595,13 @@ export function createRawResourceStore({ rootDir }) {
           catch (error) {
             // A sharing lock can also block deletion. An unpublished temp
             // file stays outside the inventory and cannot be recovered as RAW.
-            if (!RAW_PUBLISH_RETRY_ERRORS.has(error.code)) throw error;
+            if (!RAW_PUBLISH_RETRY_ERRORS.has(error.code)) cleanupFailure ??= error;
           }
         }
       }
     }
+    // Let an active publication failure propagate before reporting cleanup.
+    if (cleanupFailure) throw cleanupFailure;
     inventoryCache.delete(file.id);
     const committed = cacheItem({ id, dataPath, metaPath }, metadata, snapshot, timeframeSeconds);
     if (!corrections.length && !gapCandles.length && suffix.length <= MAX_APPEND_BYTES) {
