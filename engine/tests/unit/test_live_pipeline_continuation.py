@@ -113,6 +113,35 @@ def test_failed_publication_rebuilds_market_indexes_from_the_rolled_back_prefix(
     assert actual == expected
 
 
+def test_verified_append_reuses_reaction_checkpoints_and_merges_their_output(monkeypatch, tmp_path):
+    from live_pipeline import LivePipelineContinuation
+
+    first = 1_795_000_020
+    rows = [dict(time=first + i * 5, open=100 + i % 11, high=114 + i % 7,
+                 low=94 - i % 5, close=100 + i % 13) for i in range(624)]
+    args = setup("bullish", tmp_path / "sample.json", first, rows[-1]["time"])
+    engines = pipeline.load_engines(args, {})
+    live = LivePipelineContinuation(args, engines)
+    advances = []
+    continuation = engines.reaction.LiveReactionContinuation
+    advance = continuation.advance
+
+    def observe(stage, candles, lower):
+        advances.append((id(stage), len(candles), len(lower)))
+        return advance(stage, candles, lower)
+
+    monkeypatch.setattr(continuation, "advance", observe)
+    live.append(rows[:600])
+    actual = live.append(rows[600:])
+    assert len(advances) == 2
+    assert len({stage for stage, _, _ in advances}) == 2
+    assert [(main, lower) for _, main, lower in advances] == [(4, 24), (4, 24)]
+    expected = pipeline.calculate_live_from_raw(args, engines, rows)
+    actual.pop("timings")
+    expected.pop("timings")
+    assert actual == expected
+
+
 def test_raw_lineage_catches_up_once_and_accepts_only_an_exact_append():
     from decimal import Decimal
     from live_pipeline import LiveRawChanged, LiveRawSource, _decode_raw

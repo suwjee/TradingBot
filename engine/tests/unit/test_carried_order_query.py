@@ -228,7 +228,8 @@ def test_earlier_creation_and_new_rows_refresh_only_changed_ledger_ordinals(monk
 
 
 @pytest.mark.parametrize("direction", ("bullish", "bearish"))
-def test_lazy_post_stop_stream_matches_complete_query_across_mutation_and_reset(direction):
+@pytest.mark.parametrize("newest_first", (False, True))
+def test_lazy_post_stop_stream_matches_complete_query_across_mutation_and_reset(direction, newest_first):
     detector, parent, physical = detector_state(direction)
     for first, stop in ((5, 215), (6, 230), (7, 215), (8, 270)):
         reaction = candidate(first, first + 2)
@@ -240,7 +241,9 @@ def test_lazy_post_stop_stream_matches_complete_query_across_mutation_and_reset(
         detector.sequence_resets = resets
         for stop in (125, 190, 195, 200, 215, 240, 280):
             expected = detector._post_stop_accepted_orders_for_parent(parent, moment(stop))
-            actual = list(detector._iter_post_stop_accepted_orders(parent, moment(stop)))
+            if newest_first:
+                expected.sort(key=lambda item: (item[6][2], -item[1].first_idx))
+            actual = list(detector._iter_post_stop_accepted_orders(parent, moment(stop), newest_first=newest_first))
             assert repr(actual) == repr(expected)
             assert all(a[1] is b[1] for a, b in zip(actual, expected))
     detector._clear_order_audit()

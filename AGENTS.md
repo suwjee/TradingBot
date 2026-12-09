@@ -1,6 +1,6 @@
 # TradingBot Project Operating Contract
 
-**last_modified_at:** `2026-12-01T06:04:17+03:30`
+**last_modified_at:** `2026-12-09T11:20:22+03:30`
 
 This root `AGENTS.md` is the durable navigation and operating contract for AI-assisted work in TradingBot. It defines authority, discovery, ownership boundaries, safety rules, engineering workflow, and verification obligations. It is intentionally discovery-first: mutable repository facts must be re-discovered from the live project instead of being frozen here.
 
@@ -308,6 +308,8 @@ For implementation-only refactors:
 - compare performance only with comparable inputs and environments.
 
 Use [Zero-difference refactor](engineering/docs/development/zero-difference-refactor.md) for specialized refactor/performance methodology. If that document conflicts with this root authority model, this `AGENTS.md` governs authority and current live project evidence governs mutable facts.
+
+Preserve [Live Indicator continuation and performance](engineering/docs/development/zero-difference-refactor.md#211-live-indicator-continuation-and-performance) in changes that affect real-time calculation. A verified RAW append must continue from its valid checkpoint and publish the exact fresh-Apply result at the same horizon. Preserve the accepted warm-append performance and demonstrate it with the linked regression procedure before accepting a change to this path.
 
 ## 12. Documentation and Knowledge Synchronization
 

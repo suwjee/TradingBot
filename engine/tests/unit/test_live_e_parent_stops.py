@@ -178,6 +178,67 @@ def test_unchanged_e_races_reuse_candidate_and_accepted_state(direction, monkeyp
 
 
 @pytest.mark.parametrize("direction", ("bullish", "bearish"))
+def test_native_e_checkpoint_reuses_closed_decisions_and_reopens_a_crossed_stop(direction, monkeypatch):
+    import e_zone_detector
+
+    monkeypatch.setattr(e_zone_detector, "_LIVE_DISCOVERY_MIN_CANDLES", 1)
+    reference, parent, physical = detector_state(direction)
+    live = LiveEContinuation()
+
+    def engine(chronology, continuation=None):
+        return EZoneDetector(
+            direction, [], [physical], [parent], [], chronology,
+            direct_geometry_finder=lambda *args: None,
+            sequence_priority=sequence_priority, live_continuation=continuation,
+            share_direct_orders=continuation is not None,
+        )
+
+    def extend(chronology, *, cross=False):
+        main_index = len(chronology.candles)
+        start = main_index * 30
+        prices = ({"low": "90"} if direction == "bullish" else {"high": "130"}) if cross else {}
+        return MarketChronology(
+            [*chronology.candles, candle(main_index, start, **prices)],
+            [*chronology.seconds, *(candle(i, i, **prices) for i in range(start, start + 30))],
+            30,
+        )
+
+    live.advance(reference.chronology, first_dirty_main=0)
+    seed = engine(reference.chronology, live)
+    seeded = seed.detect()
+    assert seeded and seed.order_audit
+    saved_ledger = deepcopy(seed.order_audit)
+    next(iter(seed.order_audit.values()))["causes"].clear()
+
+    quiet = extend(reference.chronology)
+    live.advance(quiet, first_dirty_main=12)
+    continued = engine(quiet, live)
+
+    def unexpected_replay():
+        pytest.fail("The exact E checkpoint should survive a quiet new main candle.")
+
+    monkeypatch.setattr(continued, "_detect", unexpected_replay)
+    assert continued.detect()[0] is seeded[0]
+    assert continued.order_audit == saved_ledger
+
+    crossed = extend(quiet, cross=True)
+    live.advance(crossed, first_dirty_main=13)
+    updated = engine(crossed, live)
+    calls = []
+    detect = updated._detect
+
+    def replay():
+        calls.append(True)
+        return detect()
+
+    monkeypatch.setattr(updated, "_detect", replay)
+    fresh = engine(crossed)
+    assert updated.detect() == fresh.detect()
+    assert updated.order_audit == fresh.order_audit
+    assert calls == [True]
+
+
+@pytest.mark.parametrize("direction", ("bullish", "bearish"))
 def test_changed_accepted_order_provenance_reopens_reconciliation(direction):
     reference, parent, physical = detector_state(direction)
     chronology = reference.chronology

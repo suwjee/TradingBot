@@ -111,21 +111,24 @@ test("Apply requests a fresh calculation even when its existing result matches",
   assert.deepEqual(h.candleUpdates, ["A"]);
 });
 
-test("Apply retires its previous worker and records a checkpoint at the verified RAW tail", async () => {
-  const h = harness();
-  h.controls.indicatorTo.value = "300";
-  h.state.file.metadata = { dataSha256: "raw-digest" };
-  h.state.indicator.resultContext.cacheId = "previous-cache";
-  const proof = { to: 300, rawSha256: "raw-digest" };
-  const run = h.calculate();
-  h.resolve(0, new Headers({ "X-QG-Live-Session": "new-worker", "X-QG-Cache-Id": "new-cache",
-    "X-QG-Live-Proof": JSON.stringify(proof) }));
-  assert.equal(await run, true);
-  assert.deepEqual(h.releases, [{ sessionId: "checkpoint", chartId: "A", cacheId: "previous-cache", tabId: "manual-apply-tab" }]);
-  assert.equal(h.state.indicator.resultContext.liveSessionId, "new-worker");
-  assert.equal(h.state.indicator.resultContext.liveRawTo, 300);
-  assert.ok(Number.isFinite(h.state.indicator.resultContext.liveContactAt));
-});
+for (const indicatorCalculation of [true, false]) {
+  test(`Apply retains its new checkpoint when automatic calculation is ${indicatorCalculation ? "on" : "paused"}`, async () => {
+    const h = harness();
+    h.runtime.alertLiveView.indicatorCalculation = indicatorCalculation;
+    h.controls.indicatorTo.value = "300";
+    h.state.file.metadata = { dataSha256: "raw-digest" };
+    h.state.indicator.resultContext.cacheId = "previous-cache";
+    const proof = { to: 300, rawSha256: "raw-digest" };
+    const run = h.calculate();
+    h.resolve(0, new Headers({ "X-QG-Live-Session": "new-worker", "X-QG-Cache-Id": "new-cache",
+      "X-QG-Live-Proof": JSON.stringify(proof) }));
+    assert.equal(await run, true);
+    assert.deepEqual(h.releases, [{ sessionId: "checkpoint", chartId: "A", cacheId: "previous-cache", tabId: "manual-apply-tab" }]);
+    assert.equal(h.state.indicator.resultContext.liveSessionId, "new-worker");
+    assert.equal(h.state.indicator.resultContext.liveRawTo, 300);
+    assert.ok(Number.isFinite(h.state.indicator.resultContext.liveContactAt));
+  });
+}
 
 test("an older response cannot clear a newer operation's loading state", async () => {
   const h = harness();

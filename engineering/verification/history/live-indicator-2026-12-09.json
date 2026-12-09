@@ -1,0 +1,229 @@
+{
+  "analysis_seconds": 30,
+  "source_raw_seconds": 5,
+  "frozen_gold_raw_sha256": "a84a42a2d34d27fc6eacf052dc25aff8c450237b05351b62a77c51c0db92d9b8",
+  "frozen_oil_raw_sha256": "44d9b3ad4ccf6b978853991853b53f2c925f919aea71ae323e90609ac33b06a4",
+  "candidate_sources_sha256": {
+    "engine/bridge/live_pipeline.py": "b6b576e830a467357a086c26984845e4ec117a8a46d0f8a20928e41028f5feed",
+    "engine/bridge/trading_pipeline.py": "1b0b7441b03480a5628899d36e5441758f9a28a5563952652a2e42b1b493f012",
+    "engine/pipeline/e_zone_detector.py": "fdf5bf27b293f6b3ede88b109503d12531290fcd335e2b796a1d4776a533b754",
+    "engine/pipeline/order_audit_engine.py": "a080726a9179a70aeae9e12da9a38e341127dfbdec240eada344dc2dca078e22",
+    "engine/pipeline/PL_PH_detector.py": "c3b5b9ecc49106a2536409b02db467af6b42bdf82d1b6814c5ec989b05562051"
+  },
+  "current_version_comparisons": {
+    "full_XAUUSD_bullish": {
+      "rows": 404914,
+      "before_peak_bytes": 1393827840,
+      "after_peak_bytes": 1513050112,
+      "rows_compared": [
+        {
+          "phase": "seed",
+          "before_wall_s": 39.87124,
+          "after_wall_s": 32.73792,
+          "before_cpu_s": 38.82812,
+          "after_cpu_s": 32.23438,
+          "stable_output_sha256": "c5d8d191ec5fc41a34de7771c2b4ff857f4971afd1528526cd3a36b5bbf45f87"
+        },
+        {
+          "phase": "append-24",
+          "before_wall_s": 16.56685,
+          "after_wall_s": 9.07225,
+          "before_cpu_s": 16.20312,
+          "after_cpu_s": 8.84375,
+          "stable_output_sha256": "0ef16760db73661681303138cd03069cbefe93e68e54205bc5fcd02a265994ae"
+        },
+        {
+          "phase": "append-23",
+          "before_wall_s": 16.56218,
+          "after_wall_s": 9.32908,
+          "before_cpu_s": 16.39062,
+          "after_cpu_s": 9.20312,
+          "stable_output_sha256": "0ef16760db73661681303138cd03069cbefe93e68e54205bc5fcd02a265994ae"
+        },
+        {
+          "phase": "append-22",
+          "before_wall_s": 15.54822,
+          "after_wall_s": 8.06584,
+          "before_cpu_s": 15.26562,
+          "after_cpu_s": 7.98438,
+          "stable_output_sha256": "0ef16760db73661681303138cd03069cbefe93e68e54205bc5fcd02a265994ae"
+        },
+        {
+          "phase": "append-21",
+          "before_wall_s": 17.68129,
+          "after_wall_s": 20.59449,
+          "before_cpu_s": 17.35938,
+          "after_cpu_s": 19.67188,
+          "stable_output_sha256": "c5b01851f1d4165173f65a7666ecb45f71b11a7ea86717d11606e9896be35596"
+        },
+        {
+          "phase": "append-20",
+          "before_wall_s": 19.71646,
+          "after_wall_s": 17.72716,
+          "before_cpu_s": 19.23438,
+          "after_cpu_s": 16.48438,
+          "stable_output_sha256": "c5b01851f1d4165173f65a7666ecb45f71b11a7ea86717d11606e9896be35596"
+        },
+        {
+          "phase": "append-19",
+          "before_wall_s": 17.69258,
+          "after_wall_s": 19.38808,
+          "before_cpu_s": 17.34375,
+          "after_cpu_s": 18.40625,
+          "stable_output_sha256": "c5b01851f1d4165173f65a7666ecb45f71b11a7ea86717d11606e9896be35596"
+        },
+        {
+          "phase": "append-18",
+          "before_wall_s": 22.17719,
+          "after_wall_s": 17.39772,
+          "before_cpu_s": 21.6875,
+          "after_cpu_s": 15.96875,
+          "stable_output_sha256": "90853d9e0506454d6927f4517af54bcf6b5983b4a75678806787e069b2e33764"
+        },
+        {
+          "phase": "append-17",
+          "before_wall_s": 16.67273,
+          "after_wall_s": 15.12026,
+          "before_cpu_s": 16.28125,
+          "after_cpu_s": 13.875,
+          "stable_output_sha256": "90853d9e0506454d6927f4517af54bcf6b5983b4a75678806787e069b2e33764"
+        }
+      ],
+      "before_median_append_wall_s": 17.177010000000003,
+      "after_median_append_wall_s": 16.25899,
+      "before_median_append_cpu_s": 16.867185,
+      "after_median_append_cpu_s": 14.921875
+    },
+    "USOIL_bearish_suffix": {
+      "rows": 150000,
+      "before_peak_bytes": 474169344,
+      "after_peak_bytes": 516513792,
+      "rows_compared": [
+        {
+          "phase": "seed",
+          "before_wall_s": 11.60549,
+          "after_wall_s": 12.48633,
+          "before_cpu_s": 10.6875,
+          "after_cpu_s": 11.53125,
+          "stable_output_sha256": "0bd438e06ea28f66dad36534fa6cae66e31f55cb1fde91945c6cf6fc7e7ef564"
+        },
+        {
+          "phase": "append-24",
+          "before_wall_s": 5.90041,
+          "after_wall_s": 3.8984,
+          "before_cpu_s": 5.48438,
+          "after_cpu_s": 3.6875,
+          "stable_output_sha256": "0bd438e06ea28f66dad36534fa6cae66e31f55cb1fde91945c6cf6fc7e7ef564"
+        },
+        {
+          "phase": "append-23",
+          "before_wall_s": 5.81365,
+          "after_wall_s": 3.42168,
+          "before_cpu_s": 5.25,
+          "after_cpu_s": 3.125,
+          "stable_output_sha256": "0bd438e06ea28f66dad36534fa6cae66e31f55cb1fde91945c6cf6fc7e7ef564"
+        },
+        {
+          "phase": "append-22",
+          "before_wall_s": 6.96193,
+          "after_wall_s": 3.70995,
+          "before_cpu_s": 6.34375,
+          "after_cpu_s": 3.35938,
+          "stable_output_sha256": "41a50ba1889e1b4a8695166860319967399978ebc814bbbd58b44754241708e9"
+        },
+        {
+          "phase": "append-21",
+          "before_wall_s": 6.30866,
+          "after_wall_s": 2.89136,
+          "before_cpu_s": 5.5625,
+          "after_cpu_s": 2.75,
+          "stable_output_sha256": "41a50ba1889e1b4a8695166860319967399978ebc814bbbd58b44754241708e9"
+        },
+        {
+          "phase": "append-20",
+          "before_wall_s": 7.2411,
+          "after_wall_s": 3.47329,
+          "before_cpu_s": 6.40625,
+          "after_cpu_s": 3.25,
+          "stable_output_sha256": "41a50ba1889e1b4a8695166860319967399978ebc814bbbd58b44754241708e9"
+        },
+        {
+          "phase": "append-19",
+          "before_wall_s": 7.38406,
+          "after_wall_s": 3.46836,
+          "before_cpu_s": 6.6875,
+          "after_cpu_s": 3.29688,
+          "stable_output_sha256": "41a50ba1889e1b4a8695166860319967399978ebc814bbbd58b44754241708e9"
+        },
+        {
+          "phase": "append-18",
+          "before_wall_s": 5.92397,
+          "after_wall_s": 2.6033,
+          "before_cpu_s": 5.3125,
+          "after_cpu_s": 2.35938,
+          "stable_output_sha256": "41a50ba1889e1b4a8695166860319967399978ebc814bbbd58b44754241708e9"
+        },
+        {
+          "phase": "append-17",
+          "before_wall_s": 5.97767,
+          "after_wall_s": 4.08249,
+          "before_cpu_s": 5.14062,
+          "after_cpu_s": 3.79688,
+          "stable_output_sha256": "0596018b609466927a85740e255435696fd7e021c84c04c8b279938079f08fec"
+        }
+      ],
+      "before_median_append_wall_s": 6.143165,
+      "after_median_append_wall_s": 3.470825,
+      "before_median_append_cpu_s": 5.52344,
+      "after_median_append_cpu_s": 3.27344
+    }
+  },
+  "historical_review": {
+    "release": "v2.17.0",
+    "production_commit": "0c81febd11018b4e0e5be07b2e515d36a1130f9c",
+    "main_commit": "3bfc9e1fed4ab12197306caede257fb8859a8903",
+    "cache_model": "Retained normalized market views and independently closed regimes; active trading stages replay on each append.",
+    "full_XAUUSD_rows": 404914,
+    "exact_current_semantic_baseline": false,
+    "runs": [
+      {
+        "label": "seed",
+        "wall": 52.10953,
+        "cpu": 49.8125,
+        "sha256": "a168d776429c5691ac7524e5507dcc5d87b0c7ab35b8749220ba4e729f7bf09d",
+        "bytes": 12657910
+      },
+      {
+        "label": "append-1",
+        "wall": 67.1458,
+        "cpu": 59.59375,
+        "sha256": "bedd54e9c0208c5f78562772a526986566b61ab76a868dc8d03c433f697000aa",
+        "bytes": 12657910
+      },
+      {
+        "label": "append-5",
+        "wall": 49.0143,
+        "cpu": 45.10938,
+        "sha256": "4783cecdef067d6313278421a73c2e6fae08c426dc7f20f94211263e73f41768",
+        "bytes": 12663224
+      },
+      {
+        "label": "append-18",
+        "wall": 50.17409,
+        "cpu": 45.5,
+        "sha256": "3d57e62838d73ad80492d649567c3f427a9691f5cd98d9454314abe88409bb1f",
+        "bytes": 12667970
+      }
+    ]
+  },
+  "full_apply_comparisons": {
+    "gold": {
+      "exact": true,
+      "stable_output_sha256": "90853d9e0506454d6927f4517af54bcf6b5983b4a75678806787e069b2e33764"
+    },
+    "oil": {
+      "exact": true,
+      "stable_output_sha256": "0596018b609466927a85740e255435696fd7e021c84c04c8b279938079f08fec"
+    }
+  }
+}

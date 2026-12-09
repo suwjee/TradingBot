@@ -8,7 +8,7 @@ scope:
   - performance
   - equivalence
   - deterministic-verification
-last_modified_at: 2026-11-20T11:55:09+03:30
+last_modified_at: 2026-12-09T11:21:16+03:30
 ---
 
 # TradingBot Zero-Difference Refactor
@@ -325,6 +325,46 @@ A speed improvement is valid only if required zero-difference checks still pass.
 A faster implementation that changes one stable identity, event order, Decimal result, lifecycle state, provenance relation, or public output fails zero-difference.
 
 A slower implementation may still be behaviorally equivalent, but it does not satisfy a performance-improvement objective unless the task accepts the tradeoff.
+
+### 21.1 Live Indicator continuation and performance
+
+This contract applies to changes affecting Indicator Calculation in Realtime Chart, including Engine stages, market indexes, RAW lineage, worker recovery, and publication. Preserve the approved continuation behavior and its measured performance. Follow [Technical Architecture](../architecture/technical-architecture.md) for runtime ownership and [Testing](testing.md) for current test commands.
+
+#### Normal verified appends
+
+1. Use the existing compatible calculation session for the chart, applied start, direction, timeframes, options, Engine source, and verified RAW lineage. A full Apply or authorized recovery can establish the checkpoint. Ordinary arrival of a candle advances that checkpoint.
+2. Verify the append from the last committed RAW revision through the target revision. Use the proven delta when available. If delta delivery is unavailable, verify the existing prefix from a complete RAW snapshot and continue from that checkpoint when the prefix still matches. A rename along the verified lineage preserves continuity.
+3. Keep the saved normalized RAW, timeframe candles, and market indexes. Extend or refresh them from the earliest dirty candle, including the forming analysis candle and its lower-timeframe events. Process the entire pending suffix in chronological order when several candles arrive during a pause, catch-up, or calculation.
+4. Resume each native stage from its last valid state. Reevaluate open orders and every changed dependency that can revise an earlier decision. Keep independently calculated closed trend regimes only while their boundary, display bounds, and input prefix still match. Resume the active regime with the correct local indexes and full applicable historical context.
+5. Reuse an E detection only after its upstream state, exact Order confirmations, strict crossings, affected extrema, and bounded Order geometry still agree. Restore an independent ledger for downstream reconciliation. Retain primary decisions only while the governing market, Order ledger, and earlier registrations remain valid. Recompute the affected work when a dependency invalidates a checkpoint.
+6. Publish retained and recomputed results as one finalized Engine result for the validated horizon. Preserve Decimal precision, exact lower-timeframe event order, ties and strict boundaries, identities, provenance, lifecycle, trend reversal boundaries, public ordering, Bridge Output, and downstream verdicts, liquidity, positions, and alerts. Retain the last accepted publication until its replacement is complete and verified.
+
+#### Invalidation and recovery
+
+- Rewind or rebuild from verified input when a historical correction, removal, or incompatible calculation context invalidates the checkpoint. Recover the previous applied range and options after a restart. Missing append proof requires verification, and failure to establish the unchanged prefix requires a rebuild.
+- Roll back a failed append and discard affected derived state before a retry. Preserve the last accepted result and retry from a verified checkpoint. Validate publication against the requesting calculation and the current RAW lineage so late work cannot overwrite a newer accepted result.
+- Pausing Indicator Calculation preserves its usable session checkpoint for its normal lifetime. Resuming catches up across all pending candles. Candle acquisition stays independent of Live calculation and can commit additional candles while the Engine is busy.
+
+#### Required regression evidence
+
+| Scenario | Required result |
+| --- | --- |
+| Single RAW append inside an analysis candle and at the next analysis candle | The compatible worker continues, refreshes the affected candle tail, and publishes exactly the fresh Apply result at each horizon. |
+| Quiet append and append that triggers a strict stop or changes order eligibility | A valid checkpoint avoids redundant E work. The affected decision is recalculated when the new event changes its dependencies. Check equality at the stop boundary as well. |
+| Multiple appends, pause and resume, and new commits during calculation | The complete pending sequence is consumed in order and the latest accepted result matches its exact RAW horizon. |
+| Trend reversal, historical correction, or incompatible calculation context | Eligible closed regimes retain their exact output. Affected state is recalculated and the result matches fresh Apply. |
+| RAW rename, unavailable delta, failed append, restart, or superseded request | A valid append continues after verification. Invalid or lost state recovers safely and publication accepts only a complete result for verified input. |
+| Chart in a background tab | Confirm that RAW acquisition continues and the normal application path publishes a matching indicator result despite background timer throttling. |
+
+Exercise both directions with the affected timeframes and settings. Compare the candidate Live result byte for byte with the known-good Live result at every tested horizon after excluding documented timing telemetry. Run fresh Apply on the same frozen RAW prefix and settings at representative horizons, including a changed decision and a recovery. Investigate the earliest difference in the Engine or publication path before accepting a change.
+
+#### Warm-append performance gate
+
+1. Freeze the known-good source before editing. Record its revision and any uncommitted source identity needed to reproduce it. Preserve an immutable RAW snapshot or its reproducible identity, the initial prefix, the exact append sequence, the configuration, and the runtime environment.
+2. Benchmark the same sequence on the known-good and candidate builds with independent workers. Measure initial Apply or seed separately. Include consecutive single-candle updates, a batch catch-up, a long real history, and both quiet and state-changing updates. Use the normal continuation path for warm measurements and alternate the run order across repetitions.
+3. Record per-update wall time, median, slowest updates, peak working set, and the reason for every full rebuild. Report the 95th percentile when the sample supports it. Measure from accepted RAW to finalized Chart publication when the change affects the end-to-end path. Record Engine and transport time separately where available. Evaluate sustained progress at the tested RAW cadence alongside individual timings.
+4. Require the exact-output checks and the verified-append path to pass before accepting the performance result. Investigate repeatable slowdowns and tail-latency regressions on equivalent workloads. Preserve the known-good performance for quiet updates and for updates that reopen state. An accepted tradeoff requires explicit approval with the measured impact stated. Compare against the last verified known-good checkpoint if the starting build is already slower.
+5. Record what passed, the range of measured results, and any unverified conditions. Use the [2026-12-09 validation](../../verification/history/live-indicator-2026-12-09.json) as the recorded performance and equality evidence for the approved implementation. Measure future changes on matched workloads because latency depends on the history, the dependencies reopened by the append, and the environment.
 
 ## 22. Failure handling
 

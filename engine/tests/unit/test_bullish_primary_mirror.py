@@ -147,6 +147,44 @@ def test_bullish_secondary_ph_keeps_strict_first_gate_and_first_direct_a_lock():
     assert resolver("PH", 1, 4, moment(125)) == []
 
 
+@pytest.mark.parametrize("direction", ("bearish", "bullish"))
+def test_ranked_native_stop_view_matches_complete_audit_races(direction):
+    from test_order_audit_lifecycle_contracts import detector_state, moment
+    from test_pl_ph_detector import accepted_order
+    other = "bullish" if direction == "bearish" else "bearish"
+    service, _, physical = detector_state(direction)
+    other_service, _, other_physical = detector_state(other)
+    groups = {}
+    for owner, detector, reaction in ((direction, service, physical), (other, other_service, other_physical)):
+        native = accepted_order(detector, reaction)
+        # Keep the first direct Order locked even when it is open.
+        native["crossed"] = None
+        clock = moment(230)
+        later = accepted_order(detector, replace(reaction, first_idx=6))
+        later["crossed"] = (7, moment(210), clock)
+        reset = accepted_order(detector, replace(reaction, first_idx=4), "reset-leg")
+        reset["crossed"] = (7, moment(210), clock)
+        overlap = accepted_order(detector, replace(reaction, first_idx=7), "reset-leg")
+        overlap["crossed"] = (7, moment(210), clock)
+        groups[owner] = {"OrderAudit": [later, native, reset, overlap]}
+    resolver = primary.NativePrimaryOrders(service.chronology, groups, direction=direction)
+    kind = "PH" if direction == "bearish" else "PL"
+    secondary = "PL" if kind == "PH" else "PH"
+    ranking = lambda order: (order.stop_event_time, -order.first_index, order.break_index)
+    for probe in (125, 190, 195, 230):
+        for gate in (4, 6, 8):
+            event = moment(probe)
+            reference = moment(125)
+            first = sorted(resolver.first_primary_orders(kind, gate, event, reference), key=ranking)
+            assert list(resolver.orders_by_stop(kind, gate, event, reference)) == first
+            for point_kind in (kind, secondary):
+                expected = sorted(resolver(point_kind, 2, gate, event), key=ranking)
+                assert list(resolver.orders_by_stop(point_kind, gate, event, None)) == expected
+    # PH/PL commitment replaces the native audit list, so no old ranked row survives.
+    groups[direction]["OrderAudit"] = []
+    assert list(resolver.orders_by_stop(kind, 4, moment(125), None)) == []
+
+
 def test_native_pl_continuation_exposes_reset_leg_order_for_the_primary_gate():
     from test_order_audit_lifecycle_contracts import detector_state, moment
     from test_pl_ph_detector import accepted_order

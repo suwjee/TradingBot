@@ -96,8 +96,46 @@ def parent_causes(detector: EZoneDetector):
         for cause in entry["causes"]
     }
 
+
 @pytest.mark.parametrize("direction", ("bullish", "bearish"))
-def test_indexed_reset_order_races_match_the_full_candidate_scan(direction, monkeypatch):
+def test_shared_live_order_geometry_preserves_gate_veto_and_resets_at_new_horizon(direction, monkeypatch):
+    from e_zone_detector import LiveEContinuation
+
+    initial, parent, physical = detector_state(direction)
+    continuation = LiveEContinuation()
+    chronology = initial.chronology
+    continuation.advance(chronology, first_dirty_main=0)
+    trend, opposite, resets = [], [physical], []
+    selections = []
+    compute = EZoneDetector._compute_direct_parent_stop_order
+
+    def observe(detector, *args, **kwargs):
+        selections.append(detector)
+        return compute(detector, *args, **kwargs)
+
+    monkeypatch.setattr(EZoneDetector, "_compute_direct_parent_stop_order", observe)
+
+    def detector(blocked=()):
+        return EZoneDetector(direction, trend, opposite, [parent], resets, chronology,
+                             blocked_order_first_times=set(blocked), sequence_priority=sequence_priority,
+                             live_continuation=continuation, share_direct_orders=True)
+
+    gate = moment(155)
+    original = detector()
+    assert original._direct_parent_stop_order(gate, None, False)[1] is physical
+    assert detector()._direct_parent_stop_order(gate, None, False)[1] is physical
+    blocked = detector([moment(150)])
+    assert blocked._direct_parent_stop_order(gate, None, False) is None
+    assert selections == [original, blocked]
+
+    continuation.advance(chronology, first_dirty_main=len(chronology.candles) - 1)
+    refreshed = detector()
+    assert refreshed._direct_parent_stop_order(gate, None, False)[1] is physical
+    assert selections == [original, blocked, refreshed]
+
+@pytest.mark.parametrize("direction", ("bullish", "bearish"))
+@pytest.mark.parametrize("out_of_order", (False, True))
+def test_indexed_reset_order_races_match_the_full_candidate_scan(direction, out_of_order, monkeypatch):
     import reaction_engine as reaction
 
     candles = [candle(index, index * 30) for index in range(32)]
@@ -121,6 +159,8 @@ def test_indexed_reset_order_races_match_the_full_candidate_scan(direction, monk
             )
             for number, item in enumerate(opposite, 1)
         ]
+        if out_of_order:
+            legs = legs[1::2] + list(reversed(legs[::2]))
         detector.order_b_legs = (*legs[:5], legs[4], *legs[5:])
         monkeypatch.setattr(detector, "_order_stop", lambda number, _item: (
             Decimal(number), number, candles[number].timestamp,

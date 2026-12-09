@@ -618,6 +618,7 @@ test("successive RAW polls commit their candles while one continuation is blocke
   const advances = [];
   const chart = fixture({ alertsReady: true,
     nextRaw(state) {
+      if (state.file.to === 390) return { file: state.file, candles: [] };
       const to = state.file.to + 30;
       return { file: { ...state.file, id: `${to}.json`, to, count: state.raw.length + 1 }, candles: [{ time: to }] };
     },
@@ -639,19 +640,71 @@ test("successive RAW polls commit their candles while one continuation is blocke
   const complete = (advance, to) => advance.resolve({ ok: true, status: 200, json: async () => chart.payload,
     headers: new Map([["X-QG-Source-Fingerprint", "source"], ["X-QG-Live-Proof", JSON.stringify(proof(to))]]) });
   complete(advances[0], 330);
-  await new Promise(resolve => setImmediate(resolve));
+  await Promise.all([first, second, third]);
   assert.equal(chart.state.indicator.resultContext.to, 330);
+  const resumed = chart.update();
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(advances.length, 2);
   assert.equal(advances[1].id, "390.json");
   assert.equal(advances[1].proof.to, 330);
   complete(advances[1], 390);
-  await Promise.all([first, second, third]);
+  await resumed;
   assert.deepEqual(chart.alertPublications.map(event => event.time), [330, 390]);
+});
+
+test("recent candle corrections wait for a slow continuation to publish and repair before the next one", async () => {
+  const advances = [];
+  const checkedTails = [];
+  const chart = fixture({
+    nextRaw(state) {
+      const to = state.file.to + 30;
+      return { file: { ...state.file, id: `${to}.json`, to, count: state.raw.length + 1 }, candles: [{ time: to }] };
+    },
+    nextRecent(state, { previousTail }) {
+      checkedTails.push(previousTail);
+      return { file: { ...state.file }, candles: [],
+        corrections: [{ time: 330, close: 42 }],
+        verification: { status: "verified" } };
+    },
+    onContinue(url, { body }) {
+      return new Promise(resolve => advances.push({ url, request: JSON.parse(body), resolve }));
+    },
+  });
+  const turn = () => new Promise(resolve => setImmediate(resolve));
+  const complete = (index, to) => advances[index].resolve({ ok: true, status: 200, json: async () => chart.payload,
+    headers: new Map([["X-QG-Source-Fingerprint", "source"], ["X-QG-Live-Proof", JSON.stringify(proof(to))]]) });
+
+  const activated = chart.update({ indicatorOnly: true });
+  await turn();
+  const firstPoll = chart.update();
+  await turn();
+  const secondPoll = chart.update();
+  await turn();
+  assert.equal(chart.state.raw.at(-1).time, 360);
+  assert.deepEqual(checkedTails, [], "Recent verification must wait while the activation snapshot is in use.");
+  assert.equal(advances.length, 1);
+  complete(0, 300);
+  await Promise.all([activated, firstPoll, secondPoll]);
+  assert.equal(chart.state.indicator.resultContext.to, 300);
+
+  const nextPoll = chart.update();
+  await turn();
+  assert.deepEqual(checkedTails, [300], "The next idle poll must check the entire postponed window.");
+  assert.equal(advances[1].url, "/api/reactions");
+  assert.equal(advances[1].request.id, "390.json");
+  assert.equal(chart.state.raw.find(row => row.time === 330).close, 42);
+  complete(1, 390);
+  await nextPoll;
+  assert.equal(chart.state.indicator.resultContext.to, 390);
 });
 
 test("new candles reach the chart while recent verification waits for the history repair", async () => {
   let releaseRepair;
   const chart = fixture({
+    nextRaw(state) {
+      if (state.file.to === 330) return { file: state.file, candles: [] };
+      return { file: { ...state.file, id: "330.json", to: 330, count: 2 }, candles: [{ time: 330 }] };
+    },
     onContinue(url, options) {
       const request = JSON.parse(options.body);
       const complete = () => ({ ok: true, status: 200, json: async () => chart.payload,
@@ -675,6 +728,7 @@ test("new candles reach the chart while recent verification waits for the histor
   releaseRepair();
   await Promise.all([repair, scheduledPoll]);
   assert.equal(chart.state.indicator.resultContext.needsCandleRepair, undefined);
+  await chart.update();
   assert.equal(chart.state.indicator.resultContext.to, 330);
 });
 

@@ -229,7 +229,7 @@ test("a background Chart receives 5S candles and publishes Live during Full veri
     await indicator(seeded);
     const saved = await fetch(`${server.origin}/api/workspace-preferences`, { method: "PATCH",
       headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-        key: `realtime:${raw.chartId}`, value: { enabled: true, intervalMs: 5_000, indicatorCalculation: true },
+        key: `realtime:${raw.chartId}`, value: { enabled: true, intervalMs: 5_000, indicatorCalculation: false },
       }) });
     assert.equal(saved.status, 200);
 
@@ -264,6 +264,11 @@ test("a background Chart receives 5S candles and publishes Live during Full veri
       if (phase === "latest" && response.ok()) pollCursors.push(lastCandleTime);
     });
     await page.goto(`${server.origin}/chart?chartId=${raw.chartId}&tf=5`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector('#indicatorStatusFooter[data-state="active"]', { timeout: 10_000 });
+    assert.equal(await page.locator("#liveCalculationStatusFooter").getAttribute("data-state"), "inactive");
+    await page.locator("#realtimeChartBtn").click();
+    await page.locator('label[for="realtimeChartIndicator"]').click();
+    await page.waitForSelector('#liveCalculationStatusFooter[data-state="active"]', { timeout: 5_000 });
     const foreground = await context.newPage();
     await foreground.bringToFront();
     const deadline = Date.now() + 16_000;

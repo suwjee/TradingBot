@@ -767,7 +767,7 @@ def dominant_module(modules: Sequence[object]) -> object:
 def split_a_zones_by_dominant_stops(
     a_zones, s_zones, e_zones, stopalls, candles, direction,
     stop_event_finder=None, trend_reactions=None, confirmation_finder=None,
-    a_stop_event_finder=None, stage_invalid_a_identities=None,
+    a_stop_event_finder=None, stage_invalid_a_identities=None, *, candle_times=None,
 ):
     """Separate visible A labels from A objects allowed into downstream math.
 
@@ -784,7 +784,9 @@ def split_a_zones_by_dominant_stops(
     """
     if direction not in {"bullish", "bearish"}:
         raise ValueError("Direction must be 'bullish' or 'bearish'.")
-    candle_times = [getattr(item, "timestamp") for item in candles]
+    if candle_times is None:
+        candle_times = [getattr(item, "timestamp") for item in candles]
+    trend_firsts = None
     modules = sorted(
         [*s_zones, *e_zones, *stopalls],
         key=lambda item: (
@@ -932,16 +934,24 @@ def split_a_zones_by_dominant_stops(
                         else head_extreme > a_extreme
                     )
                 ):
-                    interior = any(
-                        int(getattr(reaction, "first_idx"))
-                        >= int(getattr(head, "index"))
-                        and int(getattr(reaction, "first_idx"))
-                        <= first_trend_index
-                        and int(getattr(reaction, "break_idx")) < source_index
-                        and confirmation_finder(reaction, direction)
-                        < source_time
-                        for reaction in trend_reactions
-                    )
+                    if trend_firsts is None and isinstance(trend_reactions, Sequence):
+                        firsts = [int(getattr(reaction, "first_idx")) for reaction in trend_reactions]
+                        trend_firsts = firsts if all(a <= b for a, b in zip(firsts, firsts[1:])) else ()
+                    if trend_firsts:
+                        left = bisect_left(trend_firsts, int(getattr(head, "index")))
+                        right = bisect_right(trend_firsts, first_trend_index)
+                        interior = any(
+                            int(getattr(trend_reactions[index], "break_idx")) < source_index
+                            and confirmation_finder(trend_reactions[index], direction) < source_time
+                            for index in range(left, right)
+                        )
+                    else:
+                        interior = any(
+                            int(getattr(head, "index")) <= int(getattr(reaction, "first_idx")) <= first_trend_index
+                            and int(getattr(reaction, "break_idx")) < source_index
+                            and confirmation_finder(reaction, direction) < source_time
+                            for reaction in trend_reactions
+                        )
         if interior:
             valid.append(a_zone)
             # Continue into the common consumption logic below.
@@ -1241,7 +1251,9 @@ def visible_s_zones_after_module_resets(
             stop_event_cache[key] = module_stop_event(module, stop_event_finder)
         return stop_event_cache[key]
 
+    external_times = [getattr(item, "source_time") for item in ordered_external]
     visible = []
+    visible_times = []
     consumed = set()
     for s_zone in sorted(
         s_zones,
@@ -1260,31 +1272,21 @@ def visible_s_zones_after_module_resets(
                 source_event_finder(s_zone) if source_event_finder is not None
                 else getattr(s_zone, "source_time")
             )
+        source_time = getattr(s_zone, "source_time")
+        external_end = bisect_left(external_times, source_time)
+        visible_end = bisect_left(visible_times, source_time)
+        # Only the newest external source can delimit the current lifecycle.
+        # Keep every same-source external row in its original sorted order.
+        if external_end:
+            lifecycle_start = external_times[external_end - 1]
+            external_start = bisect_left(external_times, lifecycle_start, hi=external_end)
+            visible_start = bisect_left(visible_times, lifecycle_start, hi=visible_end)
+        else:
+            external_start = visible_start = 0
         prior_modules = [
-            item for item in [*ordered_external, *visible]
-            if getattr(item, "source_time") < getattr(s_zone, "source_time")
-            and module_identity(item) not in consumed
+            item for item in (*ordered_external[external_start:external_end], *visible[visible_start:visible_end])
+            if module_identity(item) not in consumed
         ]
-        # A newer E/StopAll source begins the current larger-module lifecycle.
-        # Stops belonging to modules sourced before that owner are historical
-        # and cannot suppress nested S candidates in the newer lifecycle.
-        prior_external = [
-            item for item in ordered_external
-            if getattr(item, "source_time") < getattr(s_zone, "source_time")
-        ]
-        if prior_external:
-            current_external = max(
-                prior_external,
-                key=lambda item: (
-                    getattr(item, "source_time"),
-                    int(getattr(item, "source_index", -1)),
-                ),
-            )
-            lifecycle_start = getattr(current_external, "source_time")
-            prior_modules = [
-                item for item in prior_modules
-                if getattr(item, "source_time") >= lifecycle_start
-            ]
         if prior_modules and ownership_event is not None:
             stopped_prior = [
                 module for module in prior_modules
@@ -1353,6 +1355,7 @@ def visible_s_zones_after_module_resets(
                     or (s_zone.a_source_time, s_zone.source_time) in accepted_s_identities
                 ):
                     visible.append(s_zone)
+                    visible_times.append(source_time)
                     continue
                 # A stopped owner advances the lifecycle only when the new S
                 # is itself the strict directional extreme of that leg.
@@ -1363,6 +1366,7 @@ def visible_s_zones_after_module_resets(
                     direction,
                 ):
                     visible.append(s_zone)
+                    visible_times.append(source_time)
                     continue
                 # All lower/equal stopped owners involved in this transition
                 # leave subsequent calculation ownership together.  The
@@ -1377,6 +1381,7 @@ def visible_s_zones_after_module_resets(
         # An active larger behavior does not disable the independent A/S
         # lifecycle inside the current half-leg.
         visible.append(s_zone)
+        visible_times.append(source_time)
     return visible
 
 def reconcile_stopall_lifecycle(

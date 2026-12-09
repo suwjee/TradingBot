@@ -626,6 +626,7 @@ class OrderAuditEngineMixin:
         ], ...]] | None = None
         self._order_b_first_index = None
         self._reset_order_window = None
+        self._registered_parent_geometry = {}
         self._order_candidates_cache: dict[
             tuple[datetime, datetime | None, bool, bool, bool], tuple[OrderMatch, ...]
         ] = {}
@@ -650,46 +651,57 @@ class OrderAuditEngineMixin:
         ] = []
         self._post_stop_sorted_audit = None
         self._post_stop_pending: list[tuple[datetime, int, int]] = []
-        self._trend_first_times = [
+        self._trend_leg_order_positions: dict[int, int | None] = {}
+        (self._trend_first_times, self._trend_confirmations, self._opposite_first_times,
+         self._opposite_confirmations, self._trend_by_confirmation, self._trend_confirmation_times,
+         self._opposite_reset_times_by_first, self._opposite_by_first_index,
+         self._opposite_identity_position) = self._prepare_order_chronology()
+
+    def _prepare_order_chronology(self):
+        """Index native Reaction geometry independently of accepted Order state."""
+        trend_first_times = [
             self._reaction_first_time(item) for item in self.trend_reactions
         ]
-        self._trend_confirmations = [
+        trend_confirmations = [
             self._confirmation_for(item, self.direction)
             for item in self.trend_reactions
         ]
-        self._opposite_first_times = [
+        opposite_first_times = [
             self._reaction_first_time(item) for item in self.opposite_reactions
         ]
-        self._opposite_confirmations = [
+        opposite_confirmations = [
             self._confirmation(item) for item in self.opposite_reactions
         ]
-        self._trend_by_confirmation = sorted(
+        trend_by_confirmation = sorted(
             zip(
-                self._trend_confirmations,
-                self._trend_first_times,
+                trend_confirmations,
+                trend_first_times,
                 self.trend_reactions,
             ),
             key=lambda item: item[0],
         )
-        self._trend_confirmation_times = [item[0] for item in self._trend_by_confirmation]
-        self._trend_leg_order_positions: dict[int, int | None] = {}
-        self._opposite_reset_times_by_first: dict[int, list[datetime]] = {}
+        trend_confirmation_times = [item[0] for item in trend_by_confirmation]
+        opposite_reset_times_by_first: dict[int, list[datetime]] = {}
         for reset in self.opposite_resets:
-            self._opposite_reset_times_by_first.setdefault(
+            opposite_reset_times_by_first.setdefault(
                 int(getattr(reset, "from_first_idx")), []
             ).append(self._reset_time(reset))
-        self._opposite_by_first_index = {
+        opposite_by_first_index = {
             int(getattr(item, "first_idx")): item
             for item in self.opposite_reactions
         }
         # Performance implementation detail: retain the first canonical
         # position for each physical identity. Legacy linear searches used
         # ``next(...)``, so first-win semantics are preserved intentionally.
-        self._opposite_identity_position: dict[tuple[int, int], int] = {}
+        opposite_identity_position: dict[tuple[int, int], int] = {}
         for position, item in enumerate(self.opposite_reactions):
-            self._opposite_identity_position.setdefault(
+            opposite_identity_position.setdefault(
                 reaction_identity(item), position
             )
+        return (trend_first_times, trend_confirmations, opposite_first_times, opposite_confirmations,
+                trend_by_confirmation, trend_confirmation_times, opposite_reset_times_by_first,
+                opposite_by_first_index, opposite_identity_position)
+
 
     def _order_stop(
         self, number: int, reaction: object, context_start: datetime | None = None,
@@ -860,10 +872,22 @@ class OrderAuditEngineMixin:
         cached = self._direct_parent_stop_cache.get(cache_key)
         if cached is not None or cache_key in self._direct_parent_stop_cache:
             return cached
-        result = self._compute_direct_parent_stop_order(
-            start, continuous_deadline, allow_bounded_continue, e_parent,
-            confirmation_after=confirmation_after,
-        )
+        shared = getattr(self, "_shared_direct_orders", None)
+        if shared is None:
+            result = self._compute_direct_parent_stop_order(
+                start, continuous_deadline, allow_bounded_continue, e_parent,
+                confirmation_after=confirmation_after,
+            )
+        else:
+            gate_time = self.times[self._main_index(start)]
+            shared_key = (*cache_key, gate_time in self.blocked_order_first_times,
+                          e_parent and (start, gate_time) in self.e_parent_order_first_exceptions)
+            if shared_key not in shared:
+                shared[shared_key] = self._compute_direct_parent_stop_order(
+                    start, continuous_deadline, allow_bounded_continue, e_parent,
+                    confirmation_after=confirmation_after,
+                )
+            result = shared[shared_key]
         self._direct_parent_stop_cache[cache_key] = result
         return result
 
@@ -935,28 +959,14 @@ class OrderAuditEngineMixin:
                 independent[2], independent_level
             )
 
-        direct_pool: list[tuple[int, object, datetime]] = []
-        if prefer_geometric:
-            direct_pool.append(geometric_direct)
-        elif (
-            geometric_direct is not None
-            and independent_cross is None
-            and (
-                independent is None
-                or self._reaction_first_time(geometric_direct[1])
-                < self._reaction_first_time(independent[1])
-            )
+        if prefer_geometric or (
+            geometric_direct is not None and independent_cross is None
+            and (independent is None or self._reaction_first_time(geometric_direct[1])
+                 < self._reaction_first_time(independent[1]))
         ):
-            direct_pool.append(geometric_direct)
-        elif independent is not None:
-            direct_pool.append(independent)
+            return geometric_direct
+        return independent
 
-        if not direct_pool:
-            return None
-        return min(
-            direct_pool,
-            key=lambda item: (self._reaction_first_time(item[1]), item[2]),
-        )
 
 
     def _merge_order_candidate(
@@ -1030,7 +1040,7 @@ class OrderAuditEngineMixin:
             return None
         rows = []
         by_identity = {}
-        for leg in legs:
+        for ordinal, leg in enumerate(legs):
             if type(leg) is not OrderBResetLeg:
                 return None
             number = leg.reaction_number
@@ -1046,28 +1056,33 @@ class OrderAuditEngineMixin:
                 if rows[by_identity[identity]][3] != number:
                     return None
                 continue
-            if rows and (rows[-1][0] > first_time or rows[-1][1] > confirmation):
-                return None
             by_identity[identity] = len(rows)
-            rows.append((first_time, confirmation, identity, number, reaction))
+            rows.append((first_time, confirmation, identity, number, reaction, ordinal))
 
+        # Reset provenance is emitted in Reset-event order, which can differ
+        # from physical Order chronology. Query in physical order and restore
+        # the original first-occurrence rank before applying stable ties.
+        rows.sort(key=itemgetter(0, 1))
+        if any(before[1] > after[1] for before, after in zip(rows, rows[1:])):
+            return None
+        by_identity = {row[2]: position for position, row in enumerate(rows)}
         first_times = []
         confirmation_times = []
         matches = []
-        for first_time, confirmation, identity, number, reaction in rows:
+        for first_time, confirmation, identity, number, reaction, ordinal in rows:
             level, source, source_time = self._order_stop(number, reaction)
             crossed = self._cross_order(confirmation, level)
             first_times.append(first_time)
             confirmation_times.append(confirmation)
             matches.append((identity, (number, reaction, confirmation, level, source, source_time,
-                                       crossed, ("reset-leg",), None)))
+                                       crossed, ("reset-leg",), None), ordinal))
 
         # At most two direct identities can shadow reset-leg geometry. Keep
         # the earliest three physical stops in every strictly future suffix.
         suffix_stops = [()] * (len(matches) + 1)
         earliest = ()
         for index in range(len(matches) - 1, -1, -1):
-            identity, match = matches[index]
+            identity, match, _ = matches[index]
             if match[6] is not None:
                 earliest = tuple(sorted((*earliest, (match[6][2], identity)))[:3])
             suffix_stops[index] = earliest
@@ -1077,7 +1092,14 @@ class OrderAuditEngineMixin:
         legs = self.order_b_legs
         indexed = self._reset_order_window
         if indexed is None or indexed[0] is not legs:
-            indexed = self._reset_order_window = (legs, self._index_reset_order_window(legs))
+            shared = getattr(self, "_shared_order_windows", None)
+            if shared is None:
+                window = self._index_reset_order_window(legs)
+            else:
+                if "reset-window" not in shared:
+                    shared["reset-window"] = self._index_reset_order_window(legs)
+                window = shared["reset-window"]
+            indexed = self._reset_order_window = (legs, window)
         if indexed[1] is None:
             return None
 
@@ -1099,8 +1121,7 @@ class OrderAuditEngineMixin:
         # The old stable sort sees direct rows first and reset rows in native
         # insertion order. Do not materialize resets confirmed past the race.
         right = bisect_right(confirmations, deadline, lo=left)
-        for index in range(left, right):
-            identity, match = matches[index]
+        for identity, match, _ in sorted(matches[left:right], key=itemgetter(2)):
             if identity not in shadowed:
                 by_geometry[identity] = match
         return deadline
@@ -1125,6 +1146,27 @@ class OrderAuditEngineMixin:
         if cached is not None:
             return list(cached)
 
+        # All physical geometry routes here precede mutable ledger ownership.
+        # Feedback detectors can share them within the same native RAW horizon.
+        shared = getattr(self, "_shared_order_windows", None)
+        if shared is not None:
+            gate = self.times[self._main_index(start)]
+            shared_key = (*cache_key, gate in self.blocked_order_first_times,
+                          e_parent and (start, gate) in self.e_parent_order_first_exceptions)
+            cached = shared.get(shared_key)
+            if cached is not None:
+                self._order_candidates_cache[cache_key] = cached
+                return list(cached)
+        result = self._compute_order_candidates(
+            start, continuous_deadline, allow_bounded_continue, allow_trend_leg_continue, e_parent,
+        )
+        saved = self._order_candidates_cache[cache_key] = tuple(result)
+        if shared is not None:
+            shared[shared_key] = saved
+        return result
+
+    def _compute_order_candidates(self, start, continuous_deadline, allow_bounded_continue,
+                                  allow_trend_leg_continue, e_parent):
         by_geometry: dict[tuple[int, int], OrderMatch] = {}
         direct = self._direct_parent_stop_order(
             start, continuous_deadline, allow_bounded_continue, e_parent
@@ -1147,9 +1189,7 @@ class OrderAuditEngineMixin:
 
         deadline = self._use_reset_order_window(by_geometry, start, continuous_deadline)
         if deadline is not None:
-            result = self._rank_order_candidates(by_geometry, deadline)
-            self._order_candidates_cache[cache_key] = tuple(result)
-            return result
+            return self._rank_order_candidates(by_geometry, deadline)
 
         # Reset-leg provenance is independent of the one-Order-per-parent
         # parent-stop rule, but shares the canonical physical identity.
@@ -1197,9 +1237,7 @@ class OrderAuditEngineMixin:
         decision_deadline = min(stopped) if stopped else self.range_end
         if continuous_deadline is not None:
             decision_deadline = min(decision_deadline, continuous_deadline)
-        result = self._rank_order_candidates(by_geometry, decision_deadline)
-        self._order_candidates_cache[cache_key] = tuple(result)
-        return result
+        return self._rank_order_candidates(by_geometry, decision_deadline)
 
     def _rank_order_candidates(self, by_geometry, decision_deadline):
         return sorted(
@@ -1488,26 +1526,35 @@ class OrderAuditEngineMixin:
                 return
         if self._has_sequence_reset_between(parent.source_time, parent_stop):
             return
-        matches = self.order_candidates(
-            parent_stop,
-            None,
-            allow_bounded_continue=(parent_type == "S"),
-            allow_trend_leg_continue=(parent_type == "E"),
-            e_parent=(parent_type == "E"),
-        )
-        direct = self._direct_parent_stop_order(
-            parent_stop, None, allow_bounded_continue=(parent_type == "S"),
-            e_parent=(parent_type == "E"),
-        )
-        if direct is not None:
-            direct_identity = reaction_identity(direct[1])
-            if all(reaction_identity(item[1]) != direct_identity for item in matches):
-                level, source, source_time = self._order_stop(direct[0], direct[1])
-                matches.append((
-                    direct[0], direct[1], direct[2], level, source, source_time,
-                    self._cross_order(direct[2], level), ("parent-stop",),
-                    parent_stop,
-                ))
+        cache_key = (parent_type, parent_stop)
+        candidates = self._registered_parent_geometry.get(cache_key)
+        if candidates is None:
+            matches = self.order_candidates(
+                parent_stop, None, allow_bounded_continue=(parent_type == "S"),
+                allow_trend_leg_continue=(parent_type == "E"), e_parent=(parent_type == "E"),
+            )
+            direct = self._direct_parent_stop_order(
+                parent_stop, None, allow_bounded_continue=(parent_type == "S"), e_parent=(parent_type == "E"),
+            )
+            if direct is not None:
+                direct_identity = reaction_identity(direct[1])
+                if not any(reaction_identity(item[1]) == direct_identity for item in matches):
+                    level, source, source_time = self._order_stop(direct[0], direct[1])
+                    matches.append((direct[0], direct[1], direct[2], level, source, source_time,
+                                    self._cross_order(direct[2], level), ("parent-stop",), parent_stop))
+            candidates = [(reaction_identity(item[1]), item) for item in matches if "parent-stop" in item[7]]
+            self._registered_parent_geometry[cache_key] = candidates
+        if not candidates:
+            return
+
+        source_time = parent.source_time
+        family = str(getattr(parent, "color", getattr(parent, "family", "")))
+        number_value = getattr(parent, "number", None)
+        parent_label = f"E{number_value}" if parent_type == "E" and number_value is not None else parent_type
+        if source_time in self.sequence_resets:
+            parent_label = f"StopAll{self.sequence_resets[source_time]}"
+            family = ""
+        cause = ("parent-stop", parent_label, family, parent_stop, source_time)
 
         ledger = self.order_audit
         pending_creation = getattr(self, "_carried_creation_append", None)
@@ -1517,12 +1564,8 @@ class OrderAuditEngineMixin:
                 pending_creation = (previous_index, [], set())
         new_entries = []
         earlier_entries = set()
-        for match in matches:
-            number, reaction, confirmation, level, source, source_time = match[:6]
-            crossed, causes = match[6], match[7]
-            if "parent-stop" not in causes:
-                continue
-            key = reaction_identity(reaction)
+        for key, match in candidates:
+            number, reaction, confirmation, level, source, source_time, crossed = match[:7]
             entry = ledger.get(key)
             is_new = entry is None
             if is_new:
@@ -1541,18 +1584,6 @@ class OrderAuditEngineMixin:
                 new_entries.append(entry)
             audit_causes = entry["causes"]
             assert isinstance(audit_causes, set)
-            family = str(getattr(parent, "color", getattr(parent, "family", "")))
-            number_value = getattr(parent, "number", None)
-            parent_label = parent_type
-            if parent_type == "E" and number_value is not None:
-                parent_label = f"E{number_value}"
-            if parent.source_time in self.sequence_resets:
-                parent_label = f"StopAll{self.sequence_resets[parent.source_time]}"
-                family = ""
-            cause = (
-                "parent-stop", parent_label, family, parent_stop,
-                getattr(parent, "source_time"),
-            )
             if cause not in audit_causes:
                 try:
                     previous_creation = min((item[3] for item in audit_causes if item[0] == "parent-stop"), default=None)
@@ -2026,7 +2057,7 @@ class OrderAuditEngineMixin:
         self._post_stop_orders_cache[cache_key] = result
         return list(result)
 
-    def _iter_post_stop_accepted_orders(self, parent, parent_stop):
+    def _iter_post_stop_accepted_orders(self, parent, parent_stop, *, newest_first=False):
         """Yield accepted Orders in the existing exact order, only as consumed.
 
         Geometry indexes are scoped to this detector. Appended physical Orders
@@ -2034,8 +2065,18 @@ class OrderAuditEngineMixin:
         Cause-only changes do not affect geometry. Reset eligibility is
         evaluated at query time.
         """
-        key = lambda item: (item[6][2], item[2], -int(getattr(item[1], "first_idx")))
+        if newest_first:
+            key = lambda item: (item[6][2], -int(item[1].first_idx), item[2])
+        else:
+            key = lambda item: (item[6][2], item[2], -int(item[1].first_idx))
         native_timezone = self.range_start.tzinfo
+        if getattr(self, "_post_stop_newest_first", None) != newest_first:
+            self._post_stop_newest_first = newest_first
+            self._post_stop_sorted_initial = self._post_stop_sorted_audit = None
+
+        def fallback():
+            matches = self._post_stop_accepted_orders_for_parent(parent, parent_stop)
+            return iter(sorted(matches, key=key) if newest_first else matches)
 
         def native_time(value):
             return type(value) is datetime and value.tzinfo is native_timezone
@@ -2055,7 +2096,7 @@ class OrderAuditEngineMixin:
             )
 
         if not native_time(parent_stop):
-            return iter(self._post_stop_accepted_orders_for_parent(parent, parent_stop))
+            return fallback()
         initial = getattr(self, "_post_stop_sorted_initial", None)
         if initial is None:
             # The original query materializes initial geometry before reading
@@ -2076,12 +2117,13 @@ class OrderAuditEngineMixin:
                         events = match[6][2], match[2]
                         if geometry.setdefault(identity, events) != events:
                             raise ValueError("Conflicting initial Order geometry.")
-                    initial = ordered, [item[6][2] for item in ordered], geometry
+                    initial = ([((*key(item), 0, 0, 0), reaction_identity(item[1]), item) for item in ordered],
+                               [item[6][2] for item in ordered], geometry)
             except Exception:
                 initial = False
             self._post_stop_sorted_initial = initial
         if initial is False:
-            return iter(self._post_stop_accepted_orders_for_parent(parent, parent_stop))
+            return fallback()
         audit = self._post_stop_sorted_audit
         pending = self._post_stop_pending
         if audit is None or pending:
@@ -2121,7 +2163,7 @@ class OrderAuditEngineMixin:
                                 raise ValueError("Conflicting accepted Order geometry.")
                             # The confirmation index owns the stable order
                             # of otherwise equal accepted-stream keys.
-                            matches.append(((*key(match), first, last), match))
+                            matches.append(((*key(match), 1, first, last), reaction_identity(match[1]), match))
                     audit = {} if audit is None else audit.copy()
                     if matches:
                         by_key = itemgetter(0)
@@ -2140,26 +2182,42 @@ class OrderAuditEngineMixin:
             pending.clear()
             self._post_stop_sorted_audit = audit
         if audit is False:
-            return iter(self._post_stop_accepted_orders_for_parent(parent, parent_stop))
-        initial, initial_times, _ = initial
+            return fallback()
+        initial_view = initial[:2]
         reset_position = bisect_right(self._sequence_reset_times, parent_stop)
         reset = self._sequence_reset_times[reset_position] if reset_position < len(self._sequence_reset_times) else None
 
-        def eligible(items, times, *, audit_rows=False):
-            for position in range(bisect_right(times, parent_stop), len(items)):
-                entry = items[position]
-                item = entry[1] if audit_rows else entry
-                if reset is not None and item[6][2] >= reset:
-                    break
-                if item[2] > parent_stop:
-                    yield entry
-
         def accepted():
-            audit_runs = [eligible(rows, times, audit_rows=True) for rows, times in audit.values()]
-            audit_matches = (row[1] for row in merge(*audit_runs, key=itemgetter(0)))
-            seen = set()
-            for match in merge(eligible(initial, initial_times), audit_matches, key=key):
-                identity = reaction_identity(match[1])
+            heads = []
+            for rows, times in (initial_view, *audit.values()):
+                index = bisect_right(times, parent_stop)
+                stop = bisect_left(times, reset, lo=index) if reset is not None else len(times)
+                while index < stop and rows[index][2][2] <= parent_stop:
+                    index += 1
+                if index < stop:
+                    heads.append((rows[index][0], rows[index], rows, index + 1, stop))
+            if not heads:
+                return
+            first = min(heads, key=itemgetter(0))
+            winner = first[1]
+            yield winner[2]
+            seen = {winner[1]}
+            # Most E races consume only the first accepted Order. Build the
+            # merge machinery only if a rejected creator requires more.
+            heads.remove(first)
+
+            def remaining(rows, index, stop):
+                for position in range(index, stop):
+                    row = rows[position]
+                    if row[2][2] > parent_stop:
+                        yield row
+
+            def after_head(row, rows, index, stop):
+                yield row
+                yield from remaining(rows, index, stop)
+
+            others = [after_head(row, rows, index, stop) for _, row, rows, index, stop in heads]
+            for _, identity, match in merge(remaining(*first[2:]), *others, key=itemgetter(0)):
                 if identity not in seen:
                     seen.add(identity)
                     yield match
