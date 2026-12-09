@@ -12,6 +12,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from decimal import Decimal
+from operator import itemgetter
 from typing import Callable, Sequence
 
 from core_utils import as_decimal
@@ -455,7 +456,7 @@ def _activation_identity(activation):
     return (
         crossed[1], crossed[0], int(reference.source_index), reference.source_time,
         int(second.source_index) if second is not None else None,
-        second.source_time if second is not None else None, qualification,
+        second.source_time if second is not None else None, reference.decision_event_time, qualification,
     )
 
 
@@ -594,20 +595,25 @@ def _next_point(chronology, checkpoint, orders, *, before_event=None, cross=stri
         # In bullish markets the shared detector sees the reflected BoxBottom.
         standing_since = (result.reference_ready_event_time
                           if phase == "PH" and not result.highs and not reset_high else None)
-        if standing_since is not None and hasattr(orders, "first_primary_orders"):
+        by_stop = getattr(orders, "orders_by_stop", None)
+        indexed = by_stop is not None and (phase == "PH" or number <= 3)
+        if indexed:
+            available = by_stop(phase, gate_index, cursor, standing_since)
+        elif standing_since is not None and hasattr(orders, "first_primary_orders"):
             available = orders.first_primary_orders(phase, gate_index, cursor, standing_since)
         else:
             available = orders(phase, number, gate_index, cursor)
-        candidates = [item for item in available
-                      if (item.confirmation_event_time >= standing_since if standing_since is not None
-                          else order_meets_structure_gate(phase, item.first_index,
-                              item.confirmation_event_time, gate_index, cursor))
-                      and (not continues_primary or "parent-stop" in item.causes or (
-                          "reset-leg" in item.causes and item.box_top is not None
-                          and item.box_top > high_level
-                      ))
-                      and item.stop_event_time > max(item.confirmation_event_time, cursor)]
-        winner = min(candidates, key=lambda item: (
+        eligible = (item for item in available
+                    if (item.confirmation_event_time >= standing_since if standing_since is not None
+                        else order_meets_structure_gate(phase, item.first_index,
+                            item.confirmation_event_time, gate_index, cursor))
+                    and (not continues_primary or "parent-stop" in item.causes or (
+                        "reset-leg" in item.causes and item.box_top is not None
+                        and item.box_top > high_level
+                    ))
+                    and item.stop_event_time > max(item.confirmation_event_time, cursor))
+        candidates = [] if indexed else list(eligible)
+        winner = next(eligible, None) if indexed else min(candidates, key=lambda item: (
             item.stop_event_time, -item.first_index, item.break_index
         ), default=None)
         cancel_level = floor if phase == "PH" else high_level
@@ -680,6 +686,7 @@ class NativePrimaryOrders:
         self.chronology, self.groups = chronology, groups
         self.on_high = on_high
         self.direction = direction
+        self._stop_order_views = {}
 
     def confirm_high(self, point):
         """Commit PH ownership before subsequent native Order selection."""
@@ -692,6 +699,54 @@ class NativePrimaryOrders:
     def first_primary_orders(self, kind, gate_index, event, reference_decision):
         """Include accepted orders already open at the first directional break."""
         return self._select(kind, gate_index, event, reference_decision)
+
+    def orders_by_stop(self, kind, gate_index, event, reference_decision):
+        """Yield ranked native candidates without copying the rest of the audit."""
+        owner = "bearish" if kind == "PH" else "bullish"
+        is_primary = owner == self.direction
+        physical_direction = self.chronology.opposite_direction(owner)
+        source = self.groups[owner].get("OrderAudit", ())
+        cached = self._stop_order_views.get(owner)
+        # Native commitments publish a new prepared list for this owner.
+        if cached is None or cached[0] is not source or cached[1] != len(source):
+            ranked_stops = []
+            directs = []
+            for prepared in source:
+                reaction = prepared["reaction"]
+                first, breakout = int(reaction.first_idx), int(reaction.break_idx)
+                confirmation = self.chronology.reaction_confirmation(physical_direction, reaction)
+                causes = tuple(dict.fromkeys(cause["kind"] for cause in prepared["causes"]))
+                record = prepared, first, breakout, confirmation, causes
+                stopped = prepared["crossed"]
+                if not is_primary and int(prepared["entry"]["reaction_number"]) <= 0:
+                    continue
+                if stopped is not None and stopped[2] > confirmation:
+                    ranked_stops.append((stopped[2], -first, breakout, record))
+                if not is_primary and "parent-stop" in causes:
+                    directs.append((first, confirmation, breakout, record))
+            ranked_stops.sort(key=itemgetter(0, 1, 2))
+            directs.sort(key=itemgetter(0, 1, 2))
+            cached = source, len(source), [row[0] for row in ranked_stops], ranked_stops, directs
+            self._stop_order_views[owner] = cached
+        _, _, stop_times, ranked_stops, directs = cached
+        threshold = event if reference_decision is None else reference_decision
+        first_direct = None
+        if not is_primary:
+            for index in range(bisect_left(directs, gate_index, key=itemgetter(0)), len(directs)):
+                if directs[index][1] > event:
+                    first_direct = directs[index][3]
+                    break
+        for index in range(bisect_right(stop_times, event), len(ranked_stops)):
+            _, _, _, record = ranked_stops[index]
+            prepared, first, breakout, confirmation, causes = record
+            if is_primary:
+                if confirmation < threshold:
+                    continue
+            elif first < gate_index or confirmation <= event or (
+                "reset-leg" not in causes and record is not first_direct
+            ):
+                continue
+            yield self._project(physical_direction, prepared, first, breakout, confirmation, causes)
 
     def _select(self, kind, gate_index, event, reference_decision=None):
         owner = "bearish" if kind == "PH" else "bullish"
@@ -724,15 +779,20 @@ class NativePrimaryOrders:
                 continue
             if stopped is None or stopped[2] <= max(confirmation, event):
                 continue
-            eligible.append(StructureOrder(
-                physical_direction, int(entry["reaction_number"]), first, breakout,
-                confirmation, as_decimal(entry["stop_level"]),
-                int(entry["stop_source_index"]), int(stopped[0]), stopped[2],
-                causes, as_decimal(reaction.box_top), as_decimal(reaction.box_bottom),
-                reaction_mode=str(reaction.mode),
-                audit_causes=tuple(deepcopy(cause) for cause in prepared["causes"]),
-            ))
+            eligible.append(self._project(physical_direction, prepared, first, breakout, confirmation, causes))
         return eligible
+
+    @staticmethod
+    def _project(physical_direction, prepared, first, breakout, confirmation, causes):
+        reaction, entry, stopped = prepared["reaction"], prepared["entry"], prepared["crossed"]
+        return StructureOrder(
+            physical_direction, int(entry["reaction_number"]), first, breakout,
+            confirmation, as_decimal(entry["stop_level"]),
+            int(entry["stop_source_index"]), int(stopped[0]), stopped[2],
+            causes, as_decimal(reaction.box_top), as_decimal(reaction.box_bottom),
+            reaction_mode=str(reaction.mode),
+            audit_causes=tuple(deepcopy(cause) for cause in prepared["causes"]),
+        )
 
 
 def _negate_price(value):
@@ -839,9 +899,18 @@ def detect_bullish(chronology, s_zones, e_zones, stopalls, orders, *, _run=None)
                         if transition else None))
 
     class ReflectedOrders:
+        def __init__(self):
+            native = getattr(orders, "orders_by_stop", None)
+            self.orders_by_stop = None if native is None else self._orders_by_stop
+
         def __call__(self, kind, number, gate, event):
             actual_kind = "PL" if kind == "PH" else "PH"
             return [_reflect_structure_order(row) for row in orders(actual_kind, number, gate, event)]
+
+        def _orders_by_stop(self, kind, gate, event, reference):
+            actual_kind = "PL" if kind == "PH" else "PH"
+            return (_reflect_structure_order(row) for row in
+                    orders.orders_by_stop(actual_kind, gate, event, reference))
 
         def first_primary_orders(self, kind, gate_index, event, reference_decision):
             native = getattr(orders, "first_primary_orders", None)

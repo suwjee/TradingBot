@@ -3,23 +3,316 @@
 from __future__ import annotations
 
 from bisect import bisect_left
+from collections import defaultdict
 from copy import copy
+from dataclasses import replace
 import hashlib
 import json
 import os
 from pathlib import Path
 import sys
+from weakref import ref
 
 from trading_pipeline import (
-    LiveMarketBuckets, LiveMarketViews, calculate_live_from_buckets, decode_raw_json, emit_progress, load_engines, parse_arguments, progress_events_to,
+    LiveMarketBuckets, LiveMarketViews, MarketIndexWindow, calculate_live_from_buckets,
+    decode_raw_json, emit_progress, load_engines, parse_arguments, progress_events_to, timed,
 )
+from order_audit_engine import LiveOrderBResetLegs
 
 
 LIVE_PIPELINE_VERSION = "1.3.0"
 
 
+def _blue_dependencies(result):
+    resets = defaultdict(list)
+    for item in result.resets:
+        resets[item.from_first_idx].append(item)
+    return [repr((item, resets[item.first_idx])) for item in result.reactions]
+
+
+class _LiveStageCheckpoints:
+    """Own stage state for one independently clocked calculation regime."""
+
+    def __init__(self, engines):
+        self.engines = engines
+        self._reactions = {}
+        self._reaction_inputs = {}
+        self._order_gates = {}
+        self._previous_order_gates = {}
+        self._gate_dirty = {}
+        self._blue = {}
+        self._blue_inputs = {}
+        self._a = {}
+        self._s = {}
+        self._stopall = {}
+        self._order_b = {}
+        self._primary = {}
+        self._active_regimes = {}
+        self._regime_candles = {}
+        self._used_regime_candles = set()
+        self._reaction_type = None
+        self._used_regimes = set()
+        self._committed_main = self._committed_lower = 0
+        self.e_continuation = None
+
+    def _indexed_reaction_type(self):
+        owner = ref(self)
+        engine = self.engines.reaction
+
+        class IndexedReactions(engine.LiveReactionContinuation):
+            def _detector(self, candles, lower):
+                market = owner()._market
+                for rows, base in ((candles, market.chronology.main_range_index), (lower, market.lower_index)):
+                    engine.shared_lower_timeframe_index(rows, prepared=MarketIndexWindow(base, rows, 0, len(rows)))
+                return super()._detector(candles, lower)
+
+        return IndexedReactions
+
+    def begin(self, market, first_dirty_main, closed_regime=None):
+        self._market = market
+        self._closed_resolver = closed_regime
+        self.first_dirty_main = first_dirty_main
+        self._used_regimes.clear()
+        self._used_regime_candles.clear()
+        self._previous_order_gates, self._order_gates = self._order_gates, {}
+        if self.e_continuation is None:
+            self.e_continuation = self.engines.e_zone.LiveEContinuation()
+        self.e_continuation.advance(market.chronology, first_dirty_main=first_dirty_main)
+
+    def _dirty_absolute(self):
+        return self._market.index_offset + self.first_dirty_main
+
+    def closed_regime(self, direction, context, boundary, work):
+        return self._closed_resolver(direction, context, boundary, work)
+
+    def reindex_regime_candles(self, offset, candles, seconds):
+        """Keep regime-local Candle identities over the verified RAW prefix."""
+        self._used_regime_candles.add(offset)
+        previous_candles, previous_seconds = self._regime_candles.get(offset, ((), ()))
+        dirty = max(0, self._dirty_absolute() - offset)
+        stable_candles = min(dirty, len(candles), len(previous_candles))
+        times = self._market.chronology.times
+        dirty_second = (bisect_left(seconds, times[self.first_dirty_main], key=lambda row: row.timestamp)
+                        if self.first_dirty_main < len(times) else len(seconds))
+        stable_seconds = min(len(previous_seconds), dirty_second)
+        candle = self.engines.reaction.Candle
+
+        def reindex(rows, previous, stable):
+            prefix = list(previous[:stable])
+            prefix.extend(candle(index, row.timestamp, row.display_time, row.tag, row.open, row.high, row.low, row.close)
+                          for index, row in enumerate(rows[stable:], stable))
+            return prefix
+
+        result = reindex(candles, previous_candles, stable_candles), reindex(seconds, previous_seconds, stable_seconds)
+        self._regime_candles[offset] = result
+        return result
+
+    def active_regime(self, context, direction):
+        key = (direction, context.index_offset)
+        self._used_regimes.add(key)
+        dirty = max(0, min(len(context.candles), self._dirty_absolute() - context.index_offset))
+        stage = self._active_regimes.get(key)
+        if stage is None or dirty < stage._committed_main:
+            stage = self._active_regimes[key] = _LiveStageCheckpoints(self.engines)
+            dirty = 0
+        stage.begin(context, dirty)
+        return stage
+
+    def finish_regimes(self):
+        self._active_regimes = {key: value for key, value in self._active_regimes.items() if key in self._used_regimes}
+        self._regime_candles = {key: value for key, value in self._regime_candles.items()
+                                if key in self._used_regime_candles}
+        self._closed_resolver = None
+
+    def reactions(self, detectors, timings):
+        engine = self.engines.reaction
+        market = self._market
+        chronology = market.chronology
+        timeframe = int(chronology.timeframe.total_seconds())
+        committed_main = len(market.candles) - 1
+        if committed_main < 2:
+            results = {direction: timed(timings, f"Reaction geometry • {direction.title()}", detector.detect)
+                       for direction, detector in detectors.items()}
+            self._update_order_dependencies(results)
+            return results
+        if self.first_dirty_main < self._committed_main:
+            self._reactions.clear()
+            self._committed_main = self._committed_lower = 0
+        if self._reaction_type is None:
+            self._reaction_type = self._indexed_reaction_type()
+        committed_lower = bisect_left(chronology.second_times, chronology.times[committed_main])
+        new_main = market.candles[self._committed_main:committed_main]
+        new_lower = market.seconds[self._committed_lower:committed_lower]
+        preview_main = market.candles[committed_main:]
+        preview_lower = market.seconds[committed_lower:]
+        def continue_direction(direction, detector):
+            stage = self._reactions.get(direction)
+            if stage is None:
+                stage = self._reactions[direction] = self._reaction_type(
+                    market.candles[:committed_main], market.seconds[:committed_lower],
+                    direction, timeframe_seconds=timeframe,
+                    initial_bullish_trend=market.initial_bullish_trend and direction == "bullish",
+                    initial_bearish_trend=market.initial_bearish_trend and direction == "bearish",
+                )
+            else:
+                stage.advance(new_main, new_lower)
+            result = stage.preview(preview_main, preview_lower)
+            # Native Order_A still reads the complete accepted Reaction context.
+            detector.all_reactions[direction] = result.reactions
+            detector.all_resets[direction] = result.resets
+            return result
+
+        results = {}
+        for direction, detector in detectors.items():
+            label = f"Reaction geometry • {direction.title()}"
+            try:
+                results[direction] = timed(timings, label, lambda: continue_direction(direction, detector))
+            except engine.LiveReactionUnavailable:
+                self._reactions.pop(direction, None)
+                results[direction] = timed(timings, label, detector.detect)
+        self._committed_main, self._committed_lower = committed_main, committed_lower
+        self._update_order_dependencies(results)
+        return results
+
+    def _update_order_dependencies(self, results):
+        for direction, result in results.items():
+            current = (
+                [(repr(item), item.break_idx) for item in result.reactions],
+                {(repr(item), item.index) for item in result.resets},
+            )
+            previous = self._reaction_inputs.get(direction)
+            dirty = self.first_dirty_main
+            if previous is not None:
+                for before, after in zip(previous[0], current[0]):
+                    if before != after:
+                        dirty = min(dirty, before[1], after[1])
+                        break
+                shared = min(len(previous[0]), len(current[0]))
+                for sequence in (previous[0], current[0]):
+                    if shared < len(sequence):
+                        dirty = min(dirty, sequence[shared][1])
+                for _, index in previous[1] ^ current[1]:
+                    dirty = min(dirty, index)
+            self._reaction_inputs[direction] = current
+            self._gate_dirty[direction] = dirty
+
+    def order_geometry(self, detector, direction, gate, limit, event):
+        key = (direction, gate, event)
+        current = self._order_gates.get(key)
+        if current is None:
+            previous = self._previous_order_gates.get(key)
+            if previous is not None and previous.break_idx < self._gate_dirty[direction]:
+                current = previous
+        if current is not None and gate < limit and current.break_idx <= limit:
+            self._order_gates[key] = current
+            return replace(current)
+        result = detector.first_order_reaction_after_gate(direction, gate, limit, event)
+        if result is not None and len(self._order_gates) < 32_768:
+            self._order_gates[key] = replace(result)
+        return result
+
+    def primary_structures(self, direction, chronology, groups, orders, detector, ledger_inputs):
+        """Resume confirmed points only with the same native Order dependencies."""
+        candles = chronology.times
+        dirty = (candles[self.first_dirty_main] if self.first_dirty_main < len(candles)
+                 else candles[-1] + chronology.timeframe)
+        # The native callback may make an initially hidden Order visible.
+        # Compare its inputs as well as both prepared physical Order streams.
+        evidence = repr((ledger_inputs, tuple(group["OrderAudit"] for group in groups.values())))
+        saved = self._primary.get(direction)
+        dependencies = {}
+        commit = orders.on_high
+
+        def dependency(point):
+            key = id(point)
+            if key not in dependencies:
+                dependencies[key] = point, detector.primary_order_dependency(point)
+            return dependencies[key][1]
+
+        registrations = []
+
+        def register(point):
+            registrations.append((point, dependency(point)))
+            commit(point)
+
+        orders.on_high = register
+        s, e, stops = (groups[direction][name] for name in ("S", "E", "StopAll"))
+        if saved is not None and saved[0] == evidence:
+            stage = saved[1]
+            for point, previous in saved[2]:
+                if point.decision_event_time < dirty and previous != dependency(point):
+                    dirty = point.decision_event_time
+            result = stage.update(chronology, s, e, stops, orders, first_dirty_event=dirty)
+        else:
+            stage = self.engines.primary.LivePrimaryContinuation(direction, chronology, s, e, stops, orders)
+            result = stage.result
+        self._primary[direction] = evidence, stage, registrations
+        return result
+
+    def blue_lines(self, direction, result):
+        chronology = self._market.chronology
+        stage = self._blue.get(direction)
+        current = _blue_dependencies(result)
+        if stage is None:
+            stage = self._blue[direction] = self.engines.blue_line.LiveBlueLineContinuation(
+                direction, result.reactions, chronology, result.resets,
+            )
+            lines = stage.result
+        else:
+            previous = self._blue_inputs[direction]
+            first = next((i for i, (old, new) in enumerate(zip(previous, current)) if old != new),
+                         min(len(previous), len(current)))
+            lines = stage.update(
+                result.reactions, chronology, result.resets,
+                first_changed=first, first_dirty_main=self.first_dirty_main,
+            )
+        self._blue_inputs[direction] = current
+        # Later visibility passes annotate the returned native Blue objects.
+        return [replace(line) for line in lines]
+
+    def a_zones(self, direction, reactions, blue_lines):
+        chronology = self._market.chronology
+        stage = self._a.get(direction)
+        if stage is None:
+            stage = self._a[direction] = self.engines.a_zone.LiveAZoneContinuation(
+                direction, reactions, blue_lines, chronology,
+            )
+            return stage.result
+        return stage.update(reactions, blue_lines, chronology, first_dirty_main=self.first_dirty_main)
+
+    def s_zones(self, direction, detector):
+        stage = self._s.get(direction)
+        if stage is None:
+            stage = self._s[direction] = self.engines.s_zone.LiveSZoneContinuation()
+        return stage.update(detector, first_dirty_main=self.first_dirty_main)
+
+    def stopall_finder(self, scope):
+        def find(direction, s_zones, e_zones, chronology):
+            key = (scope, direction)
+            stage = self._stopall.get(key)
+            if stage is None:
+                stage = self._stopall[key] = self.engines.lifecycle.LiveStopAllContinuation(
+                    direction, s_zones, e_zones, chronology,
+                )
+                return stage.result
+            return stage.update(s_zones, e_zones, chronology, first_dirty_main=self.first_dirty_main)
+        return find
+
+    def order_b_finder(self, scope):
+        def find(direction, chronology, trend, resets, opposite, stops, formations, *, behavior_anchors):
+            key = (scope, direction)
+            stage = self._order_b.get(key)
+            if stage is None:
+                stage = self._order_b[key] = LiveOrderBResetLegs(direction)
+            return stage.update(
+                chronology, trend, resets, opposite, stops, formations,
+                behavior_anchors=behavior_anchors, first_dirty_main=self.first_dirty_main,
+            )
+        return find
+
+
 class LivePipelineContinuation:
-    """Keep normalized RAW input and replay every trading stage on each request."""
+    """Advance native checkpoints across verified RAW appends."""
 
     def __init__(self, args, engines):
         if engines.e_zone is None or args.s_zones != "enabled":
@@ -30,6 +323,7 @@ class LivePipelineContinuation:
         self.engines = engines
         self._buckets = LiveMarketBuckets(args.timeframe)
         self._market_views = LiveMarketViews()
+        self._stages = _LiveStageCheckpoints(engines)
 
     def append(self, rows: list[dict], *, consume_rows: bool = False) -> dict[str, object]:
         """Calculate from appended rows, optionally releasing a worker-owned input list."""
@@ -62,12 +356,13 @@ class LivePipelineContinuation:
                     rows.clear()
                 payload = calculate_live_from_buckets(
                     args, self.engines, self._buckets, live_views=self._market_views, bucket_delta=delta,
-                    report_stage=report_stage,
+                    report_stage=report_stage, live_stages=self._stages,
                 )
                 report_stage("Calculated result ready for validation")
         except BaseException:
             # The input transaction rolled back. Rebuild geometry on retry.
             self._market_views = LiveMarketViews()
+            self._stages = _LiveStageCheckpoints(self.engines)
             raise
         return payload
 
@@ -172,7 +467,7 @@ def _report_worker_progress(event):
 
 
 def main():
-    """Replay the selected RAW history for each request on the private pipe."""
+    """Serve the selected RAW and subsequent appends on the private pipe."""
     try:
         args = parse_arguments()
         original_path = Path(os.environ["TRADINGBOT_LIVE_RAW_SOURCE"])

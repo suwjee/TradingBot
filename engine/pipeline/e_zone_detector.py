@@ -8,12 +8,12 @@ Cross-stage visibility and StopAll grouping remain lifecycle-owned.
 from __future__ import annotations
 
 from heapq import merge
-from itertools import groupby
 
 from bisect import bisect_left, bisect_right, insort
 from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
+from functools import partial
 from heapq import heapify, heappop, heappush
 from typing import Callable, Sequence
 
@@ -32,6 +32,7 @@ E_ZONE_IMPLEMENTATION_VERSION = "6.20.5"
 E_ZONE_LAST_MODIFIED = "2026-12-03T22:21:18+03:30"
 
 _E_PARENT_STOP_CACHE_LIMIT = 65536
+_LIVE_DISCOVERY_MIN_CANDLES = 2048
 _NOT_CACHED = object()
 
 
@@ -104,6 +105,20 @@ class _ReconciledE:
     native_numbered: tuple[EZone, ...]
 
 
+@dataclass(frozen=True, slots=True)
+class _DetectedE:
+    range_end: datetime
+    last_index: int
+    order_tail: tuple
+    inputs: tuple
+    zones: tuple[EZone, ...]
+    candidates: tuple[EZone, ...]
+    ledger: dict
+    confirmations: tuple
+    accepted: frozenset
+    lifecycle_starts: frozenset
+
+
 class LiveEContinuation:
     """Retain exact E geometry and decisions across market updates.
 
@@ -130,6 +145,21 @@ class LiveEContinuation:
         self._scoped_reconciliations: dict[tuple, _ReconciledE] = {}
         self._previous_scoped: dict[tuple, _ReconciledE] = {}
         self._main_index = None
+        self._order_chronologies = {}
+        self._order_crossings = {}
+        self._direct_orders = {}
+        self._canonical_stops = {}
+        self._trend_leg_positions = {}
+        self._order_windows = {}
+        self._initial_order_views = {}
+        self._discoveries = {}
+        self._previous_discoveries = {}
+        self._discovery_gates = {}
+        self._previous_discovery_gates = {}
+        self._discovery_signatures = {}
+        self._validated_discovery = {}
+        self._stop_dependencies = {"bullish": set(), "bearish": set()}
+        self._previous_stop_dependencies = {}
 
     def advance(self, chronology: object, *, first_dirty_main: int) -> None:
         times = chronology.times
@@ -151,6 +181,144 @@ class LiveEContinuation:
         ), {}
         self._main_index = None
         self._chronology, self._scope = chronology, scope
+        self._order_chronologies.clear()
+        self._order_crossings.clear()
+        self._direct_orders.clear()
+        self._canonical_stops.clear()
+        self._trend_leg_positions.clear()
+        self._order_windows.clear()
+        self._initial_order_views.clear()
+        self._previous_discoveries, self._discoveries = (self._discoveries if same_market else {}), {}
+        self._previous_discovery_gates, self._discovery_gates = (
+            self._discovery_gates if same_market else {}
+        ), {}
+        self._discovery_signatures.clear()
+        self._validated_discovery.clear()
+        self._previous_stop_dependencies = self._stop_dependencies if same_market else {}
+        self._stop_dependencies = {"bullish": set(), "bearish": set()}
+
+    def discovery_geometry(self, finder, direction, gate, limit, event):
+        key = direction, gate, limit, event
+        if key not in self._discovery_gates:
+            geometry = finder(direction, gate, limit, event)
+            confirmation = self._chronology.reaction_confirmation(direction, geometry) if geometry is not None else None
+            self._discovery_gates[key] = geometry, repr(geometry), confirmation
+        return self._discovery_gates[key][0]
+
+    def _discovery_signature(self, rows):
+        identity = id(rows)
+        saved = self._discovery_signatures.get(identity)
+        if saved is None:
+            saved = self._discovery_signatures[identity] = rows, repr(rows)
+        return saved[1]
+
+    def _validate_discovery_market(self, detector):
+        direction = detector.direction
+        if direction in self._validated_discovery:
+            return self._validated_discovery[direction]
+        self._validated_discovery[direction] = False
+        dirty = self._dirty_time(detector)
+
+        # A newly reached open stop can change an old chain or create a new
+        # Order. Recheck all unproven crossings, even when S has not changed.
+        dependencies = self._previous_stop_dependencies.get(direction, ())
+        for less, start, level in dependencies:
+            progress = self._previous_stops.get((less, start, level))
+            previous = progress.event if progress is not None else None
+            if previous is None or previous >= dirty:
+                event = detector._search_strict_cross(max(start, dirty), detector.range_end, level, less=less)
+                if event != previous:
+                    return False
+        for (owner, left, right), result in self._previous_extremes.items():
+            if owner == direction and detector.times[right] >= dirty:
+                current = self.extreme(detector, left, right)
+                if current[:2] != result[:2] or str(current[2]) != str(result[2]):
+                    return False
+        for args, previous in self._previous_discovery_gates.items():
+            owner, gate, _, event = args
+            if owner == detector.order_direction:
+                self.discovery_geometry(detector._native_geometry_finder, owner, gate, detector.end_index, event)
+                current = self._discovery_gates[(owner, gate, detector.end_index, event)]
+                if current[1:] != previous[1:]:
+                    return False
+
+        # Retain proofs for later iterations that skip the same discovery.
+        for key in dependencies:
+            progress = self._previous_stops.get(key)
+            self._stops.setdefault(key, progress if progress is not None and progress.event is not None
+                                   else _ParentStopProgress(detector.range_end, None))
+        self._stop_dependencies[direction].update(dependencies)
+        for key, result in self._previous_extremes.items():
+            if key[0] == direction:
+                self._extremes.setdefault(key, result)
+        self._validated_discovery[direction] = True
+        return True
+
+    @staticmethod
+    def _copy_discovery_ledger(ledger):
+        # Detection and later PH/PL reparenting can mutate causes in place.
+        return {
+            key: {**entry, "causes": entry["causes"].copy(),
+                  **({"order_b_causes": [cause.copy() for cause in entry["order_b_causes"]]}
+                     if "order_b_causes" in entry else {})}
+            for key, entry in ledger.items()
+        }
+
+    @staticmethod
+    def _order_tail(detector, start):
+        # A Mode A stop uses the entire Break candle. Compare its exact stop
+        # even when the shape and native confirmation of the Order are equal.
+        return tuple(
+            (number, repr(detector._order_stop(number, item)))
+            for number, item in enumerate(detector.opposite_reactions, 1) if item.break_idx >= start
+        )
+
+    def detect(self, detector):
+        scope = detector.direction, detector._live_scope
+        windows = detector._order_chronology_inputs
+        signature = self._discovery_signature
+        inputs = (
+            *(signature(rows) for rows in windows), signature(detector._s_input),
+            signature(detector.initial_order_audit), signature(detector._order_b_input),
+            signature(detector._trend_confirmations), signature(detector._opposite_confirmations),
+            frozenset(detector.blocked_order_first_times), frozenset(detector.invalid_s_root_identities),
+            detector.e_parent_order_first_exceptions, tuple(detector.sequence_resets.items()),
+        )
+        saved = self._previous_discoveries.get(scope)
+        dirty_index = bisect_left(detector.times, self._dirty_time(detector))
+        # A larger range end only relaxes the open-order sentinel. Every
+        # existing confirmation still precedes it, every strict crossing
+        # must be unchanged, and gate geometry is rechecked at the new end.
+        if (saved is not None and detector.range_end >= saved.range_end and inputs == saved.inputs
+                and dirty_index >= saved.last_index
+                and all(leg.physical_reaction.break_idx < dirty_index or (
+                    1 <= leg.reaction_number <= len(detector.opposite_reactions)
+                    and leg.physical_reaction is detector.opposite_reactions[leg.reaction_number - 1]
+                ) for leg in detector.order_b_legs)
+                and all(entry["confirmation_time"] < saved.range_end for entry in detector.initial_order_audit.values())
+                and self._order_tail(detector, saved.last_index) == saved.order_tail
+                and self._validate_discovery_market(detector)):
+            detector.order_audit = self._copy_discovery_ledger(saved.ledger)
+            detector._order_audit_confirmation_index = list(saved.confirmations)
+            detector._invalidate_carried_order_caches()
+            detector._invalidate_post_stop_order_cache()
+            detector._last_candidate_zones = list(saved.candidates)
+            detector._accepted_e_source_identities = set(saved.accepted)
+            detector.visual_lifecycle_starts = set(saved.lifecycle_starts)
+            self._discoveries[scope] = replace(
+                saved, range_end=detector.range_end, last_index=detector.end_index,
+                order_tail=self._order_tail(detector, detector.end_index),
+            )
+            return list(saved.zones)
+
+        zones = detector._detect()
+        self._discoveries[scope] = _DetectedE(
+            detector.range_end, detector.end_index, self._order_tail(detector, detector.end_index),
+            inputs, tuple(zones), tuple(detector._last_candidate_zones),
+            self._copy_discovery_ledger(detector.order_audit), tuple(detector._order_audit_confirmation_index),
+            frozenset(detector._accepted_e_source_identities), frozenset(detector.visual_lifecycle_starts),
+        )
+        return zones
 
     def _dirty_time(self, detector: EZoneDetector) -> datetime:
         if detector.chronology is not self._chronology or self._dirty is None:
@@ -163,6 +331,8 @@ class LiveEContinuation:
     ) -> datetime | None:
         dirty = self._dirty_time(detector)
         key = (less, start, level)
+        if len(detector.times) >= _LIVE_DISCOVERY_MIN_CANDLES:
+            self._stop_dependencies[detector.direction].add(key)
         progress = self._stops.get(key)
         if progress is None:
             progress = self._previous_stops.get(key)
@@ -357,6 +527,7 @@ class EZoneDetector(OrderAuditEngineMixin):
         order_b_legs: Sequence[OrderBResetLeg] = (),
         live_continuation: LiveEContinuation | None = None,
         live_scope: tuple = (),
+        share_direct_orders: bool = False,
     ) -> None:
         if direction not in {"bullish", "bearish"}:
             raise ValueError("Direction must be 'bullish' or 'bearish'.")
@@ -411,10 +582,67 @@ class EZoneDetector(OrderAuditEngineMixin):
         self.order_b_legs = tuple(order_b_legs)
         self._live_continuation = live_continuation
         self._live_scope = live_scope
+        self._order_chronology_inputs = (trend_reactions, opposite_reactions, opposite_resets)
         self._initialize_order_audit()
+        if live_continuation is not None and live_continuation._chronology is chronology:
+            # Order crossing depends only on this detector's range, direction
+            # and immutable market, even when accepted Order ownership changes.
+            key = direction, self.range_start, self.range_end
+            self._cross_order_cache = live_continuation._order_crossings.setdefault(key, {})
+            if share_direct_orders:
+                # Explicitly enabled only by the bridge, whose feedback
+                # detectors use one canonical geometry finder for this market.
+                # The chronology cache retains these input objects throughout
+                # the pass. Distinct canonical streams never share Order ranks.
+                geometry_key = (*key, *(id(rows) for rows in self._order_chronology_inputs))
+                self._shared_direct_orders = live_continuation._direct_orders.setdefault(geometry_key, {})
+                self._canonical_order_stop_cache = live_continuation._canonical_stops.setdefault(geometry_key, {})
+                self._trend_leg_order_positions = live_continuation._trend_leg_positions.setdefault(geometry_key, {})
+                # The input references prevent address reuse within a pass.
+                _, windows = live_continuation._order_windows.setdefault(
+                    (*geometry_key, id(order_b_legs)), (order_b_legs, {}),
+                )
+                self._shared_order_windows = windows
+                if (len(self.times) >= _LIVE_DISCOVERY_MIN_CANDLES and self.start_index == 0
+                        and self.direct_geometry_finder is not None):
+                    self._s_input = s_zones
+                    self._order_b_input = order_b_legs
+                    self._native_geometry_finder = self.direct_geometry_finder
+                    self.direct_geometry_finder = partial(
+                        live_continuation.discovery_geometry, self._native_geometry_finder,
+                    )
         self.visual_lifecycle_starts: set[datetime] = set()
         self._consumed_s_evidence: list[tuple[object, tuple[int, datetime]]] = []
         self._last_candidate_zones: list[EZone] = []
+
+    def _initial_order_records(self):
+        if self._initial_order_records_cache is None and hasattr(self, "_shared_order_windows"):
+            key = self.direction, self.range_start, self.range_end, id(self.initial_order_audit)
+            shared = self._live_continuation._initial_order_views
+            view = shared.get(key)
+            if view is None:
+                records = super()._initial_order_records()
+                shared[key] = (self.initial_order_audit, records, self._initial_order_first_times,
+                               self._initial_orders_by_first_time, self._initial_order_confirmation_records,
+                               self._initial_order_confirmation_times)
+                return records
+            (_, self._initial_order_records_cache, self._initial_order_first_times,
+             self._initial_orders_by_first_time, self._initial_order_confirmation_records,
+             self._initial_order_confirmation_times) = view
+        return super()._initial_order_records()
+
+    def _prepare_order_chronology(self):
+        if self._live_continuation is None or self._live_continuation._chronology is not self.chronology:
+            return super()._prepare_order_chronology()
+        inputs = self._order_chronology_inputs
+        key = self.direction, *(id(rows) for rows in inputs)
+        shared = self._live_continuation._order_chronologies
+        cached = shared.get(key)
+        if cached is None:
+            # Retain the references so another stream cannot reuse their IDs.
+            cached = inputs, super()._prepare_order_chronology()
+            shared[key] = cached
+        return cached[1]
 
     @property
     def sequence_resets(self) -> dict[datetime, int]:
@@ -430,6 +658,7 @@ class EZoneDetector(OrderAuditEngineMixin):
             "_carried_orders_cache",
             "_post_stop_orders_cache",
             "_direct_parent_stop_cache",
+            "_registered_parent_geometry",
         ):
             cache = getattr(self, cache_name, None)
             if cache is not None:
@@ -657,11 +886,10 @@ class EZoneDetector(OrderAuditEngineMixin):
             if parent_type == "S"
             else []
         )
-        gate_owned = self._gate_owned_initial_order(stop_event)
         carried = self._carried_orders_for_parent(parent, stop_event)
         self._register_order_audit(parent_type, parent, stop_event)
         post_stop_accepted = self._iter_post_stop_accepted_orders(
-            parent, stop_event
+            parent, stop_event, newest_first=True,
         )
         continuous_deadline = None
         if parent_type == "S" and not carried:
@@ -681,19 +909,11 @@ class EZoneDetector(OrderAuditEngineMixin):
         # later First before the canonical exact-stop tie-break can run.
         choice_key = lambda item: (item[6][2], -int(item[1].first_idx))
 
-        def post_stop_choices():
-            # The public accepted-Order query orders exact stop ties by
-            # confirmation first. E adjudication instead orders by First;
-            # materialize only that one stop-time group to preserve both.
-            for _, group in groupby(post_stop_accepted, key=lambda item: item[6][2]):
-                yield from sorted(group, key=choice_key)
-
         choices = sorted(
             (item for route in (direct, inherited, carried) for item in route if item[6] is not None),
             key=choice_key,
         )
-        accepted_choices = post_stop_choices()
-        choices = merge(choices, accepted_choices, key=choice_key) if choices else accepted_choices
+        choices = merge(choices, post_stop_accepted, key=choice_key) if choices else post_stop_accepted
         owned_sources = e_owned_source_times if e_owned_source_times is not None else {
             source_time for source_time, _index in self._accepted_e_source_identities
         }
@@ -1549,6 +1769,11 @@ class EZoneDetector(OrderAuditEngineMixin):
 
     def detect(self) -> list[EZone]:
         """Discover, reconcile and audit recursive E lifecycles."""
+        if hasattr(self, "_native_geometry_finder") and not self._consumed_s_evidence:
+            return self._live_continuation.detect(self)
+        return self._detect()
+
+    def _detect(self) -> list[EZone]:
         self._accepted_e_source_identities.clear()
         self._clear_order_audit()
         self.register_order_b_reset_legs(self.order_b_legs)

@@ -6559,9 +6559,7 @@ async function calculateIndicator({ retryStaleSource = true } = {}) {
       liveProof, liveContactAt: performance.now(),
       liveRawTo: resultCoversRawTail(liveProof, nextContext.chartTimeframe, rawTo, calculationSource) ? rawTo : null,
     });
-    if (!state.indicator.enabled || !alertLiveView?.enabled || !alertLiveView.indicatorCalculation) {
-      releaseActiveLiveIndicator();
-    }
+    if (!state.indicator.enabled) releaseActiveLiveIndicator();
     capturedInputs = captureCurrentInputs();
     state.indicator.calculationKey = nextKey;
     progressTimer.recordEvent({ status: "started", label: "Prepare chart objects" });
@@ -6706,7 +6704,7 @@ $("#indicatorStatusFooter").onclick = openIndicator;
 let chartUpdateRunning = false;
 let realtimeHistoryRevision = 0;
 let realtimeIndicatorRunning = false;
-let realtimeHistoryRepair = null;
+let realtimeIndicatorInput = null;
 let queuedRealtimeIndicator = null;
 let recentVerification = null;
 let realtimeIndicatorConnectionFailure = null;
@@ -6896,7 +6894,7 @@ async function fetchAndApplyRealtimeIndicator({ context, file, signal, isCurrent
     liveProof,
     sourceFingerprint, liveRawTo: repairOnly ? null : rawTo, liveContactAt: performance.now(),
   });
-  if (repairOnly || !state.indicator.enabled) releaseActiveLiveIndicator();
+  if (!state.indicator.enabled) releaseActiveLiveIndicator();
   state.indicator.calculationKey = nextKey;
   state.indicator.lastCalculation = {
     status: "Live calculation completed", cache: "bypass", timeframe: analysisTimeframe, direction,
@@ -7026,19 +7024,19 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
     async function run() {
       if (!(await waitForRealtimeCandles(chartIsCurrent, committedLatest)) || !chartIsCurrent()) return;
       const context = appliedIndicator();
-      if (!context || (!autoContinue() && !needsRepair(context))
+      const repairing = needsRepair(context);
+      if (!context || (!autoContinue() && !repairing)
+          || (!repairing && recentVerification?.chartId === chartId && recentVerification.deferred)
           || (context.needsSourceRefresh && state.indicatorRange.dragging)) return;
       const publishedFile = state.file;
       const historyRevision = realtimeHistoryRevision;
-      const repairOnly = !autoContinue() && needsRepair(context);
+      const repairOnly = !autoContinue() && repairing;
       const continuationSignal = !repairOnly && !context.needsCandleRepair && indicatorSignal
         ? AbortSignal.any([signal, indicatorSignal]) : signal;
       const operationIsCurrent = () => chartIsCurrent() && (state.indicator.enabled || context.needsCandleRepair)
         && historyRevision === realtimeHistoryRevision;
-      // Recent verification may rewrite the input. Latest-only appends use
-      // the server's verified RAW lineage and can overlap the rebuild.
-      const historyRepair = context.needsCandleRepair ? { chartId, loadRevision } : null;
-      if (historyRepair) realtimeHistoryRepair = historyRepair;
+      const input = { chartId, loadRevision, committedLatest, rebuilding: context.needsCandleRepair };
+      realtimeIndicatorInput = input;
       try {
         if (await continueRealtimeIndicator(context, publishedFile, continuationSignal, operationIsCurrent, repairOnly, reportIndicatorProgress))
           return { status: "Indicator updated." };
@@ -7059,7 +7057,7 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
         log.indicator.warn("REALTIME_INDICATOR_CONTINUATION_DEFERRED", { chartId, code: error.code, message: error.message });
         return { status: "Indicator update deferred. Retrying at the next check.", indicatorError: error.message };
       } finally {
-        if (historyRepair && realtimeHistoryRepair === historyRepair) realtimeHistoryRepair = null;
+        if (realtimeIndicatorInput === input) realtimeIndicatorInput = null;
       }
     }
 
@@ -7153,9 +7151,20 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
       || recentVerification.previousTail >= state.raw.at(-1).time)) recentVerification = null;
     const phases = verifyAll ? [null] : ["latest", "recent"];
     for (const phase of phases) {
-      if (phase === "recent" && (!recentVerification || !supportsRecentVerification
-        || verification?.status === "unavailable"
-        || (realtimeHistoryRepair?.chartId === chartId && realtimeHistoryRepair.loadRevision === loadRevision))) break;
+      if (phase === "recent") {
+        if (!recentVerification) break;
+        const input = realtimeIndicatorInput;
+        if (input?.chartId === chartId && input.loadRevision === loadRevision
+          && (input.rebuilding || input.committedLatest !== owner)) {
+          // Historical corrections can invalidate a slow calculation on every
+          // poll. Keep appending candles and verify the whole pending window
+          // before starting another calculation once this snapshot is done.
+          recentVerification.deferred = true;
+          break;
+        }
+        recentVerification.deferred = false;
+        if (!supportsRecentVerification || verification?.status === "unavailable") break;
+      }
       const base = state.file;
       const baseTail = state.raw.at(-1).time;
       rawVerified = false;
@@ -7228,7 +7237,7 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
         // Fetch against the committed latest rows while history is being checked.
         // Publication still waits for the check and rejects intervening repairs.
         if (phase === "latest" && verification?.status !== "unavailable" && autoContinue()
-          && !appliedIndicator()?.needsCandleRepair) {
+          && !recentVerification?.deferred && !appliedIndicator()?.needsCandleRepair) {
           earlyIndicator = updateIndicator("", undefined, owner);
         }
       }
@@ -8027,9 +8036,7 @@ realtimeChart = mountRealtimeChart({
   },
   runUpdate: runRealtimeChartUpdate,
   onStateChange(view) {
-    if (alertLiveView?.enabled && alertLiveView.indicatorCalculation && (!view.enabled || !view.indicatorCalculation)) {
-      releaseActiveLiveIndicator();
-    }
+    if (alertLiveView?.enabled && !view.enabled) releaseActiveLiveIndicator();
     alertLiveView = view;
     updateLiveFooter();
     syncAlertMonitoring();

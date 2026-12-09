@@ -1842,7 +1842,7 @@ class MarketIndexWindow:
 
 
 def market_segment(market, start, stop, *, initial_bullish_trend=None,
-                   initial_bearish_trend=None, indexed_reaction=None):
+                   initial_bearish_trend=None, indexed_reaction=None, reindex_live=None):
     """Build a physically independent [start, stop) calculation context."""
     if not 0 <= start < stop <= len(market.candles):
         raise ValueError("Market segment must contain existing main candles.")
@@ -1863,10 +1863,13 @@ def market_segment(market, start, stop, *, initial_bullish_trend=None,
 
     candles = market.candles[start:stop]
     seconds = market.seconds[left:right]
-    if indexed_reaction is None or start:
-        candles = reindex(candles)
-    if indexed_reaction is None or left:
-        seconds = reindex(seconds)
+    if reindex_live is not None:
+        candles, seconds = reindex_live(market.index_offset + start, candles, seconds)
+    else:
+        if indexed_reaction is None or start:
+            candles = reindex(candles)
+        if indexed_reaction is None or left:
+            seconds = reindex(seconds)
     indexes = ()
     if indexed_reaction is not None:
         lower = MarketIndexWindow(market.lower_index, seconds, left, right)
@@ -2238,7 +2241,8 @@ def create_e_detector(
         sequence_priority=lifecycle_engine.sequence_priority,
         invalid_s_root_identities=invalid_s_root_identities,
         order_b_legs=order_b_legs,
-        **({"live_continuation": live_continuation, "live_scope": live_scope}
+        **({"live_continuation": live_continuation, "live_scope": live_scope,
+            "share_direct_orders": order_geometry is not None}
            if live_continuation is not None else {}),
     )
 
@@ -2408,7 +2412,7 @@ def calculate_full_direction_state(
                 direction,
             ),
         ),
-        stage_invalid_a_identities=stage_invalid_a_identities,
+        stage_invalid_a_identities=stage_invalid_a_identities, candle_times=chronology.times,
     )
     invalid_a_identities = {
         (getattr(item, "source_time"), int(getattr(item, "source_index")))
@@ -2736,11 +2740,11 @@ def prepare_pipeline_state(
                 for direction, detector in geometry_detectors.items()
             }
         else:
-            results = timed(timings, "Continue Reaction geometry", lambda: live.reactions(geometry_detectors))
+            results = live.reactions(geometry_detectors, timings)
         internal_reaction_identities = timed(
             timings,
             "Internal Reaction ownership",
-            lambda: live.ownership(results) if live is not None else engine.build_behavior_reaction_views(results, chronology)[2],
+            lambda: engine.build_behavior_reaction_views(results, chronology)[2],
         )
         if report_stage is not None:
             report_stage("Reaction geometry and ownership ready")
@@ -3486,15 +3490,19 @@ def calculate_primary_structures(args, engines, market, state, visibility, timin
 
     resolver = engines.primary.NativePrimaryOrders(market.chronology, groups,
         on_high=commit_high, direction=direction)
-    detect = engines.primary.detect_bullish if direction == "bullish" else engines.primary.detect_bearish
     detector = state.full_e_detectors[direction]
-    primary = (
-        state.live_stages.primary(direction, groups, resolver, detector)
-        if state.live_stages is not None else detect(
+    if state.live_stages is not None:
+        primary = state.live_stages.primary_structures(
+            direction, market.chronology, groups, resolver, detector,
+            (detector.order_audit, state.full_s_detectors[direction].order_audit,
+             sorted(accepted_by_owner[direction])),
+        )
+    else:
+        detect = engines.primary.detect_bullish if direction == "bullish" else engines.primary.detect_bearish
+        primary = detect(
             market.chronology, groups[direction]["S"], groups[direction]["E"],
             groups[direction]["StopAll"], resolver,
         )
-    )
     resolve = engines.primary.resolve_primary_lows if direction == "bullish" else engines.primary.resolve_primary_highs
     reconcile = detector.reconcile_primary_low_labels if direction == "bullish" else detector.reconcile_primary_high_labels
     reconcile(resolve(primary, through_index=market.end_index))
@@ -3667,7 +3675,8 @@ def build_reversed_trend_outputs(args, engines, market, transition, timings, *,
         incoming = serialize_trend_transition(transition, current)
         current = market_segment(current, boundary, len(current.candles),
             initial_bullish_trend=target == "bullish", initial_bearish_trend=target == "bearish",
-            indexed_reaction=indexed_reaction)
+            indexed_reaction=indexed_reaction,
+            reindex_live=live.reindex_regime_candles if live is not None else None)
         current_direction = target
         try:
             continuation = live.active_regime(current, current_direction) if live is not None else None
@@ -3836,9 +3845,9 @@ def calculate_live_from_raw(
 
 def calculate_live_from_buckets(
     args, engines: EngineBundle, buckets: LiveMarketBuckets, *,
-    live_views: LiveMarketViews | None = None, bucket_delta: BucketAppend | None = None, report_stage=None,
+    live_views: LiveMarketViews | None = None, bucket_delta: BucketAppend | None = None, report_stage=None, live_stages=None,
 ) -> dict[str, object]:
-    """Replay every trading stage from freshly validated, normalized RAW input."""
+    """Calculate from normalized RAW using verified Live checkpoints when available."""
     inputs = buckets.second_buckets, buckets.main_buckets, live_views, bucket_delta
     if live_views is None:
         return _run_live_calculation(
@@ -3848,22 +3857,27 @@ def calculate_live_from_buckets(
     with live_views.closed_regimes.stage(bucket_delta.first_dirty_main) as closed_regime:
         return _run_live_calculation(
             args, engines, _prepare_market_context_from_buckets, inputs, report_stage,
-            closed_regime=closed_regime,
+            closed_regime=closed_regime, live_stages=live_stages, dirty=bucket_delta.first_dirty_main,
         )
 
 
 def _run_live_calculation(args, engines, prepare_market, market_inputs, report_stage, *,
-                          closed_regime=None):
+                          closed_regime=None, live_stages=None, dirty=0):
     started = perf_counter()
     timings: dict[str, float] = {}
     with _market_calculation_scope(engines.reaction):
         market = prepare_market(args, engines, timings, *market_inputs)
         if report_stage is not None:
             report_stage("Market chronology ready")
-        state = prepare_pipeline_state(args, engines, market, timings, report_stage=report_stage)
-        return build_response_payload(
+        if live_stages is not None:
+            live_stages.begin(market, dirty, closed_regime)
+        state = prepare_pipeline_state(args, engines, market, timings, report_stage=report_stage, live=live_stages)
+        result = build_response_payload(
             args, engines, market, state, timings, started, closed_regime=closed_regime,
         )
+        if live_stages is not None:
+            live_stages.finish_regimes()
+        return result
 
 
 def main() -> int:
