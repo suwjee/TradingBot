@@ -6026,6 +6026,7 @@ function setFooterCacheStatus(cache) {
     : cold ? "Indicator result calculated without a cache hit" : "Calculation source is not available";
   footer.title = `Project cache · ${status}`;
   footer.setAttribute("aria-label", footer.title);
+  cacheManager.updateActive();
 }
 function formatDuration(durationMs) {
   const milliseconds = Math.max(0, Number(durationMs) || 0);
@@ -6788,16 +6789,36 @@ async function waitForLiveIndicatorService(isCurrent, signal, deadline) {
   return false;
 }
 
-async function continueRealtimeIndicator(context, file, signal, operationIsCurrent, repairOnly = false, reportProgress) {
+function setLiveIndicatorEnd(to) {
+  const next = inputFromTehran(to);
+  if ($("#indicatorTo").value === next) return;
+  setDateTimeValue("#indicatorTo", next);
+  saveChartIndicatorContext();
+  scheduleDraw();
+}
+
+function syncLiveIndicatorEnd(context, to, activationToInput) {
+  const toInput = $("#indicatorTo").value;
+  const followsResult = parseTehranInput($("#indicatorFrom").value) === context.from
+    && parseTehranInput(toInput) === context.to;
+  if (state.indicatorRange.dragging || (!followsResult && toInput !== activationToInput)) return;
+  setLiveIndicatorEnd(to);
+}
+
+async function continueRealtimeIndicator(context, file, signal, operationIsCurrent, repairOnly, reportProgress, indicatorActivation) {
   const rawTo = state.raw.at(-1).time;
+  const activationToInput = indicatorActivation ? $("#indicatorTo").value : undefined;
   const isCurrent = () => !signal.aborted && operationIsCurrent() && state.indicator.resultContext === context;
   const keepAlive = !repairOnly && !context.needsCandleRepair && !context.needsSourceRefresh
     && Boolean(context.liveSessionId) && context.liveRawTo === rawTo
     && context.source?.metadata?.dataSha256 === file.metadata?.dataSha256;
   const restoredAtTail = !context.liveSessionId && !context.needsCandleRepair && !context.needsSourceRefresh
     && resultCoversRawTail(context.liveProof, context.chartTimeframe, rawTo, file);
-  if (!isCurrent() || restoredAtTail || (keepAlive && performance.now() - context.liveContactAt < 10 * 60_000))
+  if (!isCurrent()) return false;
+  if (restoredAtTail || (keepAlive && performance.now() - context.liveContactAt < 10 * 60_000)) {
+    if (indicatorActivation) syncLiveIndicatorEnd(context, context.to, activationToInput);
     return false;
+  }
   let reconnectDeadline = null;
   for (let attempt = 0; isCurrent(); attempt += 1) {
     const progress = !keepAlive && reportProgress && startLiveIndicatorProgress({ operationId: createUniqueId(), signal, report: reportProgress });
@@ -6805,7 +6826,7 @@ async function continueRealtimeIndicator(context, file, signal, operationIsCurre
     let connectionError;
     try {
       const applied = await fetchAndApplyRealtimeIndicator({ context, file, signal, isCurrent, keepAlive, repairOnly, rawTo,
-        requestId: progress?.operationId });
+        requestId: progress?.operationId, activationToInput });
       if (applied) outcome = "applied";
       return applied;
     } catch (error) {
@@ -6829,7 +6850,7 @@ async function continueRealtimeIndicator(context, file, signal, operationIsCurre
   return false;
 }
 
-async function fetchAndApplyRealtimeIndicator({ context, file, signal, isCurrent, keepAlive, repairOnly, rawTo, requestId }) {
+async function fetchAndApplyRealtimeIndicator({ context, file, signal, isCurrent, keepAlive, repairOnly, rawTo, requestId, activationToInput }) {
   const monitoringAlerts = alertLiveReady;
   const rebuild = repairOnly || context.needsCandleRepair;
   const proof = context.liveProof || { chartId: file.chartId, tabId: liveIndicatorTabId, to: context.to,
@@ -6864,6 +6885,7 @@ async function fetchAndApplyRealtimeIndicator({ context, file, signal, isCurrent
   if (response.status === 204 && !rebuild) {
     if (!(await waitForRealtimeCandles(isCurrent)) || !isCurrent()) return false;
     state.indicator.resultContext = { ...context, liveRawTo: rawTo, liveContactAt: performance.now() };
+    if (activationToInput !== undefined) syncLiveIndicatorEnd(context, context.to, activationToInput);
     return false;
   }
   if (!(await waitForRealtimeCandles(isCurrent)) || !isCurrent()) return false;
@@ -6906,11 +6928,7 @@ async function fetchAndApplyRealtimeIndicator({ context, file, signal, isCurrent
     durationMs: state.indicator.lastCalculation.durationMs,
   });
   setFooterCacheStatus("bypass");
-  if (!state.indicatorRange.dragging && parseTehranInput($("#indicatorFrom").value) === context.from
-      && parseTehranInput($("#indicatorTo").value) === context.to) {
-    setDateTimeValue("#indicatorTo", inputFromTehran(to));
-    saveChartIndicatorContext();
-  }
+  syncLiveIndicatorEnd(context, to, activationToInput);
   rebuildIndicatorObjects({ preserveOverrides: true });
   state.indicator.infoDetailsDirty = true;
   if ($("#indicatorModal:not(.hidden)") && $('[data-indicator-tab="info"].active'))
@@ -6990,11 +7008,12 @@ function applyRealtimeCandles(file, candles, corrections = [], gapCandles = []) 
   priceAlerts.update(state.file, state.raw, sourceTimeframeSeconds());
 }
 
-async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, indicatorSignal, indicatorOnly, verifyAll, manualVerification,
+async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, indicatorSignal, indicatorOnly, indicatorActivation, verifyAll, manualVerification,
   catchUp, catchUpThrough, verificationBoundary, verificationWindow = {},
   finalVerificationAttempt, pollDeadline, reportProgress, reportVerification, reportIndicatorProgress, refreshIndicatorSource = false }) {
   const parallelVerification = verifyAll && !(catchUp && catchUpThrough !== undefined);
-  if ((chartUpdateRunning && !parallelVerification) || indicatorCalculationOwner) {
+  const canWaitForRawCheck = indicatorActivation && realtimeUpdateOwner;
+  if ((chartUpdateRunning && !parallelVerification && !canWaitForRawCheck) || indicatorCalculationOwner) {
     if (verifyAll) return { status: "Verify All is waiting for the current chart operation.", pausedForApply: true };
     return "Chart is busy. Retrying at the next interval.";
   }
@@ -7038,7 +7057,8 @@ async function runRealtimeChartUpdate({ chartId, signal, indicatorCalculation, i
       const input = { chartId, loadRevision, committedLatest, rebuilding: context.needsCandleRepair };
       realtimeIndicatorInput = input;
       try {
-        if (await continueRealtimeIndicator(context, publishedFile, continuationSignal, operationIsCurrent, repairOnly, reportIndicatorProgress))
+        if (await continueRealtimeIndicator(context, publishedFile, continuationSignal, operationIsCurrent, repairOnly,
+          reportIndicatorProgress, indicatorActivation))
           return { status: "Indicator updated." };
       } catch (error) {
         if (continuationSignal.aborted || !operationIsCurrent() || state.indicator.resultContext !== context) return;
@@ -8048,6 +8068,12 @@ realtimeChart = mountRealtimeChart({
     if (updateDefault) workspacePreferences.set("realtime-default", preferences);
   },
   runUpdate: runRealtimeChartUpdate,
+  onIndicatorActivation() {
+    const tail = state.data.at(-1)?.time;
+    if (!Number.isSafeInteger(tail) || !state.indicator.enabled || indicatorCalculationOwner || state.indicatorRange.dragging) return;
+    setLiveIndicatorEnd(tail);
+    syncIndicatorRangeHandles();
+  },
   onStateChange(view) {
     if (alertLiveView?.enabled && !view.enabled) releaseActiveLiveIndicator();
     alertLiveView = view;

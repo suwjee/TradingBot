@@ -105,6 +105,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
   let active = null;
   let activeVerification = null;
   let queued = null;
+  let indicatorActivationPending = false;
   let verifyAllQueued = false;
   let catchUpPending = false;
   let verificationRetry = null;
@@ -238,6 +239,10 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
       void check("verify");
       return;
     }
+    if (!active && indicatorActivationPending && enabled && indicatorCalculation) {
+      void check("activate-indicator");
+      return;
+    }
     if (!active && polling() && (queued || (nextDue !== null && nextDue <= time))) {
       void check(queued ?? "poll");
       return;
@@ -282,8 +287,9 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
   async function check(kind) {
     const time = now();
     refreshMarket(time);
-    if (!chartId || (kind !== "verify" && !polling())) return;
     const verifyAll = kind === "verify";
+    const indicatorActivation = kind === "activate-indicator";
+    if (!chartId || (indicatorActivation ? !enabled || !indicatorCalculation : !verifyAll && !polling())) return;
     if (verifyAll && (active || activeVerification || !verificationDue(time))) return;
     if (!verifyAll && active) {
       if (kind === "poll" || (kind === "indicator" && !queued)) queued = kind;
@@ -292,7 +298,8 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
       return;
     }
     clearTimeout(timer);
-    if (!verifyAll) queued = null;
+    if (indicatorActivation) indicatorActivationPending = false;
+    else if (!verifyAll) queued = null;
     const retry = verifyAll && verificationRetry?.due <= time ? verificationRetry : null;
     const manualVerification = verifyAllQueued || Boolean(retry?.manual);
     const catchUp = catchUpPending || Boolean(retry?.catchUp);
@@ -309,10 +316,12 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
       if (polling() && !retry) nextFullVerification = time + FULL_VERIFICATION_INTERVAL_MS;
     }
     const chartSignal = scope.signal;
-    const allowStandby = verifyAll && (manualVerification || catchUp || boundary != null);
+    // Explicit continuation only reads already committed candles. It can start
+    // in Standby while market acquisition stays on its own schedule.
+    const allowStandby = indicatorActivation || (verifyAll && (manualVerification || catchUp || boundary != null));
     const signal = allowStandby ? chartSignal : AbortSignal.any([chartSignal, pollingScope.signal]);
-    const indicatorSignal = getIndicatorSignal();
-    const indicatorOnly = kind === "indicator" && !verifyAll;
+    const indicatorSignal = getIndicatorSignal(indicatorActivation);
+    const indicatorOnly = indicatorActivation || kind === "indicator";
     const checkRun = { verifyAll, indicatorOnly, chartSignal };
     const stillActive = () => (verifyAll ? activeVerification : active) === checkRun;
     const setCheckProgress = value => {
@@ -355,13 +364,13 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
         finalVerificationAttempt: retry?.count === FULL_VERIFICATION_RETRIES } : {}),
       ...(catchUp ? { catchUp: true, catchUpThrough: market?.state === "closed" ? market.closedAt : undefined } : {}),
       ...(boundary != null ? { verificationBoundary: boundary } : {}),
-      ...(indicatorOnly ? { indicatorOnly: true } : { reportProgress, reportVerification }) };
+      ...(indicatorOnly ? { indicatorOnly: true, indicatorActivation } : { reportProgress, reportVerification }) };
     if (verifyAll) activeVerification = checkRun;
     else active = checkRun;
     setCheckProgress(0);
     if (verifyAll) verifyAllOutcome = "idle";
     if (!indicatorUpdate) indicatorStatus = "";
-    status = verifyAll ? "Verifying all candles…" : kind === "indicator" ? "Updating indicator…" : "Checking for new candles…";
+    status = verifyAll ? "Verifying all candles…" : indicatorOnly ? "Updating indicator…" : "Checking for new candles…";
     failed = false;
     notify();
     function queueVerificationRetry(count) {
@@ -452,6 +461,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     enabled = false;
     closeBackgroundClock();
     queued = null;
+    indicatorActivationPending = false;
     verifyAllQueued = catchUpPending = false;
     verificationRetry = null;
     nextDue = null;
@@ -481,7 +491,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     notify();
   }
 
-  function contextChanged(nextChartId, sourceTimeframeSeconds, savedVerification = null, preferences = null) {
+  function contextChanged(nextChartId, sourceTimeframeSeconds, savedVerification = null, preferences = null, resumeIndicator = false) {
     if (nextChartId !== chartId) lastMarketVerification = -Infinity;
     chartId = nextChartId;
     const sourceIntervalMs = sourceTimeframeSeconds * 1_000;
@@ -493,6 +503,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     indicatorCalculation = Boolean(preferences?.indicatorCalculation);
     verification = savedVerification;
     stop();
+    indicatorActivationPending = resumeIndicator && indicatorCalculation;
     if (preferences?.enabled !== false) enable();
   }
 
@@ -519,7 +530,10 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     indicatorError = "";
     liveCalculationError = "";
     indicatorCalculation = nextValue;
-    if (!indicatorCalculation) resetIndicatorProgress();
+    if (!indicatorCalculation) {
+      indicatorActivationPending = false;
+      resetIndicatorProgress();
+    }
     if (!indicatorCalculation && indicatorAbort) {
       indicatorAbort.abort();
       indicatorAbort = null;
@@ -528,14 +542,16 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
       indicatorUpdate = null;
     }
     if (indicatorCalculation && !wasEnabled) {
-      void check("indicator");
+      indicatorActivationPending = true;
+      wake();
       return;
     }
     notify();
   }
 
-  function getIndicatorSignal() {
-    return polling() && indicatorCalculation ? (indicatorAbort ||= new AbortController()).signal : undefined;
+  function getIndicatorSignal(allowStandby = false) {
+    return enabled && (allowStandby || !standby) && indicatorCalculation
+      ? (indicatorAbort ||= new AbortController()).signal : undefined;
   }
 
   function requestIndicatorUpdate({ repair = false } = {}) {
@@ -629,7 +645,7 @@ export async function requestRealtimeUpdate(payload, { signal, reportProgress, f
 }
 
 export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChartId, getInstrument, getSourceTimeframeSeconds, getStoredVerification,
-  getPreferences, savePreferences, onVerificationComplete, onStateChange }) {
+  getPreferences, savePreferences, onVerificationComplete, onIndicatorActivation, onStateChange }) {
   const document = trigger.ownerDocument;
   const window = document.defaultView;
   const menu = document.createElement("section");
@@ -916,6 +932,7 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
   });
   indicator.addEventListener("change", () => {
     preferredIndicatorCalculation = indicator.checked;
+    if (preferredIndicatorCalculation) onIndicatorActivation?.();
     scheduler.setIndicatorCalculation(preferredIndicatorCalculation);
     persistPreferences();
     rememberIndicatorPreference(getChartId());
@@ -977,8 +994,9 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
       }
     }
     preferredIndicatorCalculation = Boolean(preferences?.indicatorCalculation);
+    if (chartId && resumeLive === true) onIndicatorActivation?.();
     scheduler.contextChanged(chartId, chartId ? getSourceTimeframeSeconds?.() : undefined,
-      chartId ? getStoredVerification?.() : null, preferences);
+      chartId ? getStoredVerification?.() : null, preferences, resumeLive === true);
     if (typeof resumeLive === "boolean") {
       rememberIndicatorPreference(chartId);
       if (resumeLive) persistPreferences(false);

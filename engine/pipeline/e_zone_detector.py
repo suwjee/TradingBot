@@ -7,8 +7,6 @@ Cross-stage visibility and StopAll grouping remain lifecycle-owned.
 
 from __future__ import annotations
 
-from heapq import merge
-
 from bisect import bisect_left, bisect_right, insort
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -34,6 +32,25 @@ E_ZONE_LAST_MODIFIED = "2026-12-03T22:21:18+03:30"
 _E_PARENT_STOP_CACHE_LIMIT = 65536
 _LIVE_DISCOVERY_MIN_CANDLES = 2048
 _NOT_CACHED = object()
+
+
+def _order_choice_key(match: OrderMatch):
+    return match[6][2], -int(match[1].first_idx)
+
+
+def _merge_order_choices(choices, accepted):
+    """Keep direct-route precedence on ties and read accepted Orders lazily."""
+    accepted = iter(accepted)
+    head = next(accepted, None)
+    for choice in choices:
+        choice_key = _order_choice_key(choice)
+        while head is not None and _order_choice_key(head) < choice_key:
+            yield head
+            head = next(accepted, None)
+        yield choice
+    if head is not None:
+        yield head
+        yield from accepted
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,6 +136,23 @@ class _DetectedE:
     lifecycle_starts: frozenset
 
 
+class EOrderMarketCache:
+    """Share Order and candle geometry within one immutable market horizon."""
+
+    def __init__(self, chronology):
+        self.chronology = chronology
+        self.chronologies = {}
+        self.crossings = {}
+        self.direct_orders = {}
+        self.canonical_stops = {}
+        self.trend_leg_positions = {}
+        self.order_windows = {}
+        self.initial_order_views = {}
+        self.reset_leg_indexes = {}
+        self.main_positions: dict[datetime, int] = {}
+        self.source_extremes: dict[tuple[str, int, int], tuple[int, datetime, Decimal]] = {}
+
+
 class LiveEContinuation:
     """Retain exact E geometry and decisions across market updates.
 
@@ -145,13 +179,7 @@ class LiveEContinuation:
         self._scoped_reconciliations: dict[tuple, _ReconciledE] = {}
         self._previous_scoped: dict[tuple, _ReconciledE] = {}
         self._main_index = None
-        self._order_chronologies = {}
-        self._order_crossings = {}
-        self._direct_orders = {}
-        self._canonical_stops = {}
-        self._trend_leg_positions = {}
-        self._order_windows = {}
-        self._initial_order_views = {}
+        self._order_market = None
         self._discoveries = {}
         self._previous_discoveries = {}
         self._discovery_gates = {}
@@ -181,13 +209,7 @@ class LiveEContinuation:
         ), {}
         self._main_index = None
         self._chronology, self._scope = chronology, scope
-        self._order_chronologies.clear()
-        self._order_crossings.clear()
-        self._direct_orders.clear()
-        self._canonical_stops.clear()
-        self._trend_leg_positions.clear()
-        self._order_windows.clear()
-        self._initial_order_views.clear()
+        self._order_market = EOrderMarketCache(chronology)
         self._previous_discoveries, self._discoveries = (self._discoveries if same_market else {}), {}
         self._previous_discovery_gates, self._discovery_gates = (
             self._discovery_gates if same_market else {}
@@ -528,6 +550,7 @@ class EZoneDetector(OrderAuditEngineMixin):
         live_continuation: LiveEContinuation | None = None,
         live_scope: tuple = (),
         share_direct_orders: bool = False,
+        order_market: EOrderMarketCache | None = None,
     ) -> None:
         if direction not in {"bullish", "bearish"}:
             raise ValueError("Direction must be 'bullish' or 'bearish'.")
@@ -582,28 +605,32 @@ class EZoneDetector(OrderAuditEngineMixin):
         self.order_b_legs = tuple(order_b_legs)
         self._live_continuation = live_continuation
         self._live_scope = live_scope
+        if live_continuation is not None:
+            order_market = live_continuation._order_market
+        self._order_market = order_market if order_market is not None and order_market.chronology is chronology else None
         self._order_chronology_inputs = (trend_reactions, opposite_reactions, opposite_resets)
         self._initialize_order_audit()
-        if live_continuation is not None and live_continuation._chronology is chronology:
+        if self._order_market is not None:
             # Order crossing depends only on this detector's range, direction
             # and immutable market, even when accepted Order ownership changes.
             key = direction, self.range_start, self.range_end
-            self._cross_order_cache = live_continuation._order_crossings.setdefault(key, {})
+            self._cross_order_cache = self._order_market.crossings.setdefault(key, {})
             if share_direct_orders:
                 # Explicitly enabled only by the bridge, whose feedback
                 # detectors use one canonical geometry finder for this market.
                 # The chronology cache retains these input objects throughout
                 # the pass. Distinct canonical streams never share Order ranks.
                 geometry_key = (*key, *(id(rows) for rows in self._order_chronology_inputs))
-                self._shared_direct_orders = live_continuation._direct_orders.setdefault(geometry_key, {})
-                self._canonical_order_stop_cache = live_continuation._canonical_stops.setdefault(geometry_key, {})
-                self._trend_leg_order_positions = live_continuation._trend_leg_positions.setdefault(geometry_key, {})
+                self._shared_direct_orders = self._order_market.direct_orders.setdefault(geometry_key, {})
+                self._canonical_order_stop_cache = self._order_market.canonical_stops.setdefault(geometry_key, {})
+                self._trend_leg_order_positions = self._order_market.trend_leg_positions.setdefault(geometry_key, {})
                 # The input references prevent address reuse within a pass.
-                _, windows = live_continuation._order_windows.setdefault(
+                _, windows = self._order_market.order_windows.setdefault(
                     (*geometry_key, id(order_b_legs)), (order_b_legs, {}),
                 )
                 self._shared_order_windows = windows
-                if (len(self.times) >= _LIVE_DISCOVERY_MIN_CANDLES and self.start_index == 0
+                if (live_continuation is not None
+                        and len(self.times) >= _LIVE_DISCOVERY_MIN_CANDLES and self.start_index == 0
                         and self.direct_geometry_finder is not None):
                     self._s_input = s_zones
                     self._order_b_input = order_b_legs
@@ -618,7 +645,7 @@ class EZoneDetector(OrderAuditEngineMixin):
     def _initial_order_records(self):
         if self._initial_order_records_cache is None and hasattr(self, "_shared_order_windows"):
             key = self.direction, self.range_start, self.range_end, id(self.initial_order_audit)
-            shared = self._live_continuation._initial_order_views
+            shared = self._order_market.initial_order_views
             view = shared.get(key)
             if view is None:
                 records = super()._initial_order_records()
@@ -632,11 +659,11 @@ class EZoneDetector(OrderAuditEngineMixin):
         return super()._initial_order_records()
 
     def _prepare_order_chronology(self):
-        if self._live_continuation is None or self._live_continuation._chronology is not self.chronology:
+        if self._order_market is None:
             return super()._prepare_order_chronology()
         inputs = self._order_chronology_inputs
         key = self.direction, *(id(rows) for rows in inputs)
-        shared = self._live_continuation._order_chronologies
+        shared = self._order_market.chronologies
         cached = shared.get(key)
         if cached is None:
             # Retain the references so another stream cannot reuse their IDs.
@@ -668,7 +695,14 @@ class EZoneDetector(OrderAuditEngineMixin):
         return self.chronology.reset_time(reset)
 
     def _main_index(self, value: datetime) -> int:
-        return self.chronology.main_index(value, clamp=True)
+        market = self._order_market
+        if market is None or value.tzinfo is not self.range_start.tzinfo:
+            return self.chronology.main_index(value, clamp=True)
+        position = market.main_positions.get(value)
+        if position is None:
+            position = self.chronology.main_index(value, clamp=True)
+            market.main_positions[value] = position
+        return position
 
 
     def _first_cross_position(
@@ -858,7 +892,14 @@ class EZoneDetector(OrderAuditEngineMixin):
             end_index = start_index
         if self._live_continuation is not None:
             return self._live_continuation.extreme(self, start_index, end_index)
-        return self._find_extreme(start_index, end_index)
+        if self._order_market is None:
+            return self._find_extreme(start_index, end_index)
+        key = self.direction, start_index, end_index
+        extremes = self._order_market.source_extremes
+        result = extremes.get(key)
+        if result is None:
+            result = extremes[key] = self._find_extreme(start_index, end_index)
+        return result
 
     def _find_extreme(self, start_index: int, end_index: int) -> tuple[int, datetime, Decimal]:
         if self._shared_main_extreme is not None:
@@ -878,6 +919,7 @@ class EZoneDetector(OrderAuditEngineMixin):
         self, family: str, number: int, parent_type: str,
         parent: object, stop_event: datetime,
         *, e_owned_source_times: set[datetime] | None = None,
+        parent_order_registered: bool = False,
     ) -> EZone | None:
         # Every E-space cycle starts at the strict parent stop. Parent-stop
         # and reset-leg are creation causes; carried/accepted are use routes.
@@ -887,7 +929,8 @@ class EZoneDetector(OrderAuditEngineMixin):
             else []
         )
         carried = self._carried_orders_for_parent(parent, stop_event)
-        self._register_order_audit(parent_type, parent, stop_event)
+        if not parent_order_registered:
+            self._register_order_audit(parent_type, parent, stop_event)
         post_stop_accepted = self._iter_post_stop_accepted_orders(
             parent, stop_event, newest_first=True,
         )
@@ -907,18 +950,15 @@ class EZoneDetector(OrderAuditEngineMixin):
         # E consumption owns one global adjudication across every eligible
         # physical Order route. Route-local reductions must not discard a
         # later First before the canonical exact-stop tie-break can run.
-        choice_key = lambda item: (item[6][2], -int(item[1].first_idx))
-
-        choices = sorted(
-            (item for route in (direct, inherited, carried) for item in route if item[6] is not None),
-            key=choice_key,
-        )
-        choices = merge(choices, post_stop_accepted, key=choice_key) if choices else post_stop_accepted
+        choices = [item for route in (direct, inherited, carried) for item in route if item[6] is not None]
+        if len(choices) > 1:
+            choices.sort(key=_order_choice_key)
+        matches = _merge_order_choices(choices, post_stop_accepted) if choices else post_stop_accepted
         owned_sources = e_owned_source_times if e_owned_source_times is not None else {
             source_time for source_time, _index in self._accepted_e_source_identities
         }
         order_match = None
-        for match in choices:
+        for match in matches:
             prospective_source = self._extreme_between(stop_event, max(stop_event, match[6][2]))
             if self._order_created_only_by_disowned_s(
                 (int(match[1].first_idx), int(match[1].break_idx)),
@@ -1329,8 +1369,11 @@ class EZoneDetector(OrderAuditEngineMixin):
             chain: list[EZone] = []
             owned_sources = {source_time for source_time, _index in self._accepted_e_source_identities}
             while True:
-                zone = self._zone(family, number, parent_type, parent, stop_event,
-                                  e_owned_source_times=owned_sources)
+                zone = self._zone(
+                    family, number, parent_type, parent, stop_event,
+                    e_owned_source_times=owned_sources,
+                    parent_order_registered=parent_type == "S",
+                )
                 if zone is None:
                     break
                 if zone.source_index in chain_sources:
