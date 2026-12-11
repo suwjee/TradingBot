@@ -22,8 +22,8 @@ from direction_policy import policy_for
 
 
 STOP_ALL_VERSION = "1.18.6"
-STOP_ALL_IMPLEMENTATION_VERSION = "1.22.4"
-STOP_ALL_LAST_MODIFIED = "2026-12-03T22:19:32+03:30"
+STOP_ALL_IMPLEMENTATION_VERSION = "1.22.5"
+STOP_ALL_LAST_MODIFIED = "2026-12-11T09:01:41+03:30"
 
 
 SEQUENCE_PRIORITY = {
@@ -90,6 +90,7 @@ class StopAll:
     donor_price: Decimal | None = field(default=None, kw_only=True)
     donor_stop_time: datetime | None = field(default=None, kw_only=True)
     donor_stop_event_time: datetime | None = field(default=None, kw_only=True)
+    continuation_parents: tuple[tuple[int, datetime, datetime], ...] = field(default=(), kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -487,6 +488,10 @@ class StopAllDetector:
                     e_item, highest + 1, "stopall-stop", gate_event,
                     "StopAll", f"StopAll{highest}", len(stopped_active),
                 )
+                zone = replace(zone, continuation_parents=tuple(
+                    (int(item.source_index), item.source_time, stop[2])
+                    for item, stop in stopped_active
+                ))
                 stopped_ids = {id(item) for item, _ in stopped_active}
                 active = tuple(item for item in active if id(item) not in stopped_ids)
                 output.append(zone)
@@ -597,6 +602,43 @@ def detect_stopalls(
     chronology: object,
 ) -> list[StopAll]:
     return StopAllDetector(direction, s_zones, e_zones, chronology).detect()
+
+
+def reconcile_primary_stopall_continuations(stopalls, points):
+    """Keep only continuation gates whose stopped source still belonged to StopAll."""
+    primary_decisions = {}
+    for point in points:
+        identity = int(point.source_index), point.source_time
+        decision = point.decision_event_time
+        primary_decisions[identity] = min(primary_decisions.get(identity, decision), decision)
+    if not primary_decisions:
+        return list(stopalls)
+
+    accepted = []
+    by_source = {}
+    for zone in stopalls:
+        parents = getattr(zone, "continuation_parents", ())
+        if parents:
+            surviving = []
+            for index, source, stop_event in parents:
+                identity = index, source
+                decision = primary_decisions.get(identity)
+                if identity in by_source and (decision is None or stop_event <= decision):
+                    surviving.append((by_source[identity], stop_event))
+            if not surviving:
+                continue
+            highest = max(parent.number for parent, _ in surviving)
+            gate_event = min(stop for _, stop in surviving)
+            if (zone.number, zone.gate_event_time, zone.stopped_behavior_count) != (
+                highest + 1, gate_event, len(surviving),
+            ):
+                zone = replace(
+                    zone, number=highest + 1, stopped_behavior_key=f"StopAll{highest}",
+                    gate_event_time=gate_event, stopped_behavior_count=len(surviving),
+                )
+        accepted.append(zone)
+        by_source[int(zone.source_index), zone.source_time] = zone
+    return accepted
 
 # ---------------------------------------------------------------------------
 # Cross-stage lifecycle ownership

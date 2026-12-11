@@ -7291,14 +7291,27 @@ $("#screenshotBtn").onclick = async () => {
     offCtx.scale(ssDpr, ssDpr);
     const chartImg = chart.takeScreenshot();
     offCtx.drawImage(chartImg, 0, 0, w, h);
+    // Capture the same indicator revision as the label, even before the next animation frame.
+    if (drawFrame) {
+      cancelAnimationFrame(drawFrame);
+      drawFrame = 0;
+      drawAll();
+    }
     const drawDpr = window.devicePixelRatio || 1;
     if (canvas.width && canvas.height) {
       offCtx.drawImage(canvas, 0, 0, canvas.width / drawDpr, canvas.height / drawDpr);
     }
+    const { enabled, results, resultContext } = state.indicator;
     drawScreenshotOverlay(offCtx, {
       symbol: parseName(state.file || {}),
       timeframe: TF.find((item) => item.s === state.tf)?.l || "—",
       capturedAt,
+      width: w,
+      calculation: enabled && results && {
+        from: results.actualFrom,
+        to: results.actualTo,
+        direction: resultContext?.direction,
+      },
     });
     const png = new Promise((resolve, reject) => offscreen.toBlob(
       blob => blob ? resolve(blob) : reject(new Error("Could not capture the chart.")), "image/png",
