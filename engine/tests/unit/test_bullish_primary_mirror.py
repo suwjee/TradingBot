@@ -264,17 +264,18 @@ def test_first_primary_ledger_admits_an_earlier_order_only_while_it_remains_open
 
 
 @pytest.mark.parametrize("direction", ["bullish", "bearish"])
-def test_reset_leg_box_must_strictly_extend_the_primary_to_win_continuation(direction):
+def test_numbered_continuations_choose_first_canonical_order_stop_from_trigger_candle(direction):
     values = fixture(initial({12: ("111", "90"), 13: ("120", "90"),
-                              18: ("121", "90"), 19: ("130", "90")}))
+                              18: ("121", "90"), 19: ("130", "90"), 20: ("130", "90")}))
     market = values[0]
     initial_order = order(market, 8, 10)
-    equal_box = replace(order(market, 12, 14, "reset-leg"), box_top=Decimal("110"))
-    outside_box = replace(order(market, 12, 14, "reset-leg"), box_top=Decimal("109"))
-    second_order = replace(order(market, 12, 15, "reset-leg"), box_top=Decimal("111"))
-    third_order = replace(order(market, 18, 20, "reset-leg"), box_top=Decimal("121"))
-    by_gate = {8: [initial_order], 12: [equal_box, outside_box, second_order, order(market, 12, 16)],
-               18: [third_order]}
+    old_first = replace(order(market, 11, 13), first_index=11)
+    audit_only = replace(order(market, 11, 13), reaction_number=0)
+    second_order = replace(order(market, 11, 14, "reset-leg"), box_top=Decimal("109"))
+    third_order = replace(order(market, 18, 20, "reset-leg"), box_top=Decimal("120"))
+    by_gate = {8: [initial_order],
+               12: [old_first, audit_only, order(market, 12, 16), second_order],
+               18: [order(market, 18, 21), third_order]}
 
     def resolve(kind, number, gate, event):
         candidates = by_gate.get(gate, [])
@@ -289,9 +290,37 @@ def test_reset_leg_box_must_strictly_extend_the_primary_to_win_continuation(dire
     else:
         points = primary.detect_bearish(*values, resolve).highs
     assert [(point.number, point.source_index, point.decision_index) for point in points] == [
-        (1, 9, 10), (2, 13, 15), (3, 19, 20),
+        (1, 9, 10), (2, 13, 14), (3, 19, 20),
     ]
     assert [point.order.causes for point in points[1:]] == [("reset-leg",)] * 2
+    assert [point.order.first_index for point in points[1:]] == [12, 19]
+
+
+@pytest.mark.parametrize("direction", ["bullish", "bearish"])
+def test_local_reset_cannot_skip_the_final_number_two_order_gate(direction):
+    values = fixture(initial({12: ("99", "79"), 13: ("99", "70"),
+                              16: ("111", "90"), 18: ("120", "90")}))
+    market = values[0]
+    directional = "PL" if direction == "bullish" else "PH"
+
+    def resolve(kind, number, gate, event):
+        if gate == 8:
+            return [order(market, 8, 10)]
+        if gate == 12:
+            return [order(market, 12, 14, "reset-leg")]
+        if gate == 16:
+            return [replace(order(market, 15, 17), reaction_number=0),
+                    order(market, 17, 19, "reset-leg")]
+        return []
+
+    if direction == "bullish":
+        result = primary.detect_bullish(*mirror_values(values), resolve)
+        points = primary.resolve_primary_lows(result, through_index=31)
+    else:
+        result = primary.detect_bearish(*values, resolve)
+        points = primary.resolve_primary_highs(result, through_index=31)
+    assert [(point.kind, point.number, point.source_index, point.decision_index)
+            for point in points] == [(directional, 1, 9, 10), (directional, 2, 18, 19)]
 
 
 @pytest.mark.parametrize("changes,choices", [

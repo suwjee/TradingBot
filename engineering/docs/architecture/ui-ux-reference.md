@@ -11,7 +11,7 @@ scope:
   - manual-review
   - faraz-ui
   - responsive-accessibility
-last_modified_at: 2026-12-09T19:41:58+03:30
+last_modified_at: 2026-12-11T22:55:27+03:30
 ---
 
 # TradingBot UI/UX Reference
@@ -481,7 +481,7 @@ A temporary interruption between the browser and the local candle service trigge
 
 An open chart keeps its candles, drawings, and viewport while RAW changes are synchronized in the background. After more than one minute of continuous local service failure, a Launcher disconnected notice appears over the chart. The chart and news stay available from their last loaded data. The notice clears when the local service responds, and the same page resumes polling.
 
-Indicator Calculation starts with the result displayed in the current browser tab. Enabling it immediately processes the backlog through the latest available RAW candle, then continues at the configured interval. The panel shows the active calculation's reported percentage and stage while candle polling continues. The calculation reaches 100% when the chart accepts the updated result. Opening or refreshing a chart restores the latest saved result for that chart and display timeframe. Apply is required when that timeframe has no saved result. Indicator Calculation and polling preferences persist across reloads and apply to every chart. Temporary failures keep the last result visible and retry. Stored candles can be processed while the market-data source is unavailable.
+Indicator Calculation starts with the result displayed in the current browser tab. Enabling it or selecting Continue Live after load starts a catch-up of the displayed calculation through the latest committed RAW candle, including during market Standby. The To handle moves to the newest chart candle as soon as Live is enabled. Later results advance the handle as new candles are processed. Ordinary polling continues on its configured market schedule. The panel shows the active calculation's reported percentage and stage while candle polling continues. The calculation reaches 100% when the chart accepts the updated result. Opening or refreshing a chart restores the latest saved result for that chart and display timeframe. Apply is required when that timeframe has no saved result. Indicator Calculation and polling preferences persist across reloads and apply to every chart. Temporary failures keep the last result visible and retry. Stored candles can be processed while the market-data source is unavailable.
 
 ## 13. Algorithm References
 
@@ -519,7 +519,7 @@ Users should expect the following current restoration behavior:
 - FARAZ exporter preferences and a still-valid acquisition job identity can restore;
 - Fixed Manual Review links reopen the saved calculation snapshot. A report opened in follow mode resumes following its calculation cache ID after refresh.
 
-The Project cache dialog has All charts, Current chart, and App cache tabs. All charts groups results by broker and includes brokers from the local inventory and the FARAZ symbol picker. Default names count upward per chart from unknown-1. Click a cache name to edit it inline. Names support Persian and save after a short pause or when focus leaves the field. Repeated names on a chart receive a numeric suffix. Hover or focus a calculation name to see its identity, date range, direction, timeframes, latest drawing count, and Real-time Chart setting in a separate popover. The list and popover show Tehran dates as `YYYY/MM/DD  HH:mm:ss`. Load opens the linked chart with its current saved drawings, saved polling setting, and the selected finalized result. Continue Live after load opts that tab into updating the selected cache ID. Checkboxes select calculations or app cache items for deletion, and the footer shows confirmation for the selection. App cache starts with every item unselected and reports results per item.
+The Project cache dialog has All charts, Current chart, and App cache tabs. All charts groups results by broker and includes brokers from the local inventory and the FARAZ symbol picker. Default names count upward per chart from unknown-1. Click a cache name to edit it inline. Names support Persian and save after a short pause or when focus leaves the field. Repeated names on a chart receive a numeric suffix. Each cache shows its analysis timeframe, direction, saved calculation range in From and To, save time, and size on disk. Dates use the workstation's Tehran time convention and show seconds. The displayed calculation is highlighted and marked Loaded beside its name. The Analysis column places a compact direction tag above the muted timeframe label. Narrow layouts keep all values visible in labeled cards. Hover or focus a calculation name to preview its identity, chart and RAW timeframes, latest drawing count, and Real-time Chart setting. Load opens the linked chart with its current saved drawings, saved polling setting, and the selected finalized result. Continue Live after load opts that tab into updating the selected cache ID. Checkboxes select calculations or app cache items for deletion, and the footer shows confirmation for the selection. App cache starts with every item unselected and reports results per item.
 
 Operational directory details are intentionally delegated to [Local State](../operations/local-state.md).
 

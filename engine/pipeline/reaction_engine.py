@@ -1379,8 +1379,11 @@ class _BehaviorReactionSpan:
 
     @classmethod
     def from_reaction(cls, direction, reaction, chronology):
-        published = published_reaction_candidate(direction, reaction, chronology)
         first, end = int(reaction.first_idx), int(reaction.break_idx)
+        opposite_source = (reaction.box_bottom_source_idx if direction == "bullish"
+                           else reaction.box_top_source_idx)
+        published = (published_reaction_candidate(direction, reaction, chronology)
+                     if int(opposite_source) == end else reaction)
         return cls(
             (first, end), chronology.candles[first].timestamp,
             chronology.reaction_confirmation(direction, reaction),
@@ -1490,14 +1493,13 @@ class _LiveBehaviorReactionEntry:
 class LiveBehaviorReactionViews:
     """Keep established containment and re-evaluate pairs affected by an append.
 
-    A new opposite-direction Reaction can enclose an already confirmed
-    Reaction. Keep all successful owner pairs so removing a provisional
-    outer Reaction cannot release an inner Reaction with another owner.
+    Keep one proven owner per inner Reaction. If that owner changes or
+    disappears, check every possible owner before releasing the inner one.
     """
 
     def __init__(self, full_results: dict[str, object], chronology: MarketChronology):
         self._entries = {"bullish": [], "bearish": []}
-        self._matches = {"bullish": set(), "bearish": set()}
+        self._owners = {"bullish": {}, "bearish": {}}
         self.update(full_results, chronology, first_dirty_main=0)
 
     def update(
@@ -1527,29 +1529,48 @@ class LiveBehaviorReactionViews:
                     changed_positions.add(position)
                 current.append(entry)
 
-        matches = {}
+        owners = {}
         blocked = {}
         for direction, inner_entries in entries.items():
             opposite = opposite_direction(direction)
             outer_entries = entries[opposite]
             inner_changed, outer_changed = changed[direction], changed[opposite]
-            pairs = {
-                (i, j) for i, j in self._matches[direction]
-                if i < len(inner_entries) and i not in inner_changed
-                and j < len(outer_entries) and j not in outer_changed
+            previous = self._owners[direction]
+            full_search = inner_changed | {
+                i for i, j in previous.items()
+                if i < len(inner_entries) and (j >= len(outer_entries) or j in outer_changed)
             }
+            containment = ChronologicalContainmentIndex(
+                (outer.span.first_time, outer.span.confirmed_at, j)
+                for j, outer in enumerate(outer_entries)
+            ) if full_search and all(
+                type(instant) is datetime and instant.tzinfo is None
+                for rows in (inner_entries, outer_entries)
+                for entry in rows
+                for instant in (entry.span.first_time, entry.span.confirmed_at)
+            ) else None
+            current = owners[direction] = {}
             for i, inner in enumerate(inner_entries):
-                possible_owners = range(len(outer_entries)) if i in inner_changed else outer_changed
+                if i not in full_search:
+                    if i in previous:
+                        current[i] = previous[i]
+                        continue
+                    possible_owners = outer_changed
+                elif containment is None:
+                    possible_owners = range(len(outer_entries))
+                else:
+                    possible_owners = containment.enclosing(inner.span.first_time, inner.span.confirmed_at)
                 for j in possible_owners:
                     outer = outer_entries[j].span
                     if outer.may_contain(inner.span) and outer.contains_path(inner.extremes):
-                        pairs.add((i, j))
-            matches[direction] = pairs
-            blocked[direction] = {inner_entries[i].span.identity for i, _ in pairs}
+                        current[i] = j
+                        break
+            blocked[direction] = {inner_entries[i].span.identity for i in current}
 
         spans = {direction: [item.span for item in current] for direction, current in entries.items()}
         result = _apply_behavior_reaction_views(full_results, chronology, spans, blocked)
-        self._entries, self._matches = entries, matches
+        self._entries, self._owners = entries, owners
+        self.blocked = blocked
         return result
 
 

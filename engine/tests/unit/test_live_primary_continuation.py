@@ -1,4 +1,5 @@
-from datetime import timedelta
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -25,6 +26,44 @@ class Orders:
 
     def confirm_high(self, point):
         self.committed.append(point)
+
+
+def test_earlier_primary_confirmation_rechecks_an_already_promoted_stopall():
+    market, _, _, _ = fixture({
+        3: ("102", "90"), 8: ("101", "90"), 9: ("103", "90"),
+        11: ("110", "90"), 15: ("100", "90"), 20: ("105", "90"),
+    })
+    times = market.times
+    s_zones = [
+        SimpleNamespace(source_index=i, source_time=times[i], decision_event_time=times[i], color="red")
+        for i in (1, 2, 4, 5, 16, 17)
+    ]
+
+    @dataclass(frozen=True)
+    class StopAllSeed:
+        source_index: int
+        source_time: datetime
+        decision_event_time: datetime
+        number: int
+        gate_event_time: datetime | None = None
+        stopped_behavior_count: int = 0
+        stopped_behavior_key: str = ""
+        continuation_parents: tuple[tuple[int, datetime, datetime], ...] = ()
+
+    stops = [StopAllSeed(i, times[i], times[i], number) for i, number in ((0, 3), (3, 3), (11, 2))]
+    for i, event in ((15, times[12] + timedelta(seconds=15)), (18, times[14])):
+        stops.append(StopAllSeed(i, times[i], times[i], 3, event, 1, "StopAll2", ((11, times[11], event),)))
+
+    class ChangingOrders(Orders):
+        def __call__(self, kind, number, gate_index, event):
+            if gate_index == 9 and not self.committed:
+                return []
+            return super().__call__(kind, number, gate_index, event)
+
+    orders = ChangingOrders(market, "PH", {3: 13, 9: 12})
+    result = primary.detect_bearish(market, s_zones, [], stops, orders)
+    assert [(point.source_index, point.decision_index) for point in orders.committed] == [(11, 13), (11, 12)]
+    assert [cycle.cycle_id for cycle in result.cycles] == ["bearish:cycle:0:2", "bearish:cycle:3:5"]
 
 
 @pytest.mark.parametrize("direction", ["bearish", "bullish"])

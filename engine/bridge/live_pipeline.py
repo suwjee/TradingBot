@@ -37,6 +37,7 @@ class _LiveStageCheckpoints:
         self.engines = engines
         self._reactions = {}
         self._reaction_inputs = {}
+        self._behavior_reaction_views = None
         self._order_gates = {}
         self._previous_order_gates = {}
         self._gate_dirty = {}
@@ -174,6 +175,18 @@ class _LiveStageCheckpoints:
         self._update_order_dependencies(results)
         return results
 
+    def internal_reaction_identities(self, results):
+        chronology = self._market.chronology
+        stage = self._behavior_reaction_views
+        if stage is None:
+            create = getattr(self.engines.reaction, "LiveBehaviorReactionViews", None)
+            if create is not None:
+                stage = self._behavior_reaction_views = create(results, chronology)
+                if hasattr(stage, "blocked"):
+                    return stage.blocked
+            return self.engines.reaction.build_behavior_reaction_views(results, chronology)[2]
+        return stage.update(results, chronology, first_dirty_main=self.first_dirty_main)[2]
+
     def _update_order_dependencies(self, results):
         for direction, result in results.items():
             current = (
@@ -307,6 +320,7 @@ class _LiveStageCheckpoints:
             return stage.update(
                 chronology, trend, resets, opposite, stops, formations,
                 behavior_anchors=behavior_anchors, first_dirty_main=self.first_dirty_main,
+                _order_market=getattr(self.e_continuation, "_order_market", None),
             )
         return find
 

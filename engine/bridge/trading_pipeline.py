@@ -2205,6 +2205,7 @@ def create_e_detector(
     live_continuation=None,
     order_geometry=None,
     live_scope=(),
+    order_market=None,
 ):
     """Construct one E detector from shared geometry and physical Orders."""
     opposite = chronology.opposite_direction(direction)
@@ -2225,6 +2226,15 @@ def create_e_detector(
             gate_event,
         )
 
+    order_options = {}
+    if live_continuation is not None:
+        order_options = {
+            "live_continuation": live_continuation,
+            "live_scope": live_scope,
+            "share_direct_orders": order_geometry is not None,
+        }
+    elif order_market is not None:
+        order_options = {"order_market": order_market, "share_direct_orders": True}
     return e_engine.EZoneDetector(
         direction,
         full_results[direction].reactions,
@@ -2241,9 +2251,7 @@ def create_e_detector(
         sequence_priority=lifecycle_engine.sequence_priority,
         invalid_s_root_identities=invalid_s_root_identities,
         order_b_legs=order_b_legs,
-        **({"live_continuation": live_continuation, "live_scope": live_scope,
-            "share_direct_orders": order_geometry is not None}
-           if live_continuation is not None else {}),
+        **order_options,
     )
 
 
@@ -2259,6 +2267,7 @@ def calculate_full_direction_state(
     shared_stages: FullDirectionState | None = None,
     live=None,
     feedback_index: int = 0,
+    order_market=None,
 ) -> FullDirectionState:
     """Run Blue→A→S→E calculation and lifecycle reconciliation for one direction."""
     blue_engine = engines.blue_line
@@ -2342,6 +2351,7 @@ def calculate_full_direction_state(
         live_continuation=live_e,
         order_geometry=order_geometry,
         live_scope=(feedback_index, "initial"),
+        order_market=order_market,
     )
     e_zones = timed(
         timings, f"E • {direction.title()} • initial", e_detector.detect
@@ -2373,6 +2383,7 @@ def calculate_full_direction_state(
             live_continuation=live_e,
             order_geometry=order_geometry,
             live_scope=(feedback_index, "s-reconciliation"),
+            order_market=order_market,
         )
         e_zones = timed(
             timings,
@@ -2491,6 +2502,7 @@ def calculate_full_direction_state(
         live_continuation=live_e,
         order_geometry=order_geometry,
         live_scope=(feedback_index, "final"),
+        order_market=order_market,
     )
     e_zones = timed(
         timings, f"E • {direction.title()} • final audit", e_detector.detect
@@ -2537,6 +2549,7 @@ def calculate_full_direction_state(
             live_continuation=live_e,
             order_geometry=order_geometry,
             live_scope=(feedback_index, "shared-order"),
+            order_market=order_market,
         )
         e_zones = timed(
             timings,
@@ -2616,6 +2629,7 @@ def calculate_direction_with_order_b_feedback(
     *,
     stopall_enabled: bool,
     live=None,
+    order_market=None,
 ) -> FullDirectionState:
     """Recalculate only while proven Order_B causes change accepted state."""
     opposite = engines.reaction.opposite_direction(direction)
@@ -2629,6 +2643,7 @@ def calculate_direction_with_order_b_feedback(
             shared_stages=shared_stages,
             live=live,
             feedback_index=_pass,
+            order_market=order_market,
         )
         if shared_stages is None:
             shared_stages = state
@@ -2744,7 +2759,8 @@ def prepare_pipeline_state(
         internal_reaction_identities = timed(
             timings,
             "Internal Reaction ownership",
-            lambda: engine.build_behavior_reaction_views(results, chronology)[2],
+            lambda: (live.internal_reaction_identities(results) if live is not None
+                     else engine.build_behavior_reaction_views(results, chronology)[2]),
         )
         if report_stage is not None:
             report_stage("Reaction geometry and ownership ready")
@@ -2769,6 +2785,8 @@ def prepare_pipeline_state(
             if engines.primary is not None
             else directions
         )
+        create_order_market = getattr(e_engine, "EOrderMarketCache", None)
+        order_market = create_order_market(chronology) if live is None and create_order_market is not None else None
         for direction in calculation_directions:
             state = calculate_direction_with_order_b_feedback(
                 direction,
@@ -2780,6 +2798,7 @@ def prepare_pipeline_state(
                 timings,
                 stopall_enabled=(args.lifecycle_engine is not None),
                 live=live,
+                order_market=order_market,
             )
             if report_stage is not None:
                 report_stage(f"{direction.title()} lifecycle ready")
@@ -3537,9 +3556,15 @@ def build_direction_output(
         state.primary_result = primary
         direction_points = primary.lows if direction == "bullish" else primary.highs
         primary_points = [point for point in direction_points if point.decision_index <= market.end_index]
+        resolve = (engines.primary.resolve_primary_lows if direction == "bullish"
+                   else engines.primary.resolve_primary_highs)
+        primary_stops = engines.primary.primary_continuation_stops(
+            market.chronology, resolve(primary, through_index=market.end_index),
+            through_index=market.end_index,
+        )
         original_stopalls = visibility.projection_stopalls
         stopall_history = engines.lifecycle.reconcile_primary_stopall_continuations(
-            original_stopalls, primary_points,
+            original_stopalls, primary_points, primary_stops=primary_stops,
         )
         if stopall_history != original_stopalls:
             state.full_e_detectors[direction].reconcile_stopall_labels(
@@ -3550,11 +3575,16 @@ def build_direction_output(
                 stopall_history=stopall_history,
             )
         # A promoted source owns the same physical candle across behavior types.
-        promoted = {(point.source_index, point.source_time) for point in primary_points}
+        # A displaced StopAll donor on the exact trigger candle has no fallback.
+        owned_sources = {(point.source_index, point.source_time) for point in primary_points}
+        surviving_stopalls = {(item.source_index, item.source_time) for item in stopall_history}
+        owned_sources.update((item.source_index, item.source_time) for item in original_stopalls
+                             if (item.source_index, item.gate_event_time) in primary_stops
+                             and (item.source_index, item.source_time) not in surviving_stopalls)
         visibility.s_zones = [item for item in visibility.s_zones
-                              if (int(item.source_index), item.source_time) not in promoted]
+                              if (int(item.source_index), item.source_time) not in owned_sources]
         visibility.e_zones = [item for item in visibility.e_zones
-                              if (int(item.source_index), item.source_time) not in promoted]
+                              if (int(item.source_index), item.source_time) not in owned_sources]
         visibility.stopalls = engines.primary.resolve_stopall_ownership(
             visibility.stopalls, primary, through_index=market.end_index,
         )

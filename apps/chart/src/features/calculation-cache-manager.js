@@ -24,12 +24,18 @@ const cacheDate = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
 });
 
-function dateLabel(value) {
+function cacheTimestamp(value) {
   if (value == null) return "Unavailable";
   const date = new Date(typeof value === "number" ? value * 1_000 : value);
   if (Number.isNaN(date.getTime())) return "Unavailable";
   const parts = Object.fromEntries(cacheDate.formatToParts(date).map(({ type, value }) => [type, value]));
-  return `${parts.year}/${parts.month}/${parts.day}  ${parts.hour}:${parts.minute}:${parts.second}`;
+  const timestamp = document.createElement("time");
+  timestamp.className = "indicator-cache-timestamp";
+  timestamp.dateTime = date.toISOString();
+  const clock = document.createElement("span");
+  clock.textContent = `${parts.hour}:${parts.minute}:${parts.second}`;
+  timestamp.append(`${parts.year}/${parts.month}/${parts.day} `, clock);
+  return timestamp;
 }
 
 function resolution(seconds) {
@@ -55,9 +61,23 @@ export function cacheManagerMarkup(icon) {
         <span data-cache-summary><span data-cache-count></span><span class="indicator-cache-total" data-cache-total></span></span>
       </div>
       <div class="indicator-cache-scroll" id="cacheChartPanel" role="tabpanel" aria-labelledby="cacheAllTab">
-        <table class="indicator-cache-table">
-          <thead><tr><th><input type="checkbox" data-cache-select-all aria-label="Select all displayed caches"></th><th scope="col">Cache name</th><th scope="col">Analysis</th><th scope="col">Saved · Tehran</th><th scope="col"><span class="indicator-cache-sr">Cache actions</span></th></tr></thead>
-          <tbody></tbody>
+        <table class="indicator-cache-table" role="table" aria-label="Saved calculations">
+          <thead role="rowgroup"><tr role="row">
+            <th class="indicator-cache-pick" scope="col" role="columnheader">
+              <label class="indicator-cache-pick-control">
+                <input type="checkbox" data-cache-select-all aria-label="Select all displayed caches">
+                <span class="indicator-cache-compact-label" aria-hidden="true">Select all</span>
+              </label>
+            </th>
+            <th scope="col" role="columnheader">Cache name</th>
+            <th class="indicator-cache-analysis" scope="col" role="columnheader">Analysis</th>
+            <th class="indicator-cache-from" scope="col" role="columnheader">From</th>
+            <th class="indicator-cache-to" scope="col" role="columnheader">To</th>
+            <th class="indicator-cache-saved" scope="col" role="columnheader">Saved</th>
+            <th class="indicator-cache-size" scope="col" role="columnheader">Size</th>
+            <th class="indicator-cache-actions" scope="col" role="columnheader"><span class="indicator-cache-sr">Cache actions</span></th>
+          </tr></thead>
+          <tbody role="rowgroup"></tbody>
         </table>
         <p class="indicator-cache-empty" data-cache-message role="status"></p>
       </div>
@@ -96,8 +116,18 @@ export function cacheManagerMarkup(icon) {
   </div>`;
 }
 
-function cell(row) {
-  return row.insertCell();
+function cell(row, kind, compactLabel) {
+  const td = row.insertCell();
+  td.className = `indicator-cache-${kind}`;
+  td.setAttribute("role", "cell");
+  if (compactLabel) {
+    const label = document.createElement("span");
+    label.className = "indicator-cache-compact-label";
+    label.setAttribute("aria-hidden", "true");
+    label.textContent = compactLabel;
+    td.append(label);
+  }
+  return td;
 }
 
 async function cacheRequest(url, options) {
@@ -111,6 +141,7 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
   const find = selector => root.querySelector(selector);
   const action = name => find(`[data-cache-action="${name}"]`);
   const tableBody = find("tbody");
+  const columnCount = find("thead tr").cells.length;
   const scroll = find(".indicator-cache-scroll");
   const detail = find("#indicatorCacheDetail");
   const status = find("[data-cache-message]");
@@ -124,6 +155,7 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
   const checkedLayers = () => appInputs.filter(input => input.checked);
   const writes = new Map();
   let entries = [], brokers = [], opener, scope = "all", busy = false, revision = 0, anchor, hoverTimer, detailRevision = 0, confirmation, finishEdit;
+  let activeRow;
 
   function closeDetails() {
     clearTimeout(hoverTimer);
@@ -139,13 +171,15 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
     const viewport = scroll.getBoundingClientRect();
     if (target.bottom < viewport.top || target.top > viewport.bottom) return closeDetails();
     const dialog = find(".modal").getBoundingClientRect();
-    const right = dialog.right + 7;
-    const inner = target.right + 9;
+    const gap = 8;
     const maxLeft = innerWidth - detail.offsetWidth - 10;
-    const left = right <= maxLeft ? right : inner <= maxLeft ? inner : maxLeft;
+    const onRight = dialog.right + gap;
+    const onLeft = dialog.left - detail.offsetWidth - gap;
     const maxTop = innerHeight - detail.offsetHeight - 10;
-    const narrow = dialog.width < 450;
-    const desiredTop = narrow ? (target.bottom + 9 <= maxTop ? target.bottom + 9 : target.top - detail.offsetHeight - 9) : target.top;
+    const outside = onRight <= maxLeft ? onRight : onLeft >= 10 ? onLeft : null;
+    const left = outside ?? Math.min(target.left, maxLeft);
+    const below = target.bottom + gap;
+    const desiredTop = outside !== null ? target.top : below <= maxTop ? below : target.top - detail.offsetHeight - gap;
     const top = Math.max(10, Math.min(desiredTop, maxTop));
     detail.style.left = `${Math.max(10, left)}px`;
     detail.style.top = `${top}px`;
@@ -172,15 +206,18 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
     function add(label, value) {
       const term = document.createElement("dt"), description = document.createElement("dd");
       term.textContent = label;
-      description.textContent = value;
+      description.append(value);
       fields.append(term, description);
       return description;
     }
     add("Direction", entry.direction === "bearish" ? "Bearish" : "Bullish");
-    add("Analysis · chart · RAW", [entry.timeframe, entry.chartTimeframe, entry.rawTimeframeSeconds].map(resolution).join(" / "));
-    add("From · Tehran", dateLabel(entry.from));
-    add("To · Tehran", dateLabel(entry.to));
-    add("Saved · Tehran", dateLabel(entry.calculatedAt));
+    add("Analysis timeframe", resolution(entry.timeframe));
+    add("Chart timeframe", resolution(entry.chartTimeframe));
+    add("RAW timeframe", resolution(entry.rawTimeframeSeconds));
+    add("From", cacheTimestamp(entry.from));
+    add("To", cacheTimestamp(entry.to));
+    add("Saved", cacheTimestamp(entry.calculatedAt));
+    add("Size on disk", cacheSize(entry.bytes));
     const realtime = add("Real-time Chart", entry.currentSourceFile ? "Loading…" : "Chart unavailable");
     const drawings = add("Saved drawings", entry.currentSourceFile ? "Loading…" : "Chart unavailable");
     const identity = document.createElement("footer");
@@ -313,10 +350,11 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
     button.onblur = () => { if (anchor === button) closeDetails(); };
   }
 
-  function drawEntry(entry, activeId) {
+  function drawEntry(entry) {
     const id = entry.cacheId;
     const row = tableBody.insertRow();
     row.dataset.cacheEntry = id;
+    row.setAttribute("role", "row");
     const pick = document.createElement("input");
     pick.type = "checkbox";
     pick.checked = selected.has(id);
@@ -326,8 +364,11 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
       else selected.delete(id);
       updateSelection();
     };
-    cell(row).append(pick);
-    const identity = cell(row);
+    const pickControl = document.createElement("label");
+    pickControl.className = "indicator-cache-pick-control";
+    pickControl.append(pick);
+    cell(row, "pick").append(pickControl);
+    const identity = cell(row, "identity");
     const name = document.createElement("button");
     name.className = "indicator-cache-name";
     name.type = "button";
@@ -338,32 +379,41 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
     name.innerHTML = icon("edit", 12);
     name.prepend(label);
     bindDetails(name, entry);
-    const subtitle = document.createElement("small");
-    subtitle.textContent = [entry.symbol, scope === "current" ? entry.broker : null, id === activeId ? "Loaded" : null]
-      .filter(Boolean).join(" · ");
+    const identityLine = document.createElement("div");
+    identityLine.className = "indicator-cache-identity-line";
+    const symbol = document.createElement("bdi");
+    symbol.className = "indicator-cache-subtitle";
+    symbol.textContent = [entry.symbol, scope === "current" ? entry.broker : null].filter(Boolean).join(" · ");
+    const loaded = document.createElement("span");
+    loaded.className = "indicator-cache-loaded";
+    loaded.hidden = true;
+    loaded.innerHTML = icon("check", 11);
+    loaded.append("Loaded");
+    identityLine.append(name, loaded);
     const feedback = document.createElement("small");
     feedback.setAttribute("role", "status");
     feedback.id = `cache-name-status-${id}`;
     feedback.className = "indicator-cache-name-status";
     name.onclick = () => editName(entry, name, label, feedback);
-    identity.className = "indicator-cache-identity";
-    identity.append(name, subtitle, feedback);
-    const analysis = cell(row);
+    identity.append(identityLine, symbol, feedback);
+    const analysis = cell(row, "analysis", "Analysis");
+    const metrics = document.createElement("div");
+    metrics.className = "indicator-cache-metrics";
+    const timeframe = document.createElement("span");
+    timeframe.className = "indicator-cache-timeframe";
+    timeframe.textContent = resolution(entry.timeframe);
     const direction = document.createElement("span");
     direction.className = "indicator-cache-direction";
     direction.dataset.cacheDirection = entry.direction;
     direction.textContent = entry.direction === "bearish" ? "Bearish" : "Bullish";
-    const mode = document.createElement("small");
-    mode.textContent = resolution(entry.timeframe);
-    analysis.append(direction, mode);
-    const saved = cell(row);
-    saved.className = "indicator-cache-saved";
-    saved.textContent = dateLabel(entry.calculatedAt);
-    const size = document.createElement("small");
-    size.className = "project-cache-usage";
-    size.textContent = cacheSize(entry.bytes);
+    metrics.append(direction, timeframe);
+    analysis.append(metrics);
+    cell(row, "from", "From").append(cacheTimestamp(entry.from));
+    cell(row, "to", "To").append(cacheTimestamp(entry.to));
+    cell(row, "saved", "Saved").append(cacheTimestamp(entry.calculatedAt));
+    const size = cell(row, "size", "Size");
+    size.append(cacheSize(entry.bytes));
     if (Number.isFinite(entry.bytes)) size.title = `${entry.bytes.toLocaleString("en")} bytes`;
-    analysis.append(size);
     const loadButton = document.createElement("button");
     loadButton.type = "button";
     loadButton.className = "icon-btn indicator-cache-load";
@@ -387,13 +437,28 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
     const actions = document.createElement("div");
     actions.className = "indicator-cache-row-actions";
     actions.append(detailsButton, loadButton);
-    cell(row).append(actions);
+    cell(row, "actions").append(actions);
+  }
+
+  function updateActive() {
+    if (root.classList.contains("hidden") || scope === "app") return;
+    const id = getActiveId();
+    if (activeRow?.dataset.cacheEntry === id) return;
+    if (activeRow) {
+      activeRow.removeAttribute("aria-current");
+      activeRow.querySelector(".indicator-cache-loaded").hidden = true;
+    }
+    activeRow = id ? tableBody.querySelector(`[data-cache-entry="${CSS.escape(id)}"]`) : null;
+    if (activeRow) {
+      activeRow.setAttribute("aria-current", "true");
+      activeRow.querySelector(".indicator-cache-loaded").hidden = false;
+    }
   }
 
   function draw() {
     closeDetails();
     tableBody.replaceChildren();
-    const activeId = getActiveId();
+    activeRow = null;
     if (scope === "all") {
       const groups = new Map(brokers.map(broker => [broker, []]));
       for (const entry of entries) {
@@ -405,9 +470,11 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
         Number(Boolean(second.length)) - Number(Boolean(first.length)) || a.localeCompare(b))) {
         const row = tableBody.insertRow();
         row.className = "indicator-cache-broker";
+        row.setAttribute("role", "row");
         const header = document.createElement("th");
-        header.colSpan = 5;
+        header.colSpan = columnCount;
         header.scope = "row";
+        header.setAttribute("role", "rowheader");
         const content = document.createElement("div");
         content.innerHTML = icon("folder", 14);
         const name = document.createElement("bdi");
@@ -417,11 +484,12 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
         content.append(name, count);
         header.append(content);
         row.append(header);
-        for (const entry of records) drawEntry(entry, activeId);
+        for (const entry of records) drawEntry(entry);
       }
     } else {
-      for (const entry of entries) drawEntry(entry, activeId);
+      for (const entry of entries) drawEntry(entry);
     }
+    updateActive();
     const visible = new Set(entries.map(entry => entry.cacheId));
     for (const id of selected) if (!visible.has(id)) selected.delete(id);
     updateSelection();
@@ -623,6 +691,7 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
   scroll.addEventListener("scroll", positionDetails, { passive: true });
   window.addEventListener("resize", positionDetails, { passive: true });
   return {
+    updateActive,
     open(trigger, requestedScope = "all") {
       opener = trigger;
       for (const input of appInputs) input.checked = false;

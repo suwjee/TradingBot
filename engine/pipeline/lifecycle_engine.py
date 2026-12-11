@@ -12,6 +12,7 @@ from bisect import bisect_left, bisect_right
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
+from heapq import heapify, heappop, heappush
 from typing import Sequence
 
 from core_utils import as_decimal, order_identity
@@ -604,14 +605,14 @@ def detect_stopalls(
     return StopAllDetector(direction, s_zones, e_zones, chronology).detect()
 
 
-def reconcile_primary_stopall_continuations(stopalls, points):
-    """Keep only continuation gates whose stopped source still belonged to StopAll."""
+def reconcile_primary_stopall_continuations(stopalls, points, *, primary_stops=()):
+    """Keep independent StopAll gates after the directional primary takes ownership."""
     primary_decisions = {}
     for point in points:
         identity = int(point.source_index), point.source_time
         decision = point.decision_event_time
         primary_decisions[identity] = min(primary_decisions.get(identity, decision), decision)
-    if not primary_decisions:
+    if not primary_decisions and not primary_stops:
         return list(stopalls)
 
     accepted = []
@@ -623,6 +624,10 @@ def reconcile_primary_stopall_continuations(stopalls, points):
             for index, source, stop_event in parents:
                 identity = index, source
                 decision = primary_decisions.get(identity)
+                # The exact stop in the prospective donor candle opens the
+                # primary continuation. A separate StopAll gate can survive.
+                if (int(zone.source_index), stop_event) in primary_stops:
+                    continue
                 if identity in by_source and (decision is None or stop_event <= decision):
                     surviving.append((by_source[identity], stop_event))
             if not surviving:
@@ -880,9 +885,14 @@ def split_a_zones_by_dominant_stops(
     valid = []
     invalid = []
     consumed = set()
-    by_stop = sorted(enumerate(stopped_modules), key=lambda row: row[1][2])
+    # Rank each row once. A stop in the latest main candle takes precedence,
+    # then native priority and numbering resolve the tie in stable order.
+    ranked = sorted(stopped_modules, key=lambda row: (
+        stop_indices[row[1]], *_module_dominance_key(row[0]),
+    ), reverse=True)
+    by_stop = sorted(range(len(ranked)), key=lambda rank: ranked[rank][2])
     next_stop = 0
-    ready_by_identity = {}
+    ready = []
     for a_zone in sorted(
         a_zones,
         key=lambda item: (
@@ -892,41 +902,38 @@ def split_a_zones_by_dominant_stops(
     ):
         source_index = int(getattr(a_zone, "source_index"))
         source_time = getattr(a_zone, "source_time")
-        eligible = []
-        while next_stop < len(by_stop) and by_stop[next_stop][1][2] <= source_index:
-            ordinal, row = by_stop[next_stop]
-            next_stop += 1
-            if row[1] not in consumed:
-                ready_by_identity.setdefault(row[1], []).append((ordinal, row))
+        trigger = getattr(a_zone, "trigger_event_time", source_time)
 
-        # Regressing source indexes must still exclude stops after that A.
-        # Retain the original ordinal for otherwise identical dominance keys.
-        for rows in ready_by_identity.values():
-            for ordinal, (module, identity, stop_index, module_time) in rows:
-                if module_time >= source_time or stop_index > source_index:
-                    continue
-                # A trigger after the prior A stop belongs to a new leg.
-                if (identity in a_owner_identities
-                        and getattr(a_zone, "trigger_event_time", source_time) > stop_events[identity]):
-                    continue
-                eligible.append((module, identity, ordinal))
-        if not eligible:
+        def eligible(row):
+            _, identity, stop_index, module_time = row
+            return (module_time < source_time and stop_index <= source_index
+                    and not (identity in a_owner_identities and trigger > stop_events[identity]))
+
+        while next_stop < len(by_stop) and ranked[by_stop[next_stop]][2] <= source_index:
+            rank = by_stop[next_stop]
+            next_stop += 1
+            if ranked[rank][1] not in consumed:
+                heappush(ready, rank)
+
+        # A regressing index or a later trigger may exclude a row for this
+        # A only. Restore those rows before considering the next A.
+        deferred = []
+        dominant_row = None
+        while ready:
+            row = ranked[ready[0]]
+            if row[1] in consumed:
+                heappop(ready)
+            elif eligible(row):
+                dominant_row = row
+                break
+            else:
+                deferred.append(heappop(ready))
+        for rank in deferred:
+            heappush(ready, rank)
+        if dominant_row is None:
             valid.append(a_zone)
             continue
-        # A historical high-priority E cannot own every later leg forever.
-        # The newest main candle containing a strict stop owns the transition;
-        # priority and numbering resolve only owners stopped in that candle.
-        dominant, dominant_identity, _ = max(
-            eligible,
-            key=lambda row: (
-                stop_indices[row[1]],
-                module_priority(row[0]),
-                int(getattr(row[0], "number", 0)),
-                getattr(row[0], "source_time"),
-                int(getattr(row[0], "source_index", -1)),
-                -row[2],
-            ),
-        )
+        dominant, dominant_identity, _, _ = dominant_row
         crosses_dominant = strictly_beyond_boundary(
             Decimal(str(getattr(a_zone, "price"))),
             Decimal(str(getattr(dominant, "price"))),
@@ -996,31 +1003,20 @@ def split_a_zones_by_dominant_stops(
                         )
         if interior:
             valid.append(a_zone)
-            # Continue into the common consumption logic below.
-            dominant_priority = module_priority(dominant)
-            for module, identity, _ in eligible:
-                if module_priority(module) <= dominant_priority:
-                    consumed.add(identity)
-                    ready_by_identity.pop(identity, None)
-            continue
-
-        invalid.append(a_zone)
+        else:
+            invalid.append(a_zone)
+            if hasattr(dominant, "a_source_time"):
+                # A rejected A cannot consume its stopped S owner.
+                if stage_invalid_a_identities is not None:
+                    stage_invalid_a_identities.add((source_time, source_index))
+                continue
         dominant_priority = module_priority(dominant)
-        if hasattr(dominant, "a_source_time"):
-            # Stage-order invariant: A -> S -> E -> StopAll.  When S owns the
-            # transition, a rejected fallback A cannot consume that S merely
-            # by being rejected; otherwise the next A can re-enter behind S
-            # and fabricate a second S branch in the same stage.  Keep S as
-            # owner until a genuinely later-stage behavior takes ownership.
-            if stage_invalid_a_identities is not None:
-                stage_invalid_a_identities.add(
-                    (source_time, source_index)
-                )
-            continue
-        for module, identity, _ in eligible:
-            if module_priority(module) <= dominant_priority:
-                consumed.add(identity)
-                ready_by_identity.pop(identity, None)
+        for rank in ready:
+            row = ranked[rank]
+            if row[1] not in consumed and eligible(row) and module_priority(row[0]) <= dominant_priority:
+                consumed.add(row[1])
+        ready = [rank for rank in ready if ranked[rank][1] not in consumed]
+        heapify(ready)
     return valid, invalid
 
 def blocked_orders_while_invalid_leg_heads_are_live(
@@ -1086,14 +1082,22 @@ def consumed_s_evidence_after_larger_stop(
     # *formed* E. A later-formed, smaller E cannot renumber a transition
     # already owned by a larger E stopped in the latest stop-main-candle.
     # Cache exact stop events without changing their lower-timeframe semantics.
+    source_times = [item.source_time for item in ordered_e]
+    ranks = [(module_priority(item), int(getattr(item, "number", 0))) for item in ordered_e]
     stopped_e = []
-    for owner in ordered_e:
+    stops_by_owner = {}
+    for ordinal, owner in enumerate(ordered_e):
         owner_stop = module_stop_event(owner, stop_event_finder)
         if owner_stop is None:
             continue
         stop_index = bisect_right(candle_times, owner_stop) - 1
         if 0 <= stop_index < len(candles):
-            stopped_e.append((owner, owner_stop, stop_index))
+            entry = owner, owner_stop, stop_index, ordinal
+            stopped_e.append(entry)
+            stops_by_owner.setdefault(id(owner), []).append(entry)
+    stopped_e.sort(key=lambda row: row[1])
+    stop_times = [row[1] for row in stopped_e]
+    stop_closes = {}
 
     earliest_by_owner = {}
     for candidate in sorted(
@@ -1110,75 +1114,51 @@ def consumed_s_evidence_after_larger_stop(
         source_index = int(getattr(candidate, "source_index"))
         if not 0 <= source_index < len(candles):
             continue
+        latest_position = bisect_left(source_times, a_source_time) - 1
+        if latest_position < 0:
+            continue
+        latest_source = ordered_e[latest_position]
+        latest_rank = ranks[latest_position]
+        latest_decision = getattr(latest_source, "decision_event_time", latest_source.source_time)
         source_close = Decimal(str(getattr(candles[source_index], "close")))
         candidate_priority = module_priority(candidate)
-        eligible = []
-        for owner, owner_stop, stop_index in stopped_e:
-            if (
-                getattr(owner, "source_time") >= a_source_time
-                or owner_stop >= a_source_time
-                or candidate_priority >= module_priority(owner)
-            ):
-                continue
-            stop_close = Decimal(str(getattr(candles[stop_index], "close")))
-            if not strictly_beyond_boundary(source_close, stop_close, direction):
-                continue
-            eligible.append((owner, owner_stop, stop_index))
-        if not eligible:
-            continue
-        # The latest accepted E marks the current lifecycle; its formation is
-        # not a stop prerequisite for a still-dominant overlapping E.  In
-        # particular, a newer *smaller* E cannot prevent a stopped larger E
-        # from advancing its own family/number.  An older owner may qualify
-        # only if it is strictly higher-ranked and survived beyond the newer
-        # E's accepted decision.  Earlier historical stops cannot be revived.
-        latest_source = next(
-            (item for item in reversed(ordered_e)
-             if getattr(item, "source_time") < a_source_time),
-            None,
-        )
-        if latest_source is None:
-            continue
-        latest_rank = (
-            module_priority(latest_source),
-            int(getattr(latest_source, "number", 0)),
-        )
-        latest_qualified = next(
-            ((owner, owner_stop, stop_index) for owner, owner_stop, stop_index in eligible
-             if owner is latest_source),
-            None,
-        )
-        latest_decision = getattr(
-            latest_source, "decision_event_time", latest_source.source_time
-        )
-        eligible = [
-            entry for entry in eligible
-            if entry[0] is latest_source
-            or (
-                (
-                    module_priority(entry[0]),
-                    int(getattr(entry[0], "number", 0)),
-                ) > latest_rank
-                and entry[1] > latest_decision
-                and (
-                    latest_qualified is None
-                    or entry[2] >= latest_qualified[2]
-                )
-            )
-        ]
+
+        def crosses_close(entry):
+            stop_index = entry[2]
+            close = stop_closes.get(stop_index)
+            if close is None:
+                close = stop_closes[stop_index] = Decimal(str(getattr(candles[stop_index], "close")))
+            return strictly_beyond_boundary(source_close, close, direction)
+
+        eligible = [entry for entry in stops_by_owner.get(id(latest_source), ())
+                    if candidate_priority < latest_rank[0] and entry[1] < a_source_time
+                    and crosses_close(entry)]
+        # Older owners can compete only with stops strictly between the
+        # latest accepted E's decision and the candidate's A formation.
+        earliest_stop_index = eligible[0][2] if eligible else -1
+        left = bisect_right(stop_times, latest_decision)
+        right = bisect_left(stop_times, a_source_time, lo=left)
+        for entry in stopped_e[left:right]:
+            owner, _, stop_index, ordinal = entry
+            rank = ranks[ordinal]
+            if (owner is not latest_source and source_times[ordinal] < a_source_time
+                    and stop_index >= earliest_stop_index
+                    and rank > latest_rank and candidate_priority < rank[0]
+                    and crosses_close(entry)):
+                eligible.append(entry)
         if not eligible:
             continue
         # Lifecycle ownership first follows the *latest stopped main candle*.
         # Within that boundary use the shared S/E priority and the accepted E
         # number. Neither family priority nor numbering is direction-mirrored.
-        owner, _, _ = max(
+        owner, _, _, _ = max(
             eligible,
             key=lambda entry: (
                 entry[2],
-                module_priority(entry[0]),
-                int(getattr(entry[0], "number", 0)),
-                getattr(entry[0], "source_time"),
+                *ranks[entry[3]],
+                source_times[entry[3]],
                 int(getattr(entry[0], "source_index", -1)),
+                -entry[3],
             ),
         )
         owner_id = module_identity(owner)

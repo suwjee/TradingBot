@@ -169,6 +169,11 @@ def order_b_reset_event_time(
 
 def _order_b_boundary(chronology, first: int, last: int, attribute: str):
     anchor = as_decimal(getattr(chronology.candles[first], attribute))
+    index = getattr(chronology, "main_range_index", None)
+    if getattr(index, "candles", None) is chronology.candles and 0 <= first < last < len(chronology.candles):
+        extreme = index.range_minimum if attribute == "low" else index.range_maximum
+        boundary, source_index = extreme(first, last + 1)
+        return anchor, boundary, source_index
     source_index, boundary = first, anchor
     for index in range(first + 1, last + 1):
         value = as_decimal(getattr(chronology.candles[index], attribute))
@@ -223,6 +228,42 @@ def _order_b_encloses_reset(order, reset_reaction, attribute, boundary):
     return (bottom if attribute == "low" else top) == boundary and bottom <= inner_bottom <= inner_top <= top
 
 
+def _order_b_reaction_indexes(direction, chronology, trend_reactions, resets, opposite_reactions, order_market):
+    """Prepare native Reaction and Reset order for one immutable market."""
+    cache = None
+    if order_market is not None and order_market.chronology is chronology:
+        cache = order_market.reset_leg_indexes
+        inputs = trend_reactions, resets, opposite_reactions
+        key = direction, *(id(rows) for rows in inputs)
+        saved = cache.get(key)
+        if saved is not None:
+            return saved[1]
+    opposite = chronology.opposite_direction(direction)
+    same_direction = sorted(
+        (chronology.reaction_confirmation(direction, reaction),
+         int(getattr(reaction, "first_idx")), int(getattr(reaction, "break_idx")), ordinal, reaction)
+        for ordinal, reaction in enumerate(trend_reactions)
+    )
+    same_by_first = {}
+    for item in same_direction:
+        same_by_first.setdefault(item[1], []).append(item)
+    opposite_direction = sorted(
+        (chronology.reaction_confirmation(opposite, reaction),
+         int(getattr(reaction, "first_idx")), int(getattr(reaction, "break_idx")), number, reaction)
+        for number, reaction in enumerate(opposite_reactions, start=1)
+    )
+    reset_events = sorted(
+        (event_time, int(getattr(reset, "from_first_idx")), ordinal, reset)
+        for ordinal, reset in enumerate(resets)
+        if (event_time := order_b_reset_event_time(direction, chronology, reset)) is not None
+    )
+    prepared = same_by_first, opposite_direction, reset_events
+    if cache is not None:
+        # Keep the input streams alive while their object IDs identify the view.
+        cache[key] = inputs, prepared
+    return prepared
+
+
 def discover_order_b_reset_legs(
     direction: str,
     chronology: object,
@@ -235,6 +276,7 @@ def discover_order_b_reset_legs(
     behavior_anchors: Sequence[OrderBBehaviorAnchor] = (),
     _boundary=None,
     _crossing=None,
+    _order_market=None,
 ) -> list[OrderBResetLeg]:
     """Find Order_B from post-stop HH/LL reset-leg geometry.
 
@@ -258,45 +300,14 @@ def discover_order_b_reset_legs(
         return []
 
     lower_times = chronology.second_times
-    opposite = chronology.opposite_direction(direction)
     attribute = "low" if direction == "bullish" else "high"
     boundary_at = _boundary or (lambda first, last: _order_b_boundary(chronology, first, last, attribute))
     crossing_after = _crossing or (
         lambda time, level: _order_b_crossing(chronology, attribute, bisect_right(lower_times, time), level)
     )
 
-    same_direction = sorted(
-        (
-            chronology.reaction_confirmation(direction, reaction),
-            int(getattr(reaction, "first_idx")),
-            int(getattr(reaction, "break_idx")),
-            ordinal,
-            reaction,
-        )
-        for ordinal, reaction in enumerate(trend_reactions)
-    )
-    same_by_first: dict[int, list[tuple[datetime, int, int, int, object]]] = {}
-    for item in same_direction:
-        same_by_first.setdefault(item[1], []).append(item)
-
-    opposite_direction = sorted(
-        (
-            chronology.reaction_confirmation(opposite, reaction),
-            int(getattr(reaction, "first_idx")),
-            int(getattr(reaction, "break_idx")),
-            number,
-            reaction,
-        )
-        for number, reaction in enumerate(opposite_reactions, start=1)
-    )
-    reset_events = sorted(
-        (
-            event_time,
-            int(getattr(reset, "from_first_idx")), ordinal, reset,
-        )
-        for ordinal, reset in enumerate(resets)
-        if (event_time := order_b_reset_event_time(direction, chronology, reset))
-        is not None
+    same_by_first, opposite_direction, reset_events = _order_b_reaction_indexes(
+        direction, chronology, trend_reactions, resets, opposite_reactions, _order_market,
     )
     stops = sorted(
         post_stops,
@@ -428,7 +439,7 @@ class LiveOrderBResetLegs:
 
     def update(
         self, chronology, trend_reactions, resets, opposite_reactions, post_stops, a_formation_times,
-        *, behavior_anchors, first_dirty_main: int,
+        *, behavior_anchors, first_dirty_main: int, _order_market=None,
     ) -> list[OrderBResetLeg]:
         if not 0 <= first_dirty_main <= len(chronology.times):
             raise ValueError("The changed market index is outside the Order_B chronology.")
@@ -470,7 +481,7 @@ class LiveOrderBResetLegs:
         found = discover_order_b_reset_legs(
             self._direction, chronology, trend_reactions, resets, opposite_reactions,
             post_stops, a_formation_times, behavior_anchors=behavior_anchors,
-            _boundary=boundary, _crossing=crossing,
+            _boundary=boundary, _crossing=crossing, _order_market=_order_market,
         )
         self._boundaries = boundaries
         self._crossings = crossings
@@ -550,12 +561,16 @@ def discover_accepted_order_b_reset_legs(
         ):
             anchors_by_source[key] = anchor
 
-    finder = reset_leg_finder or discover_order_b_reset_legs
-    return finder(
+    arguments = (
         direction, chronology, trend_reactions, trend_resets,
         opposite_reactions, dominant,
         [item.trigger_event_time for item in accepted_a],
-        behavior_anchors=tuple(anchors_by_source.values()),
+    )
+    anchors = tuple(anchors_by_source.values())
+    if reset_leg_finder:
+        return reset_leg_finder(*arguments, behavior_anchors=anchors)
+    return discover_order_b_reset_legs(
+        *arguments, behavior_anchors=anchors, _order_market=getattr(e_detector, "_order_market", None),
     )
 
 

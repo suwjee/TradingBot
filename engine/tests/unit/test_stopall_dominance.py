@@ -102,6 +102,23 @@ def test_confirmed_primary_ends_stopall_continuation_without_removing_independen
 
 
 @pytest.mark.parametrize("direction", ["bullish", "bearish"])
+def test_primary_stop_owns_the_coincident_stopall_donor_candle(direction):
+    e_items = [e(0, 10), e(30, 40), e(90, 95, number=2), e(120, 155, number=3),
+               e(180, 185, number=4)]
+    s_items = [s(220, 225), s(230, 235), s(250, 255, "red")]
+    history = detect(direction, s_items, e_items, (60, 120, 180))
+    assert [row.number for row in history] == [1, 2, 3, 1]
+    donor = history[1]
+    assert (donor.source_time, donor.gate_event_time) == (moment(120), moment(120))
+    assert reconcile_primary_stopall_continuations(
+        history, [], primary_stops={(donor.source_index, donor.gate_event_time)},
+    ) == [history[0], history[-1]]
+    assert reconcile_primary_stopall_continuations(
+        history, [], primary_stops={(donor.source_index, moment(125))},
+    ) == history
+
+
+@pytest.mark.parametrize("direction", ["bullish", "bearish"])
 @pytest.mark.parametrize("count", [1, 2, 3])
 def test_exact_e_owner_arms_only_after_second_occurrence(direction, count):
     owner = [e(index * 30, index * 30 + 10) for index in range(count)]

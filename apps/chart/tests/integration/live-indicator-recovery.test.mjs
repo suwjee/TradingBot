@@ -667,6 +667,13 @@ test("parallel results from one chart persist independently and continue under t
       await rows.nth(3).waitFor();
       assert.equal(await rows.count(), 4);
       assert.equal(await dialog.getByRole("dialog", { name: "Project cache" }).count(), 1);
+      assert.deepEqual((await dialog.getByRole("columnheader").allTextContents()).slice(1, -1),
+        ["Cache name", "Analysis", "From", "To", "Saved", "Size"]);
+      const currentRow = dialog.locator('[data-cache-entry][aria-current="true"]');
+      assert.equal(await currentRow.locator(".indicator-cache-identity-line").getByText("Loaded", { exact: true }).count(), 1);
+      if (process.env.TRADINGBOT_CACHE_SCREENSHOT) {
+        await page.locator(".indicator-cache-dialog").screenshot({ path: process.env.TRADINGBOT_CACHE_SCREENSHOT });
+      }
       const brokerHeadings = await dialog.locator(".indicator-cache-broker bdi").allTextContents();
       assert.ok(["FOREXCOM", "FXCM", "NEWBROKER", "OTHER", "TEST"].every(broker => brokerHeadings.includes(broker)));
       const editedRow = rows.filter({ has: page.locator(`[data-cache-load="${ids[2]}"]`) });
@@ -676,8 +683,24 @@ test("parallel results from one chart persist independently and continue under t
       await page.waitForFunction(() => document.activeElement.value === "تحلیل طلا (3)");
       assert.equal(await nameInput.getAttribute("dir"), "auto");
       assert.equal((await list(raw.chartId)).find(entry => entry.cacheId === ids[2]).name, "تحلیل طلا (3)");
-      assert.match(await dialog.locator(".indicator-cache-saved").first().textContent(),
-        /^\d{4}\/\d{2}\/\d{2} {2}\d{2}:\d{2}:\d{2}$/);
+      const bearishEntry = initialEntries.find(entry => entry.cacheId === ids[2]);
+      assert.equal(bearishEntry.from, from + 30);
+      assert.equal(bearishEntry.to, from + 600);
+      for (const [field, instant] of [["from", new Date(bearishEntry.from * 1000)], ["to", new Date(bearishEntry.to * 1000)],
+        ["saved", new Date(bearishEntry.calculatedAt)]]) {
+        const timestamp = editedRow.locator(`.indicator-cache-${field} time`);
+        assert.equal(await timestamp.getAttribute("datetime"), instant.toISOString());
+        const formatted = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tehran",
+          dateStyle: "short", timeStyle: "medium" }).format(instant).replaceAll("-", "/");
+        assert.equal(await timestamp.textContent(), formatted);
+      }
+      assert.equal(await editedRow.locator(".indicator-cache-timeframe").textContent(), "30s");
+      assert.equal(await editedRow.locator(".indicator-cache-direction").textContent(), "Bearish");
+      const analysis = editedRow.locator(".indicator-cache-metrics");
+      assert.deepEqual(await analysis.locator("span").allTextContents(), ["Bearish", "30s"]);
+      assert.equal(await analysis.locator(".indicator-cache-direction").evaluate(tag => getComputedStyle(tag).fontSize), "11px");
+      assert.equal(await editedRow.locator(".indicator-cache-size").getAttribute("title"),
+        `${bearishEntry.bytes.toLocaleString("en")} bytes`);
       assert.equal(await dialog.locator(".indicator-cache-confirm").isVisible(), false);
       const scopeButton = dialog.getByRole("tab", { name: "Current chart", exact: true });
       await scopeButton.click();
@@ -699,21 +722,32 @@ test("parallel results from one chart persist independently and continue under t
       await details.waitFor();
       await details.getByText("1", { exact: true }).waitFor();
       assert.match(await details.innerText(), /Real-time Chart\s+Off/);
-      const dated = await details.locator("dt").filter({ hasText: "Tehran" }).evaluateAll(terms =>
-        terms.map(term => term.nextElementSibling.textContent));
-      assert.equal(dated.length, 3);
-      assert.ok(dated.every(value => /^\d{4}\/\d{2}\/\d{2} {2}\d{2}:\d{2}:\d{2}$/.test(value)));
+      const dated = await details.locator("dt").filter({ hasText: /^(From|To|Saved)$/ }).evaluateAll(terms =>
+        terms.map(term => term.nextElementSibling.querySelector("time").dateTime));
+      assert.deepEqual(dated, await target.locator("time").evaluateAll(times => times.map(time => time.dateTime)));
+      assert.doesNotMatch(await dialog.innerText(), /Tehran/);
       assert.equal(await details.locator("canvas").count(), 0);
       assert.equal(await details.locator("header svg").count(), 1);
-      const [popover, modal] = await Promise.all([details.boundingBox(), dialog.locator(".modal").boundingBox()]);
-      assert.ok(popover.x >= modal.x + modal.width, "Desktop details should appear to the right of the dialog");
-      if (process.env.TRADINGBOT_CACHE_SCREENSHOT) await page.screenshot({ path: process.env.TRADINGBOT_CACHE_SCREENSHOT });
-      await page.setViewportSize({ width: 390, height: 700 });
+      const [popover, anchor] = await Promise.all([details.boundingBox(), target.locator(".indicator-cache-name").boundingBox()]);
+      assert.ok(popover.y >= anchor.y + anchor.height || popover.y + popover.height <= anchor.y,
+        "Details should leave the focused control visible when there is no room beside the dialog");
+      await page.setViewportSize({ width: 375, height: 700 });
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await target.locator(".indicator-cache-name").focus();
       await details.waitFor();
       const mobile = await details.boundingBox();
-      assert.ok(mobile.x >= 0 && mobile.x + mobile.width <= 390);
+      assert.ok(mobile.x >= 0 && mobile.x + mobile.width <= 375);
       await page.keyboard.press("Escape");
+      const panel = dialog.locator("#cacheChartPanel");
+      assert.ok(await panel.evaluate(panel => panel.scrollWidth === panel.clientWidth));
+      assert.equal(await target.locator("time:visible").count(), 3);
+      assert.deepEqual(await target.locator(".indicator-cache-compact-label:visible").allTextContents(),
+        ["Analysis", "From", "To", "Saved", "Size"]);
+      await page.setViewportSize({ width: 700, height: 375 });
+      assert.ok(await panel.evaluate(panel => panel.scrollWidth === panel.clientWidth));
+      const resume = await dialog.getByText("Continue Live after load", { exact: true }).boundingBox();
+      assert.ok(resume && resume.y >= 0 && resume.y + resume.height <= 375);
+      await page.setViewportSize({ width: 375, height: 700 });
       await target.locator("[data-cache-load]").click();
       await page.waitForURL(url => url.searchParams.get("chartId") === other.chartId);
       await dialog.waitFor({ state: "hidden" });
@@ -725,6 +759,9 @@ test("parallel results from one chart persist independently and continue under t
       await page.locator("#reloadIndicatorBtn").click();
       const retained = dialog.locator(`tr:has([data-cache-load="${ids[2]}"])`);
       await retained.getByText(/Loaded/).waitFor();
+      assert.equal(await retained.getAttribute("aria-current"), "true");
+      assert.equal(await dialog.locator('[aria-current="true"]').count(), 1);
+      assert.equal(await retained.getByRole("checkbox").isChecked(), false);
       await dialog.getByRole("checkbox", { name: `Select OIL cache ${otherId.slice(0, 8)}` }).check();
       await dialog.getByRole("button", { name: "Delete selected" }).click();
       await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
@@ -816,6 +853,112 @@ test("parallel results from one chart persist independently and continue under t
   const invalid = await server.post("/continue", { id: raw.id, chartId: raw.chartId, tabId: "reopened-tab", proof: restored[0].proof });
   assert.equal((await invalid.json()).code, "CALCULATION_CACHE_CLEARED");
   assert.deepEqual(new Set((await list()).map(entry => entry.cacheId)), new Set([ids[2], otherId]));
+});
+
+test("enabling Live moves To immediately and calculates from the partial cache through the RAW tail", {
+  skip: process.platform !== "win32" && "Selected-range Engine input uses Windows named pipes",
+  timeout: 45_000,
+}, async t => {
+  const executablePath = (await Promise.all(chromiumPath.map(async executable =>
+    (await fs.stat(executable).catch(() => null))?.isFile() ? executable : null))).find(Boolean);
+  if (!executablePath) return t.skip("Chromium is required to exercise cache activation and range handles");
+  const directory = path.resolve(chart, "state", "tmp");
+  await fs.mkdir(directory, { recursive: true });
+  const stateRoot = await fs.mkdtemp(path.join(directory, "live-cache-activation-test-"));
+  const store = createRawResourceStore({ rootDir: path.join(stateRoot, "data", "raw") });
+  let server, browser;
+  t.after(async () => {
+    await browser?.close();
+    await server?.stop();
+    assert.equal(path.dirname(stateRoot), directory);
+    await fs.rm(stateRoot, { recursive: true, force: true });
+  });
+  const start = Date.UTC(2026, 0, 2, 12) / 1000;
+  const candles = Array.from({ length: 242 }, (_, index) => {
+    const close = 100 + index * 13 % 41;
+    return { time: start + index * 5, open: close, high: close + 2, low: close - 1, close };
+  });
+  const raw = store.write({ broker: "FOREXCOM", symbol: "XAUUSD", timeframe: "5S", candles });
+  const chartTimeframe = 30;
+  const tail = Math.floor(candles.at(-1).time / chartTimeframe) * chartTimeframe;
+  const inputTime = value => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tehran",
+    dateStyle: "short", timeStyle: "medium" }).format(value * 1000).replace(" ", "T");
+  server = await launch(stateRoot);
+  browser = await chromium.launch({ executablePath });
+  for (const [direction, day, resumeLive] of [["bearish", 5, false], ["bullish", 4, false], ["bullish", 4, true]]) {
+    const preference = await fetch(`${server.origin}/api/workspace-preferences`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: `realtime:${raw.chartId}`,
+        value: { enabled: true, intervalMs: 60_000, indicatorCalculation: false } }),
+    });
+    assert.equal(preference.status, 200);
+    const request = { id: raw.id, chartId: raw.chartId, direction, timeframe: chartTimeframe, chartTimeframe,
+      from: start + 30, to: start + 540, blueLines: true };
+    const expected = await indicator(await server.post("", { ...request, to: tail }));
+    const seed = await server.post("", { ...request, liveSession: true, tabId: "activation-seed" });
+    const cacheId = seed.headers.get("X-QG-Cache-Id");
+    await indicator(seed);
+    const context = await browser.newContext();
+    let releaseContinuation;
+    const holdContinuation = new Promise(resolve => { releaseContinuation = resolve; });
+    try {
+      await context.route(/^https:\/\//, route => route.fulfill({ body: "" }));
+      await context.route("**/api/candle-files/realtime", route => route.fulfill({ status: 503,
+        json: { error: "The test exercises committed RAW while candle polling is offline." } }));
+      await context.route("**/api/reactions/continue", async route => {
+        await holdContinuation;
+        await route.continue();
+      });
+      const page = await context.newPage();
+      await page.clock.setFixedTime(new Date(Date.UTC(2026, 0, day, 12)));
+      await page.goto(`${server.origin}/?chartId=${raw.chartId}&tf=${chartTimeframe}`);
+      await page.locator('#indicatorStatusFooter[data-state="active"]').waitFor();
+      const handle = page.locator(".range-handle.to");
+      const expectedToLabel = `TO  ${inputTime(tail).replace("T", " ")}`;
+      await page.locator("#reloadIndicatorBtn").click();
+      const load = page.locator(`[data-cache-load="${cacheId}"]`);
+      let leftBefore;
+      if (resumeLive) {
+        await page.getByRole("checkbox", { name: "Continue Live after load" }).check();
+        await load.click();
+        await page.locator("#indicatorCacheManager").waitFor({ state: "hidden" });
+      } else {
+        await load.click();
+        await page.locator("#indicatorCacheManager").waitFor({ state: "hidden" });
+        assert.equal(await page.locator("#indicatorTo").inputValue(), inputTime(request.to));
+        if (day === 4) {
+          await page.locator('#realtimeStatusFooter[data-state="standby"]').waitFor();
+        } else {
+          await page.locator("#rangeToHandle").press("ArrowLeft");
+          assert.equal(await page.locator("#indicatorTo").inputValue(), inputTime(request.to - chartTimeframe));
+        }
+        await page.locator("#realtimeChartBtn").click();
+        leftBefore = await handle.evaluate(node => parseFloat(node.style.left));
+        await page.locator('label[for="realtimeChartIndicator"]').click();
+      }
+      assert.equal(await page.locator("#cacheStatusFooter").getAttribute("data-state"), "cache");
+      assert.equal(await page.locator("#indicatorTo").inputValue(), inputTime(tail));
+      assert.equal(await handle.getAttribute("aria-label"), expectedToLabel);
+      const leftAfter = await handle.evaluate(node => parseFloat(node.style.left));
+      assert.ok(Number.isFinite(leftAfter));
+      if (leftBefore !== undefined) assert.ok(leftAfter > leftBefore, `Expected To to move right on day ${day}: ${leftBefore} → ${leftAfter}`);
+      const pendingResponse = page.waitForResponse(response => response.url().endsWith("/api/reactions/continue")
+        && response.headers()["x-qg-cache-id"] === cacheId, { timeout: 5_000 });
+      releaseContinuation();
+      const response = await pendingResponse;
+      const proof = JSON.parse(response.headers()["x-qg-live-proof"]);
+      assert.equal(proof.to, tail);
+      assert.equal(proof.request.from, request.from);
+      assert.deepEqual(withoutTimings(await response.json()), expected);
+      await page.waitForFunction(value => document.querySelector("#indicatorTo").value === value, inputTime(tail));
+      assert.equal(await handle.getAttribute("aria-label"), expectedToLabel);
+      assert.ok(await handle.isVisible());
+      assert.equal(await page.locator("#indicatorFrom").inputValue(), inputTime(request.from));
+    } finally {
+      releaseContinuation();
+      await context.close();
+    }
+  }
 });
 
 test("latest applied and live results survive server restart and are isolated by chart timeframe", {

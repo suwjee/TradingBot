@@ -19,14 +19,34 @@ import pytest
 PIPELINE = Path(__file__).resolve().parents[3] / "engine" / "pipeline"
 sys.path.insert(0, str(PIPELINE))
 
-from e_zone_detector import EZoneDetector
+from e_zone_detector import EOrderMarketCache, EZoneDetector, _merge_order_choices
 from lifecycle_engine import reconcile_stopall_lifecycle, sequence_priority
-from order_audit_engine import OrderBResetLeg, PostBehaviorStop, prepare_order_audit
+from order_audit_engine import (
+    OrderBResetLeg, PostBehaviorStop, discover_accepted_order_b_reset_legs, prepare_order_audit,
+)
 from reaction_engine import Candle, Candidate, MarketChronology, mirror_candle, mirror_candidate
 from s_zone_detector import SZone, SZoneDetector
 
 
 BASE = datetime(2000, 1, 1)
+
+
+def test_order_b_market_cache_preserves_reset_finder_callback_signature():
+    chronology = object()
+    detector = SimpleNamespace(_order_market=EOrderMarketCache(chronology))
+    expected = []
+
+    def find(direction, market, trend, resets, opposite, stops, formations, *, behavior_anchors):
+        assert (direction, market) == ("bullish", chronology)
+        assert trend == resets == opposite == stops == formations == []
+        assert behavior_anchors == ()
+        return expected
+
+    actual = discover_accepted_order_b_reset_legs(
+        "bullish", chronology, [], [], [], [], set(), [], [], [],
+        None, detector, None, reset_leg_finder=find,
+    )
+    assert actual is expected
 
 
 def moment(seconds: int) -> datetime:
@@ -95,6 +115,55 @@ def parent_causes(detector: EZoneDetector):
         for entry in detector.order_audit.values()
         for cause in entry["causes"]
     }
+
+
+def test_e_order_merge_keeps_route_priority_on_equal_keys_and_reads_accepted_lazily():
+    def match(first, crossed, route):
+        return (1, candidate(first, first + 1), None, None, None, None,
+                (0, moment(0), moment(crossed)), (route,), None)
+
+    direct = match(5, 200, "direct")
+    carried = match(4, 200, "carried")
+    accepted_newer = match(6, 200, "accepted")
+    accepted_tied = match(5, 200, "accepted")
+    accepted_later = match(7, 210, "accepted")
+    visited = []
+
+    def accepted():
+        for item in (accepted_newer, accepted_tied, accepted_later):
+            visited.append(item)
+            yield item
+
+    ordered = _merge_order_choices([direct, carried], accepted())
+    assert next(ordered) is accepted_newer
+    assert next(ordered) is direct
+    assert visited == [accepted_newer, accepted_tied]
+    assert list(ordered) == [accepted_tied, carried, accepted_later]
+
+
+@pytest.mark.parametrize("direction", ("bullish", "bearish"))
+def test_shared_e_source_extrema_preserve_range_clamps_and_first_equal_candle(direction, monkeypatch):
+    initial, _, _ = detector_state(direction)
+    chronology = initial.chronology
+    market = EOrderMarketCache(chronology)
+    calls = []
+    original = EZoneDetector._find_extreme
+
+    def observe(detector, left, right):
+        calls.append((left, right))
+        return original(detector, left, right)
+
+    monkeypatch.setattr(EZoneDetector, "_find_extreme", observe)
+
+    def detector(start):
+        return EZoneDetector(direction, [], [], [], [], chronology, start_index=start,
+                             sequence_priority=sequence_priority, order_market=market)
+
+    expected_price = Decimal("100" if direction == "bullish" else "120")
+    assert detector(0)._extreme_between(moment(31), moment(125)) == (1, moment(30), expected_price)
+    assert detector(0)._extreme_between(moment(35), moment(129)) == (1, moment(30), expected_price)
+    assert detector(2)._extreme_between(moment(31), moment(125)) == (2, moment(60), expected_price)
+    assert calls == [(1, 4), (2, 4)]
 
 
 @pytest.mark.parametrize("direction", ("bullish", "bearish"))
