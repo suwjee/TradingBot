@@ -28,14 +28,11 @@ class Orders:
 
 
 @pytest.mark.parametrize("direction", ["bearish", "bullish"])
-@pytest.mark.parametrize("has_matching_pair", [True, False])
-def test_resume_retains_first_point_and_registers_it_before_new_orders(direction, has_matching_pair):
+def test_resume_retains_first_point_and_registers_it_before_new_orders(direction):
     market, s, e, stops = fixture(initial({
         12: ("111", "90"), 13: ("120", "90"), 16: ("121", "90"),
         17: ("130", "90"), 20: ("131", "90"),
     }), size=22)
-    if not has_matching_pair:
-        s.clear()
     kind = "PH" if direction == "bearish" else "PL"
     if direction == "bullish":
         market, s, e, stops = mirror_values((market, s, e, stops))
@@ -57,17 +54,21 @@ def test_resume_retains_first_point_and_registers_it_before_new_orders(direction
     assert actual.transition.index == 20
 
 
-def test_missing_matching_seed_rewinds_and_keeps_independent_primary_confirmation():
+@pytest.mark.parametrize("direction", ["bearish", "bullish"])
+def test_missing_matching_seed_rewinds_and_removes_primary_confirmation(direction):
     market, s, e, stops = fixture(initial())
-    first = Orders(market, "PH", {8: 10})
-    session = primary.LivePrimaryContinuation("bearish", market, s, e, stops, first)
+    kind = "PH" if direction == "bearish" else "PL"
+    detect = primary.detect_bearish if direction == "bearish" else primary.detect_bullish
+    if direction == "bullish":
+        market, s, e, stops = mirror_values((market, s, e, stops))
+    first = Orders(market, kind, {8: 10})
+    session = primary.LivePrimaryContinuation(direction, market, s, e, stops, first)
     assert len(first.committed) == 1
-    resumed = Orders(market, "PH", {8: 10})
+    resumed = Orders(market, kind, {8: 10})
     actual = session.update(market, s[:1], e, stops, resumed, first_dirty_event=market.times[20])
-    assert actual == primary.detect_bearish(market, s[:1], e, stops, Orders(market, "PH", {8: 10}))
-    assert resumed.committed == actual.highs
-    assert len(actual.highs) == 1
-    assert actual.highs[0].source_time == first.committed[0].source_time
+    assert actual == detect(market, s[:1], e, stops, Orders(market, kind, {8: 10}))
+    assert resumed.committed == []
+    assert not actual.highs and not actual.lows and not actual.cycles
     assert actual.mbl is None
 
 

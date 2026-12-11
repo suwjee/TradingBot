@@ -18,8 +18,8 @@ if TYPE_CHECKING:
     from e_zone_detector import EZone
 
 ORDER_AUDIT_ENGINE_VERSION = "1.8.3"
-ORDER_AUDIT_ENGINE_IMPLEMENTATION_VERSION = "1.9.6"
-ORDER_AUDIT_ENGINE_LAST_MODIFIED = "2026-12-04T18:45:53+03:30"
+ORDER_AUDIT_ENGINE_IMPLEMENTATION_VERSION = "1.9.7"
+ORDER_AUDIT_ENGINE_LAST_MODIFIED = "2026-12-11T09:01:41+03:30"
 
 
 def relabel_primary_causes(causes, labels):
@@ -1495,6 +1495,39 @@ class OrderAuditEngineMixin:
     def reconcile_primary_low_labels(self, lows):
         """Publish one final PL name without rediscovering or moving Orders."""
         self._reconcile_primary_labels(lows, "PL")
+
+    def reconcile_stopall_labels(self, original, reconciled):
+        """Restore native donor labels when a StopAll continuation loses its gate."""
+        final = {item.source_time: item.number for item in reconciled}
+        changed_roles = {
+            item.source_time: (item, final.get(item.source_time))
+            for item in original if final.get(item.source_time) != item.number
+        }
+        if not changed_roles:
+            return
+        for entry in self.order_audit.values():
+            causes = set()
+            for cause in entry.get("causes", ()):
+                kind, label, family, event, source = cause
+                role = (changed_roles.get(source)
+                        if kind == "parent-stop" and label.startswith("StopAll") else None)
+                if role is not None:
+                    old, number = role
+                    if number is not None:
+                        label = f"StopAll{number}"
+                    else:
+                        label = f"E{old.underlying_e_number}"
+                        family = str(old.underlying_e_family)
+                causes.add((kind, label, family, event, source))
+            entry["causes"] = causes
+            for cause in entry.get("order_b_causes", ()):
+                for prefix in ("postBehavior", "anchorBehavior"):
+                    source = cause.get(f"{prefix}SourceTime")
+                    label = f"{prefix}Type"
+                    if (cause.get(label) == "StopAll" and source in changed_roles
+                            and changed_roles[source][1] is None):
+                        cause[label] = "E"
+        self._invalidate_carried_order_caches()
 
     def _reconcile_primary_labels(self, points, prefix):
         labels = {point.source_time: f"{prefix}{point.number}" for point in points}

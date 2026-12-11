@@ -24,11 +24,13 @@ def run_bullish(values, choices):
 
 
 @pytest.mark.parametrize("direction", ["bearish", "bullish"])
-def test_first_primary_uses_the_earliest_eligible_stop_without_matching_behavior(direction):
+@pytest.mark.parametrize("reference_number", [3, 5])
+def test_qualified_first_primary_uses_the_earliest_eligible_order_stop(direction, reference_number):
     values = fixture(initial())
+    values[3][-1].number = reference_number
     if direction == "bullish":
         values = mirror_values(values)
-    market, _, _, stopalls = values
+    market = values[0]
     kind = "PH" if direction == "bearish" else "PL"
     early_stop = replace(order(market, 5, 10), stop_level=Decimal("98.250"))
     formed_first = order(market, 4, 12, "reset-leg")
@@ -41,13 +43,60 @@ def test_first_primary_uses_the_earliest_eligible_stop_without_matching_behavior
         assert (requested_kind, number, gate, event) == (kind, 1, 8, market.times[8])
         return native
 
-    result = detect(market, [], [], stopalls, orders)
+    result = detect(*values, orders)
     points = result.highs if direction == "bearish" else result.lows
     assert [(p.kind, p.number, p.source_index, p.decision_index) for p in points] == [(kind, 1, 9, 10)]
     assert points[0].price == (Decimal("110") if direction == "bearish" else Decimal("-110"))
     assert points[0].order == early_stop
-    assert result.mbl is None
-    assert list(primary.formed_matching_legs(result, through_index=10)) == []
+    assert result.mbl.second_behavior_index == 5
+
+
+@pytest.mark.parametrize("direction", ["bearish", "bullish"])
+@pytest.mark.parametrize("occurrences", [0, 1])
+def test_reference_break_and_order_stop_require_two_dominant_occurrences(direction, occurrences):
+    market, _, _, stopalls = fixture(initial())
+    stopalls[-1].number = 5
+    e_zones = [NS(source_index=5, source_time=market.times[5],
+                  decision_event_time=market.times[5], family="red", number=3)][:occurrences]
+    values = (market, [], e_zones, stopalls)
+    if direction == "bullish":
+        values = mirror_values(values)
+    kind = "PH" if direction == "bearish" else "PL"
+    detect = primary.detect_bearish if direction == "bearish" else primary.detect_bullish
+
+    def orders(requested_kind, number, gate, event):
+        assert (requested_kind, number, gate, event) == (kind, 1, 8, market.times[8])
+        return [order(market, gate, 10)]
+
+    result = detect(*values, orders)
+    assert result.status == "waiting-for-matching-behaviors"
+    assert not result.highs and not result.lows and not result.cycles
+
+
+@pytest.mark.parametrize("direction", ["bearish", "bullish"])
+@pytest.mark.parametrize("mbl_cross", [15, 17, 18])
+def test_final_second_point_waits_for_third_confirmation_and_then_its_stop(direction, mbl_cross):
+    values = fixture(initial({
+        12: ("111", "90"), 13: ("120", "90"), 16: ("121", "90"),
+        mbl_cross: ("99", "79"), 21: ("121", "90"), 22: ("122", "90"),
+    }))
+    kind = "PH" if direction == "bearish" else "PL"
+    if direction == "bullish":
+        values = mirror_values(values)
+    market = values[0]
+    detect = primary.detect_bearish if direction == "bearish" else primary.detect_bullish
+
+    def orders(requested_kind, number, gate, event):
+        stops = {8: 10, 12: 14, 16: 18}
+        return [order(market, gate, stops[gate])] if requested_kind == kind and gate in stops else []
+
+    result = detect(*values, orders)
+    points = result.highs if direction == "bearish" else result.lows
+    assert [(p.number, p.trigger_index, p.source_index, p.decision_index) for p in points] == [
+        (1, 8, 9, 10), (2, 12, 13, 14), (3, 16, 16, 18),
+    ]
+    assert result.transition.point.source_index == 16
+    assert result.transition.event_time == market.times[22]
 
 
 def test_bullish_stopall_low_break_selects_minimum_pl_and_fixed_maximum_mbl():

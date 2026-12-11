@@ -12,7 +12,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pipeline"))
 
-from lifecycle_engine import StopAllDetector
+from lifecycle_engine import StopAllDetector, reconcile_primary_stopall_continuations
 from reaction_engine import Candle, MarketChronology
 
 
@@ -80,6 +80,25 @@ def detect(
     stops: tuple[int, ...] = (),
 ):
     return StopAllDetector(direction, s_items, e_items, chronology(direction, stops)).detect()
+
+
+@pytest.mark.parametrize("direction", ["bullish", "bearish"])
+def test_confirmed_primary_ends_stopall_continuation_without_removing_independent_root(direction):
+    root = [e(0, 10), e(30, 40)]
+    donor = [e(90, 95, number=2), e(150, 155, number=3), e(210, 215, number=4)]
+    s_items = [s(220, 225), s(230, 235), s(250, 255, "red")]
+    history = detect(direction, s_items, [*root, *donor], (60, 120, 180))
+    assert [row.number for row in history] == [1, 2, 3, 1]
+
+    promoted = SimpleNamespace(
+        source_index=history[0].source_index, source_time=history[0].source_time,
+        decision_event_time=moment(110),
+    )
+    assert reconcile_primary_stopall_continuations(history, [promoted]) == [
+        history[0], history[-1],
+    ]
+    promoted.decision_event_time = moment(125)
+    assert reconcile_primary_stopall_continuations(history, [promoted]) == history
 
 
 @pytest.mark.parametrize("direction", ["bullish", "bearish"])

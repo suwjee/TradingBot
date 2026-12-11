@@ -11,7 +11,7 @@ scope:
   - manual-review
   - faraz-ui
   - responsive-accessibility
-last_modified_at: 2026-12-08T16:05:31+03:30
+last_modified_at: 2026-12-09T19:41:58+03:30
 ---
 
 # TradingBot UI/UX Reference
@@ -146,7 +146,7 @@ Chart clips drawing and indicator paint to the plot area, leaving the price and 
 
 ### 6.4 Screenshot and chart transfer
 
-Chart captures the price and time axes, candles, visible drawings and indicator overlays, and a label with the chart identity, timeframe and Tehran capture time. The capture action copies the PNG to the clipboard and saves it under `QG chart workstation` in the launcher user's Pictures folder registered with Windows, including redirected locations. Files are grouped by Tehran date. The filename includes the broker, symbol, and capture time to the second. Captures within the same second receive distinct filenames.
+Chart captures the price and time axes, candles, visible drawings and indicator overlays, and a label with the chart identity, timeframe, and capture time in Tehran local time. If an indicator result is visible, a smaller line shows the exact first and last calculated candle times in Tehran local time, joined by a right arrow. A smaller green `bullish` or red `bearish` tag follows the range. The label reads the displayed result, including one restored from cache or updated by Live, so pending changes to the range inputs do not affect it. The capture action copies the PNG to the clipboard and saves it under `QG chart workstation` in the launcher user's Pictures folder registered with Windows, including redirected locations. Files are grouped by Tehran date. The filename includes the broker, symbol, and capture time to the second. Captures within the same second receive distinct filenames.
 
 The Import/Export workflow moves a chart's validated RAW content, metadata, and drawings as one user-facing transfer unit. Importing creates or restores a local chart resource through the server-owned validation boundary.
 

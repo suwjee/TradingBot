@@ -16,11 +16,11 @@ from operator import itemgetter
 from typing import Callable, Sequence
 
 from core_utils import as_decimal
-from lifecycle_engine import advance_dominant_behavior
+from lifecycle_engine import advance_dominant_behavior, reconcile_primary_stopall_continuations
 from order_audit_engine import relabel_primary_causes
 
-PL_PH_VERSION = "1.6.0"
-PL_PH_LAST_MODIFIED = "2026-12-09T00:50:55+03:30"
+PL_PH_VERSION = "1.6.3"
+PL_PH_LAST_MODIFIED = "2026-12-11T09:13:03+03:30"
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +55,7 @@ class PrimaryPoint:
     order: StructureOrder
     cycle_id: str | None = field(default=None, kw_only=True)
     identity_source: PrimaryPoint | None = field(default=None, kw_only=True)
+    continues_final_second: bool = field(default=False, kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,18 +98,21 @@ class PrimaryResult:
     qualification_event_time: datetime | None = None
     transition: TrendTransition | None = None
     direction: str = "bearish"
-    # Reference index, first trigger index, and exact trigger without an MBL.
-    origin: tuple[int, int, datetime] | None = None
     reference_ready_event_time: datetime | None = None
 
 
 def first_bullish_transition(chronology, primary, *, cross=None):
     """Select the earliest exact PH3 stop across all confirmed cycle owners."""
+    highs = resolve_primary_highs(primary, through_index=len(chronology.candles)-1)
+    return _first_bullish_transition(chronology, highs, cross or strict_cross)
+
+
+def _first_bullish_transition(chronology, highs, cross):
     transitions = []
-    for point in resolve_primary_highs(primary, through_index=len(chronology.candles)-1):
+    for point in highs:
         if point.number != 3:
             continue
-        crossed = (cross or strict_cross)(chronology, point.decision_event_time, point.price, True)
+        crossed = cross(chronology, point.decision_event_time, point.price, True)
         if crossed is not None:
             transitions.append(TrendTransition(*crossed, point.price, point))
     return min(transitions, key=lambda item: (
@@ -165,9 +169,12 @@ def _resolve_primary_points(points, cycles, through_index, *, above):
             return (point.decision_event_time,
             cycle_order.get(point.cycle_id, len(cycle_order)), point.cycle_id or "",
             point.trigger_index, point.number)
+        def final_minimum(point):
+            return max(point.number, 3) if point.continues_final_second else point.number
+
         identity = min(rows, key=role_order)
-        winner = min(rows, key=lambda point: (-point.number, *role_order(point)))
-        number = winner.number
+        winner = min(rows, key=lambda point: (-final_minimum(point), *role_order(point)))
+        number = final_minimum(winner)
         if result and ((winner.price > result[-1].price) if above
                        else (winner.price < result[-1].price)):
             number = max(number, result[-1].number + 1)
@@ -304,10 +311,8 @@ def detect_bearish(
     result = PrimaryResult()
     cross = _run.cross if _run is not None else strict_cross
     activated = []
-    qualified = False
     seen = set()
     for reference, second, qualification in _matching_seeds(s_zones, e_zones, stopalls):
-        qualified = True
         if result.qualification_event_time is None or qualification < result.qualification_event_time:
             result.qualification_event_time = qualification
         identity = (int(reference.source_index), int(second.source_index))
@@ -318,32 +323,13 @@ def detect_bearish(
         crossed = cross(chronology, qualification, level, True)
         if crossed is not None:
             activated.append((crossed, reference, second, qualification))
-    # A qualified matching cycle already covers its own exact reference break.
-    matching_breaks = {(int(reference.source_index), reference.source_time, crossed[1])
-                       for crossed, reference, _, _ in activated}
-    referenced = set()
-    for reference in stopalls:
-        if int(reference.number) < 3:
-            continue
-        identity = int(reference.source_index), reference.source_time
-        if identity in referenced:
-            continue
-        referenced.add(identity)
-        ready = reference.decision_event_time
-        if result.reference_ready_event_time is None or ready < result.reference_ready_event_time:
-            result.reference_ready_event_time = ready
-        level = as_decimal(chronology.candles[identity[0]].high)
-        crossed = cross(chronology, ready, level, True)
-        if crossed is not None and (*identity, crossed[1]) not in matching_breaks:
-            activated.append((crossed, reference, None, ready))
     activated.sort(key=lambda row: (
-        row[0][1], row[3], row[1].source_index,
-        row[2].source_index if row[2] is not None else -1,
+        row[0][1], row[3], row[1].source_index, row[2].source_index,
     ))
     if _run is not None:
         _run.schedule = tuple(_activation_identity(row) for row in activated)
     if not activated:
-        if qualified or result.reference_ready_event_time is not None:
+        if result.qualification_event_time is not None:
             result.status = "waiting-for-stopall-break"
         return result
     checkpoints = []
@@ -369,12 +355,25 @@ def detect_bearish(
                 if commit_high is not None:
                     commit_high(point)
         checkpoints = [_refresh_cycle_mbl(chronology, checkpoint, cross) for checkpoint in checkpoints]
-    transition = first_bullish_transition(chronology, result, cross=cross) if result.highs else None
+    def primary_progress():
+        highs = resolve_primary_highs(result, through_index=len(chronology.candles)-1)
+        second_sources = {(point.source_index, point.source_time)
+                          for point in highs if point.number == 2}
+        return _first_bullish_transition(chronology, highs, cross), second_sources
+
+    def eligible_references():
+        return {(int(item.source_index), item.source_time)
+                for item in reconcile_primary_stopall_continuations(stopalls, result.highs)
+                if int(item.number) >= 3}
+
+    transition, second_sources = primary_progress()
+    references = eligible_references()
     while True:
         for index, checkpoint in enumerate(checkpoints):
             if index not in pending:
                 pending[index] = _next_point(chronology, checkpoint, orders,
-                    before_event=transition.event_time if transition else None, cross=cross)
+                    before_event=transition.event_time if transition else None,
+                    second_sources=second_sources, cross=cross)
         decisions = [(point.decision_event_time, index)
                      for index, (_, point) in pending.items() if point is not None]
         decision = min(decisions, default=None)
@@ -393,9 +392,8 @@ def detect_bearish(
             activation = activated[activation_index]
             activation_index += 1
             reference = activation[1]
-            if (int(reference.source_index), reference.source_time) in promoted_sources:
-                # The historical StopAll is already a confirmed PH. Its stop
-                # belongs to PH continuation, not an independent matching leg.
+            identity = int(reference.source_index), reference.source_time
+            if identity in promoted_sources or identity not in references:
                 if _run is not None:
                     _run.steps.append(_PrimaryStep(activation[0][1], activation_index))
                 continue
@@ -420,10 +418,13 @@ def detect_bearish(
             ))
         if point.kind == "PH":
             promoted_sources.add((point.source_index, point.source_time))
+            references = eligible_references()
             if commit_high is not None:
                 commit_high(point)
+            transition, next_second_sources = primary_progress()
+            if commit_high is not None or next_second_sources != second_sources:
                 pending.clear()
-            transition = first_bullish_transition(chronology, result, cross=cross)
+            second_sources = next_second_sources
 
     result.cycles = [pending[index][0].result if index in pending else checkpoint.result
                      for index, checkpoint in enumerate(checkpoints)]
@@ -455,8 +456,7 @@ def _activation_identity(activation):
     crossed, reference, second, qualification = activation
     return (
         crossed[1], crossed[0], int(reference.source_index), reference.source_time,
-        int(second.source_index) if second is not None else None,
-        second.source_time if second is not None else None, reference.decision_event_time, qualification,
+        int(second.source_index), second.source_time, reference.decision_event_time, qualification,
     )
 
 
@@ -528,30 +528,23 @@ def _activate_cycle(chronology, activation, *, cross=strict_cross):
     reference_index = int(reference.source_index)
     reference_price = as_decimal(chronology.candles[reference_index].high)
     gate_index, cursor = crossed
-    if second is None:
-        result = PrimaryResult(
-            cycle_id=f"bearish:primary:{reference_index}",
-            origin=(reference_index, gate_index, cursor),
-            reference_ready_event_time=qualification,
-        )
-    else:
-        second_index = int(second.source_index)
-        result = PrimaryResult(
-            cycle_id=f"bearish:cycle:{reference_index}:{second_index}",
-            qualification_event_time=qualification,
-            reference_ready_event_time=reference.decision_event_time,
-        )
-        source, floor = _extreme(chronology, second_index, gate_index, False)
-        broken = cross(chronology, cursor, floor, False)
-        result.mbl = MatchingBehaviorLeg(
+    second_index = int(second.source_index)
+    source, floor = _extreme(chronology, second_index, gate_index, False)
+    broken = cross(chronology, cursor, floor, False)
+    result = PrimaryResult(
+        cycle_id=f"bearish:cycle:{reference_index}:{second_index}",
+        qualification_event_time=qualification,
+        reference_ready_event_time=reference.decision_event_time,
+        mbl=MatchingBehaviorLeg(
             source, chronology.times[source], floor, reference_index,
             second_index, gate_index, cursor,
             broken[0] if broken else None, broken[1] if broken else None,
-        )
+        ),
+    )
     return _CycleCheckpoint(result, reference_price, gate_index, cursor)
 
 
-def _next_point(chronology, checkpoint, orders, *, before_event=None, cross=strict_cross):
+def _next_point(chronology, checkpoint, orders, *, before_event=None, second_sources=(), cross=strict_cross):
     """Prospect from committed state without changing shared native ownership.
 
     Cancel/seek transitions are replayable: a later global PH commitment may
@@ -565,6 +558,8 @@ def _next_point(chronology, checkpoint, orders, *, before_event=None, cross=stri
     reference_price = checkpoint.reference_price
     floor = result.mbl.price if result.mbl is not None else None
     prospective = replace(checkpoint, result=result)
+    latest = result.highs[-1] if result.highs else None
+    follows_second = latest is not None and (latest.source_index, latest.source_time) in second_sources
     # Every iteration consumes a strictly later RAW event. No arbitrary
     # feedback-pass cap is part of this algorithm. The PH3 transition is an
     # authoritative event boundary, not an arbitrary loop limit.
@@ -588,8 +583,14 @@ def _next_point(chronology, checkpoint, orders, *, before_event=None, cross=stri
         if before_event is not None and cursor >= before_event:
             result.status = "waiting-for-trend-reversal"
             return prospective, None
-        number = high_number if phase == "PH" else low_number
-        continues_primary = phase == "PH" and number > 1
+        if phase == "PH":
+            number = high_number
+            cancel_level = None if follows_second else floor
+        else:
+            number = low_number
+            cancel_level = high_level
+        continues_final_second = phase == "PH" and follows_second
+        continues_primary = phase == "PH" and (number > 1 or continues_final_second)
         # The normal parent-stop route remains eligible. A reset-leg Order can
         # also continue the primary if its box strictly extends the prior point.
         # In bullish markets the shared detector sees the reflected BoxBottom.
@@ -616,7 +617,6 @@ def _next_point(chronology, checkpoint, orders, *, before_event=None, cross=stri
         winner = next(eligible, None) if indexed else min(candidates, key=lambda item: (
             item.stop_event_time, -item.first_index, item.break_index
         ), default=None)
-        cancel_level = floor if phase == "PH" else high_level
         cancel = (cross(chronology, cursor, cancel_level, phase == "PL")
                   if cancel_level is not None else None)
         cancel_is_next = cancel and (
@@ -643,6 +643,12 @@ def _next_point(chronology, checkpoint, orders, *, before_event=None, cross=stri
             phase = "PH"
             continue
         if cancel and winner and cancel[1] == winner.stop_event_time:
+            if continues_primary:
+                # The current proposal cannot win this exact tie. A later
+                # strict break can still continue the last confirmed point.
+                gate_index, cursor = cancel
+                phase = "seek"
+                continue
             result.status = "ambiguous-raw-boundary-order"
             return prospective, None
         if cancel and (winner is None or cancel[1] < winner.stop_event_time):
@@ -665,7 +671,8 @@ def _next_point(chronology, checkpoint, orders, *, before_event=None, cross=stri
         source, price = _extreme(chronology, gate_index, winner.stop_index, phase == "PH")
         point = PrimaryPoint(phase, number, source, chronology.times[source], price,
                              gate_index, cursor, winner.stop_index,
-                             winner.stop_event_time, winner, cycle_id=result.cycle_id)
+                              winner.stop_event_time, winner, cycle_id=result.cycle_id,
+                              continues_final_second=continues_final_second)
         prospective.gate_index = gate_index
         prospective.cursor, prospective.phase = winner.stop_event_time, "seek"
         prospective.reset_high = phase == "PL"

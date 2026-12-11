@@ -592,9 +592,9 @@ def test_duplicate_first_occurrence_cannot_qualify_a_cycle():
     values=fixture(initial())
     values[1][:]=[values[1][0],values[1][0]]
     result=run(values,{("PH",8):[(10,)]})
-    assert [(point.number, point.source_index) for point in result.highs] == [(1, 9)]
+    assert result.highs == []
     assert result.mbl is None
-    assert all(cycle.mbl is None for cycle in result.cycles)
+    assert result.cycles == []
 
 
 def test_qualification_provenance_preserves_earliest_pair_and_each_cycle():

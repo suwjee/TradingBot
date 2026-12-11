@@ -49,8 +49,8 @@ _DTFMT = "{:04d}-{:02d}-{:02d} {:02d}:{:02d}:{:02d}"
 
 
 TRADING_PIPELINE_VERSION = "1.16.0"
-TRADING_PIPELINE_IMPLEMENTATION_VERSION = "1.23.1"
-TRADING_PIPELINE_LAST_MODIFIED = "2026-12-03T22:19:32+03:30"
+TRADING_PIPELINE_IMPLEMENTATION_VERSION = "1.23.3"
+TRADING_PIPELINE_LAST_MODIFIED = "2026-12-11T09:01:41+03:30"
 MBL_EXTENSION_CANDLES = 400
 
 TEHRAN = ZoneInfo("Asia/Tehran")
@@ -2982,6 +2982,8 @@ def finalize_direction_visibility(
     state: PipelineState,
     direction_state: DirectionRangeState,
     timings: dict[str, float],
+    *,
+    stopall_history=None,
 ) -> DirectionVisibilityState:
     """Apply lifecycle, range and Internal-Reaction rules to detector output."""
     lifecycle_engine = engines.lifecycle
@@ -3001,7 +3003,8 @@ def finalize_direction_visibility(
     # Feedback already accepted the same E and StopAll causes used by Order_B.
     # Visibility only selects from that lifecycle for the requested range.
     e_zones = list(direction_state.e_zones)
-    stopalls = list(state.full_stopalls_by_direction.get(direction, ()))
+    stopalls = list(state.full_stopalls_by_direction.get(direction, ())
+                    if stopall_history is None else stopall_history)
     detector = state.full_e_detectors.get(direction)
     if detector is not None:
         visibility_stop = lambda item: detector.parent_stop(
@@ -3368,13 +3371,8 @@ def serialize_primary_structures(primary, market):
         if market.start_index <= item.source_index <= market.end_index
         and item.decision_index <= market.end_index]
     legs = []
-    visible_cycles = []
-    for cycle in cycles:
-        leg = cycle.mbl
-        origin = getattr(cycle, "origin", None)
-        trigger_index = leg.trigger_index if leg is not None else origin[1] if origin else None
-        if trigger_index is not None and trigger_index <= market.end_index:
-            visible_cycles.append(cycle)
+    visible_cycles = [cycle for cycle in cycles
+                      if cycle.mbl is not None and cycle.mbl.trigger_index <= market.end_index]
     for cycle, confirmation in formed_matching_legs(primary, through_index=market.end_index):
         leg = cycle.mbl
         row = {
@@ -3411,11 +3409,6 @@ def serialize_primary_structures(primary, market):
             if item.source_index == row["sourceIndex"] and epoch(item.source_time) == row["sourceTime"]
             and item.decision_index <= market.end_index and getattr(item, "cycle_id", None) is not None))
     def cycle_origin(cycle):
-        if cycle.mbl is None:
-            reference, trigger, event = cycle.origin
-            return {"referenceStopAllIndex": reference, "secondBehaviorIndex": None,
-                    "triggerIndex": trigger, "triggerTime": epoch(market.candles[trigger].timestamp),
-                    "triggerEventTime": epoch(event)}
         leg = cycle.mbl
         return {"referenceStopAllIndex": leg.reference_stopall_index,
                 "secondBehaviorIndex": leg.second_behavior_index,
@@ -3443,8 +3436,7 @@ def serialize_primary_structures(primary, market):
             if getattr(cycle, "cycle_id", None) is not None:
                 row["cycleId"] = cycle_identity(cycle.cycle_id)
             post_orders.append(row)
-    qualification = min(filter(None, (getattr(primary, "qualification_event_time", None),
-                                      getattr(primary, "reference_ready_event_time", None))), default=None)
+    qualification = getattr(primary, "qualification_event_time", None)
     horizon = market.candles[market.end_index].timestamp + market.chronology.timeframe
     status = (visible_cycles[-1].status if visible_cycles else
               "waiting-for-stopall-break" if qualification is not None and qualification < horizon
@@ -3543,6 +3535,26 @@ def build_direction_output(
         primary = timed(timings, f"PH/PL - {direction.title()}", lambda: calculate_primary_structures(
             args, engines, market, state, visibility, timings, direction))
         state.primary_result = primary
+        direction_points = primary.lows if direction == "bullish" else primary.highs
+        primary_points = [point for point in direction_points if point.decision_index <= market.end_index]
+        original_stopalls = visibility.projection_stopalls
+        stopall_history = engines.lifecycle.reconcile_primary_stopall_continuations(
+            original_stopalls, primary_points,
+        )
+        if stopall_history != original_stopalls:
+            state.full_e_detectors[direction].reconcile_stopall_labels(
+                original_stopalls, stopall_history,
+            )
+            visibility = finalize_direction_visibility(
+                direction, engines, market, state, direction_state, timings,
+                stopall_history=stopall_history,
+            )
+        # A promoted source owns the same physical candle across behavior types.
+        promoted = {(point.source_index, point.source_time) for point in primary_points}
+        visibility.s_zones = [item for item in visibility.s_zones
+                              if (int(item.source_index), item.source_time) not in promoted]
+        visibility.e_zones = [item for item in visibility.e_zones
+                              if (int(item.source_index), item.source_time) not in promoted]
         visibility.stopalls = engines.primary.resolve_stopall_ownership(
             visibility.stopalls, primary, through_index=market.end_index,
         )
