@@ -2,16 +2,14 @@ import { icon } from "../../ui/icons.js";
 
 const DOT_LENGTH = .65;
 const EXTENSION_FADE_MS = 180;
+const PRICE_LABEL_REVEAL_MS = 2_000;
+const CANDLES_BEFORE_TOUCH = 2_000;
 
 export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, edit, duplicate, remove, movePrice }) {
   const entries = new Map();
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const axisPrice = document.createElement("output");
-  axisPrice.className = "price-alert-axis-price";
-  axisPrice.setAttribute("aria-hidden", "true");
-  axisPrice.hidden = true;
-  shell.append(axisPrice);
   let confirming = null;
+  let candles = [];
 
   function cancelConfirmation() {
     const entry = confirming;
@@ -26,21 +24,36 @@ export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, ed
   });
 
   function createEntry(rule) {
+    const row = document.createElement("div");
+    row.className = "price-alert-line";
+    row.hidden = true;
     const toolbar = document.createElement("div");
     toolbar.className = "price-alert-line-actions";
     toolbar.dataset.alertId = rule.id;
     toolbar.setAttribute("role", "group");
-    toolbar.hidden = true;
     toolbar.innerHTML = `
       <button type="button" data-edit>${icon("alertSettings", 14)}</button>
       <button type="button" data-copy>${icon("copy", 13)}</button>
       <button type="button" data-remove>${icon("close", 13)}</button>`;
+    const priceLabel = document.createElement("span");
+    priceLabel.className = "price-alert-price-label";
+    priceLabel.setAttribute("aria-hidden", "true");
+    row.append(toolbar, priceLabel);
     const gear = toolbar.querySelector("[data-edit]");
     const copy = toolbar.querySelector("[data-copy]");
     const cross = toolbar.querySelector("[data-remove]");
-    const entry = { toolbar, rule, gesture: null, hovered: false, extensionFadeStartedAt: -Infinity };
+    const entry = { row, toolbar, priceLabel, rule, gesture: null, hovered: false, extensionFadeStartedAt: -Infinity };
     let toolbarFade;
+    let priceLabelFade;
     let ignoreClick = false;
+    function revealPriceLabel(event) {
+      if (event.pointerType !== "mouse") return;
+      clearTimeout(priceLabelFade);
+      priceLabel.classList.add("is-revealed");
+      priceLabelFade = setTimeout(() => priceLabel.classList.remove("is-revealed"), PRICE_LABEL_REVEAL_MS);
+    }
+    toolbar.addEventListener("pointerenter", revealPriceLabel);
+    priceLabel.addEventListener("pointerenter", revealPriceLabel);
     toolbar.onpointerenter = event => {
       clearTimeout(toolbarFade);
       toolbar.classList.add("is-revealed");
@@ -58,7 +71,8 @@ export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, ed
     entry.dispose = () => {
       if (confirming === entry) cancelConfirmation();
       clearTimeout(toolbarFade);
-      toolbar.remove();
+      clearTimeout(priceLabelFade);
+      row.remove();
     };
     entry.refresh = next => {
       if (next === entry.rule && gear.title) return;
@@ -120,7 +134,6 @@ export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, ed
       if (!ignoreClick && Math.abs(event.clientY - gesture.startY) < 3) return;
       if (!ignoreClick) {
         ignoreClick = true;
-        gesture.moved = true;
         cancelConfirmation();
       }
       const y = event.clientY - chartElement.getBoundingClientRect().top - gesture.offset;
@@ -147,7 +160,7 @@ export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, ed
       entry.gesture = null;
       redraw();
     };
-    shell.append(toolbar);
+    shell.append(row);
     return entry;
   }
 
@@ -166,15 +179,35 @@ export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, ed
     }
   }
 
-  function paint(ctx, width, height, coordinateAt, startX) {
-    if (!entries.size) {
-      axisPrice.hidden = true;
-      return;
+  function setCandles(next, unchangedCount = 0) {
+    if (next === candles) return;
+    candles = next;
+    for (const entry of entries.values()) {
+      const touch = entry.touch;
+      if (!touch) continue;
+      // Reuse the search through candles untouched by a live append or tail update.
+      if (touch.index >= unchangedCount) entry.touch = null;
+      else touch.searchedCount = Math.min(touch.searchedCount, unchangedCount);
     }
+  }
+
+  function startIndex(entry, price) {
+    if (!entry.touch || entry.touch.price !== price) entry.touch = { price, index: -1, searchedCount: 0 };
+    const touch = entry.touch;
+    for (let index = candles.length - 1; index >= touch.searchedCount; index--) {
+      const { low, high } = candles[index];
+      if (low <= price && price <= high) {
+        touch.index = index;
+        break;
+      }
+    }
+    touch.searchedCount = candles.length;
+    return Math.max(0, touch.index - CANDLES_BEFORE_TOUCH);
+  }
+
+  function paint(ctx, width, height, coordinateAt, candleCoordinateAt) {
+    if (!entries.size) return;
     const positioned = [];
-    const left = Math.max(0, startX);
-    const paintLine = Number.isFinite(startX) && left < width;
-    let moving;
     ctx.save();
     ctx.strokeStyle = "#000";
     ctx.globalAlpha = 1;
@@ -186,55 +219,51 @@ export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, ed
       const price = entry.gesture?.price ?? entry.pendingPrice ?? entry.rule.price;
       const y = coordinateAt(price);
       if (!Number.isFinite(y) || y < 0 || y >= height) {
-        entry.toolbar.hidden = true;
+        entry.row.hidden = true;
         continue;
       }
-      if (paintLine) {
+      const startX = candles.length ? candleCoordinateAt(startIndex(entry, price)) : null;
+      const left = Number.isFinite(startX) ? Math.max(0, startX) : null;
+      if (left !== null && left < width) {
         ctx.moveTo(left, y);
         ctx.lineTo(width, y);
       }
-      if (entry.gesture?.moved) moving = { price, y };
-      positioned.push({ entry, y });
+      positioned.push({ entry, price, y, left });
     }
     ctx.stroke();
-    const extensionRight = Math.min(left, width);
-    if (Number.isFinite(startX) && extensionRight > 0) {
-      const now = performance.now();
+    const now = performance.now();
+    for (const { entry, y, left } of positioned) {
+      if (!(left > 0)) continue;
+      const remaining = 1 - (now - entry.extensionFadeStartedAt) / EXTENSION_FADE_MS;
+      const opacity = entry.hovered ? 1 : (reduceMotion.matches ? 0 : remaining);
+      if (opacity <= 0) continue;
       // Start with a gap where the backward extension meets the permanent dots.
-      ctx.lineDashOffset = paintLine ? DOT_LENGTH : 0;
-      for (const { entry, y } of positioned) {
-        const remaining = 1 - (now - entry.extensionFadeStartedAt) / EXTENSION_FADE_MS;
-        const opacity = entry.hovered ? 1 : (reduceMotion.matches ? 0 : remaining);
-        if (opacity <= 0) continue;
-        ctx.globalAlpha = opacity;
-        ctx.beginPath();
-        ctx.moveTo(extensionRight, y);
-        ctx.lineTo(0, y);
-        ctx.stroke();
-        if (!entry.hovered) redraw();
-      }
+      ctx.lineDashOffset = left < width ? DOT_LENGTH : 0;
+      ctx.globalAlpha = opacity;
+      ctx.beginPath();
+      ctx.moveTo(Math.min(left, width), y);
+      ctx.lineTo(0, y);
+      ctx.stroke();
+      if (!entry.hovered) redraw();
     }
     ctx.restore();
-    axisPrice.hidden = !moving;
-    if (moving) {
-      axisPrice.value = getPlot().formatPrice(moving.price);
-      axisPrice.style.left = `${width + 1}px`;
-      axisPrice.style.top = `${Math.max(9, Math.min(height - 9, moving.y))}px`;
-    }
     positioned.sort((a, b) => a.y - b.y);
     const rowHeight = 22;
     const topEdge = rowHeight / 2;
     const bottomEdge = height - topEdge;
     const visible = Math.min(positioned.length, Math.max(0, Math.floor(height / rowHeight)));
+    const { formatPrice } = getPlot();
     let nextTop = topEdge;
-    for (const [index, { entry: { toolbar }, y }] of positioned.entries()) {
-      toolbar.hidden = width < 85 || index >= visible;
-      if (toolbar.hidden) continue;
+    for (const [index, { entry: { row, priceLabel }, price, y }] of positioned.entries()) {
+      row.hidden = width < 85 || index >= visible;
+      if (row.hidden) continue;
       const top = Math.max(nextTop, Math.min(y, bottomEdge - (visible - index - 1) * rowHeight));
       nextTop = top + rowHeight;
-      toolbar.style.left = `${width - 25}px`;
-      toolbar.style.top = `${top}px`;
+      row.style.left = `${width - 25}px`;
+      row.style.top = `${top}px`;
+      const text = formatPrice(price);
+      if (priceLabel.textContent !== text) priceLabel.textContent = text;
     }
   }
-  return { sync, paint };
+  return { sync, paint, setCandles };
 }

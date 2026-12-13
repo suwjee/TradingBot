@@ -1001,8 +1001,6 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
       rememberIndicatorPreference(chartId);
       if (resumeLive) persistPreferences(false);
     }
-    if (open) setOpen(false, menu.contains(document.activeElement));
-    hidePreview();
   }
   contextChanged();
   return { contextChanged, stop: scheduler.stop, getIndicatorSignal: scheduler.getIndicatorSignal,

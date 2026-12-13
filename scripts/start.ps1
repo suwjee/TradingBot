@@ -1806,7 +1806,7 @@ function Start-DevServer([string]$Node, [string]$Python) {
             $healthClient.Timeout = [TimeSpan]::FromSeconds(3)
           }
           $healthProbeStarted = [Diagnostics.Stopwatch]::GetTimestamp()
-          $healthTask = $healthClient.GetAsync("http://127.0.0.1:$port/api/runtime")
+          $healthTask = $healthClient.GetAsync("http://127.0.0.1:$port/api/health")
           $nextHealthProbe = $now.AddSeconds(5)
         }
         if ($connectionTasks.Count -and -not ($connectionTasks | Where-Object { -not $_.IsCompleted })) {

@@ -872,6 +872,7 @@ const series = chart.addSeries(CandlestickSeries, {
   priceLineVisible: false,
   lastValueVisible: false,
 });
+const lastPriceLabel = series.createPriceLine({ price: 0, lineVisible: false, axisLabelVisible: false });
 const CHART_SETTINGS_KEY = "market-canvas:chart-settings:v1";
 const chartSettingsDefaults = {
   theme: "light",
@@ -938,6 +939,7 @@ function applyChartSettings(persist = true) {
     priceLineVisible: false,
     lastValueVisible: false,
   });
+  syncLastPriceLabel();
   const watermark = $("#chartWatermark");
   if (watermark) {
     watermark.textContent = state.file ? parseName(state.file) : "QG";
@@ -1809,6 +1811,7 @@ function renderTf(fit = true) {
   state.data = state.tf === sourceTimeframeSeconds()
     ? state.raw
     : aggregate(state.raw, state.tf);
+  priceAlerts.setDisplayCandles(state.data);
   if (fit) state.chartRender = null;
   const viewportShift = anchorTime == null ? 0 : Math.min(state.data.length - 1, lowerBoundTime(state.data, anchorTime)) - anchorIndex;
   renderChartViewport(range, { force: true, preserveRange: !fit, viewportShift });
@@ -1821,6 +1824,7 @@ function renderTf(fit = true) {
     timeScale: { secondsVisible: state.tf < 60, timeVisible: state.tf < 86400 },
   });
   setOHLC(state.data.at(-1));
+  syncLastPriceLabel();
   if (fit) {
     if (resetPriceRangeOnFit) series.priceScale().setAutoScale(true);
     resetPriceRangeOnFit = false;
@@ -1918,7 +1922,9 @@ function inventorySignature(items) {
   return items.map((item) => `${item.id}|${item.chartId || ""}|${item.bytes}|${item.savedAt}|${item.metadata?.dataSha256 || ""}`).join("\n");
 }
 async function requestSymbolInventory() {
-  const response = await fetch("/api/symbols", { signal: AbortSignal.timeout(12_000), cache: "no-store" });
+  const response = await fetch("/api/symbols", {
+    signal: AbortSignal.timeout(12_000), cache: "no-store", reportTransportFailure: false,
+  });
   if (!response.ok) {
     const error = new Error(`Symbol inventory request failed with HTTP ${response.status}`);
     log.chart.error("SYMBOL_INVENTORY_FAILED", error, { status: response.status });
@@ -1932,9 +1938,9 @@ function refreshSymbolInventory({ initial = false, background = false } = {}) {
   if (realtimeUpdateOwner || indicatorCalculationOwner) return Promise.resolve(false);
   const publication = realtimePublicationRevision;
   const refresh = (async () => {
-    const nextInventory = await requestSymbolInventory().catch((error) => {
-      if (initial && isLocalTransportFailure(error)) return requestSymbolInventory();
-      throw error;
+    const nextInventory = await requestSymbolInventory().catch(async error => {
+      if (!isLocalTransportFailure(error) || (await launcherHealth?.check()) === false) throw error;
+      return requestSymbolInventory();
     });
     if (realtimeUpdateOwner || indicatorCalculationOwner || publication !== realtimePublicationRevision) return false;
     const previousFile = state.file;
@@ -1994,11 +2000,14 @@ function refreshSymbolInventory({ initial = false, background = false } = {}) {
     return changed;
   }, async error => {
     if (!background) throw error;
-    if (isLocalTransportFailure(error) && !(await launcherHealth?.check())) return false;
+    const transportFailure = isLocalTransportFailure(error);
+    if (transportFailure && (launcherHealth?.isDisconnected() || !(await launcherHealth?.check()))) return false;
     if (lastInventoryFailure !== error.message) {
       lastInventoryFailure = error.message;
-      log.chart.warn("SYMBOL_INVENTORY_REFRESH_FAILED", { chartId: state.file?.chartId, ...errorDetails(error),
-        action: "Check the local RAW inventory. The current chart stays loaded while Chart retries." });
+      const details = { chartId: state.file?.chartId, route: "/api/symbols",
+        action: "Check the local RAW inventory. The current chart stays loaded while Chart retries." };
+      if (transportFailure) log.chart.error("SYMBOL_INVENTORY_REFRESH_FAILED", error, details);
+      else log.chart.warn("SYMBOL_INVENTORY_REFRESH_FAILED", { ...details, ...errorDetails(error) });
     }
     return false;
   }).finally(() => {
@@ -2611,7 +2620,6 @@ const chartElement = $("#chart"),
   canvas = $("#draw"),
   ctx = canvas.getContext("2d"),
   shell = $(".chart-shell");
-const PRICE_ALERT_CANDLE_LIMIT = 1_000;
 const findAlertChart = id => state.inventory.find(item => item.chartId === id)
   || (state.file?.chartId === id ? state.file : null);
 const priceAlerts = mountPriceAlerts({
@@ -2644,7 +2652,7 @@ const priceAlerts = mountPriceAlerts({
   createId: createUniqueId,
   toast,
 });
-const chartControl = target => target.closest?.(".price-alert-trigger, .price-alert-dialog, .price-alert-line-actions, .price-alert-stop, .price-alert-announcements, .chart-nav-wrap");
+const chartControl = target => target.closest?.(".price-alert-trigger, .price-alert-dialog, .price-alert-line, .price-alert-stop, .price-alert-announcements, .chart-nav-wrap");
 const drawingStyleDefaults = Object.freeze({
   stroke: "#2962ff",
   fill: "#2962ff",
@@ -3901,6 +3909,38 @@ function drawAll() {
     overlayFrame = null;
   }
 }
+function candleBodyColor(candle) {
+  return candle.close >= candle.open ? chartSettings.upColor : chartSettings.downColor;
+}
+function syncLastPriceLabel() {
+  const candle = state.data.at(-1);
+  const label = lastPriceLabel.options();
+  if (!candle) {
+    if (label.axisLabelVisible) lastPriceLabel.applyOptions({ axisLabelVisible: false });
+    return;
+  }
+  const color = candleBodyColor(candle);
+  if (!label.axisLabelVisible || label.price !== candle.close || label.color !== color) {
+    lastPriceLabel.applyOptions({ axisLabelVisible: true, price: candle.close, color });
+  }
+}
+function drawLastPrice(width, height) {
+  const candle = state.data.at(-1);
+  const render = state.chartRender;
+  if (!candle || render?.end !== state.data.length) return;
+  const x = chart.timeScale().logicalToCoordinate(render.displayCount - 1);
+  const y = overlayPriceCoordinate(candle.close);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || x >= width || y < 0 || y >= height) return;
+  ctx.save();
+  ctx.strokeStyle = candleBodyColor(candle);
+  ctx.lineWidth = 1;
+  ctx.setLineDash([1, 3]);
+  ctx.beginPath();
+  ctx.moveTo(Math.max(0, x), y);
+  ctx.lineTo(width, y);
+  ctx.stroke();
+  ctx.restore();
+}
 function drawOverlay(width, height, plotWidth, plotHeight) {
   drawIndicator(width, height);
   for (const hitBox of state.indicator.hitBoxes) hitBox.viewRevision = state.chartViewRevision;
@@ -3923,9 +3963,9 @@ function drawOverlay(width, height, plotWidth, plotHeight) {
     ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
     ctx.restore();
   }
-  const alertStartIndex = state.data.length ? Math.max(0, state.data.length - PRICE_ALERT_CANDLE_LIMIT) : null;
-  const alertStartX = rawIndexToCoordinate(alertStartIndex, overlayFrame.anchors);
-  priceAlerts.paint(ctx, plotWidth, plotHeight, overlayPriceCoordinate, alertStartX);
+  priceAlerts.paint(ctx, plotWidth, plotHeight, overlayPriceCoordinate,
+    index => rawIndexToCoordinate(index, overlayFrame.anchors));
+  drawLastPrice(plotWidth, plotHeight);
   if (state.selected || state.indicator.selectedObjectId)
     scheduleDrawingToolbarPosition();
 }
@@ -6981,6 +7021,8 @@ function applyRealtimeCandles(file, candles, corrections = [], gapCandles = []) 
   const display = native ? { data: state.raw, changed: candles }
     : repairs ? { data: aggregate(state.raw, state.tf) } : appendCandleBuckets(state.data, candles, state.tf);
   state.data = display.data;
+  // An append can also extend the previous candle in an aggregated timeframe.
+  priceAlerts.setDisplayCandles(state.data, repairs ? 0 : Math.max(0, previousLength - (native ? 0 : 1)));
   state.file = { ...previousFile, ...file };
   realtimePublicationRevision += 1;
   state.inventory = state.inventory.map(item => item.chartId === file.chartId ? state.file : item);
@@ -7000,6 +7042,7 @@ function applyRealtimeCandles(file, candles, corrections = [], gapCandles = []) 
   $("#candleCount").textContent = `${state.data.length.toLocaleString("en-US")} candles`;
   $("#chartTo").textContent = formatSystemDateTime(state.data.at(-1).time * 1000);
   setOHLC(state.data.at(-1));
+  syncLastPriceLabel();
   moveRealtimeIndicatorPreferences(previousFile.id, file.id);
   renderChartIdentity();
   renderSymbolList();

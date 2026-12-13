@@ -268,9 +268,8 @@
 }
 
 .price-alert-trigger,
-.price-alert-line-actions,
+.price-alert-line,
 .price-alert-stop,
-.price-alert-axis-price,
 .price-alert-announcements {
   position: absolute;
   z-index: calc(var(--ui-z-chart-overlay) + 4);
@@ -293,12 +292,19 @@
 .price-alert-trigger:not(:disabled):is(.is-tracking, :focus-visible) { opacity: 1; pointer-events: auto; }
 .price-alert-trigger:hover { color: var(--ui-accent-active); }
 .price-alert-stop { top: 54px; right: 12px; }
+.price-alert-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transform: translate(-100%, -50%);
+  pointer-events: none;
+}
 .price-alert-line-actions {
   display: flex;
   align-items: center;
-  transform: translate(-100%, -50%);
   color: var(--ui-accent-active);
   opacity: .1;
+  pointer-events: auto;
   transition: opacity 140ms ease;
 }
 .price-alert-line-actions:is(.is-revealed, [data-confirming], :has(button:focus-visible)) { opacity: 1; }
@@ -322,23 +328,25 @@
   color: var(--ui-positive);
   background: var(--ui-positive-soft);
 }
-.price-alert-axis-price {
-  transform: translateY(-50%);
+.price-alert-price-label {
   padding: 2px 6px;
-  border-radius: 0 var(--ui-radius-xs) var(--ui-radius-xs) 0;
+  border-radius: var(--ui-radius-xs);
   background: var(--ui-accent);
   color: var(--ui-text-on-accent);
   font: 600 11px/15px var(--ui-font-numeric);
   font-variant-numeric: tabular-nums;
-  pointer-events: none;
+  opacity: .15;
+  pointer-events: auto;
+  transition: opacity 140ms ease;
   white-space: nowrap;
 }
+.price-alert-price-label.is-revealed { opacity: 1; }
 :is(.price-alert-trigger, .price-alert-line-actions button, .price-alert-permission):focus-visible {
   outline: 2px solid var(--ui-focus);
   outline-offset: 1px;
 }
-.price-alert-axis-price[hidden], .price-alert-line-actions[hidden], .price-alert-stop[hidden],
-:is(.candle-export-active, .alert-workspace-active) :is(.price-alert-trigger, .price-alert-line-actions, .price-alert-axis-price) {
+.price-alert-line[hidden], .price-alert-stop[hidden],
+:is(.candle-export-active, .alert-workspace-active) :is(.price-alert-trigger, .price-alert-line) {
   display: none;
 }
 
@@ -578,6 +586,6 @@ label.price-alert-channel { cursor: pointer; }
   .price-alert-heading, .price-alert-body, .price-alert-actions { padding-inline: var(--ui-space-3); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .price-alert-line-actions { transition: none; }
+  .price-alert-line-actions, .price-alert-price-label { transition: none; }
   .price-alert-status[data-state="error"] svg { animation: none; }
 }

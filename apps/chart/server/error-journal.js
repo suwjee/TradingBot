@@ -105,7 +105,7 @@ export function createErrorJournal(cacheRoot) {
           let details;
           const text = typeof body === "string" || Buffer.isBuffer(body) ? body.toString() : "";
           try { details = JSON.parse(text); } catch { details = text; }
-          if (!["RAW_SNAPSHOT_SUPERSEDED", "RAW_APPLY_PAUSED", "NO_SAVED_CALCULATION"].includes(details?.code)) {
+          if (!["RAW_SNAPSHOT_SUPERSEDED", "RAW_APPLY_PAUSED", "NO_SAVED_CALCULATION", "LOCAL_LAUNCHER_STOPPED"].includes(details?.code)) {
             append({ scope: "SERVER", level: res.statusCode >= 500 ? "ERROR" : "WARN", event: "API_REQUEST_FAILED", method: req.method,
               route, status: res.statusCode, requestId, code: details?.code,
               error: details?.error || (typeof details === "string" && details) || `HTTP ${res.statusCode}`,

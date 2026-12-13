@@ -6,7 +6,7 @@ import { chromium } from "playwright-core";
 import { fileURLToPath } from "node:url";
 import { pipeline } from "node:stream/promises";
 import { setTimeout as delay } from "node:timers/promises";
-import { useExactApi } from "./api-routing.js";
+import { useApiRoute } from "./api-routing.js";
 import { resolveLocalStatePaths } from "./local-state-paths.js";
 import { createRawResourceStore, RawPublicationBusy } from "./raw-resource-store.js";
 import { createRawUpdateGate, rawApplyPaused } from "./raw-update-gate.js";
@@ -1678,17 +1678,15 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
       server.httpServer?.once("close", () => { void shutdown(); });
       // Authentication is intentionally user-driven. Status checks inspect a
       // saved file without a browser and migrate legacy DPAPI files once.
-      useExactApi(server.middlewares, "/api/faraz/auth/open", async (req, res) => {
-        if (req.method !== "POST") return json(res, 405, { error: "POST is required." });
+      useApiRoute(server.middlewares, "/api/faraz/auth/open", ["POST"], async (_req, res) => {
         try { await ensureContext({ showLogin: true }); json(res, 200, { ok: true, state: "waiting_for_login" }); }
         catch (error) { json(res, 500, { error: error.message }); }
       });
-      useExactApi(server.middlewares, "/api/faraz/auth/browser", async (req, res) => {
-        if (req.method !== "POST") return json(res, 405, { error: "POST is required." });
+      useApiRoute(server.middlewares, "/api/faraz/auth/browser", ["POST"], async (_req, res) => {
         try { await ensureContext({ showBrowser: true }); json(res, 200, { ok: true }); }
         catch (error) { json(res, 500, { error: error.message }); }
       });
-      useExactApi(server.middlewares, "/api/faraz/auth/status", async (req, res) => {
+      useApiRoute(server.middlewares, "/api/faraz/auth/status", ["GET"], async (req, res) => {
         const params = new URL(req.url || "", "http://localhost").searchParams;
         try {
           const status = await (params.get("passive") === "1"
@@ -1699,13 +1697,11 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           json(res, 200, { connected: false, state: "expired_session", error: error.message });
         }
       });
-      useExactApi(server.middlewares, "/api/faraz/auth/logout", async (req, res) => {
-        if (req.method !== "POST") return json(res, 405, { error: "POST is required." });
+      useApiRoute(server.middlewares, "/api/faraz/auth/logout", ["POST"], async (_req, res) => {
         try { await logoutFromLoginBrowser(); json(res, 200, { ok: true, state: "not_connected" }); }
         catch (error) { json(res, 500, { error: error.message }); }
       });
-      useExactApi(server.middlewares, "/api/faraz/candles/temporary", (req, res) => {
-        if (req.method !== "DELETE") return json(res, 405, { error: "DELETE is required." });
+      useApiRoute(server.middlewares, "/api/faraz/candles/temporary", ["DELETE"], (req, res) => {
         const kind = new URL(req.url || "", "http://localhost").searchParams.get("kind");
         const pattern = kind === "scratch" ? /^(?:update-)?[a-f0-9-]{36}\.json\.tmp$/i
           : kind === "captures" ? /^[a-f0-9-]{36}\.faraz-responses\.ndjson$/i : null;
@@ -1730,21 +1726,19 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           return json(res, 500, { error: "Could not clear the selected FARAZ files." });
         }
       });
-      useExactApi(server.middlewares, "/api/faraz/candles/start", async (req, res) => {
-        if (req.method !== "POST") return json(res, 405, { error: "POST is required." });
+      useApiRoute(server.middlewares, "/api/faraz/candles/start", ["POST"], async (req, res) => {
         try {
           const status = await authStatus();
           if (!status.connected) return json(res, 401, { error: "Sign in to FARAZ before starting extraction." });
           json(res, 202, await startJob(await readJson(req)));
         } catch (error) { json(res, 400, { error: error.message }); }
       });
-      useExactApi(server.middlewares, "/api/faraz/candles/status", (req, res) => {
+      useApiRoute(server.middlewares, "/api/faraz/candles/status", ["GET"], (req, res) => {
         const id = new URL(req.url || "", "http://localhost").searchParams.get("id");
         const job = jobs.get(id);
         job ? json(res, 200, publicJob(job)) : json(res, 404, { error: "Extraction was not found." });
       });
-      useExactApi(server.middlewares, "/api/faraz/candles/cancel", async (req, res) => {
-        if (req.method !== "POST") return json(res, 405, { error: "POST is required." });
+      useApiRoute(server.middlewares, "/api/faraz/candles/cancel", ["POST"], async (req, res) => {
         try {
           const { id } = await readJson(req);
           const job = jobs.get(id);
@@ -1755,8 +1749,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           json(res, 200, { ok: true });
         } catch (error) { json(res, 400, { error: error.message }); }
       });
-      useExactApi(server.middlewares, "/api/faraz/candles/coverage-decision", async (req, res) => {
-        if (req.method !== "POST") return json(res, 405, { error: "POST is required." });
+      useApiRoute(server.middlewares, "/api/faraz/candles/coverage-decision", ["POST"], async (req, res) => {
         try {
           const { id, decision } = await readJson(req);
           const job = jobs.get(id);
@@ -1764,8 +1757,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           json(res, 200, resolveCoverageDecision(job, decision));
         } catch (error) { json(res, 400, { error: error.message }); }
       });
-      useExactApi(server.middlewares, "/api/faraz/candles/open", async (req, res) => {
-        if (req.method !== "POST") return json(res, 405, { error: "POST is required." });
+      useApiRoute(server.middlewares, "/api/faraz/candles/open", ["POST"], async (req, res) => {
         const id = new URL(req.url || "", "http://localhost").searchParams.get("id");
         const job = jobs.get(id);
         try {
@@ -1774,13 +1766,14 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           json(res, 200, { ok: true });
         } catch (error) { json(res, 404, { error: error.message }); }
       });
-      useExactApi(server.middlewares, "/api/faraz/candles/download", async (req, res) => {
+      useApiRoute(server.middlewares, "/api/faraz/candles/download", ["GET", "HEAD"], async (req, res) => {
         const id = new URL(req.url || "", "http://localhost").searchParams.get("id");
         const job = jobs.get(id);
         if (!job?.done || !job.outputPath || !fs.existsSync(job.outputPath)) return json(res, 404, { error: "Export file is not ready." });
         res.setHeader("Content-Type", "application/json; charset=utf-8");
         res.setHeader("Content-Disposition", `attachment; filename*=UTF-8''${encodeURIComponent(job.fileName)}`);
         res.setHeader("Cache-Control", "no-store");
+        if (req.method === "HEAD") return res.end();
         try {
           await pipeline(fs.createReadStream(job.outputPath), res);
         } catch (error) {
@@ -1790,8 +1783,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
 
       // ---- Update Chart Data Endpoint ----
       // Appends new candles to an existing file and renames it with updated TO timestamp.
-      useExactApi(server.middlewares, "/api/candle-files/update", async (req, res) => {
-        if (req.method !== "POST") return json(res, 405, { error: "POST is required." });
+      useApiRoute(server.middlewares, "/api/candle-files/update", ["POST"], async (req, res) => {
         try {
           // A multi-hour 1S update can legitimately contain thousands of
           // candles. Keep the normal API body limit small, but allow this
@@ -1892,8 +1884,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
       // proxy has checked. This is deliberately separate from candle writes:
       // an empty but retried response is still durable evidence and must not
       // trigger the same expensive request on the next chart update.
-      useExactApi(server.middlewares, "/api/candle-files/verification", async (req, res) => {
-        if (req.method !== "POST") return json(res, 405, { error: "POST is required." });
+      useApiRoute(server.middlewares, "/api/candle-files/verification", ["POST"], async (req, res) => {
         try {
           const params = await readJson(req, 25_000_000);
           const fileId = String(params.id || "").trim();
@@ -1916,8 +1907,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           json(res, 400, { error: error.message });
         }
       });
-      useExactApi(server.middlewares, "/api/candle-files/realtime", async (req, res) => {
-        if (req.method !== "POST") return json(res, 405, { error: "POST is required." });
+      useApiRoute(server.middlewares, "/api/candle-files/realtime", ["POST"], async (req, res) => {
         const streamProgress = req.headers.accept === "application/x-ndjson";
         const sendResult = (status, result) => {
           if (status === 200) result = { ...result, supportsRecentVerification: true };
@@ -2084,8 +2074,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
       });
 
       // ---- Faraz History Proxy ----
-      useExactApi(server.middlewares, "/api/faraz/history", async (req, res) => {
-        if (req.method !== "POST") return json(res, 405, { error: "POST is required." });
+      useApiRoute(server.middlewares, "/api/faraz/history", ["POST"], async (req, res) => {
         try {
           const params = await readJson(req);
           const symbolName = String(params.symbolName || "").trim();

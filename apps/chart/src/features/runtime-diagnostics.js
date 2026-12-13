@@ -97,7 +97,8 @@ export function installRuntimeDiagnostics(record, {
     } catch (error) {
       const passiveFaraz = route === "/api/faraz/auth/status" && url.searchParams.get("passive") === "1";
       // These callers own their transport retries and final user-facing state.
-      const handlesTransport = passiveFaraz || route === "/api/candle-files/realtime"
+      const handlesTransport = options?.reportTransportFailure === false
+        || passiveFaraz || route === "/api/candle-files/realtime"
         || (route === "/api/workspace-preferences" && ["GET", "PATCH"].includes(method));
       if (!handlesTransport && error?.name !== "AbortError") {
         void (async () => {
