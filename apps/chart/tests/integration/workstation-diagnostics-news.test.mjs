@@ -109,6 +109,10 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     const amber = "rgb(255, 194, 71)", tint = "rgb(255, 240, 194)", amberText = "rgb(117, 73, 0)";
     const style = (locator, property, pseudo = null) => locator.evaluate((element, { property, pseudo }) =>
       getComputedStyle(element, pseudo).getPropertyValue(property), { property, pseudo });
+    const waitForTriggerColor = (impact, color) => page.waitForFunction(({ impact, color }) => {
+      const trigger = document.querySelector(".forex-trigger");
+      return trigger?.dataset.impact === impact && getComputedStyle(trigger).color === color;
+    }, { impact, color });
     const mediumMarker = page.getByRole("button", { name: medium.title, exact: true });
     await mediumMarker.hover();
     const mediumDetail = page.locator('.forex-marker-detail[data-impact="medium"]');
@@ -126,7 +130,7 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     const red = quickNews.getByLabel("High impact");
     await red.uncheck();
     await marker.waitFor({ state: "detached" });
-    assert.equal(await style(page.locator(".forex-trigger"), "color"), amber);
+    await waitForTriggerColor("medium", amber);
     assert.equal(await style(quickNews.locator('.forex-filter[data-impact="medium"] i'), "background-color"), amber);
     const quickPreview = quickNews.locator('.forex-next[data-impact="medium"]');
     assert.equal(await style(quickPreview, "border-inline-start-color"), amber);
@@ -135,7 +139,7 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     assert.equal(await style(quickPreview.locator(".forex-countdown"), "color"), amberText);
     await red.check();
     await marker.waitFor();
-    assert.equal(await style(page.locator(".forex-trigger"), "color"), "rgb(201, 47, 61)");
+    await waitForTriggerColor("high", "rgb(201, 47, 61)");
     await quickNews.getByRole("button", { name: "Open calendar" }).click();
     await page.getByRole("heading", { name: "Past (20)" }).waitFor();
     await page.getByRole("heading", { name: "Upcoming (20)" }).waitFor();
