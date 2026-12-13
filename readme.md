@@ -2,7 +2,7 @@
 
 <!--
 Release-Tag: v2.20.1
-Source-Main-Tree: a5ce47db2290912fe50b99010e7c58b82bdc216d
+Source-Main-Tree: 2fcd220e707b2f733bf75b7414edf58e14bfd887
 -->
 
 ## Release summary
@@ -11,7 +11,7 @@ Source-Main-Tree: a5ce47db2290912fe50b99010e7c58b82bdc216d
 | --- | --- |
 | Update branch | `production` |
 | Release tag | [v2.20.1](https://github.com/suwjee/TradingBot/releases/tag/v2.20.1) |
-| Snapshot prepared | `2026-12-13T12:35:48+03:30` |
+| Snapshot prepared | `2026-12-13T18:14:18+03:30` |
 | Chart package | `3.4.1` |
 | Runtime files | 141 |
 
@@ -19,8 +19,8 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
 
 ## Source and verification
 
-- Source main tree `a5ce47db2290912fe50b99010e7c58b82bdc216d`. The production commit trailer `TradingBot-Main-Source` records the exact source commit.
-- Previous production commit [`21f03825597e25abb5e8395adcde75e4c55d9762`](https://github.com/suwjee/TradingBot/commit/21f03825597e25abb5e8395adcde75e4c55d9762) created at `2026-12-11T23:15:27+03:30`.
+- Source main tree `2fcd220e707b2f733bf75b7414edf58e14bfd887`. The production commit trailer `TradingBot-Main-Source` records the exact source commit.
+- Previous production commit [`b9161082cb83b47b717e4f3a02f8f51b70738d53`](https://github.com/suwjee/TradingBot/commit/b9161082cb83b47b717e4f3a02f8f51b70738d53) created at `2026-12-13T12:36:25+03:30`.
 - Run `git rev-parse HEAD` and `git log -1 --format=%cI` to identify this checkout. GitHub records publication time on the release page.
 
 <details>
@@ -31,12 +31,12 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
     "schemaVersion":  1,
     "branch":  "production",
     "releaseTag":  "v2.20.1",
-    "preparedAt":  "2026-12-13T12:35:48+03:30",
+    "preparedAt":  "2026-12-13T18:14:18+03:30",
     "chartVersion":  "3.4.1",
-    "sourceMainTree":  "a5ce47db2290912fe50b99010e7c58b82bdc216d",
+    "sourceMainTree":  "2fcd220e707b2f733bf75b7414edf58e14bfd887",
     "previousProduction":  {
-                               "commit":  "21f03825597e25abb5e8395adcde75e4c55d9762",
-                               "committedAt":  "2026-12-11T23:15:27+03:30"
+                               "commit":  "b9161082cb83b47b717e4f3a02f8f51b70738d53",
+                               "committedAt":  "2026-12-13T12:36:25+03:30"
                            },
     "runtimeFileCount":  141,
     "sha256":  {
