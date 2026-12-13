@@ -10,7 +10,7 @@ scope:
   - engine
   - runtime-boundaries
   - state-and-transport
-last_modified_at: 2026-12-11T10:37:46+03:30
+last_modified_at: 2026-12-13T12:22:26+03:30
 ---
 
 # TradingBot Technical Architecture
@@ -86,6 +86,12 @@ The workstation exposes direct `/chart`, `/faraz`, `/cooking`, and `/alert` link
 
 The Chart links `?panel=news`, `?panel=errors`, `?panel=cache`, `?panel=cache-current`, and `?panel=cache-app` open the corresponding views within the current workspace. The same routes retain a chart identity and display timeframe.
 
+`GET /api` lists the paths and allowed HTTP methods registered by the running server, including FARAZ routes and the event streams. Register each local route with its accepted methods so that discovery and enforcement use the same declaration. A rejected method returns JSON `405` with an `Allow` header. An unknown path returns JSON `404` with `API_ROUTE_NOT_FOUND`. The report path accepts a slash-separated report ID. Archived reports support GET and live reports also support POST.
+
+`GET /api/health` is the lightweight launcher probe. It reports whether the local service is ready and whether a managed launcher is alive. It returns `503` if the managed launcher has stopped. `GET /api/runtime` retains the diagnostic status response used by Chart. These checks do not call FARAZ, read RAW, or start calculations.
+
+The RAW candle endpoint supports `HEAD` with the same validators and content length as `GET`. It skips streaming the body and returns `304` for a matching conditional request.
+
 | Workspace or feature | Local API ownership |
 | --- | --- |
 | Chart | `/api/symbols`, `/api/candles`, and `/api/candle-files/*` serve RAW inventory, data, updates, and verification. `/api/drawings`, `/api/chart-transfer/*`, and `/api/chart-screenshot` own filesystem interactions for chart tools. |
@@ -97,7 +103,7 @@ The Chart links `?panel=news`, `?panel=errors`, `?panel=cache`, `?panel=cache-cu
 
 Expected synchronization states retain their existing HTTP contracts. Browser and API errors carry the route or originating component and available actions into the error journal. Request IDs correlate browser HTTP failures with server diagnostics. The browser console also shows warnings. The local status check confirms a transport failure with a retry and immediately recognizes a reported stopped launcher. It records one outage for tabs on the same origin. The chart keeps its viewport and data in memory and shows a disconnected warning in place of the chart surface until the local service returns. Passive FARAZ checks keep the last known session during a local transport failure and refresh it after reconnection. External Internet availability is checked independently by the Launcher. An HTTP response confirms reachability to a probe destination. Automatic polling requires consecutive misses to transition from online to disconnected. Those transitions are logged and play a short tone.
 
-After a confirmed outage, Chart refreshes inventory and asks the current realtime scheduler to catch up. Preference writes retry pending data on healthy checks. Realtime candle acquisition owns retries using the same RAW identity. The browser diagnostics layer still reports HTTP API errors while these operations handle recoverable transport failures.
+After a confirmed outage, Chart refreshes inventory and asks the current realtime scheduler to catch up. A symbol inventory transport failure triggers one retry when the local service is reachable. A recovered refresh leaves the error journal untouched. If a background retry also fails while the service remains reachable, Chart records the inventory error once until the refresh recovers. Preference writes retry pending data on healthy checks. Realtime candle acquisition owns retries using the same RAW identity. The browser diagnostics layer still reports HTTP API errors while these operations handle recoverable transport failures.
 
 Server-side requests to FARAZ and Forex Factory share an HTTP/1.1 dispatcher to avoid a Node.js HTTP/2 idle-session failure that can terminate the local service. The dispatcher preserves the runtime's opt-in environment proxy settings.
 

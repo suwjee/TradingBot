@@ -424,7 +424,7 @@ export function mountPriceAlerts({
   const hideTrigger = () => trigger.classList.remove("is-tracking");
   shell.addEventListener("pointermove", event => {
     if (dialog.open || trigger.contains(event.target)) return;
-    if (event.buttons || !chartId || !canPlace() || event.target.closest?.(".price-alert-line-actions, .price-alert-announcements")) { hideTrigger(); return; }
+    if (event.buttons || !chartId || !canPlace() || event.target.closest?.(".price-alert-line, .price-alert-announcements")) { hideTrigger(); return; }
     const box = chartElement.getBoundingClientRect();
     const { width, height } = getPlot();
     const y = event.clientY - box.top, x = event.clientX - box.left;
@@ -545,5 +545,5 @@ export function mountPriceAlerts({
     }).catch(() => toast("Could not update price alerts", "error"));
   }
 
-  return { update, paint: lines.paint };
+  return { update, paint: lines.paint, setDisplayCandles: lines.setCandles };
 }

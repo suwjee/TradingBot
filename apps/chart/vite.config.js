@@ -18,7 +18,7 @@ import { resolveLocalStatePaths } from './server/local-state-paths.js';
 import { createCalculationCoordinator, parseEngineConcurrency } from './server/calculation-coordinator.js';
 import { readBoundedBody } from './server/request-body.js';
 import { createWorkspacePreferencesApi } from './server/workspace-preferences.js';
-import { apiNotFound, sendApiJson, useExactApi } from './server/api-routing.js';
+import { localApiIndex, sendApiJson, sendApiMethodNotAllowed, useApiRoute } from './server/api-routing.js';
 import { projectCacheUsage, storedFileUsage } from './server/project-cache-usage.js';
 import { createForexCalendar } from './server/forex-calendar.js';
 import { createProgressChannels } from './server/progress-channels.js';
@@ -693,6 +693,16 @@ function inventory() {
   return rawStore.list().map(describeRawFile);
 }
 
+function localReadiness() {
+  const launcherPid = Number(process.env.TRADINGBOT_LAUNCHER_PID);
+  let launcherAlive = null;
+  if (Number.isSafeInteger(launcherPid) && launcherPid > 0) {
+    try { process.kill(launcherPid, 0); launcherAlive = true; }
+    catch (error) { launcherAlive = error.code === 'EPERM'; }
+  }
+  return { ready: launcherAlive !== false, launcherAlive };
+}
+
 function localDataApi() {
   return {
     name: 'local-candle-data-api',
@@ -750,26 +760,23 @@ function localDataApi() {
         process.off('uncaughtExceptionMonitor', reportFatalError);
         Object.assign(viteLogger, originalViteLog);
       });
-      useExactApi(server.middlewares, '/api/error-journal', errorJournal.api);
-      useExactApi(server.middlewares, '/api/runtime', (req, res) => {
-        if (req.method !== 'GET') return sendApiJson(res, 405, { error: 'GET is required.' }, { Allow: 'GET' });
-        const launcherPid = Number(process.env.TRADINGBOT_LAUNCHER_PID);
-        let launcherAlive = null;
-        if (Number.isSafeInteger(launcherPid) && launcherPid > 0) {
-          try { process.kill(launcherPid, 0); launcherAlive = true; }
-          catch (error) { launcherAlive = error.code === 'EPERM'; }
-        }
-        return sendApiJson(res, 200, { ready: launcherAlive !== false, launcherAlive,
+      useApiRoute(server.middlewares, '/api/error-journal', ['GET', 'POST', 'DELETE'], errorJournal.api);
+      useApiRoute(server.middlewares, '/api/health', ['GET'], (_req, res) => {
+        const status = localReadiness();
+        return status.ready ? sendApiJson(res, 200, status) : sendApiJson(res, 503,
+          { ...status, code: 'LOCAL_LAUNCHER_STOPPED', error: 'The local launcher is stopped.' });
+      });
+      useApiRoute(server.middlewares, '/api/runtime', ['GET'], (_req, res) => {
+        return sendApiJson(res, 200, { ...localReadiness(),
           journalVersion: errorJournal.version(), warnings: errorJournal.warnings() });
       });
-      useExactApi(server.middlewares, '/api/forex-calendar', forex.api);
-      useExactApi(server.middlewares, '/api/app-cache/usage', (req, res) => {
-        if (req.method !== 'GET') return sendApiJson(res, 405, { error: 'GET is required.' }, { Allow: 'GET' });
+      useApiRoute(server.middlewares, '/api/forex-calendar', ['GET'], forex.api);
+      useApiRoute(server.middlewares, '/api/app-cache/usage', ['GET'], (_req, res) => {
         return sendApiJson(res, 200, { layers: projectCacheUsage(localState) });
       });
-      useExactApi(server.middlewares, '/api/candle-files/clock', trackStream(createRealtimeClock()));
-      useExactApi(server.middlewares, '/api/workspace-preferences', createWorkspacePreferencesApi(localState.cache));
-      useExactApi(server.middlewares, '/api/chart-screenshot', createChartScreenshotApi({
+      useApiRoute(server.middlewares, '/api/candle-files/clock', ['GET'], trackStream(createRealtimeClock()), { stream: true });
+      useApiRoute(server.middlewares, '/api/workspace-preferences', ['GET', 'PATCH', 'DELETE'], createWorkspacePreferencesApi(localState.cache));
+      useApiRoute(server.middlewares, '/api/chart-screenshot', ['POST'], createChartScreenshotApi({
         findChart: chartId => inventory().find(file => file.chartId === chartId),
       }));
       const progressOwners = new Map();
@@ -787,7 +794,7 @@ function localDataApi() {
       ensureStateDirectories();
       server.watcher.once('close', shutdownCalculations);
       server.httpServer?.once('close', shutdownCalculations);
-      useExactApi(server.middlewares, '/api/cooking/conditions', async (req, res) => {
+      useApiRoute(server.middlewares, '/api/cooking/conditions', ['GET', 'POST'], async (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
         const client = new AbortController();
@@ -796,11 +803,6 @@ function localDataApi() {
         try {
           if (req.method === 'GET') {
             res.end(await fs.promises.readFile(cookingCatalogPath));
-            return;
-          }
-          if (req.method !== 'POST') {
-            res.statusCode = 405;
-            res.end(JSON.stringify({ error: 'GET or POST is required.' }));
             return;
           }
           const body = await readJson(req);
@@ -872,9 +874,9 @@ function localDataApi() {
           res.off('close', onClose);
         }
       });
-      useExactApi(server.middlewares, '/api/reactions/progress', trackStream((req, res) => {
+      useApiRoute(server.middlewares, '/api/reactions/progress', ['GET'], trackStream((req, res) => {
         const requestId = new URL(req.url ?? '', 'http://localhost').searchParams.get('requestId');
-        if (!requestId || !/^[a-zA-Z0-9-]{8,80}$/.test(requestId)) { res.statusCode = 400; res.end('Invalid progress request'); return; }
+        if (!requestId || !/^[a-zA-Z0-9-]{8,80}$/.test(requestId)) return sendApiJson(res, 400, { error: 'Invalid progress request.' });
         if (progressChannels.shouldStopReconnect(requestId)) {
           res.writeHead(204, { 'Cache-Control': 'no-store' });
           res.end();
@@ -884,12 +886,11 @@ function localDataApi() {
         res.write(': connected\n\n');
         const detach = progressChannels.attach(requestId, res);
         res.once('close', detach);
-      }));
-      useExactApi(server.middlewares, '/api/symbols', (req, res) => {
-        if (req.method !== 'GET') return sendApiJson(res, 405, { error: 'GET is required.' }, { Allow: 'GET' });
+      }), { stream: true });
+      useApiRoute(server.middlewares, '/api/symbols', ['GET'], (_req, res) => {
         return sendApiJson(res, 200, inventory());
       });
-      server.middlewares.use('/api/info', (req, res) => {
+      useApiRoute(server.middlewares, '/api/info/{id}', ['GET', 'POST'], (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
         try {
@@ -897,9 +898,12 @@ function localDataApi() {
           let route;
           try { route = decodeURIComponent(url.pathname).replace(/^\/+/, ''); }
           catch { return sendApiJson(res, 400, { error: 'The calculation report path has invalid URL encoding.' }); }
-          if (!['GET', 'POST'].includes(req.method)) return sendApiJson(res, 405, { error: 'GET or POST is required.' }, { Allow: 'GET, POST' });
           if (!isCalculationReportId(route)) return sendApiJson(res, 404, { error: 'A valid calculation report identity is required.' });
           const live = liveReportLocation(route);
+          const canSave = Boolean(live) || isLiveReportId(route);
+          if (req.method !== 'GET' && !(canSave && req.method === 'POST')) {
+            return sendApiMethodNotAllowed(res, canSave ? 'GET, POST' : 'GET');
+          }
           const currentFile = live && (live.cacheId ? calculationRecordFile(calculationsDir, live)
             : activeCalculationPath(live.symbol, live.timeframe, live.chartKey));
           if (req.method === 'GET' && url.searchParams.get('latest') === '1') {
@@ -911,7 +915,7 @@ function localDataApi() {
             sendCurrentCalculationReport(req, res, file);
             return;
           }
-          if (isLiveReportId(route) && ['GET', 'POST'].includes(req.method)) {
+          if (canSave) {
             const { symbol, timeframe, chartKey, revision } = live || {};
             const file = live
               ? path.join(calculationsDir, symbol, 'live-reports', timeframe, chartKey, `${revision}.json`)
@@ -929,7 +933,6 @@ function localDataApi() {
             res.end(output);
             return;
           }
-          if (req.method !== 'GET') return sendApiJson(res, 405, { error: 'GET is required for archived reports.' }, { Allow: 'GET' });
           const calculationFile = resolveCalculationReport(route);
           if (!calculationFile) return sendApiJson(res, 404, { error: 'Calculation report was not found.' });
           const [symbol, timeframe, direction, filename] = route.split('/');
@@ -945,9 +948,8 @@ function localDataApi() {
           errorJournal.capture(res, 'CALCULATION_REPORT_READ_FAILED', error, { route: '/api/info', method: req.method });
           return sendApiJson(res, 500, { error: 'The calculation report could not be read. See Error log for the cause.' });
         }
-      });
-      useExactApi(server.middlewares, '/api/candle-files/delete', async (req, res) => {
-        if (req.method !== 'POST') { res.statusCode = 405; res.end(JSON.stringify({ error: 'POST is required.' })); return; }
+      }, { mount: '/api/info' });
+      useApiRoute(server.middlewares, '/api/candle-files/delete', ['POST'], async (req, res) => {
         try {
           const { id } = await readJson(req);
           const valid = inventory().find((item) => item.id === id);
@@ -967,11 +969,10 @@ function localDataApi() {
           res.end(JSON.stringify({ error: error.message }));
         }
       });
-      useExactApi(server.middlewares, '/api/candle-files/cut', async (req, res) => {
+      useApiRoute(server.middlewares, '/api/candle-files/cut', ['POST'], async (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
         try {
-          if (req.method !== 'POST') throw new Error('POST is required.');
           const body = await readJson(req);
           const id = typeof body.id === 'string' ? body.id : '';
           const from = Number(body.from), to = Number(body.to);
@@ -988,11 +989,10 @@ function localDataApi() {
           res.end(JSON.stringify({ error: error.message }));
         }
       });
-      useExactApi(server.middlewares, '/api/candle-files/migrate', async (req, res) => {
+      useApiRoute(server.middlewares, '/api/candle-files/migrate', ['POST'], async (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
         try {
-          if (req.method !== 'POST') throw new Error('POST is required.');
           const body = await readJson(req);
           const report = migrateFlatRawFiles({ rootDir: inputDir, apply: body.apply === true,
             isFilePaused: isRawFilePaused });
@@ -1002,20 +1002,14 @@ function localDataApi() {
           res.end(JSON.stringify({ error: error.message }));
         }
       });
-      useExactApi(server.middlewares, '/api/candles', createCandleFileHandler(rawStore, describeRawFile));
-      useExactApi(server.middlewares, '/api/app-cache/browser', (req, res) => {
-        if (req.method !== 'DELETE') { res.writeHead(405, { Allow: 'DELETE' }); res.end(); return; }
+      useApiRoute(server.middlewares, '/api/candles', ['GET', 'HEAD'], createCandleFileHandler(rawStore, describeRawFile));
+      useApiRoute(server.middlewares, '/api/app-cache/browser', ['DELETE'], (_req, res) => {
         res.writeHead(204, { 'Clear-Site-Data': '"cache"', 'Cache-Control': 'no-store' });
         res.end();
       });
-      useExactApi(server.middlewares, '/api/reactions/cache', (req, res) => {
+      useApiRoute(server.middlewares, '/api/reactions/cache', ['DELETE'], (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
-        if (req.method !== 'DELETE') {
-          res.statusCode = 405;
-          res.end(JSON.stringify({ error: 'DELETE is required' }));
-          return;
-        }
         const url = new URL(req.url ?? '', 'http://localhost');
         const scope = url.searchParams.get('scope') || 'all';
         const availableLayers = new Set(['calculations', 'drawings', 'secret']);
@@ -1079,7 +1073,7 @@ function localDataApi() {
         if (localSessionCleared) fs.unlinkSync(farazSessionPath);
         res.end(JSON.stringify({ filesCleared, drawingsCleared, localSessionCleared, layers, scope, symbol: scope === 'symbol' ? symbol : undefined }));
       });
-      useExactApi(server.middlewares, '/api/drawings', async (req, res) => {
+      useApiRoute(server.middlewares, '/api/drawings', ['GET', 'PUT'], async (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
         try {
@@ -1094,29 +1088,21 @@ function localDataApi() {
             res.end(fs.existsSync(target) ? fs.readFileSync(target, 'utf8') : '[]');
             return;
           }
-          if (req.method === 'PUT') {
-            const body = JSON.parse(await readBody(req));
-            if ((!body.id && !body.chartId) || !Array.isArray(body.drawings)) throw new Error('Invalid drawings payload');
-            const item = inventory().find((candidate) => body.chartId ? candidate.chartId === body.chartId : candidate.id === body.id);
-            if (!item) throw new Error('Candle file not found');
-            const target = drawingPath(item);
-            fs.mkdirSync(path.dirname(target), { recursive: true });
-            fs.writeFileSync(target, JSON.stringify(body.drawings, null, 2), 'utf8');
-            res.end(JSON.stringify({ saved: body.drawings.length }));
-            return;
-          }
-          res.statusCode = 405;
-          res.end(JSON.stringify({ error: 'GET or PUT is required' }));
+          const body = await readJson(req);
+          if ((!body.id && !body.chartId) || !Array.isArray(body.drawings)) throw new Error('Invalid drawings payload');
+          const item = inventory().find((candidate) => body.chartId ? candidate.chartId === body.chartId : candidate.id === body.id);
+          if (!item) throw new Error('Candle file not found');
+          writeAtomicCalculationCache(drawingPath(item), JSON.stringify(body.drawings, null, 2));
+          res.end(JSON.stringify({ saved: body.drawings.length }));
         } catch (error) {
           res.statusCode = 400;
           res.end(JSON.stringify({ error: error.message }));
         }
       });
-      useExactApi(server.middlewares, '/api/chart-transfer/export', async (req, res) => {
+      useApiRoute(server.middlewares, '/api/chart-transfer/export', ['GET'], (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
         try {
-          if (req.method !== 'GET') throw new Error('GET is required');
           const id = new URL(req.url ?? '', 'http://localhost').searchParams.get('id');
           const item = inventory().find((candidate) => candidate.id === id);
           if (!item) throw new Error('Candle file not found');
@@ -1132,11 +1118,10 @@ function localDataApi() {
           res.end(JSON.stringify({ error: error.message }));
         }
       });
-      useExactApi(server.middlewares, '/api/chart-transfer/import', async (req, res) => {
+      useApiRoute(server.middlewares, '/api/chart-transfer/import', ['POST'], async (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
         try {
-          if (req.method !== 'POST') throw new Error('POST is required');
           const { item, drawings } = importChartTransferBundle({
             bundle: await readJson(req, 50_000_000),
             rawStore,
@@ -1152,12 +1137,11 @@ function localDataApi() {
           res.end(JSON.stringify({ error: error.message }));
         }
       });
-      useExactApi(server.middlewares, '/api/indicator-templates', async (req, res) => {
+      useApiRoute(server.middlewares, '/api/indicator-templates', ['GET', 'PUT'], async (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
         try {
           if (req.method === 'GET') { res.end(JSON.stringify(readTemplates())); return; }
-          if (req.method !== 'PUT') { res.statusCode = 405; res.end(JSON.stringify({ error: 'GET or PUT is required' })); return; }
           const { templates } = await readJson(req);
           if (!templates || typeof templates !== 'object' || Array.isArray(templates)) throw new Error('Templates must be an object');
           const names = Object.keys(templates);
@@ -1170,14 +1154,9 @@ function localDataApi() {
           res.end(JSON.stringify({ error: error.message }));
         }
       });
-      useExactApi(server.middlewares, '/api/reactions/source', (req, res) => {
+      useApiRoute(server.middlewares, '/api/reactions/source', ['GET'], (_req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
-        if (req.method !== 'GET') {
-          res.statusCode = 405;
-          res.end(JSON.stringify({ error: 'GET is required' }));
-          return;
-        }
         try {
           res.end(JSON.stringify({ sourceFingerprint: calculationSourceFingerprint() }));
         } catch {
@@ -1185,7 +1164,7 @@ function localDataApi() {
           res.end(JSON.stringify({ error: 'Calculation source identity is unavailable' }));
         }
       });
-      useExactApi(server.middlewares, '/api/reactions/caches', async (req, res) => {
+      useApiRoute(server.middlewares, '/api/reactions/caches', ['GET', 'PATCH', 'DELETE'], async (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
         try {
@@ -1200,7 +1179,6 @@ function localDataApi() {
             res.end(JSON.stringify({ entries, brokers }));
             return;
           }
-          if (!['DELETE', 'PATCH'].includes(req.method)) throw new LiveEngineError(405, 'GET, PATCH or DELETE is required.');
           const body = await readJson(req).catch(() => null);
           if (req.method === 'PATCH') {
             const cacheId = body?.cacheId;
@@ -1228,11 +1206,10 @@ function localDataApi() {
           res.end(JSON.stringify({ error: error.message }));
         }
       });
-      useExactApi(server.middlewares, '/api/reactions/cached', (req, res) => {
+      useApiRoute(server.middlewares, '/api/reactions/cached', ['GET'], (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
         try {
-          if (req.method !== 'GET') throw new LiveEngineError(405, 'GET is required.');
           const query = new URL(req.url ?? '', 'http://localhost').searchParams;
           const chartId = query.get('chartId') || null;
           const chartTimeframe = Number(query.get('chartTimeframe'));
@@ -1265,11 +1242,7 @@ function localDataApi() {
           res.end(JSON.stringify({ error: error.message, code: error.code }));
         }
       });
-      useExactApi(server.middlewares, '/api/reactions/release', async (req, res) => {
-        if (req.method !== 'POST') {
-          res.writeHead(405, { Allow: 'POST' }).end();
-          return;
-        }
+      useApiRoute(server.middlewares, '/api/reactions/release', ['POST'], async (req, res) => {
         const owner = await readJson(req, 2_048).catch(() => null);
         if (!owner || typeof owner.chartId !== 'string' || !owner.chartId ||
             typeof owner.tabId !== 'string' || !/^[a-zA-Z0-9-]{8,80}$/.test(owner.tabId) ||
@@ -1282,7 +1255,7 @@ function localDataApi() {
         res.writeHead(204).end();
       });
 
-      useExactApi(server.middlewares, '/api/reactions/continue', async (req, res) => {
+      useApiRoute(server.middlewares, '/api/reactions/continue', ['POST'], async (req, res) => {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
         let requestId = null;
@@ -1297,7 +1270,6 @@ function localDataApi() {
         const report = event => publishProgress(requestId, event);
         let historyRepair;
         try {
-          if (req.method !== 'POST') throw new LiveEngineError(405, 'POST is required.');
           const { id, chartId, tabId = null, sessionId, keepAlive, proof, rawSha256, requestId: progressId } = await readJson(req).catch(error => { throw new LiveEngineError(400, error.message); });
           client.signal.throwIfAborted();
           if (typeof progressId === 'string' && /^[a-zA-Z0-9-]{8,80}$/.test(progressId)) {
@@ -1437,7 +1409,7 @@ function localDataApi() {
           res.off('close', disconnect);
         }
       });
-      useExactApi(server.middlewares, '/api/reactions', async (req, res) => {
+      useApiRoute(server.middlewares, '/api/reactions', ['POST'], async (req, res) => {
         const requestStarted = performance.now();
         let requestId = null;
         let pinnedRaw = false;
@@ -1454,7 +1426,6 @@ function localDataApi() {
         res.setHeader('Content-Type', 'application/json; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
         try {
-          if (req.method !== 'POST') throw new Error('POST is required');
           const body = JSON.parse(await readBody(req));
           client.signal.throwIfAborted();
           requestId = typeof body.requestId === 'string' && /^[a-zA-Z0-9-]{8,80}$/.test(body.requestId) ? body.requestId : null;
@@ -1677,7 +1648,7 @@ function infoPage() {
 export default defineConfig({
   plugins: [localDataApi(), createFarazCandleApi({ workspaceRoot, localStateRoot: localState.root, rawStore, rawUpdateGate,
     isRealtimeHistoryRepairActive, reportDiagnostic: errorJournal.report }),
-    infoPage(), preserveOpenChart({ workspaceRoot, engineStyles, engineSources: liveUpdateEngineSources }), apiNotFound()],
+    infoPage(), preserveOpenChart({ workspaceRoot, engineStyles, engineSources: liveUpdateEngineSources }), localApiIndex()],
   server: {
     port: 5173,
     strictPort: false,

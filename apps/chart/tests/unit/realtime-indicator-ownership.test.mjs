@@ -175,10 +175,11 @@ test("startup retries an inventory timeout during the response body once", async
   let attempts = 0;
   const sandbox = vm.createContext({
     state, AbortSignal, isLocalTransportFailure, inventoryRefreshPromise: null, realtimeUpdateOwner: null, indicatorCalculationOwner: null,
-    realtimePublicationRevision: 0, inventorySignature: JSON.stringify, candleExportController: null,
+    realtimePublicationRevision: 0, inventorySignature: JSON.stringify, candleExportController: null, launcherHealth: undefined,
     renderSymbolList() {}, log: { chart: { info() {} } },
-    async fetch(url) {
+    async fetch(url, options) {
       assert.equal(url, "/api/symbols");
+      assert.equal(options.reportTransportFailure, false);
       const attempt = ++attempts;
       return { ok: true, async json() { if (attempt === 1) throw timeout; return [item]; } };
     },
@@ -192,13 +193,16 @@ test("startup retries an inventory timeout during the response body once", async
 test("background inventory waits silently for the launcher and reports a route-specific failure once", async () => {
   let offline = true;
   let routeFails = true;
-  const warnings = [];
+  let attempts = 0;
+  const errors = [];
   const state = { file: null, inventory: [] };
   const sandbox = vm.createContext({
     state, AbortSignal, launcherHealth: { check: async () => !offline, isDisconnected: () => false },
     indicatorCalculationOwner: null, realtimeUpdateOwner: null, realtimePublicationRevision: 0,
-    errorDetails, isLocalTransportFailure, log: { chart: { warn: event => warnings.push(event) } },
+    errorDetails, isLocalTransportFailure,
+    log: { chart: { error: (event, _, details) => errors.push([event, details.route]) } },
     async fetch() {
+      attempts++;
       if (routeFails) throw new TypeError("Failed to fetch");
       return { ok: true, async json() { return []; } };
     },
@@ -207,16 +211,19 @@ test("background inventory waits silently for the launcher and reports a route-s
   const refresh = () => vm.runInContext("refreshSymbolInventory({ background: true })", sandbox);
   assert.equal(await refresh(), false);
   assert.equal(await refresh(), false);
-  assert.deepEqual(warnings, []);
+  assert.equal(attempts, 2);
+  assert.deepEqual(errors, []);
   offline = false;
   await refresh();
   await refresh();
-  assert.deepEqual(warnings, ["SYMBOL_INVENTORY_REFRESH_FAILED"]);
+  const failure = ["SYMBOL_INVENTORY_REFRESH_FAILED", "/api/symbols"];
+  assert.equal(attempts, 6);
+  assert.deepEqual(errors, [failure]);
   routeFails = false;
   await refresh();
   routeFails = true;
   await refresh();
-  assert.deepEqual(warnings, ["SYMBOL_INVENTORY_REFRESH_FAILED", "SYMBOL_INVENTORY_REFRESH_FAILED"]);
+  assert.deepEqual(errors, [failure, failure]);
 });
 
 test("a historical repair refreshes the alert baseline without evaluating a trigger", async () => {

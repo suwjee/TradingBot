@@ -33,7 +33,7 @@ test("symbol inventory exposes non-secret RAW coverage metadata to chart updates
 });
 
 test("the candle endpoint uses the read handler and the shared inventory descriptor", () => {
-  assert.match(viteSource, /useExactApi\(server\.middlewares, '\/api\/candles', createCandleFileHandler\(rawStore, describeRawFile\)\)/);
+  assert.match(viteSource, /useApiRoute\(server\.middlewares, '\/api\/candles', \['GET', 'HEAD'\], createCandleFileHandler\(rawStore, describeRawFile\)\)/);
   assert.match(viteSource, /return rawStore\.list\(\)\.map\(describeRawFile\)/);
 });
 
@@ -49,8 +49,8 @@ test("chart import and export keep the source filenames in the transfer manifest
 });
 
 test("deleting a chart removes its RAW file and durable chart artifacts", () => {
-  const deleteEndpoint = viteSource.split("useExactApi(server.middlewares, '/api/candle-files/delete'")[1]
-    .split("useExactApi(server.middlewares, '/api/candle-files/cut'")[0];
+  const deleteEndpoint = viteSource.split("useApiRoute(server.middlewares, '/api/candle-files/delete'")[1]
+    .split("useApiRoute(server.middlewares, '/api/candle-files/cut'")[0];
   assert.match(deleteEndpoint, /rawStore\.remove\(valid\.id\)/);
   assert.match(deleteEndpoint, /removeChartArtifacts\(valid\)/);
   assert.match(mainSource, /market-canvas:\$\{item\.chartId \|\| item\.id\}:drawings/);

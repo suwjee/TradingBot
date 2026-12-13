@@ -1050,8 +1050,26 @@ test("latest applied and live results survive server restart and are isolated by
       await tab.waitForSelector('#indicatorStatusFooter[data-state="active"]', { timeout: 10_000 }).catch(error => {
         throw new Error(`${error.message}\n${errors.join("\n")}`);
       });
+      const cacheRestoreStarted = Promise.withResolvers();
+      const releaseCacheRestore = Promise.withResolvers();
+      await tab.route("**/api/reactions/cached?*", async route => {
+        cacheRestoreStarted.resolve();
+        await releaseCacheRestore.promise;
+        await route.continue();
+      }, { times: 1 });
       await tab.reload();
+      const realtimeDuringRestore = tab.locator("#realtimeChartPopup");
+      try {
+        await cacheRestoreStarted.promise;
+        await tab.locator("#realtimeStatusFooter").click();
+        await realtimeDuringRestore.waitFor();
+      } finally {
+        releaseCacheRestore.resolve();
+      }
       await tab.waitForSelector('#indicatorStatusFooter[data-state="active"]', { timeout: 10_000 });
+      await tab.locator("#loading").waitFor({ state: "hidden" });
+      assert.equal(await realtimeDuringRestore.isVisible(), true);
+      await tab.keyboard.press("Escape");
       await tab.locator("#indicatorStatusFooter").click();
       await tab.locator('[data-indicator-tab="info"]').click();
       const duration = await tab.locator(".info-last-calculation strong").textContent();
@@ -1110,8 +1128,8 @@ test("latest applied and live results survive server restart and are isolated by
       const realtimePopup = tab.locator("#realtimeChartPopup");
       await realtimeButton.hover();
       await preview.waitFor();
-      assert.match(await preview.innerText(), /Next poll\s+\d/);
-      assert.match(await preview.innerText(), /Full verification\s+\d/);
+      await tab.waitForFunction(() => /Next poll\s+\d/.test(document.querySelector("#realtimeChartPreview").innerText)
+        && /Full verification\s+\d/.test(document.querySelector("#realtimeChartPreview").innerText));
       const previewBounds = await preview.boundingBox();
       const footerBounds = await realtimeButton.boundingBox();
       assert.ok(previewBounds.y + previewBounds.height <= footerBounds.y);

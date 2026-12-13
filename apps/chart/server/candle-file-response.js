@@ -7,6 +7,7 @@ function entityTag(stat) {
 }
 
 function matchesEntityTag(header, expected) {
+  if (String(header || "").trim() === "*") return true;
   return String(header || "")
     .split(",")
     .map((value) => value.trim().replace(/^W\//, ""))
@@ -27,6 +28,7 @@ export async function sendCandleFile(req, res, dataPath) {
       return;
     }
     res.setHeader("Content-Length", stat.size.toString());
+    if (req.method === "HEAD") return res.end();
     await pipeline(file.createReadStream({ autoClose: false }), res);
   } finally {
     await file.close();

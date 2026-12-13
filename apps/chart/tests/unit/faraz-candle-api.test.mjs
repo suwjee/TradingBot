@@ -1314,7 +1314,7 @@ test("FARAZ shutdown ends a shared slow footer probe without starting another", 
   } } });
   const poll = (symbol) => new Promise((resolve, reject) => {
     const res = { setHeader() {}, end(body) { resolve(JSON.parse(body)); } };
-    statusHandler({ url: `/?passive=1&symbolName=${symbol}` }, res).catch(reject);
+    statusHandler({ method: "GET", url: `/?passive=1&symbolName=${symbol}` }, res).catch(reject);
   });
   const pending = [poll("FXCM%3AUSOIL"), poll("FOREXCOM%3AXAUUSD")];
   assert.equal(requests.length, 1, "both tabs wait on the same upstream history probe");

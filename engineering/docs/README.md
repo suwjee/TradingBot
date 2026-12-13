@@ -3,7 +3,7 @@ title: TradingBot Engineering Documentation
 document_role: reference
 lifecycle: maintained
 owner: documentation
-last_modified_at: 2026-12-11T23:03:58+03:30
+last_modified_at: 2026-12-13T01:47:11+03:30
 ---
 
 # Engineering documentation
@@ -16,7 +16,7 @@ This directory is the maintained documentation entry point. Root [`AGENTS.md`](.
 | AI / engineering execution | [AI Engineering Workflow](ai/engineering-workflow.md) |
 | Architecture | [Technical Architecture](architecture/technical-architecture.md), [UI/UX Reference](architecture/ui-ux-reference.md) |
 | Source/reference engineering | [Algorithm Reference Maintenance](development/algorithm-reference-maintenance.md), [Zero-Difference Refactor](development/zero-difference-refactor.md) |
-| Testing / verification | [Testing](development/testing.md), [Repository Integrity](verification/repository-integrity.md) |
+| Testing / verification | [Project Test Map](development/project-test-map.md), [Testing](development/testing.md), [Repository Integrity](verification/repository-integrity.md) |
 | Operations and publication | [Local State](operations/local-state.md), [Release Operations](../../scripts/git/README.md) |
 
 Historical documentation is preserved outside the maintained documentation surface under `engineering/archive/`. Historical verification/migration evidence is preserved under `engineering/verification/history/` or its associated dated evidence area. Historical and generated material is supporting evidence, not Current authority.

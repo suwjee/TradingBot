@@ -86,7 +86,7 @@ test("filesystem preferences survive a fresh server and browser context", {
     for (const route of ["/api/missing-route", "/api/reactions/missing-route", "/api/faraz/auth/status/missing-route"]) {
       const response = await fetch(origin + route, { headers: { Accept: "text/html" } });
       assert.equal(response.status, 404);
-      assert.deepEqual(await response.json(), { error: "API route not found." });
+      assert.deepEqual(await response.json(), { code: "API_ROUTE_NOT_FOUND", error: "API route not found." });
     }
     browser = await chromium.launch({ executablePath, headless: true });
     const page = await openChart();

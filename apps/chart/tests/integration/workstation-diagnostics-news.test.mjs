@@ -43,13 +43,14 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     await fs.writeFile(path.join(scratch, "fixture.json.tmp"), " ".repeat(2048));
     const make = ({ id, title, offset, impact = "High" }) => ({ id, title, at: now + offset, dayAt,
       currency: "USD", impact, forecast: "80K", previous: "62K", url: "https://www.forexfactory.com/calendar/79-us-non-farm-employment-change" });
-    const news = make({ id: "nfp", title: "Non-Farm Employment Change", offset: 75_000 });
-    const inventories = make({ id: "crude", title: "Crude Oil Inventories", offset: 100_000, impact: "Low" });
+    const news = make({ id: "nfp", title: "Non-Farm Employment Change", offset: 135_000 });
+    const medium = make({ id: "core-ppi", title: "Core PPI m/m", offset: 65_000, impact: "Medium" });
+    const inventories = make({ id: "crude", title: "Crude Oil Inventories", offset: 170_000, impact: "Low" });
     const more = [-1, 1].flatMap(sign => Array.from({ length: 24 }, (_, i) => make({
       id: `ppi-${sign}-${i}`, title: "PPI m/m", impact: "Medium", offset: sign * (i + 1) * 86_400_000,
     })));
     await fs.writeFile(path.join(cache, "forex-calendar.json"), JSON.stringify({
-      fetchedAt: now, latestDay: dayAt, events: [news, inventories, ...more].sort((a, b) => a.at - b.at),
+      fetchedAt: now, latestDay: dayAt, events: [news, medium, inventories, ...more].sort((a, b) => a.at - b.at),
     }));
     launcher = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { windowsHide: true });
     process.env.TRADINGBOT_LAUNCHER_PID = String(launcher.pid);
@@ -104,6 +105,19 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     await marker.hover();
     await page.locator(".forex-marker-detail").getByText("80K", { exact: true }).waitFor();
     assert.match(await page.locator(".forex-marker-detail a").getAttribute("href"), /forexfactory\.com\/calendar\//);
+
+    const amber = "rgb(255, 194, 71)", tint = "rgb(255, 240, 194)", amberText = "rgb(117, 73, 0)";
+    const style = (locator, property, pseudo = null) => locator.evaluate((element, { property, pseudo }) =>
+      getComputedStyle(element, pseudo).getPropertyValue(property), { property, pseudo });
+    const mediumMarker = page.getByRole("button", { name: medium.title, exact: true });
+    await mediumMarker.hover();
+    const mediumDetail = page.locator('.forex-marker-detail[data-impact="medium"]');
+    await mediumDetail.getByText(medium.title, { exact: true }).waitFor();
+    assert.equal(await style(page.locator('.forex-marker[data-impact="medium"]'), "border-left-color"), amber);
+    assert.equal(await style(mediumMarker, "background-color", "::before"), amber);
+    assert.equal(await style(mediumDetail, "border-top-color"), amber);
+    assert.equal(await style(mediumDetail.locator(".forex-impact"), "background-color"), tint);
+
     await page.locator(".forex-trigger").hover();
     const quickNews = page.getByRole("region", { name: "Forex news", exact: true });
     await quickNews.locator("[data-next-countdown]").waitFor();
@@ -112,14 +126,29 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     const red = quickNews.getByLabel("High impact");
     await red.uncheck();
     await marker.waitFor({ state: "detached" });
+    assert.equal(await style(page.locator(".forex-trigger"), "color"), amber);
+    assert.equal(await style(quickNews.locator('.forex-filter[data-impact="medium"] i'), "background-color"), amber);
+    const quickPreview = quickNews.locator('.forex-next[data-impact="medium"]');
+    assert.equal(await style(quickPreview, "border-inline-start-color"), amber);
+    assert.equal(await style(quickPreview, "background-color"), tint);
+    assert.equal(await style(quickPreview.locator(".forex-countdown"), "background-color"), tint);
+    assert.equal(await style(quickPreview.locator(".forex-countdown"), "color"), amberText);
     await red.check();
     await marker.waitFor();
+    assert.equal(await style(page.locator(".forex-trigger"), "color"), "rgb(201, 47, 61)");
     await quickNews.getByRole("button", { name: "Open calendar" }).click();
     await page.getByRole("heading", { name: "Past (20)" }).waitFor();
     await page.getByRole("heading", { name: "Upcoming (20)" }).waitFor();
     assert.equal(await page.locator(":focus").getAttribute("data-next-event"), "");
     await page.locator(".forex-calendar-options summary").click();
     const dialog = page.getByRole("dialog", { name: "Forex calendar" });
+    assert.equal(await style(dialog.locator('.forex-next[data-impact="medium"]'), "border-inline-start-color"), amber);
+    assert.equal(await style(dialog.locator('.forex-filter[data-impact="medium"] i'), "background-color"), amber);
+    const calendarBadges = await dialog.locator('.forex-event[data-impact="medium"] .forex-impact').evaluateAll(badges =>
+      badges.map(badge => [getComputedStyle(badge).backgroundColor, getComputedStyle(badge).color]));
+    assert.ok(calendarBadges.length > 20);
+    assert.ok(calendarBadges.every(([background, text]) => background === tint && text === amberText));
+    assert.equal(await style(dialog.locator('.forex-event[data-next-event][data-impact="medium"]'), "border-top-color"), amber);
     assert.equal(await dialog.getByLabel("High impact").isChecked(), true);
     await page.evaluate(() => { window.testPreferenceWrites = 0; });
     await Promise.all([
@@ -198,6 +227,39 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     assert(!seen.some(([, message]) => message.includes("ignored-info-fixture")));
     await page.getByRole("button", { name: "Close error log" }).click();
 
+    let inventoryFailures = 1;
+    const inventoryRoute = route => {
+      if (inventoryFailures > 0) {
+        inventoryFailures--;
+        return route.abort("connectionreset");
+      }
+      return route.continue();
+    };
+    const inventoryResponse = response => new URL(response.url()).pathname === "/api/symbols" && response.ok();
+    const readInventoryErrors = async () => (await (await fetch(origin + "/api/error-journal")).json())
+      .entries.filter(entry => entry.route === "/api/symbols");
+    await page.route("**/api/symbols", inventoryRoute);
+    try {
+      await page.waitForResponse(inventoryResponse);
+      assert.equal(inventoryFailures, 0);
+      assert.deepEqual(await readInventoryErrors(), [], "A recovered inventory refresh must not enter the Error log");
+
+      const savedInventoryError = page.waitForResponse(response => {
+        const request = response.request();
+        return new URL(response.url()).pathname === "/api/error-journal" && request.method() === "POST"
+          && response.ok() && request.postDataJSON()?.event === "SYMBOL_INVENTORY_REFRESH_FAILED";
+      });
+      inventoryFailures = 2;
+      await savedInventoryError;
+      assert.equal(inventoryFailures, 0);
+      const inventoryErrors = await readInventoryErrors();
+      assert.equal(inventoryErrors.length, 1, "The exhausted inventory retry records only one error");
+      assert.equal(inventoryErrors[0].event, "SYMBOL_INVENTORY_REFRESH_FAILED");
+      assert.equal(await page.locator("#loading").isVisible(), false);
+    } finally {
+      await page.unroute("**/api/symbols", inventoryRoute);
+    }
+
     async function append(file, time) {
       const current = store.getListed(file.id);
       return store.appendLatest(current, [{ ...candles.at(-1), time }], 60, store.version(file.id), AbortSignal.timeout(5_000));
@@ -206,6 +268,7 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
       if (route.request().postDataJSON().phase === "replay") return route.fulfill({ json: {} });
       return route.continue();
     });
+    const rawRefreshLogOffset = seen.length;
     const firstRead = Promise.withResolvers();
     const resumeRead = Promise.withResolvers();
     const firstRevision = await append(gold, tail + 60);
@@ -225,7 +288,7 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     await page.waitForFunction(() => document.querySelector("#candleCount")?.textContent === "62 candles");
     assert(await page.evaluate(() => window.beforeRawRefresh === document.querySelector("#chart canvas")));
     assert.equal(new URL(page.url()).searchParams.get("tf"), "60");
-    assert(!seen.some(([, message]) => message.includes("SYMBOL_INVENTORY_REFRESH_FAILED")));
+    assert(!seen.slice(rawRefreshLogOffset).some(([, message]) => message.includes("SYMBOL_INVENTORY_REFRESH_FAILED")));
     await page.unroute("**/api/candles?*");
     await page.unroute("**/api/candle-files/realtime");
     const streamBodies = (await Promise.all([
@@ -275,6 +338,10 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     launcher.kill();
     await exited;
     assert.equal((await (await fetch(origin + "/api/runtime")).json()).launcherAlive, false);
+    const failedHealth = await fetch(origin + "/api/health");
+    assert.equal(failedHealth.status, 503);
+    assert.equal((await failedHealth.json()).code, "LOCAL_LAUNCHER_STOPPED");
+    assert.ok(!(await (await fetch(origin + "/api/error-journal")).json()).entries.some(entry => entry.route === "/api/health"));
     async function probeAt(tab, milliseconds) {
       await Promise.all([
         tab.waitForResponse(response => response.url().endsWith("/api/runtime") && response.ok()),

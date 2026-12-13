@@ -11,7 +11,7 @@ scope:
   - manual-review
   - faraz-ui
   - responsive-accessibility
-last_modified_at: 2026-12-11T22:55:27+03:30
+last_modified_at: 2026-12-13T01:27:41+03:30
 ---
 
 # TradingBot UI/UX Reference
@@ -142,6 +142,8 @@ Additional navigation includes:
 
 In cursor mode, double-click a candle body or wick to copy its color and opening time in Tehran as `Red 2026-12-08 13:06:30` or `Green 2026-12-09 22:09:00`. A doji copies as `Green`. Zoom in until individual candles are visible when the renderer groups bars.
 
+The latest candle's close has a 1 px dotted line from the candle to the right edge of the plot and a price label on the right axis. The line and label follow the latest close and use the candle's bullish or bearish body color as it updates.
+
 Chart clips drawing and indicator paint to the plot area, leaving the price and time axes unobstructed. The current visible viewport is a presentation concern. It is not automatically the indicator calculation range.
 
 ### 6.4 Screenshot and chart transfer
@@ -158,11 +160,15 @@ The compact dropdown and settings dialog share three collapsible groups with rul
 
 A rule triggers when candle closes cross its price in either direction, including for previously saved directional rules. Rules support one-time or repeated delivery, a custom message, and optional Tehran-time expiration through the shared picker. In-app and system notifications are selected by default. System delivery uses browser permission. Telegram and SMS appear as unavailable options. New rules default to five seconds of Chime at full volume. Five sounds support volume adjustment, preview, timed playback, or continuous playback until manually stopped.
 
-Rules follow the stable chart ID and are saved in the browser. Each rule has a unique name. Active rules draw a 0.6 px dotted black line at full opacity from the right edge of the plot back to the earliest of the last 1,000 candles in the selected timeframe. Hovering over an alert’s controls extends its dotted line across the plot. The extension fades when the pointer leaves and disappears immediately with reduced motion enabled. Controls by the price scale stack vertically in price order and open the editor, duplicate the rule above the saved level, or confirm deletion in two steps. Dragging any of the controls moves the line, shows the exact preview price on the right axis, and saves the adjusted price on release. Duplicates append ` - copy` and a number when needed.
+Rules follow the stable chart ID and are saved in the browser. Each rule has a unique name. Active rules draw a 0.6 px dotted black line from the right edge of the plot through the most recent candle whose low-to-high range includes the alert price. The line extends another 2,000 candles to the left in the selected timeframe and ends at the first available candle if history runs out or has no touch. The endpoint updates as candle data or the displayed alert price changes. Hovering over an alert’s controls extends its dotted line across the plot. The extension fades when the pointer leaves and disappears immediately with reduced motion enabled. Each active alert shows a price label inside the plot, just left of the right price scale. Labels have 15% opacity by default. Moving the mouse onto a label or its controls reveals that label at full opacity for two seconds. Labels and controls stack vertically in price order. The controls open the editor, duplicate the rule above the saved level, or confirm deletion in two steps. Dragging any of the controls moves the line and updates its price label. Releasing the control saves the adjusted price. Duplicates append ` - copy` and a number when needed.
 
 An in-app banner appears above the plot when a rule triggers. The banner ends with the configured playback time or stays visible for manual-stop alerts. Dismissing a banner stops the sound for that occurrence.
 
 The open chart evaluates newly received RAW candle closes. Automatic monitoring uses the Real-Time Chart candle refresh and works without an indicator calculation. Opening an existing chart establishes a baseline at its latest candle. Merely touching the level or repairing older candles does not trigger a rule. A one-time rule disables itself after the first match.
+
+### 6.6 Forex news
+
+Medium-impact news uses a light yellow-orange palette on chart markers and time-axis dots, the status icon, event details, filter swatches, and the calendar. Dark amber text keeps the impact badges and countdown readable on their light backgrounds.
 
 ## 7. Full Chart vs Selected Range UX
 
@@ -475,7 +481,7 @@ While polling runs, Verify All repeats every ten minutes independently of the ca
 
 Verify All compares the complete closed RAW history and fills historical gaps with confirmed FARAZ candles. New closed candles are confirmed with a separate fresh FARAZ read before publishing. The server validates the local RAW snapshot while that confirmation runs. Once the new candles are visible, a separate check starts at the preceding candle and includes up to 1,000 earlier stored candles. One request covers overlapping windows for a batch, and short files start at their first candle. The recent check reads the required tail rows and yields if it would overrun the next scheduled candle poll. Checks use the RAW timeframe independently of the display timeframe.
 
-The popover groups candle polling, full verification and indicator calculation in separate sections. Candle polling shows its own countdown and active check progress. Full verification shows the time until the next scheduled Verify All beside its progress percentage. Candles verified is a separate coverage metric for the stored RAW. Automatic checks update the panel quietly. Manual Verify All remains available when Real-time Chart is disabled and reports the number of candles compared, corrected, and restored from gaps on completion. When FARAZ is unavailable, the panel marks verification Offline and shows the known coverage. Corrections refresh displayed candles and recalculate affected indicator results using the current tab's applied selection.
+The popover groups candle polling, full verification and indicator calculation in separate sections. An open popover stays visible while the chart finishes restoring its RAW data and saved calculation, and its controls reflect the restored chart. Candle polling shows its own countdown and active check progress. Full verification shows the time until the next scheduled Verify All beside its progress percentage. Candles verified is a separate coverage metric for the stored RAW. Automatic checks update the panel quietly. Manual Verify All remains available when Real-time Chart is disabled and reports the number of candles compared, corrected, and restored from gaps on completion. When FARAZ is unavailable, the panel marks verification Offline and shows the known coverage. Corrections refresh displayed candles and recalculate affected indicator results using the current tab's applied selection.
 
 A temporary interruption between the browser and the local candle service triggers one retry with the same RAW identity. If the retry also fails, verification reports unavailable and the diagnostic identifies the check phase and where the transport failed.
 

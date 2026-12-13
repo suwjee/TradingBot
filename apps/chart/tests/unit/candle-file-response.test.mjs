@@ -43,6 +43,18 @@ test("candle responses revalidate an unchanged RAW file across browser tabs", as
   await sendCandleFile({ headers: { "if-none-match": first.headers.get("etag") } }, second.response, dataPath);
   assert.equal(second.response.statusCode, 304);
   assert.equal(Buffer.concat(second.chunks).length, 0);
+
+  const head = responseCapture();
+  await sendCandleFile({ method: "HEAD", headers: {} }, head.response, dataPath);
+  assert.equal(head.response.statusCode, 200);
+  assert.equal(head.headers.get("content-length"), String(Buffer.byteLength(payload)));
+  assert.deepEqual(head.headers, first.headers);
+  assert.equal(head.chunks.length, 0);
+
+  const wildcard = responseCapture();
+  await sendCandleFile({ method: "HEAD", headers: { "if-none-match": "*" } }, wildcard.response, dataPath);
+  assert.equal(wildcard.response.statusCode, 304);
+  assert.equal(wildcard.chunks.length, 0);
 });
 
 test("a same-size edit with the original mtime sends current RAW bytes", async t => {
