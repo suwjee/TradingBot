@@ -3,7 +3,7 @@ title: TradingBot Release Operations
 document_role: procedure
 lifecycle: maintained
 owner: release-tooling
-last_modified_at: 2026-12-05T02:09:34+03:30
+last_modified_at: 2026-12-13T13:47:31+03:30
 ---
 
 # TradingBot release operations
@@ -66,7 +66,11 @@ A tagged production snapshot generates root `readme.md` from the exact selected 
 
 The launcher reads the installed release tag from `readme.md` and verifies the published production version through the GitHub HTTPS API. A production ZIP installation downloads the current and target archives by commit, checks the installed files and release ancestry, and updates in place. The workstation can perform this update without Git, GitHub CLI, or `.git`. The development release workflow continues to use Git. Details shows available metadata from the installed and published READMEs. A second launcher for the same checkout shows the running launcher's PID. Press `Y` to replace it or Enter to keep it. Use `K` to inspect and stop selected launcher instances and Esc to return to Activity.
 
-The maintained project README lives at [.github/README.md](../../.github/README.md) on main. Keeping it outside the root avoids a case-only collision with production's `readme.md` in the GitHub pull request merge tree. Before publishing, the Git workflow builds the proposed production-to-main merge tree with `git merge-tree` and checks it for case-insensitive collisions. For a production-to-main pull request from this repository, Release Inventory runs on the first parent of the pull request merge commit, which is the main tree used for the merge. Anti-Drift and runtime tests run on the merge commit. Verify the GitHub pull request checks separately from the main push checks after publication.
+The maintained project README lives at [.github/README.md](../../.github/README.md) on main. Keeping it outside the root avoids a case-only collision with production's `readme.md` in the GitHub pull request merge tree. Before publishing, the Git workflow builds the proposed production-to-main merge tree with `git merge-tree` and checks it for case-insensitive collisions. For a production-to-main pull request from this repository, Release Inventory runs on the first parent of the pull request merge commit, which is the main tree used for the merge. Anti-Drift and runtime tests run on the merge commit.
+
+[CodeQL](../../.github/workflows/codeql.yml) uses GitHub's advanced setup to analyze Actions, JavaScript and TypeScript, and Python on main and on pull request merge commits. The merge commit supplies the workflows from main when the pull request head is the runtime-only production snapshot. The workflow also runs weekly.
+
+Check the results for the exact main push and the current production-to-main pull request after publication. Release verification is complete once all applicable checks pass on both.
 
 ## Branch and authentication safety
 
