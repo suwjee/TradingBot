@@ -32,7 +32,11 @@ function Invoke-TestProcess {
   $info.RedirectStandardInput = $true
   $process = [Diagnostics.Process]::new()
   $process.StartInfo = $info
+  $previousInputEncoding = [Console]::InputEncoding
   try {
+    # Windows PowerShell runners can configure UTF-8 with a preamble.
+    # A redirected menu answer must start with the actual selection.
+    [Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
     [void]$process.Start()
     $stdout = $process.StandardOutput.ReadToEndAsync()
     $stderr = $process.StandardError.ReadToEndAsync()
@@ -40,7 +44,10 @@ function Invoke-TestProcess {
     $process.StandardInput.Close()
     if (-not $process.WaitForExit($TimeoutSeconds * 1000)) { $process.Kill(); throw 'Test child process timed out.' }
     return [pscustomobject]@{ ExitCode=$process.ExitCode; StdOut=$stdout.Result; StdErr=$stderr.Result }
-  } finally { $process.Dispose() }
+  } finally {
+    [Console]::InputEncoding = $previousInputEncoding
+    $process.Dispose()
+  }
 }
 
 function New-ManagerFixture {
@@ -129,7 +136,9 @@ function Test-ManagerBranch {
     # Functions should load even when the source checkout has no project markers.
     . Initialize-ManagerFunctions $fixture
     $blob = (& git.exe -C $fixture rev-parse 'HEAD:engine/runtime.py').Trim()
-    "0 0000000000000000000000000000000000000000`tengine/runtime.py`n100644 $blob 1`tengine/runtime.py`n100644 $blob 3`tengine/runtime.py" | & git.exe -C $fixture update-index --add --index-info
+    $indexInfo = "0 0000000000000000000000000000000000000000`tengine/runtime.py`n100644 $blob 1`tengine/runtime.py`n100644 $blob 3`tengine/runtime.py`n"
+    $setIndex = Invoke-TestProcess -Executable (Get-Command git.exe).Source -Arguments 'update-index --add --index-info' -Directory $fixture -InputText $indexInfo
+    Assert-Manager ($setIndex.ExitCode -eq 0) "fixture creates unmerged index entries: $($setIndex.StdErr)"
     Assert-ManagerThrows { Assert-ActiveMain } 'unresolved|unmerged|conflict'
     $preflight = Test-ReleasePreflight -Root $fixture -Tag candidate
     Assert-Manager (@($preflight.Errors | Where-Object { $_ -match 'unresolved|unmerged|conflict' }).Count -gt 0) 'module preflight rejects an unmerged index without MERGE_HEAD'
@@ -495,7 +504,7 @@ function Test-ManagerPublishWorkingTree {
     Assert-Manager ($result.ExitCode -eq 0) "real batch Both publication succeeded: $($result.StdOut) $($result.StdErr)"
     foreach ($branch in @('main', 'production')) {
       $sha = (& git.exe --git-dir=$remote rev-parse "refs/heads/$branch").Trim()
-      Assert-Manager ($sha -ne $base) "$branch was pushed to the local fixture remote"
+      Assert-Manager ($sha -ne $base) "$branch was pushed to the local fixture remote: $($result.StdOut) $($result.StdErr)"
       $paths = @(Get-GitTreePaths -Root $fixture -Commitish $sha)
       foreach ($relative in @('engine/pipeline/new_detector.py', 'engine/configuration/new[1].json', 'apps/chart/src/new-feature.js', 'scripts/start.ps1', 'engine/renamed-runtime.py', $unicodeRelative)) {
         Assert-Manager ($paths -contains $relative) "$branch contains eligible runtime change $relative"

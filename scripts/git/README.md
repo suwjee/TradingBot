@@ -3,7 +3,7 @@ title: TradingBot Release Operations
 document_role: procedure
 lifecycle: maintained
 owner: release-tooling
-last_modified_at: 2026-12-15T23:20:33+03:30
+last_modified_at: 2026-12-15T23:34:46+03:30
 ---
 
 # TradingBot release operations

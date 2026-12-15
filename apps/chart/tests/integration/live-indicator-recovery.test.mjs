@@ -1144,8 +1144,10 @@ test("latest applied and live results survive server restart and are isolated by
       assert.equal(await tab.evaluate(() => document.activeElement.id), "realtimeStatusFooter");
       await tab.locator("#chart").hover();
       await realtimeButton.hover();
-      assert.match(await preview.innerText(), /Next poll\s+Paused/);
-      assert.match(await preview.innerText(), /Full verification\s+Paused/);
+      await tab.waitForFunction(() => {
+        const text = document.querySelector("#realtimeChartPreview")?.innerText ?? "";
+        return /Next poll\s+Paused/.test(text) && /Full verification\s+Paused/.test(text);
+      });
       await tab.locator("#realtimeChartBtn").click();
       await realtimePopup.locator("[data-enable]").click();
       await tab.keyboard.press("Escape");

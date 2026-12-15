@@ -1022,7 +1022,9 @@ function Show-MainMenu {
     Write-ColorLine '5. Dry Run' White
     Write-ColorLine '0. Exit' DarkGray
     Write-Host ''
-    $choice = (Read-Host 'Select').Trim()
+    $selection = Read-Host 'Select'
+    if ($null -eq $selection) { return }
+    $choice = $selection.Trim()
     try {
       switch ($choice) {
         '1' { Invoke-InteractiveOperation -Target 'main'; Pause-Menu }

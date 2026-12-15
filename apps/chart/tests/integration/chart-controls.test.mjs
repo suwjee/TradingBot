@@ -529,7 +529,9 @@ test("chart navigation, locked positions, screenshots and saved price alerts wor
         const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
         const ctx = canvas.getContext("2d");
         ctx.drawImage(bitmap, 0, 0);
-        const pixels = ctx.getImageData(0, 120, bitmap.width, bitmap.height - 120);
+        // The text overlay reaches 92 CSS px and this capture uses a 2x backing store.
+        const plotTop = 92 * 2;
+        const pixels = ctx.getImageData(0, plotTop, bitmap.width, bitmap.height - plotTop);
         return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", pixels.data))).join();
       }));
       return plots[0] === plots[1];

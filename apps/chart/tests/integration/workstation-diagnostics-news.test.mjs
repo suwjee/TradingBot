@@ -384,8 +384,8 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     }
     process.env.TRADINGBOT_LAUNCHER_PID = String(process.pid);
     for (const tab of tabs) await probeAt(tab, 300_000, true);
-    // Both tabs can probe in the background as soon as the launcher stops.
-    for (const tab of tabs) await tab.evaluate(() => { window.outageTestOffset = 300_001; });
+    // Let any earlier heartbeat finish while the launcher is still healthy.
+    for (const tab of tabs) await probeAt(tab, 300_001, true);
     process.env.TRADINGBOT_LAUNCHER_PID = String(launcher.pid);
     for (const tab of tabs) {
       const notice = tab.getByRole("alert").getByText("Launcher disconnected");
