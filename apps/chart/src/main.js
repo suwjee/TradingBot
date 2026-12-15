@@ -46,7 +46,7 @@ import {
 import { summarizeUiError } from "./ui/log-window.js";
 import { createCaptureFeedback, indicatorApplyProblem, indicatorNotificationType, notificationPresentation } from "./ui/feedback.js";
 import { setAnchoredPopoverOpen } from "./ui/popover.js";
-import { formatInventoryDateTime, formatSymbolWithBroker } from "./ui/symbol-format.js";
+import { formatInventoryDateTime, formatSymbolUpdateAge, formatSymbolWithBroker, symbolPipSize } from "./ui/symbol-format.js";
 import { MIN_SAFE_BAR_SPACING } from "./chart/zoom-config.js";
 import { resolveCanonicalChartPoint, positionTimeToCoordinate } from "./chart/drawing-coordinates.js";
 import { drawScreenshotOverlay } from "./features/screenshot-overlay.js";
@@ -56,6 +56,7 @@ import { orderSymbolFiles } from "./features/symbol-inventory.js";
 import { parseTehranMetadataTime } from "./features/raw-file-contract.js";
 import { moveIndicatorRange, normalizeIndicatorRange } from "./chart/indicator-range.js";
 import { calculateMeasureStats, positionLevels, initialPositionLevels, editPositionLevel, editPositionTime, positionEndTime, positionRightTime, positionWidthBars, translatePosition } from "./drawings/drawing-math.js";
+import { paintMeasureLabel } from "./drawings/measure-label.js";
 import { DEFAULT_RISK_REWARD_LEVELS, riskRewardLevels } from "./drawings/drawing-math.js";
 import { fullChartId, shortChartId } from "./ui/chart-identity.js";
 import "./styles/tokens.css";
@@ -1493,9 +1494,7 @@ let colorDrawingSnapshot = null;
 let colorDrawingChanged = false;
 function beginColorDrawingHistory() {
   if (!colorDrawingSnapshot || colorDrawingChanged) return;
-  state.history.push(colorDrawingSnapshot);
-  if (state.history.length > 80) state.history.shift();
-  state.redo = [];
+  checkpoint(colorDrawingSnapshot);
   colorDrawingChanged = true;
 }
 function closeUniversalColorPicker(restoreFocus = true) {
@@ -1919,7 +1918,7 @@ async function loadInventory() {
 let inventoryRefreshPromise = null;
 let lastInventoryFailure;
 function inventorySignature(items) {
-  return items.map((item) => `${item.id}|${item.chartId || ""}|${item.bytes}|${item.savedAt}|${item.metadata?.dataSha256 || ""}`).join("\n");
+  return items.map((item) => `${item.id}|${item.chartId || ""}|${item.bytes}|${item.savedAt}|${item.updatedAt ?? ""}|${item.metadata?.dataSha256 || ""}`).join("\n");
 }
 async function requestSymbolInventory() {
   const response = await fetch("/api/symbols", {
@@ -2190,6 +2189,7 @@ function renderSymbolList(filter = "") {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(item);
   }
+  const now = Date.now();
   const itemRow = (item) => {
     const selected = state.file?.id === item.id;
     const displayName = parseName(item);
@@ -2199,9 +2199,15 @@ function renderSymbolList(filter = "") {
     const bookmarked = isSymbolBookmarked(item);
     const bookmarkLabel = bookmarked ? "Remove bookmark" : "Bookmark RAW file";
     const bookmark = item.chartId ? `<button class="symbol-bookmark" type="button" data-bookmark-chart-id="${encodeURIComponent(item.chartId)}" aria-pressed="${bookmarked}" aria-label="${bookmarkLabel} ${escapeHtml(displayId)}" title="${bookmarkLabel}">${icon("bookmark", 15)}</button>` : '<span class="symbol-bookmark-placeholder" aria-hidden="true"></span>';
-    const from = formatInventoryDateTime(item.from);
-    const to = formatInventoryDateTime(item.to);
-    return `<div class="symbol-row ${selected ? "selected" : ""}" role="listitem"><button class="symbol-select" type="button" data-id="${encodedId}" aria-pressed="${selected}"><span class="symbol-avatar" aria-hidden="true">${escapeHtml(displayName.split(":").at(-1).slice(0, 2))}</span><span class="symbol-meta"><span class="symbol-title"><strong>${escapeHtml(displayName)}</strong><span class="symbol-chart-id" title="Permanent chart ID: ${escapeHtml(fullId)}">ID: ${escapeHtml(displayId)}</span><em>${escapeHtml(item.timeframe)}</em></span><span class="symbol-range"><small title="From ${escapeHtml(from)}"><b>FROM</b><span>${escapeHtml(from)}</span></small><i aria-hidden="true">→</i><small title="To ${escapeHtml(to)}"><b>TO</b><span>${escapeHtml(to)}</span></small></span><span class="symbol-stats"><span>${Number(item.count || 0).toLocaleString()} candles</span><span>${(item.bytes / 1048576).toFixed(1)} MB</span></span></span>${selected ? `<span class="symbol-selected" aria-label="Selected">${materialIcon("check")}</span>` : ""}</button>${bookmark}<button class="symbol-copy-id" type="button" data-copy-chart-id="${encodeURIComponent(fullId)}" aria-label="Copy complete chart ID ${escapeHtml(displayId)}" title="Copy complete chart ID">${materialIcon("content_copy")}</button><button class="symbol-delete" type="button" data-delete-id="${encodedId}" aria-label="Permanently delete ${escapeHtml(item.id)}" title="Permanently delete file">${materialIcon("delete")}</button></div>`;
+    const from = formatInventoryDateTime(item.from).replace(/^(\d{4}-\d{2}-\d{2})[ T]/, "$1   ");
+    const to = formatInventoryDateTime(item.to).replace(/^(\d{4}-\d{2}-\d{2})[ T]/, "$1   ");
+    const updatedAt = item.updatedAt ?? item.metadata?.updatedAt;
+    const tehranSeconds = parseTehranMetadataTime(updatedAt);
+    const updatedTime = Number.isFinite(tehranSeconds) ? tehranSeconds * 1000 : new Date(updatedAt ?? NaN).getTime();
+    const date = new Date(Number.isFinite(updatedTime) ? updatedTime : (item.savedAt ?? NaN));
+    const age = formatSymbolUpdateAge(date.getTime(), now);
+    const updated = age ? `<time class="symbol-updated" datetime="${date.toISOString()}" title="Last updated ${escapeHtml(formatInventoryDateTime(Math.floor(date.getTime() / 1000)))}">${escapeHtml(age)}</time>` : "";
+    return `<div class="symbol-row ${selected ? "selected" : ""}" role="listitem"><button class="symbol-select" type="button" data-id="${encodedId}" aria-pressed="${selected}"><span class="symbol-avatar" aria-hidden="true">${escapeHtml(displayName.split(":").at(-1).slice(0, 2))}</span><span class="symbol-meta"><span class="symbol-title"><strong>${escapeHtml(displayName)}</strong><span class="symbol-chart-id" title="Permanent chart ID: ${escapeHtml(fullId)}">ID: ${escapeHtml(displayId)}</span><em>${escapeHtml(item.timeframe)}</em></span><span class="symbol-range"><small title="From ${escapeHtml(from)}"><b>FROM</b><span>${escapeHtml(from)}</span></small><i aria-hidden="true">→</i><small title="To ${escapeHtml(to)}"><b>TO</b><span>${escapeHtml(to)}</span></small></span><span class="symbol-stats"><span>${Number(item.count || 0).toLocaleString()} candles</span><span>${(item.bytes / 1048576).toFixed(1)} MB</span></span></span>${selected ? `<span class="symbol-selected" aria-label="Selected">${materialIcon("check")}</span>` : ""}</button>${bookmark}<button class="symbol-copy-id" type="button" data-copy-chart-id="${encodeURIComponent(fullId)}" aria-label="Copy complete chart ID ${escapeHtml(displayId)}" title="Copy complete chart ID">${materialIcon("content_copy")}</button><button class="symbol-delete" type="button" data-delete-id="${encodedId}" aria-label="Permanently delete ${escapeHtml(item.id)}" title="Permanently delete file">${materialIcon("delete")}</button>${updated}</div>`;
   };
   $("#symbolList").innerHTML = [...groups.entries()].map(([symbol, items]) =>
     `<section class="symbol-group"><div class="symbol-group-heading"><button class="symbol-group-toggle" type="button" data-symbol-group="${encodeURIComponent(symbol)}" aria-expanded="${!state.collapsedSymbolGroups.includes(symbol)}" aria-label="${state.collapsedSymbolGroups.includes(symbol) ? "Expand" : "Collapse"} ${escapeHtml(symbol)}"><span class="symbol-group-chevron" aria-hidden="true">${materialIcon("expand_more")}</span><strong>${escapeHtml(symbol)}</strong></button><small>${items.length} file${items.length === 1 ? "" : "s"}</small></div><div class="symbol-group-items ${state.collapsedSymbolGroups.includes(symbol) ? "hidden" : ""}">${orderSymbolFiles(items, isSymbolBookmarked).map(itemRow).join("")}</div></section>`,
@@ -2339,9 +2345,23 @@ $(".timeframes").onclick = (event) => {
       menuItem.querySelector("span")?.textContent || menuItem.textContent.trim(),
     );
 };
+let symbolAgeTimer;
+function refreshSymbolAges() {
+  const now = Date.now();
+  $$("#symbolList .symbol-updated").forEach((time) => {
+    time.textContent = formatSymbolUpdateAge(time.dateTime, now);
+  });
+}
 function setSymbolMenuOpen(open, { restoreFocus = false } = {}) {
   $("#symbolMenu").classList.toggle("hidden", !open);
   $("#symbolBtn").setAttribute("aria-expanded", String(open));
+  if (open && !symbolAgeTimer) {
+    refreshSymbolAges();
+    symbolAgeTimer = setInterval(refreshSymbolAges, 15_000);
+  } else if (!open && symbolAgeTimer) {
+    clearInterval(symbolAgeTimer);
+    symbolAgeTimer = undefined;
+  }
   if (!open && restoreFocus) $("#symbolBtn").focus();
 }
 $("#symbolBtn").onclick = () => setSymbolMenuOpen($("#symbolMenu").classList.contains("hidden"));
@@ -2809,6 +2829,14 @@ function readIndicatorOverrides() {
     return {};
   }
 }
+function writeIndicatorOverrides(overrides) {
+  if (!state.file) return;
+  try {
+    localStorage.setItem(indicatorOverrideKey(), JSON.stringify(overrides));
+  } catch (error) {
+    log.chart.warn("INDICATOR_OVERRIDE_STORAGE_FAILED", { message: error.message });
+  }
+}
 function saveIndicatorObjectOverrides() {
   if (!state.file) return;
   const overrides = Object.fromEntries(Object.entries(readIndicatorOverrides())
@@ -2834,11 +2862,7 @@ function saveIndicatorObjectOverrides() {
       locked: item.locked !== false,
     };
   });
-  try {
-    localStorage.setItem(indicatorOverrideKey(), JSON.stringify(overrides));
-  } catch (error) {
-    log.chart.warn("INDICATOR_OVERRIDE_STORAGE_FAILED", { message: error.message });
-  }
+  writeIndicatorOverrides(overrides);
 }
 let drawingSaveQueue = Promise.resolve();
 function saveDrawings() {
@@ -2938,22 +2962,49 @@ async function loadDrawings() {
   renderObjectTree();
   drawAll();
 }
-function checkpoint() {
-  state.history.push(historySnapshot());
+function updateHistoryButtons(active = chartWorkspaceActive()) {
+  $("#undoBtn").disabled = !active || !state.history?.length;
+  $("#redoBtn").disabled = !active || !state.redo?.length;
+}
+function checkpoint(snapshot = historySnapshot()) {
+  state.history.push(snapshot);
   if (state.history.length > 80) state.history.shift();
   state.redo = [];
+  updateHistoryButtons();
 }
-function historySnapshot() {
+function historySnapshot(includeIndicatorForm = false) {
   const snapshot = normalizeHistorySnapshot(
     { drawings: state.drawings, indicatorObjects: state.indicator.objects },
     {},
   );
   snapshot.indicatorCalculationKey = state.indicator.calculationKey || null;
+  snapshot.drawingsVisible = state.drawingsVisible;
+  snapshot.drawingsLocked = state.drawingsLocked;
+  snapshot.objectFolders = clone(state.objectFolders);
+  if (includeIndicatorForm) {
+    snapshot.indicatorForm = captureIndicatorForm();
+    snapshot.indicatorOverrides = readIndicatorOverrides();
+    snapshot.activeTemplateName = activeTemplateName;
+  }
   return snapshot;
 }
 function restoreHistorySnapshot(snapshot) {
   const normalized = normalizeHistorySnapshot(snapshot, historySnapshot());
   state.drawings = normalized.drawings;
+  state.drawingsVisible = snapshot.drawingsVisible ?? state.drawingsVisible;
+  state.drawingsLocked = snapshot.drawingsLocked ?? state.drawingsLocked;
+  if (snapshot.objectFolders) {
+    state.objectFolders = clone(snapshot.objectFolders);
+    saveObjectTreePreferences();
+  }
+  if (snapshot.indicatorForm) {
+    activeTemplateName = snapshot.activeTemplateName;
+    writeIndicatorOverrides(snapshot.indicatorOverrides);
+    applyIndicatorForm(snapshot.indicatorForm);
+    saveIndicatorConfiguration();
+    saveChartIndicatorContext();
+    renderTemplates();
+  }
   const sameCalculation = (snapshot?.indicatorCalculationKey || null)
     === (state.indicator.calculationKey || null);
   if (sameCalculation) {
@@ -2977,6 +3028,8 @@ function restoreHistorySnapshot(snapshot) {
   state.treeSelectedIds = [];
   state.draft = null;
   state.interaction = null;
+  updateHistoryButtons();
+  syncDrawingVisibilityButton();
   saveDrawings();
   if (typeof saveIndicatorObjectOverrides === "function") saveIndicatorObjectOverrides();
   updateToolbar();
@@ -3237,12 +3290,13 @@ function fibLabel(d, level) {
   const price = Number(d.b.price) + (Number(d.a.price) - Number(d.b.price)) * level;
   return `${level} (${fibPriceFormat.format(price)})`;
 }
-function measureLabel(d) {
-  const stats = calculateMeasureStats(d.a, d.b, state.tf);
-  const sign = stats.priceDelta >= 0 ? "+" : "";
-  return `${stats.durationLabel} • ${stats.bars} bars • ${sign}${stats.priceDelta.toFixed(3)} (${stats.percentage.toFixed(2)}%)`;
-}
 const verticalLineLabels = new WeakMap();
+const measureLabelHits = new Map();
+function measureLabelContains(drawing, { x, y }) {
+  const bounds = measureLabelHits.get(drawing);
+  return bounds && x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom;
+}
+
 function drawOne(d, selected, width, height) {
   if (isPosition(d)) {
     drawPosition(d, selected);
@@ -3287,18 +3341,13 @@ function drawOne(d, selected, width, height) {
   if (!valid(a) || !valid(b)) return;
   const pad = Math.max(10, s.width * 5 + 10);
   const leftAnchor = Math.min(a.x, b.x), rightAnchor = Math.max(a.x, b.x);
+  if (d.type === "measure" && (Math.max(a.y, b.y) < -pad || Math.min(a.y, b.y) > height + pad)) return;
   const entirelyLeft = rightAnchor < -pad, entirelyRight = leftAnchor > width + pad;
-  let measurement;
   if (entirelyLeft || entirelyRight) {
-    if (["line", "arrow", "rect", "circle", "channel", "rr"].includes(d.type)) return;
+    if (["line", "arrow", "rect", "circle", "channel", "rr", "measure"].includes(d.type)) return;
     // Leave room for labels that extend past the object's time anchors.
     if (d.type === "fib" && (entirelyRight ||
         rightAnchor + 7 + Math.max(...fibLevels.map((level) => fibLabel(d, level).length)) * 11 < -pad)) return;
-    if (d.type === "measure") {
-      measurement = measureLabel(d);
-      const labelPadding = measurement.length * 6 + 9;
-      if (rightAnchor < -labelPadding - pad || leftAnchor > width + labelPadding + pad) return;
-    }
   }
   ctx.save();
   ctx.strokeStyle = s.stroke;
@@ -3378,17 +3427,24 @@ function drawOne(d, selected, width, height) {
     ctx.moveTo(a.x, a.y + offset);
     ctx.lineTo(b.x, b.y + offset);
   } else if (d.type === "measure") {
-    const left=Math.min(a.x,b.x), top=Math.min(a.y,b.y), width=Math.abs(b.x-a.x), height=Math.abs(b.y-a.y);
-    ctx.fillStyle="rgba(41,98,255,.08)"; ctx.strokeStyle="rgba(41,98,255,.45)";
-    ctx.rect(left,top,width,height); ctx.fill();
-    ctx.moveTo(left,(a.y+b.y)/2); ctx.lineTo(left+width,(a.y+b.y)/2);
-    ctx.moveTo((a.x+b.x)/2,top); ctx.lineTo((a.x+b.x)/2,top+height);
-    const label = measurement ?? measureLabel(d);
-    ctx.font='650 12px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    const labelWidth=ctx.measureText(label).width+18, labelX=left+(width-labelWidth)/2, labelY=top+height+9;
-    ctx.fillStyle="#eaf1ff"; ctx.fillRect(labelX,labelY,labelWidth,30);
-    ctx.fillStyle="#334155"; ctx.textAlign="center"; ctx.textBaseline="middle";
-    ctx.fillText(label,labelX+labelWidth/2,labelY+15);
+    const top = Math.min(a.y, b.y), bottom = Math.max(a.y, b.y);
+    const middleX = (a.x + b.x) / 2, middleY = (top + bottom) / 2;
+    ctx.rect(leftAnchor, top, rightAnchor - leftAnchor, bottom - top);
+    ctx.fill();
+    ctx.strokeStyle = rgba(s.stroke, 0.48);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.strokeStyle = rgba(s.stroke, 0.26);
+    ctx.moveTo(leftAnchor, middleY);
+    ctx.lineTo(rightAnchor, middleY);
+    ctx.moveTo(middleX, top);
+    ctx.lineTo(middleX, bottom);
+    ctx.stroke();
+    const pipSize = symbolPipSize(state.file?.symbol);
+    const stats = calculateMeasureStats(d.a, d.b || d.a, state.data, pipSize);
+    const bounds = paintMeasureLabel(ctx, stats, { left: leftAnchor, right: rightAnchor, top, bottom }, width, height, pipSize);
+    if (bounds && d !== state.draft && d !== state.interaction?.preview) measureLabelHits.set(d, bounds);
+    ctx.beginPath();
   } else if (d.type === "text") {
     ctx.font = `600 ${d.textSize || 12 + s.width * 2}px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
     ctx.fillStyle = s.stroke;
@@ -3463,7 +3519,7 @@ function withPositionOverrides(item, source) {
     locked: source?.locked !== false,
   };
 }
-function rebuildIndicatorObjects({ preserveOverrides = false } = {}) {
+function rebuildIndicatorObjects({ preserveOverrides = false, resetOverrides = false } = {}) {
   const output = [];
   if (!state.indicator.results) {
     state.indicator.objects = output;
@@ -3471,9 +3527,9 @@ function rebuildIndicatorObjects({ preserveOverrides = false } = {}) {
     renderObjectTree();
     return;
   }
-  const priorObjects = state.indicator.objectMap;
+  const priorObjects = resetOverrides ? new Map() : state.indicator.objectMap;
   const previous = preserveOverrides ? priorObjects : new Map();
-  const storedOverrides = readIndicatorOverrides();
+  const storedOverrides = resetOverrides ? {} : readIndicatorOverrides();
   const add = (item) => {
     if (isIndicatorPosition(item)) {
       item.copyLabel = item.name;
@@ -3894,6 +3950,7 @@ function drawIndicatorSelection() {
 function drawAll() {
   const width = canvas.clientWidth, height = canvas.clientHeight;
   const plotWidth = chart.timeScale().width(), plotHeight = height - chart.timeScale().height();
+  measureLabelHits.clear();
   syncIndicatorRangeHandles();
   ctx.clearRect(0, 0, width, height);
   overlayFrame = { anchors: chartViewAnchors(), spacing: measureRawCandleSpacing(), prices: new Map(), width: plotWidth };
@@ -4023,6 +4080,9 @@ function distSeg(p, a, b) {
   return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
 }
 function hitTest(p) {
+  for (const drawing of [...measureLabelHits.keys()].reverse()) {
+    if (!drawing.hidden && measureLabelContains(drawing, p)) return drawing;
+  }
   for (let i = state.drawings.length - 1; i >= 0; i--) {
     const d = state.drawings[i];
     if (d.hidden) continue;
@@ -4104,6 +4164,13 @@ function selectedIndicatorPositionHandle(p) {
   const hit = state.indicator.hitBoxes.find(hit => hit.objectId === item.id && hit.viewRevision === state.chartViewRevision);
   if (!hit || p.x > hit.clipRight) return null;
   return positionHandleAt(hit.handles, p);
+}
+function selectedLiquidityHandle(p) {
+  const item = selectedIndicatorObject();
+  if (item?.type !== "indicator-liquidity" || item.locked) return null;
+  return state.indicator.hitBoxes.find(hit => hit.objectId === item.id
+    && hit.viewRevision === state.chartViewRevision)?.handles?.find(handle =>
+      Math.hypot(handle.x - p.x, handle.y - p.y) <= 10);
 }
 function indicatorHitTest(p) {
   for (let index = state.indicator.hitBoxes.length - 1; index >= 0; index--) {
@@ -4215,6 +4282,7 @@ function finishToolbarDrag(event) {
 toolbarGrip.addEventListener("pointerup", finishToolbarDrag);
 toolbarGrip.addEventListener("pointercancel", finishToolbarDrag);
 function updateToolbar() {
+  updateHistoryButtons();
   const d = selected(),
     indicatorItem = selectedIndicatorObject(),
     target = d || indicatorItem,
@@ -4396,12 +4464,17 @@ const twoClickTools = new Set([
   "rr",
   "measure",
 ]);
+let measureShortcutPress = null;
 function constrainLinePoint(anchor, next, shiftKey) {
   if (!shiftKey || anchor?.price == null || !Number.isFinite(Number(anchor.price))) return next;
   return { ...next, price: anchor.price };
 }
+function validMeasureEnd(draft, point) {
+  return validDrawingPoint(point) && Number(point.time) > Number(draft.a.time);
+}
 function finishDraft() {
   if (!state.draft) return;
+  measureShortcutPress = null;
   checkpoint();
   const completed = state.draft;
   delete completed.preview;
@@ -4486,10 +4559,8 @@ function setDrawingToolsActive(active) {
   if (!toolbar) return;
   toolbar.classList.toggle("hidden", !active);
   toolbar.setAttribute("aria-hidden", String(!active));
-  ["#undoBtn", "#redoBtn", "#hideAllBtn"].forEach((selector) => {
-    const control = $(selector);
-    if (control) control.disabled = !active;
-  });
+  updateHistoryButtons(active);
+  $("#hideAllBtn").disabled = !active;
   if (!active) $("#drawingToolbar")?.classList.add("hidden");
   else updateToolbar();
   if (!active) cancelDrawingCopy();
@@ -4502,6 +4573,7 @@ function setDrawingToolsActive(active) {
 }
 function cancelDrawingTool(reason, { preservePath = false } = {}) {
   cancelDrawingCopy();
+  measureShortcutPress = null;
   if (preservePath && state.draft?.type === "path" && state.draft.points.length > 1) {
     const id = state.draft.id;
     finishDraft();
@@ -4665,6 +4737,7 @@ canvas.onpointerdown = (e) => {
     return;
   }
   if (state.draft && twoClickTools.has(state.tool)) {
+    if (state.draft.type === "measure" && !validMeasureEnd(state.draft, p)) return;
     p = constrainLinePoint(state.draft.a, p, e.shiftKey && state.draft.type === "line");
     if (isPosition(state.draft)) updatePositionDraft(state.draft, p);
     else state.draft.b = p;
@@ -4677,6 +4750,11 @@ canvas.onpointerdown = (e) => {
 canvas.onpointermove = (e) => {
   if (!state.draft) return;
   const p = constrainLinePoint(state.draft.a, point(e), e.shiftKey && state.draft.type === "line");
+  if (state.draft.type === "measure" && !validMeasureEnd(state.draft, p)) {
+    state.draft.b = state.draft.a;
+    drawAll();
+    return;
+  }
   if (state.draft.type === "path") {
     state.draft.preview = p;
     drawAll();
@@ -4735,7 +4813,26 @@ shell.addEventListener(
   "pointerdown",
   (event) => {
     if (!chartWorkspaceActive() || chartControl(event.target)) return;
-    if (state.tool === "cursor") return;
+    if (state.tool === "cursor") {
+      if (event.button !== 0 || event.pointerType !== "mouse" || !event.shiftKey ||
+          event.altKey || event.ctrlKey || event.metaKey || state.interaction ||
+          (!chartElement.contains(event.target) && event.target !== canvas)) return;
+      const start = point(event);
+      if (!isDrawingSurface(start) || !validDrawingPoint(start)) return;
+      const line = hitTest(start);
+      if (line && !line.locked && !line.hidden && ["line", "trend"].includes(line.type)) {
+        const a = xy(line.a), b = xy(line.b || line.a);
+        if ((valid(a) && Math.hypot(start.x - a.x, start.y - a.y) < 7) ||
+            (valid(b) && Math.hypot(start.x - b.x, start.y - b.y) < 9)) return;
+      }
+      if (!line) {
+        const indicator = selectedLiquidityHandle(start) ? selectedIndicatorObject() : indicatorHitTest(start);
+        if (indicator?.type === "indicator-liquidity" && !indicator.locked) return;
+      }
+      selectDrawingTool("measure");
+      measureShortcutPress = { id: event.pointerId, x: start.x, y: start.y };
+      shell.setPointerCapture(event.pointerId);
+    }
     if (event.button === 2) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -4763,10 +4860,27 @@ shell.addEventListener(
     if (!state.draft || state.tool === "cursor" || chartControl(event.target)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    if (measureShortcutPress?.id === event.pointerId) {
+      const start = measureShortcutPress;
+      measureShortcutPress = null;
+      const end = point(event);
+      if (state.draft.type === "measure" && Math.hypot(end.x - start.x, end.y - start.y) >= 3) {
+        if (!isDrawingSurface(end) || !validMeasureEnd(state.draft, end)) {
+          cancelDrawingTool("invalid_measure_range");
+          return;
+        }
+        state.draft.b = end;
+        finishDraft();
+        return;
+      }
+    }
     canvas.onpointerup(event);
   },
   true,
 );
+shell.addEventListener("pointercancel", (event) => {
+  if (measureShortcutPress?.id === event.pointerId) cancelDrawingTool("pointercancel");
+}, true);
 shell.addEventListener(
   "dblclick",
   (event) => {
@@ -4838,11 +4952,7 @@ shell.addEventListener(
     if (duplicate && !d && startGroupSelection(e)) return;
     const positionHandle = d ? null : selectedIndicatorPositionHandle(p);
     const selectedOverlay = selectedIndicatorObject();
-    const liquidityHandle = !d && selectedOverlay?.type === "indicator-liquidity" && !selectedOverlay.locked
-      ? state.indicator.hitBoxes.find(hit => hit.objectId === selectedOverlay.id
-        && hit.viewRevision === state.chartViewRevision)?.handles?.find(handle =>
-          Math.hypot(handle.x - p.x, handle.y - p.y) <= 10)
-      : null;
+    const liquidityHandle = d ? null : selectedLiquidityHandle(p);
     const indicatorItem = positionHandle || liquidityHandle ? selectedOverlay : d ? null : indicatorHitTest(p);
     if (indicatorItem) {
       if (indicatorItem.locked && !duplicate) {
@@ -4853,14 +4963,13 @@ shell.addEventListener(
       e.stopPropagation();
       selectIndicatorObject(indicatorItem.id);
       if (!indicatorItem.locked) {
-        checkpoint();
         const position = isIndicatorPosition(indicatorItem);
         const start = position ? point(e, true) : p;
         state.interaction = {
           indicatorId: indicatorItem.id,
           mode: position ? `indicator-position-${positionHandle?.level ?? "move"}`
             : indicatorItem.type === "indicator-liquidity" ? `liquidity-${liquidityHandle?.level ?? "move"}` : "indicator-move",
-          start, last: start,
+          start, last: start, beforeEdit: historySnapshot(),
         };
         canvas.classList.add("selection-active");
         shell.setPointerCapture(e.pointerId);
@@ -4870,6 +4979,12 @@ shell.addEventListener(
     if (!d) {
       if (state.selected || state.indicator.selectedObjectId || state.selectedIds.length || state.treeSelectedIds.length)
         selectDrawing(null);
+      return;
+    }
+    if (measureLabelContains(d, p) && !duplicate) {
+      e.preventDefault();
+      e.stopPropagation();
+      selectDrawing(d.id);
       return;
     }
     if (d.locked && !duplicate) {
@@ -4891,7 +5006,6 @@ shell.addEventListener(
       shell.setPointerCapture(e.pointerId);
       return;
     }
-    checkpoint();
     const a = xy(d.a),
       b = xy(d.b || d.a);
     let mode = "move";
@@ -4915,7 +5029,7 @@ shell.addEventListener(
     )
       mode = "b";
     const start = isPosition(d) ? point(e, true) : p;
-    state.interaction = { id: d.id, mode, start, last: start, vertexIndex };
+    state.interaction = { id: d.id, mode, start, last: start, vertexIndex, beforeEdit: historySnapshot() };
     canvas.classList.add("selection-active");
     shell.setPointerCapture(e.pointerId);
   },
@@ -5029,6 +5143,11 @@ shell.addEventListener(
       );
     } else {
       const end = state.interaction.mode;
+      if (d.type === "measure") {
+        const other = d[end === "a" ? "b" : "a"];
+        const left = Number(d[end].time) < Number(other.time);
+        if (left ? Number(p.time) >= Number(other.time) : Number(p.time) <= Number(other.time)) return;
+      }
       d[end] = constrainLinePoint(d[end === "a" ? "b" : "a"], p,
         e.shiftKey && ["line", "trend"].includes(d.type) && ["a", "b"].includes(end));
     }
@@ -5085,6 +5204,7 @@ shell.addEventListener(
       updateToolbar();
       renderObjectTree();
     }
+    recordDrawingInteraction(interaction);
     state.interaction = null;
     canvas.classList.remove("selection-active");
     if (!interaction.indicatorId) saveDrawings();
@@ -5094,6 +5214,14 @@ shell.addEventListener(
   },
   true,
 );
+function recordDrawingInteraction({ beforeEdit, indicatorId, id }) {
+  if (!beforeEdit) return;
+  const before = indicatorId
+    ? beforeEdit.indicatorObjects.find(item => item.id === indicatorId)
+    : beforeEdit.drawings.find(item => item.id === id);
+  const after = indicatorId ? indicatorObject(indicatorId) : state.drawings.find(item => item.id === id);
+  if (before && after && JSON.stringify(before) !== JSON.stringify(after)) checkpoint(beforeEdit);
+}
 function editPositionPart(drawing, part, point, interaction) {
   if (part !== "start" && part !== "end") return editPositionLevel(drawing, part, point.price);
   if (!interaction.entryDragAxis) {
@@ -5139,6 +5267,7 @@ shell.addEventListener("pointercancel", (event) => {
   const interaction = state.interaction;
   const generatedPosition = interaction?.mode.startsWith("indicator-position-");
   if (!generatedPosition && (!interaction?.id || !isPosition(selected()))) return;
+  recordDrawingInteraction(interaction);
   state.interaction = null;
   canvas.classList.remove("selection-active");
   if (generatedPosition) saveIndicatorObjectOverrides();
@@ -5192,10 +5321,21 @@ function changeStyle(persist = true) {
   }
   drawAll();
 }
+const drawingStyleInputs = new WeakSet();
 ["strokeColor", "fillColor", "lineWidth", "lineStyle", "fillOpacity", "objectText", "objectSize"].forEach(
   (id) => {
-    $("#" + id).addEventListener("input", () => changeStyle(false));
-    $("#" + id).addEventListener("change", () => changeStyle(true));
+    const input = $("#" + id);
+    const edit = (persist) => {
+      const item = selectedIndicatorObject();
+      if (!colorDrawingSnapshot) {
+        if (!drawingStyleInputs.has(input) && (item ? !item.locked : state.selectedIds.length > 0)) checkpoint();
+        if (persist) drawingStyleInputs.delete(input);
+        else drawingStyleInputs.add(input);
+      }
+      changeStyle(persist);
+    };
+    input.addEventListener("input", () => edit(false));
+    input.addEventListener("change", () => edit(true));
   },
 );
 $("#lockDrawing").onclick = () => {
@@ -5211,6 +5351,7 @@ $("#lockDrawing").onclick = () => {
   }
   const d = selected();
   if (!d) return;
+  checkpoint();
   d.locked = !d.locked;
   saveDrawings();
   updateToolbar();
@@ -5301,17 +5442,19 @@ shell.addEventListener("contextmenu", (event) => {
 $("#undoBtn").onclick = () => {
   const prev = state.history.pop();
   if (!prev) return;
-  state.redo.push(historySnapshot());
+  state.redo.push(historySnapshot(Boolean(prev.indicatorForm)));
   restoreHistorySnapshot(prev);
 };
 $("#redoBtn").onclick = () => {
   const next = state.redo.pop();
   if (!next) return;
-  state.history.push(historySnapshot());
+  state.history.push(historySnapshot(Boolean(next.indicatorForm)));
   if (state.history.length > 80) state.history.shift();
   restoreHistorySnapshot(next);
 };
 if ($("#lockAllBtn")) $("#lockAllBtn").onclick = () => {
+  if (!state.drawings.length) return;
+  checkpoint();
   const lock = state.drawings.some((drawing) => !drawing.locked);
   state.drawings.forEach((drawing) => (drawing.locked = lock));
   state.drawingsLocked = lock;
@@ -5320,11 +5463,8 @@ if ($("#lockAllBtn")) $("#lockAllBtn").onclick = () => {
   updateToolbar();
   drawAll();
 };
-$("#hideAllBtn").onclick = () => {
-  const hide = state.drawingsVisible;
-  state.drawings.forEach((drawing) => (drawing.hidden = hide));
-  state.drawingsVisible = !hide;
-  state.selected = null;
+function syncDrawingVisibilityButton() {
+  const hide = !state.drawingsVisible;
   const hideButton = $("#hideAllBtn");
   const hideLabel = hide ? "Show drawings" : "Hide drawings";
   hideButton.classList.toggle("active", hide);
@@ -5334,6 +5474,14 @@ $("#hideAllBtn").onclick = () => {
   hideButton.setAttribute("aria-label", hideLabel);
   hideButton.title = hideLabel;
   if ($("#hideAllObjects")) $("#hideAllObjects").textContent = hide ? "Show all" : "Hide all";
+}
+$("#hideAllBtn").onclick = () => {
+  checkpoint();
+  const hide = state.drawingsVisible;
+  state.drawings.forEach((drawing) => (drawing.hidden = hide));
+  state.drawingsVisible = !hide;
+  state.selected = null;
+  syncDrawingVisibilityButton();
   saveDrawings();
   updateToolbar();
   drawAll();
@@ -5565,6 +5713,7 @@ function selectedTreeObjects({ fallbackToAll = true } = {}) {
 $("#newObjectFolder").onclick = () => {
   const name = prompt("Folder name");
   if (!name?.trim()) return;
+  checkpoint();
   state.objectFolders.push({ id: createUniqueId(), name: name.trim().slice(0, 36) });
   saveObjectTreePreferences();
   renderObjectTree();
@@ -5574,6 +5723,7 @@ $("#objectList").addEventListener("click", (event) => {
   if (folderDelete) {
     event.preventDefault();
     event.stopImmediatePropagation();
+    checkpoint();
     const id = folderDelete.dataset.folderDelete;
     state.drawings.forEach((drawing) => {
       if (drawing.folderId === id) delete drawing.folderId;
@@ -5615,12 +5765,11 @@ $("#objectList").addEventListener("click", (event) => {
     closeObjectActionMenus();
     return focusObjectOnChart(item);
   }
-  if (state.indicator.objects.includes(item) && ["visibility", "lock", "delete"].includes(action)) checkpoint();
+  if (["visibility", "lock", "delete"].includes(action)) checkpoint();
   if (action === "visibility") item.hidden = !item.hidden;
   else if (action === "lock") item.locked = !item.locked;
   else if (action === "delete") {
     if (state.drawings.includes(item)) {
-      checkpoint();
       state.drawings = state.drawings.filter((drawing) => drawing !== item);
       state.treeSelectedIds = state.treeSelectedIds.filter((selectedId) => selectedId !== item.id);
     } else item.hidden = true;
@@ -5668,7 +5817,10 @@ $("#objectList").addEventListener("drop", (event) => {
   const drawing = state.drawings.find((item) => item.id === id);
   if (!folder || !drawing) return;
   event.preventDefault();
-  drawing.folderId = folder.dataset.folderDrop === "manual-unfiled" ? undefined : folder.dataset.folderDrop;
+  const folderId = folder.dataset.folderDrop === "manual-unfiled" ? undefined : folder.dataset.folderDrop;
+  if (drawing.folderId === folderId) return;
+  checkpoint();
+  drawing.folderId = folderId;
   saveDrawings();
   renderObjectTree();
 });
@@ -5690,9 +5842,8 @@ $("#deleteAllObjects").addEventListener("click", (event) => {
   const targets = selectedTreeObjects();
   if (!targets.length) return;
   const manualIds = new Set(targets.filter((item) => state.drawings.includes(item)).map((item) => item.id));
-  if (targets.some((item) => state.indicator.objectMap.has(item.id))) checkpoint();
+  checkpoint();
   if (manualIds.size) {
-    checkpoint();
     state.drawings = state.drawings.filter((item) => !manualIds.has(item.id));
   }
   targets.filter((item) => !state.drawings.includes(item) && state.indicator.objectMap.has(item.id)).forEach((item) => { item.hidden = true; });
@@ -7504,6 +7655,7 @@ function clearVisibleDrawings() {
   state.selected = null;
   state.history = [];
   state.redo = [];
+  updateHistoryButtons();
   updateToolbar();
   renderObjectTree();
   drawAll();
@@ -7952,9 +8104,18 @@ $("#templateMenu").onclick = async (event) => {
     }
   } else if (action === "default") {
     event.stopPropagation();
+    checkpoint(historySnapshot(true));
+    activeTemplateName = null;
+    writeIndicatorOverrides({});
+    state.indicator.selectedObjectId = null;
+    state.treeSelectedIds = state.treeSelectedIds.filter(id => !state.indicator.objectMap.has(id));
     applyIndicatorForm(indicatorDefaults);
+    rebuildIndicatorObjects({ resetOverrides: true });
     saveIndicatorConfiguration();
     saveChartIndicatorContext();
+    updateToolbar();
+    renderTemplates();
+    drawAll();
   } else if (name) {
     applyIndicatorForm(readTemplates()[name]);
     saveIndicatorConfiguration();

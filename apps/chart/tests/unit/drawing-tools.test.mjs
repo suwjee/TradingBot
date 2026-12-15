@@ -5,6 +5,7 @@ import { calculateMeasureStats, calculatePositionLevels } from "../../src/drawin
 import * as drawingMath from "../../src/drawings/drawing-math.js";
 import * as chartState from "../../src/chart/state.js";
 import { indicatorPositionDrawing, saveIndicatorPositionEdit } from "../../src/chart/indicator-positions.js";
+import { symbolPipSize } from "../../src/ui/symbol-format.js";
 
 test("the R:R drawing defaults to ten levels and honors saved level counts", () => {
   for (const sign of [-1, 1]) {
@@ -62,14 +63,57 @@ test("manual indicator position handles can extend past the first hit and 200 ca
   }
 });
 
-test("measure stats include duration, candle count, price delta, and percentage", () => {
-  assert.deepEqual(calculateMeasureStats({ time: 100, price: 100 }, { time: 220, price: 110 }, 60), {
-    durationSeconds: 120,
-    bars: 2,
-    priceDelta: 10,
-    percentage: 10,
-    durationLabel: "2m",
+test("Measure orders the anchors by time and counts chart bars independently of market gaps", () => {
+  const start = { time: 100, price: 3200 };
+  const end = { time: start.time + 12 * 86400 + 3 * 3600 + 20 * 60, price: 3160 };
+  const candles = Array.from({ length: 22_133 }, (_, index) => ({ time: index ? end.time - (22_132 - index) * 5 : start.time }));
+  const stats = calculateMeasureStats(start, end, candles, 0.01);
+  assert.deepEqual(stats, {
+    startTime: start.time, endTime: end.time, startPrice: start.price, endPrice: end.price, durationSeconds: end.time - start.time,
+    bars: 22_132, priceDelta: -40, pips: -4_000, percentage: -1.25, durationLabel: "12d 3h 20m",
   });
+  assert.deepEqual(calculateMeasureStats(end, start, candles, 0.01), stats);
+  assert.equal(calculateMeasureStats(start, { ...end, time: end.time + 5 }, candles, 0.01).bars, 22_132);
+  assert.equal(calculateMeasureStats(start, { ...end, time: end.time - 1 }, candles, 0.01).bars, 22_131);
+});
+
+test("Measure keeps exact minute and second remainders and reports movement at a single time", () => {
+  const start = { time: 100, price: 0 };
+  const candles = [{ time: 100 }, { time: 101 }];
+  for (const [seconds, label] of [[0, "0s"], [1, "1s"], [5_340, "1h 29m"], [5_341, "1h 29m 1s"]]) {
+    const stats = calculateMeasureStats(start, { time: start.time + seconds, price: 0.015 }, candles, 0.01);
+    assert.equal(stats.bars, Number(seconds > 0));
+    assert.equal(stats.durationLabel, label);
+    assert.equal(stats.pips, 1.5);
+    assert.equal(stats.percentage, null);
+  }
+});
+
+test("Measure divides signed quote moves by the chart's pip size, including fractional pips", () => {
+  for (const [symbol, start, end, pips] of [
+    ["FOREXCOM:XAUUSD", 3850.125, 3917.184, 6705.9],
+    ["FXCM:USOIL", 73.123, 72.128, -99.5],
+    ["FOREXCOM:EURUSD", 1.08523, 1.08401, -12.2],
+    ["FOREXCOM:USDJPY", 155.012, 155.019, 0.7],
+  ]) {
+    const stats = calculateMeasureStats({ time: 100, price: start }, { time: 105, price: end }, [],
+      symbolPipSize(symbol));
+    assert.ok(Math.abs(stats.pips - pips) < 1e-8, symbol);
+  }
+});
+
+test("Measure includes the entire elapsed weekend or holiday with no intervening candles", () => {
+  for (const [from, to, elapsed, label] of [
+    ["2026-11-20T21:45:00Z", "2026-11-22T23:00:00Z", 177_300, "2d 1h 15m"],
+    ["2026-12-24T18:45:00Z", "2026-12-27T23:00:00Z", 274_500, "3d 4h 15m"],
+  ]) {
+    const start = { time: Date.parse(from) / 1000, price: 81 };
+    const end = { time: Date.parse(to) / 1000, price: 82 };
+    const stats = calculateMeasureStats(start, end, [start, end], 0.01);
+    assert.equal(stats.durationSeconds, elapsed);
+    assert.equal(stats.durationLabel, label);
+    assert.equal(stats.bars, 1);
+  }
 });
 
 test("long and short position levels expose target, stop, and risk reward", () => {

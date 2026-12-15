@@ -16,7 +16,7 @@ const browserPaths = [
 ];
 const executablePath = browserPaths.find(candidate => candidate && existsSync(candidate));
 
-test("Ctrl-drag copies an unlocked drawing on drop with one undo step", {
+test("manual drawings support Ctrl-drag, Measure labels, and saved edits", {
   skip: !executablePath && "Chromium or Edge is required for browser drawing tests",
   timeout: 45_000,
 }, async () => {
@@ -29,10 +29,11 @@ test("Ctrl-drag copies an unlocked drawing on drop with one undo step", {
   try {
     const candles = Array.from({ length: 240 }, (_, index) => {
       const close = 100 + (index * 13 % 41);
-      return { time: 1_795_000_020 + index * 5, open: close, high: close + 1, low: close - 1, close };
+      return { time: Date.parse("2026-11-18T21:47:00Z") / 1000 + index * 5 + (index >= 156 ? 3600 : 0),
+        open: close, high: close + 1, low: close - 1, close };
     });
     const store = createRawResourceStore({ rootDir: path.join(stateRoot, "data", "raw") });
-    const raw = store.write({ broker: "TEST", symbol: "DRAWINGS", timeframe: "5S", candles });
+    const raw = store.write({ broker: "FXCM", symbol: "USOIL", timeframe: "5S", candles });
     server = await createServer({ root: chart, configFile: path.join(chart, "vite.config.js"), configLoader: "native",
       // Other browser fixtures can optimize the same dependencies in parallel.
       cacheDir: path.join(stateRoot, "vite-cache"),
@@ -41,14 +42,29 @@ test("Ctrl-drag copies an unlocked drawing on drop with one undo step", {
     const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
     browser = await chromium.launch({ executablePath, headless: true });
     const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
+    await page.route("https://fonts.googleapis.com/**", route => route.fulfill({ contentType: "text/css", body: "" }));
     await page.addInitScript(() => {
-      const { fillText } = CanvasRenderingContext2D.prototype;
+      const { fillText, clearRect } = CanvasRenderingContext2D.prototype;
       window.riskRewardStyles = {};
-      CanvasRenderingContext2D.prototype.fillText = function (label, ...args) {
-        if (this.canvas.id === "draw" && (label === "EP" || label === "SL")) {
-          window.riskRewardStyles[label] = { width: this.lineWidth, font: this.font };
+      window.measureLabels = [];
+      CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+        if (this.canvas.id === "draw") window.measureLabels = [];
+        return clearRect.apply(this, args);
+      };
+      CanvasRenderingContext2D.prototype.fillText = function (label, x, y, ...args) {
+        if (this.canvas.id === "draw") {
+          if (label === "EP" || label === "SL") {
+            window.riskRewardStyles[label] = { width: this.lineWidth, font: this.font };
+          }
+          if (/^\d{4}-\d{2}-\d{2}  |^→$|^[\d,]+\.\d{2,7}$| bar$| pip  ·  |^(?:\d+[dhms] ?)+$/.test(label)) {
+            const matrix = this.getTransform();
+            const textWidth = this.measureText(label).width;
+            const left = this.textAlign === "right" ? x - textWidth : x;
+            window.measureLabels.push({ label, x: matrix.e + left * matrix.a, y: matrix.f + y * matrix.d,
+              right: matrix.e + (left + textWidth) * matrix.a, font: this.font });
+          }
         }
-        return fillText.call(this, label, ...args);
+        return fillText.call(this, label, x, y, ...args);
       };
     });
     const startupErrors = [];
@@ -74,6 +90,30 @@ test("Ctrl-drag copies an unlocked drawing on drop with one undo step", {
     }
     const bounds = await page.locator("#chart").boundingBox({ timeout: 5_000 });
     assert.ok(bounds, "The loaded fixture must have a visible drawing surface.");
+    assert.ok(await page.locator("#undoBtn").isDisabled());
+    assert.ok(await page.locator("#redoBtn").isDisabled());
+    await page.locator("#symbolBtn").click();
+    const symbolRow = page.locator(".symbol-row").first();
+    const updated = symbolRow.locator(":scope > time.symbol-updated");
+    assert.equal(await updated.textContent({ timeout: 5000 }), "<1m  ago");
+    assert.equal(await updated.evaluate(element => getComputedStyle(element).whiteSpace), "pre");
+    assert.equal(await symbolRow.locator(".symbol-range small span").first().evaluate(element => getComputedStyle(element).whiteSpace), "pre");
+    assert.match(await symbolRow.locator(".symbol-range small span").first().textContent(), /^\d{4}-\d{2}-\d{2} {3}\d{2}:\d{2}:\d{2}$/);
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 820 });
+      const { inset, aboveActions, weight } = await updated.evaluate(element => {
+        const row = element.parentElement;
+        const age = element.getBoundingClientRect();
+        const action = row.querySelector(".symbol-delete").getBoundingClientRect();
+        return { inset: row.getBoundingClientRect().right - age.right,
+          aboveActions: age.bottom - action.top, weight: Number(getComputedStyle(element).fontWeight) };
+      });
+      assert.ok(inset >= 8 && inset <= 12, "The age aligns with the right edge of the whole symbol row.");
+      assert.ok(aboveActions <= 1, "The age and row actions must not overlap.");
+      assert.ok(weight >= 500);
+    }
+    await page.setViewportSize({ width: 1280, height: 820 });
+    await page.keyboard.press("Escape");
     const x = bounds.x + bounds.width * 0.42, y = bounds.y + bounds.height * 0.44;
     const x2 = x + 90, y2 = y + 100;
     await page.locator('[data-drawing-tool="hline"]').click();
@@ -119,6 +159,14 @@ test("Ctrl-drag copies an unlocked drawing on drop with one undo step", {
     await Promise.all([waitForSave(), page.locator("#lockDrawing").click()]);
     const locked = await readDrawings();
     assert.deepEqual(locked, [{ ...original, locked: true }, duplicated[1]]);
+    await Promise.all([waitForSave(), page.locator("#lockDrawing").click()]);
+    assert.equal((await readDrawings())[0].locked, false);
+    await Promise.all([waitForSave(), page.locator("#undoBtn").click()]);
+    assert.deepEqual(await readDrawings(), locked);
+    await Promise.all([waitForSave(), page.locator("#redoBtn").click()]);
+    assert.equal((await readDrawings())[0].locked, false);
+    assert.ok(await page.locator("#redoBtn").isDisabled());
+    await Promise.all([waitForSave(), page.locator("#undoBtn").click()]);
     await page.keyboard.down("Control");
     await page.mouse.move(x, y);
     await page.mouse.down();
@@ -135,6 +183,87 @@ test("Ctrl-drag copies an unlocked drawing on drop with one undo step", {
     await page.keyboard.press("Escape");
     assert.ok(await page.locator(".drawing-crosshair").isHidden());
     assert.ok(await page.locator("#toast").isHidden());
+
+    await measure.click();
+    const measureRight = { x: bounds.x + bounds.width * 0.73, y: bounds.y + bounds.height * 0.55 };
+    const measureLeft = { x: bounds.x + bounds.width * 0.26, y: bounds.y + bounds.height * 0.18 };
+    await page.mouse.click(measureRight.x, measureRight.y);
+    await page.mouse.move(measureLeft.x, measureLeft.y);
+    assert.ok((await page.evaluate(() => window.measureLabels)).some(entry => entry.label === "0 bar"));
+    await page.mouse.click(measureLeft.x, measureLeft.y);
+    assert.ok((await readDrawings()).every(item => item.type !== "measure"));
+    await page.keyboard.press("Escape");
+    await page.keyboard.down("Shift");
+    await page.mouse.move(measureRight.x, measureRight.y);
+    await page.mouse.down();
+    await page.mouse.move(measureLeft.x, measureLeft.y, { steps: 4 });
+    await page.mouse.up();
+    await page.keyboard.up("Shift");
+    assert.ok((await readDrawings()).every(item => item.type !== "measure"));
+    assert.equal(await measure.evaluate(button => button.classList.contains("active")), false);
+    await measure.click();
+    await page.mouse.click(measureLeft.x, measureLeft.y);
+    await Promise.all([waitForSave(), page.mouse.click(measureRight.x, measureRight.y)]);
+    const measured = (await readDrawings()).find(item => item.type === "measure");
+    assert.ok(measured.b.time > measured.a.time);
+    const count = candles.filter(candle => measured.a.time < candle.time && candle.time <= measured.b.time).length;
+    assert.equal(measured.b.time - measured.a.time, 3600 + count * 5, "The selection crosses the daily close.");
+    const dateTime = time => new Date((time + 12_600) * 1000).toISOString().slice(0, 19).replace("T", "  ");
+    const startDate = dateTime(measured.a.time), endDate = dateTime(measured.b.time);
+    await page.waitForFunction(time => window.measureLabels.some(entry => entry.label === time), endDate);
+    const [startTime, endTime, topArrow, priceArrow, bar, startPrice, endPrice, duration, change] = await page.evaluate(() => window.measureLabels);
+    assert.equal(startTime.label, startDate);
+    assert.equal(endTime.label, endDate);
+    assert.match(startTime.font, /\b9\.5px\b/);
+    assert.equal(bar.label, `${count.toLocaleString("en-US")} bar`);
+    assert.ok(endTime.y === bar.y && bar.x - endTime.right >= 17);
+    assert.equal(topArrow.x, priceArrow.x);
+    assert.ok(topArrow.x > startTime.right && topArrow.right < endTime.x);
+    assert.equal(startTime.x, startPrice.x);
+    assert.equal(endTime.x, endPrice.x);
+    assert.ok(Math.abs(Number(startPrice.label.replaceAll(",", "")) - measured.a.price) < 0.0000051);
+    assert.ok(Math.abs(Number(endPrice.label.replaceAll(",", "")) - measured.b.price) < 0.0000051);
+    const minutes = Math.floor(count * 5 / 60), seconds = count * 5 % 60;
+    assert.equal(duration.label, ["1h", minutes && `${minutes}m`, seconds && `${seconds}s`].filter(Boolean).join(" "));
+    assert.equal(duration.y, change.y);
+    assert.ok(duration.y > priceArrow.y && priceArrow.y > topArrow.y);
+    assert.ok(change.y < measureLeft.y - bounds.y - 7, "The negative Measure label sits above the selection.");
+    assert.match(change.label, /^-\d{1,3},\d{3}(?:\.\d+)? pip  ·  -\d+\.\d+%$/);
+    const [pip, percentage] = change.label.replaceAll(",", "").split("  ·  ");
+    const delta = measured.b.price - measured.a.price;
+    assert.ok(Math.abs(parseFloat(pip) - delta / 0.01) < 0.00051);
+    assert.ok(Math.abs(parseFloat(percentage) - delta / measured.a.price * 100) < 0.000051);
+    const toolbar = page.locator("#drawingToolbar");
+    await page.mouse.click(bounds.x + bounds.width * 0.90, bounds.y + bounds.height * 0.80);
+    await toolbar.waitFor({ state: "hidden" });
+    await page.mouse.click(bounds.x + change.x + 5, bounds.y + change.y);
+    await toolbar.waitFor({ state: "visible" });
+    await Promise.all([waitForSave(), page.locator("#undoBtn").click()]);
+    assert.ok((await readDrawings()).every(item => item.type !== "measure"));
+
+    const risingStart = { x: bounds.x + bounds.width * 0.31, y: bounds.y + bounds.height * 0.64 };
+    const risingEnd = { x: bounds.x + bounds.width * 0.67, y: bounds.y + bounds.height * 0.33 };
+    await page.keyboard.down("Shift");
+    await page.mouse.move(risingStart.x, risingStart.y);
+    await page.mouse.down();
+    assert.equal(await measure.evaluate(button => button.classList.contains("active")), true);
+    await page.mouse.move(risingEnd.x, risingEnd.y, { steps: 4 });
+    await Promise.all([waitForSave(), page.mouse.up()]);
+    await page.keyboard.up("Shift");
+    const rising = (await readDrawings()).find(item => item.type === "measure");
+    assert.ok(rising.b.time > rising.a.time && rising.b.price > rising.a.price);
+    const risingLabel = await page.evaluate(() => window.measureLabels.find(entry => entry.label.includes(" pip ")));
+    assert.match(risingLabel.label, /^\+/);
+    assert.ok(risingLabel.y > risingStart.y - bounds.y + 7, "The positive Measure label sits below the selection.");
+    await Promise.all([waitForSave(), page.locator("#undoBtn").click()]);
+
+    await page.keyboard.down("Shift");
+    await page.mouse.click(risingStart.x, risingStart.y);
+    await page.keyboard.up("Shift");
+    assert.equal(await measure.evaluate(button => button.classList.contains("active")), true);
+    await Promise.all([waitForSave(), page.mouse.click(risingEnd.x, risingEnd.y)]);
+    assert.ok((await readDrawings()).some(item => item.type === "measure"));
+    await Promise.all([waitForSave(), page.locator("#undoBtn").click()]);
 
     const start = { x: bounds.x + bounds.width * 0.56, y: bounds.y + bounds.height * 0.30 };
     const end = { x: start.x + 102, y: start.y + 75 };
@@ -220,6 +349,7 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
     const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
     browser = await chromium.launch({ executablePath, headless: true });
     const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
+    await page.route("https://fonts.googleapis.com/**", route => route.fulfill({ contentType: "text/css", body: "" }));
     page.setDefaultTimeout(7_000);
     const pageErrors = [];
     page.on("pageerror", error => pageErrors.push(error.message));
@@ -651,6 +781,23 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
     await waitForLabel(false);
     await master.click();
     await waitForLabel(true);
+    await closeIndicator();
+    if (await page.locator("#objectTree").isHidden()) await page.locator("#objectTreeBtn").click();
+    const generatedLabel = page.locator('[data-indicator-object="indicator:bullish:a:0"]');
+    await generatedLabel.locator('[data-action="visibility"]').first().click();
+    assert.ok(await generatedLabel.evaluate(element => element.classList.contains("muted")));
+    await openIndicator();
+    await page.locator("#templateBtn").click();
+    await page.getByRole("menuitem", { name: "Reset defaults" }).click();
+    await closeIndicator();
+    if (await page.locator("#objectTree").isHidden()) await page.locator("#objectTreeBtn").click();
+    assert.ok(await generatedLabel.evaluate(element => !element.classList.contains("muted")));
+    assert.equal(await readOverride(), null);
+    await page.locator("#undoBtn").click();
+    assert.ok(await generatedLabel.evaluate(element => element.classList.contains("muted")));
+    await page.locator("#redoBtn").click();
+    assert.ok(await generatedLabel.evaluate(element => !element.classList.contains("muted")));
+    assert.equal(await readOverride(), null);
     assert.deepEqual(pageErrors, []);
   } finally {
     await browser?.close();

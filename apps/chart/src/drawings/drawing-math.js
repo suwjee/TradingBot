@@ -1,20 +1,39 @@
+import { lowerBoundTime } from "../chart/lod.js";
+
+const durationUnits = [[86400, "d"], [3600, "h"], [60, "m"], [1, "s"]];
+
 function durationLabel(seconds) {
-  const value = Math.max(0, Math.round(Number(seconds) || 0));
-  if (value >= 86400) return `${(value / 86400).toFixed(value % 86400 ? 1 : 0)}d`;
-  if (value >= 3600) return `${(value / 3600).toFixed(value % 3600 ? 1 : 0)}h`;
-  if (value >= 60) return `${(value / 60).toFixed(value % 60 ? 1 : 0)}m`;
-  return `${value}s`;
+  let remaining = Math.round(seconds);
+  const parts = [];
+  for (const [unit, suffix] of durationUnits) {
+    const count = Math.floor(remaining / unit);
+    if (count) parts.push(`${count}${suffix}`);
+    remaining %= unit;
+  }
+  return parts.join(" ") || "0s";
 }
 
-export function calculateMeasureStats(a, b, timeframeSeconds = 1) {
-  const durationSeconds = Math.abs(Number(b?.time) - Number(a?.time));
-  const priceDelta = Number(b?.price) - Number(a?.price);
-  const base = Number(a?.price);
+export function calculateMeasureStats(a, b, candles, pipSize) {
+  const [start, end] = Number(a.time) <= Number(b.time) ? [a, b] : [b, a];
+  const startTime = Number(start.time), endTime = Number(end.time);
+  const durationSeconds = endTime - startTime;
+  const base = Number(start.price);
+  const priceDelta = Number(end.price) - base;
+  // Count display candle openings in (start, end], independently of session time.
+  const left = lowerBoundTime(candles, startTime);
+  const right = lowerBoundTime(candles, endTime);
+  const bars = right - left + Number(Number(candles[right]?.time) === endTime)
+    - Number(Number(candles[left]?.time) === startTime);
   return {
+    startTime,
+    endTime,
+    startPrice: base,
+    endPrice: Number(end.price),
     durationSeconds,
-    bars: Math.round(durationSeconds / Math.max(1, Number(timeframeSeconds) || 1)),
+    bars,
     priceDelta,
-    percentage: base ? (priceDelta / base) * 100 : 0,
+    pips: pipSize > 0 ? priceDelta / pipSize : null,
+    percentage: base ? (priceDelta / base) * 100 : null,
     durationLabel: durationLabel(durationSeconds),
   };
 }

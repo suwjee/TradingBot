@@ -163,13 +163,14 @@ button:disabled, select:disabled, input:disabled { cursor: not-allowed; opacity:
 .symbol-meta, .symbol-title, .symbol-range, .symbol-stats { min-width: 0; }
 .symbol-title, .symbol-range, .symbol-stats { display: flex; align-items: center; }
 .symbol-title { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; justify-content: initial; gap: var(--ui-space-2); }
+.symbol-updated { position: absolute; inset-block-start: 7px; inset-inline-end: 9px; color: var(--ui-text-secondary); font-size: 10px; line-height: 16px; font-weight: var(--ui-weight-medium); font-variant-numeric: tabular-nums; white-space: pre; }
 .symbol-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ui-text-sm); line-height: 18px; }
 .symbol-chart-id { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 6px; border-radius: var(--ui-radius-full); background: var(--ui-bg-active); color: var(--ui-text-secondary); font-family: var(--ui-font-mono); font-size: 10px; font-weight: var(--ui-weight-semibold); line-height: 17px; }
 .symbol-title em { min-width: 29px; padding: 1px 7px; border-radius: var(--ui-radius-full); background: var(--ui-bg-active); color: var(--ui-text-secondary); font-size: 10.5px; font-style: normal; font-weight: var(--ui-weight-semibold); line-height: 17px; text-align: center; }
 .symbol-range, .symbol-stats { gap: var(--ui-space-2); margin-top: 4px; color: var(--ui-text-muted); font-size: 10.5px; }
 .symbol-range { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 6px; margin-top: 5px; font-family: var(--ui-font-numeric); font-size: 10.5px; font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1; line-height: 15px; }
 .symbol-range small { min-width: 0; display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: center; gap: 3px; font-size: inherit; }
-.symbol-range small span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.symbol-range small span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .symbol-range i { color: var(--ui-text-disabled); font-family: var(--ui-font-sans); font-style: normal; }
 .symbol-range b { color: var(--ui-text-secondary); font-family: var(--ui-font-sans); font-size: 10px; font-weight: var(--ui-weight-semibold); letter-spacing: .045em; }
 .symbol-range small span { color: var(--ui-text-secondary); font-weight: var(--ui-weight-regular); }
@@ -649,10 +650,12 @@ input[type="color"].color-value-input { display: none; }
   .symbol-avatar { display: none; }
   .symbol-selected { display: none; }
   .symbol-bookmark-placeholder { display: none; }
-  .symbol-bookmark, .symbol-copy-id, .symbol-delete { position: absolute; top: 7px; }
+  .symbol-bookmark, .symbol-copy-id, .symbol-delete { position: absolute; top: 27px; }
   .symbol-bookmark { right: 68px; }
   .symbol-copy-id { right: 35px; }
   .symbol-delete { right: 2px; }
+  .symbol-updated { max-width: 88px; overflow: hidden; text-overflow: ellipsis; }
+  .symbol-meta { align-self: start; }
   .symbol-range { gap: 2px; }
   .symbol-range small { grid-template-columns: 32px minmax(0, 1fr); gap: 3px; }
   .symbol-range small span { overflow: visible; text-overflow: clip; }

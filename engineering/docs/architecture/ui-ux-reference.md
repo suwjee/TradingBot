@@ -11,7 +11,7 @@ scope:
   - manual-review
   - faraz-ui
   - responsive-accessibility
-last_modified_at: 2026-12-15T02:33:04+03:30
+last_modified_at: 2026-12-15T22:14:50+03:30
 ---
 
 # TradingBot UI/UX Reference
@@ -121,6 +121,8 @@ The application may restore valid workspace/chart preferences across refresh, bu
 The symbol/data picker presents locally available RAW resources and their user-facing identity/range information. Selecting a resource loads its candles into Chart.
 
 A chart identity is stable independently of the display filename. The `/chart` URL carries the selected `chartId` and `tf` so separate tabs can reopen the same chart with independent timeframe context. The symbol picker orders RAW files within each symbol by acquisition time. A bookmarked file appears first within its symbol group and stays bookmarked across RAW filename changes.
+
+The symbol list displays the relative age of the last RAW update at the upper-right edge of each row, above its row actions. It uses two spaces between each time component and before `ago`. It refreshes while the picker is open. FROM and TO display Tehran timestamps with three spaces between the date and clock time.
 
 Destructive RAW deletion requires confirmation and removes the selected local resource through the supported server boundary.
 
@@ -307,7 +309,11 @@ Configure includes a Liquidity section with visibility switches for active, coll
 
 ### 10.1 Creation
 
-Chart provides line, shape, text, freehand, measurement and manual position tools for user annotations. The Measure tool reports duration, bar intervals, price change and percentage change. Manual Long and Short drawings start at a width of 200 candles and show the target, stop and risk-to-reward ratio. Their toolbar supports editing the target, stop and width in candles. Calculated T/F labels are display marks attached to finalized indicator behaviors. Native A, S and E labels default to 10 px. StopAll circles default to a 5 px radius with 14 px numbers.
+Chart provides line, shape, text, freehand, measurement and manual position tools for user annotations. Measure shows the start and end in Tehran time to the second, with two spaces between each date and time and an arrow between timestamps. The count on the right includes Chart candle openings after the start through the end. The prices below the timestamps share the same columns and have their own arrow. The bottom row shows full elapsed time in days, hours, minutes and seconds, including market breaks, weekends and holidays. It also shows the signed pip movement and the percentage relative to the starting price.
+
+The label sits below an upward or flat range and above a downward range, subject to the available space in the plot. Click the label or the range to select the drawing. In Cursor mode, hold Shift and left-click the plot to start a measurement. Complete the range with a second click or drag to the right of the starting candle. The tool leaves the range collapsed when the pointer moves left of the first anchor. Editing a line handle or an unlocked indicator liquidity line retains its Shift constraint. The Chart convention uses 0.01 for [configured gold, silver and oil symbols](../../../apps/chart/src/ui/symbol-format.js) and JPY-quoted forex pairs. Other recognized forex pairs use 0.0001. Symbols without a defined pip size display the signed price delta.
+
+Manual Long and Short drawings start at a width of 200 candles and show the target, stop and risk-to-reward ratio. Their toolbar supports editing the target, stop and width in candles. Calculated T/F labels are display marks attached to finalized indicator behaviors. Native A, S and E labels default to 10 px. StopAll circles default to a 5 px radius with 14 px numbers.
 
 Drawing points are stored in canonical chart time/price coordinates so presentation-density changes do not redefine their market position.
 
@@ -335,7 +341,9 @@ The R:R tool draws levels 1 through 10 from the entry and stop by default. Its t
 
 ### 10.4 Undo and redo
 
-Undo/redo snapshots cover user drawings and compatible presentation-object state. Indicator presentation snapshots are restored only when they belong to the same active calculation identity; stale calculation objects are not revived across a different calculation.
+Undo and Redo follow the most recent drawing edit, including locks, visibility, group actions and changes to generated objects. Selecting an object without an edit leaves history intact. Each control is disabled when its stack is empty. Indicator object snapshots apply to the same calculation identity.
+
+Indicator Templates → Reset defaults restores the default indicator controls and clears per-object overrides for the active chart. Chart rebuilds generated objects from the currently applied calculation. Individually hidden or deleted objects reappear when their default visibility allows it. Undo can restore the settings and overrides from before the reset.
 
 Legacy snapshots omit the retired automatic annotation and assessment types while retaining unrelated drawings and native indicator objects. Current generated position history applies presentation overrides to matching finalized IDs.
 
