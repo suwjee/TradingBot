@@ -3,9 +3,14 @@ import { icon } from "../../ui/icons.js";
 const DOT_LENGTH = .65;
 const EXTENSION_FADE_MS = 180;
 const PRICE_LABEL_REVEAL_MS = 2_000;
-const CANDLES_BEFORE_TOUCH = 2_000;
 
 export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, edit, duplicate, remove, movePrice }) {
+  const layer = document.createElement("canvas");
+  layer.className = "drawing-layer price-alert-layer";
+  layer.hidden = true;
+  layer.setAttribute("aria-hidden", "true");
+  chartElement.after(layer);
+  const ctx = layer.getContext("2d");
   const entries = new Map();
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let confirming = null;
@@ -35,25 +40,29 @@ export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, ed
       <button type="button" data-edit>${icon("alertSettings", 14)}</button>
       <button type="button" data-copy>${icon("copy", 13)}</button>
       <button type="button" data-remove>${icon("close", 13)}</button>`;
-    const priceLabel = document.createElement("span");
+    const priceLabel = document.createElement("button");
+    priceLabel.type = "button";
     priceLabel.className = "price-alert-price-label";
-    priceLabel.setAttribute("aria-hidden", "true");
+    const priceText = document.createElement("span");
+    priceLabel.append(priceText);
     row.append(toolbar, priceLabel);
     const gear = toolbar.querySelector("[data-edit]");
     const copy = toolbar.querySelector("[data-copy]");
     const cross = toolbar.querySelector("[data-remove]");
-    const entry = { row, toolbar, priceLabel, rule, gesture: null, hovered: false, extensionFadeStartedAt: -Infinity };
+    const entry = { row, toolbar, priceLabel, priceText, rule, gesture: null, hovered: false, extensionFadeStartedAt: -Infinity };
     let toolbarFade;
     let priceLabelFade;
     let ignoreClick = false;
     function revealPriceLabel(event) {
-      if (event.pointerType !== "mouse") return;
+      if (event.type === "pointerenter" && event.pointerType !== "mouse") return;
       clearTimeout(priceLabelFade);
       priceLabel.classList.add("is-revealed");
       priceLabelFade = setTimeout(() => priceLabel.classList.remove("is-revealed"), PRICE_LABEL_REVEAL_MS);
     }
     toolbar.addEventListener("pointerenter", revealPriceLabel);
     priceLabel.addEventListener("pointerenter", revealPriceLabel);
+    priceLabel.addEventListener("focus", revealPriceLabel);
+    priceLabel.addEventListener("click", revealPriceLabel);
     toolbar.onpointerenter = event => {
       clearTimeout(toolbarFade);
       toolbar.classList.add("is-revealed");
@@ -202,11 +211,26 @@ export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, ed
       }
     }
     touch.searchedCount = candles.length;
-    return Math.max(0, touch.index - CANDLES_BEFORE_TOUCH);
+    return Math.max(0, touch.index);
   }
 
-  function paint(ctx, width, height, coordinateAt, candleCoordinateAt) {
-    if (!entries.size) return;
+  function paint(width, height, coordinateAt, candleCoordinateAt, { visible, lastPriceY, pixelRatio }) {
+    layer.hidden = !visible || !entries.size || width <= 0 || height <= 0;
+    if (layer.hidden) {
+      for (const { row, priceLabel } of entries.values()) {
+        row.hidden = true;
+        priceLabel.classList.remove("is-revealed");
+      }
+      return;
+    }
+    const bufferWidth = Math.round(width * pixelRatio);
+    const bufferHeight = Math.round(height * pixelRatio);
+    if (layer.width !== bufferWidth) layer.width = bufferWidth;
+    if (layer.height !== bufferHeight) layer.height = bufferHeight;
+    layer.style.width = `${width}px`;
+    layer.style.height = `${height}px`;
+    ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    ctx.clearRect(0, 0, width, height);
     const positioned = [];
     ctx.save();
     ctx.strokeStyle = "#000";
@@ -249,20 +273,35 @@ export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, ed
     ctx.restore();
     positioned.sort((a, b) => a.y - b.y);
     const rowHeight = 22;
-    const topEdge = rowHeight / 2;
-    const bottomEdge = height - topEdge;
-    const visible = Math.min(positioned.length, Math.max(0, Math.floor(height / rowHeight)));
+    const first = rowHeight / 2;
+    const last = height - first;
+    const reserve = Number.isFinite(lastPriceY) && lastPriceY >= 0 && lastPriceY < height;
+    const capacity = (start, end) => Math.max(0, Math.floor((end - start) / rowHeight) + 1);
+    const upperLast = reserve ? lastPriceY - rowHeight : last;
+    const lowerFirst = lastPriceY + rowHeight;
+    const upperCapacity = capacity(first, upperLast);
+    const lowerCapacity = reserve ? capacity(lowerFirst, last) : 0;
+    const count = Math.min(positioned.length, upperCapacity + lowerCapacity);
+    const upperCount = reserve
+      ? Math.min(count, upperCapacity, Math.max(count - lowerCapacity, positioned.filter(item => item.y < lastPriceY).length))
+      : count;
     const { formatPrice } = getPlot();
-    let nextTop = topEdge;
-    for (const [index, { entry: { row, priceLabel }, price, y }] of positioned.entries()) {
-      row.hidden = width < 85 || index >= visible;
+    let nextTop = first;
+    for (const [index, { entry: { row, priceLabel, priceText, rule }, price, y }] of positioned.entries()) {
+      row.hidden = index >= count;
       if (row.hidden) continue;
-      const top = Math.max(nextTop, Math.min(y, bottomEdge - (visible - index - 1) * rowHeight));
+      const upper = index < upperCount;
+      if (index === upperCount) nextTop = lowerFirst;
+      const end = upper ? upperLast : last;
+      const remaining = (upper ? upperCount : count) - index - 1;
+      const top = Math.max(nextTop, Math.min(y, end - remaining * rowHeight));
       nextTop = top + rowHeight;
-      row.style.left = `${width - 25}px`;
+      row.style.left = `${width}px`;
       row.style.top = `${top}px`;
       const text = formatPrice(price);
-      if (priceLabel.textContent !== text) priceLabel.textContent = text;
+      if (priceText.textContent !== text) priceText.textContent = text;
+      const label = `${rule.name} at ${text}`;
+      if (priceLabel.getAttribute("aria-label") !== label) priceLabel.setAttribute("aria-label", label);
     }
   }
   return { sync, paint, setCandles };

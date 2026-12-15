@@ -140,7 +140,9 @@ export function paintPositionBoxes(ctx, { left, right, entry, target, stop }, { 
   ctx.stroke();
 }
 
-export function paintPositionRatio(ctx, label, x, y, stroke) {
+export function paintPositionRatio(ctx, { entry, target, levels }, x, stroke) {
+  const label = `R:R ${Number(levels.riskReward.toFixed(2))}`;
+  const y = target < entry ? target - 8 : target + 8;
   ctx.setLineDash([]);
   ctx.font = POSITION_FONT;
   const labelWidth = ctx.measureText(label).width + 4;
@@ -183,8 +185,7 @@ export function drawIndicatorPositions(ctx, rows, {
       width: item.width ?? 0.5,
       entryDash: item.lineStyle ? dash(item.lineStyle) : undefined,
     });
-    paintPositionRatio(ctx, `R:R ${Number(geometry.levels.riskReward.toFixed(2))}`,
-      labelX, (target + stop) / 2, item.color ?? base.color);
+    paintPositionRatio(ctx, geometry, labelX, item.color ?? base.color);
     ctx.fillStyle = "#171a21";
     ctx.font = POSITION_FONT;
     ctx.textAlign = "center";

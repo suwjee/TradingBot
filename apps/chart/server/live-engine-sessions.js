@@ -110,7 +110,7 @@ export function startLiveEngineWorker({ command, args, env, onProgress, signal, 
   };
 }
 
-export function createLiveEngineSessions({ maxSessions = 4, idleTtlMs = 30 * 60_000, now = Date.now } = {}) {
+export function createLiveEngineSessions({ maxSessions = 4, idleTtlMs = 30 * 60_000, checkpointTtlMs = 5 * 60_000, now = Date.now } = {}) {
   const sessions = new Map();
   const engines = new Set();
   let closed = false;
@@ -128,27 +128,33 @@ export function createLiveEngineSessions({ maxSessions = 4, idleTtlMs = 30 * 60_
     engine.worker.close();
   }
 
-  function detach(session) {
+  function detach(session, retainCheckpoint = false) {
     const engine = session.engine;
     engine.owners.delete(session);
-    if (!engine.owners.size && !engine.pending) closeEngine(engine);
+    if (engine.owners.size || engine.pending) return;
+    if (retainCheckpoint && engine.sharingKey && engine.checkpoint && engine.checkpoint.rawSha256 === engine.rawSha256) {
+      engine.parkedUntil = now() + checkpointTtlMs;
+    } else {
+      closeEngine(engine);
+    }
   }
 
-  function discard(id) {
+  function discard(id, retainCheckpoint = false) {
     const session = sessions.get(id);
     if (!session) return;
     sessions.delete(id);
-    detach(session);
+    detach(session, retainCheckpoint);
   }
 
-  function release({ sessionId, chartId, tabId, cacheId }) {
+  function release({ sessionId, chartId, tabId, cacheId, retainCheckpoint }) {
     const session = sessions.get(sessionId);
     if (!session || session.chartId !== chartId || session.tabId !== tabId || session.cacheId !== cacheId) return;
     if (session.pending) {
       // Let the already-admitted update finish its publication before closing.
       session.retiring = true;
+      session.retainCheckpoint = retainCheckpoint === true;
     } else {
-      discard(sessionId);
+      discard(sessionId, retainCheckpoint === true);
     }
   }
 
@@ -156,9 +162,12 @@ export function createLiveEngineSessions({ maxSessions = 4, idleTtlMs = 30 * 60_
     for (const [id, session] of sessions) {
       if (!session.seeding && !session.pending && now() - session.touched >= idleTtlMs) discard(id);
     }
+    for (const engine of engines) {
+      if (engine.parkedUntil != null && (engine.worker.closed || now() >= engine.parkedUntil)) closeEngine(engine);
+    }
   }
 
-  const timer = setInterval(expire, Math.min(idleTtlMs, 60_000));
+  const timer = setInterval(expire, Math.min(idleTtlMs, checkpointTtlMs, 60_000));
   timer.unref();
 
   async function seed({ chartId, tabId, cacheId, sourceFingerprint, request, rawSha256, sharingKey }, launch) {
@@ -167,13 +176,13 @@ export function createLiveEngineSessions({ maxSessions = 4, idleTtlMs = 30 * 60_
     if (engines.size >= maxSessions) {
       const oldest = [...engines].filter(engine => !engine.pending &&
         [...engine.owners].every(owner => !owner.seeding && !owner.pending))
-        .sort((a, b) => a.touched - b.touched)[0];
+        .sort((a, b) => Number(Boolean(a.owners.size)) - Number(Boolean(b.owners.size)) || a.touched - b.touched)[0];
       if (!oldest) throw new LiveEngineError(429, "All live indicator sessions are busy.");
       closeEngine(oldest);
     }
     const id = randomBytes(16).toString("hex");
     const worker = launch();
-    const engine = { worker, rawSha256, owners: new Set(), touched: now() };
+    const engine = { worker, rawSha256, sharingKey, owners: new Set(), touched: now() };
     const session = { id, engine, chartId, tabId, cacheId, sourceFingerprint, request, sharingKey,
       seeding: true, touched: now() };
     engine.owners.add(session);
@@ -214,6 +223,33 @@ export function createLiveEngineSessions({ maxSessions = 4, idleTtlMs = 30 * 60_
   function keepAlive({ sessionId, chartId, tabId, cacheId, sourceFingerprint }) {
     const session = activeSession(sessionId, chartId, tabId, cacheId, sourceFingerprint);
     session.touched = session.engine.touched = now();
+  }
+
+  function recordCheckpoint(sessionId, { rawSha256, to, resultDigest }) {
+    const session = sessions.get(sessionId);
+    if (!session || session.engine.rawSha256 !== rawSha256) return;
+    session.engine.checkpoint = { rawSha256, to, resultDigest };
+  }
+
+  function resume({ chartId, tabId, cacheId, sourceFingerprint, request, sharingKey, proof }) {
+    if (closed || !sharingKey) return null;
+    expire();
+    for (const engine of engines) {
+      const saved = engine.checkpoint;
+      if (engine.pending || engine.worker.closed || !saved ||
+          engine.sharingKey !== sharingKey ||
+          engine.rawSha256 !== proof.rawSha256 || saved.rawSha256 !== proof.rawSha256 ||
+          saved.to !== proof.to || saved.resultDigest !== proof.resultDigest) continue;
+      const id = randomBytes(16).toString("hex");
+      const touched = now();
+      const session = { id, engine, chartId, tabId, cacheId, sourceFingerprint, request, sharingKey, touched };
+      sessions.set(id, session);
+      engine.owners.add(session);
+      engine.parkedUntil = null;
+      engine.touched = touched;
+      return id;
+    }
+    return null;
   }
 
   function sameInput(candidate, input) {
@@ -369,12 +405,14 @@ export function createLiveEngineSessions({ maxSessions = 4, idleTtlMs = 30 * 60_
         session.engine = engine;
         engine.owners.add(session);
       }
+      if (publication?.proof && engine.rawSha256 === rawSha256)
+        engine.checkpoint = { rawSha256, to: publication.proof.to, resultDigest: publication.proof.resultDigest };
       return publication;
     }
     function finish(succeeded, value) {
       session.pending = null;
       session.touched = session.engine.touched = now();
-      if (session.retiring) discard(sessionId);
+      if (session.retiring) discard(sessionId, session.retainCheckpoint);
       work.settle(succeeded, value);
     }
     void run().then(value => finish(true, value), error => finish(false, error));
@@ -387,5 +425,5 @@ export function createLiveEngineSessions({ maxSessions = 4, idleTtlMs = 30 * 60_
     for (const engine of engines) closeEngine(engine);
   }
 
-  return { seed, advance, keepAlive, release, discard, close };
+  return { seed, resume, recordCheckpoint, advance, keepAlive, release, discard, close };
 }

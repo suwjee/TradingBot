@@ -1,8 +1,8 @@
 # TradingBot production release
 
 <!--
-Release-Tag: v2.20.1
-Source-Main-Tree: 2fcd220e707b2f733bf75b7414edf58e14bfd887
+Release-Tag: v2.20.2
+Source-Main-Tree: d58c2035ee49408a2812e1373d024c8b1999c4f5
 -->
 
 ## Release summary
@@ -10,8 +10,8 @@ Source-Main-Tree: 2fcd220e707b2f733bf75b7414edf58e14bfd887
 | Field | Value |
 | --- | --- |
 | Update branch | `production` |
-| Release tag | [v2.20.1](https://github.com/suwjee/TradingBot/releases/tag/v2.20.1) |
-| Snapshot prepared | `2026-12-13T18:14:18+03:30` |
+| Release tag | [v2.20.2](https://github.com/suwjee/TradingBot/releases/tag/v2.20.2) |
+| Snapshot prepared | `2026-12-15T04:41:54+03:30` |
 | Chart package | `3.4.1` |
 | Runtime files | 141 |
 
@@ -19,8 +19,8 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
 
 ## Source and verification
 
-- Source main tree `2fcd220e707b2f733bf75b7414edf58e14bfd887`. The production commit trailer `TradingBot-Main-Source` records the exact source commit.
-- Previous production commit [`b9161082cb83b47b717e4f3a02f8f51b70738d53`](https://github.com/suwjee/TradingBot/commit/b9161082cb83b47b717e4f3a02f8f51b70738d53) created at `2026-12-13T12:36:25+03:30`.
+- Source main tree `d58c2035ee49408a2812e1373d024c8b1999c4f5`. The production commit trailer `TradingBot-Main-Source` records the exact source commit.
+- Previous production commit [`e9a0563e4034596061d29457f2633286708990b3`](https://github.com/suwjee/TradingBot/commit/e9a0563e4034596061d29457f2633286708990b3) created at `2026-12-13T18:16:04+03:30`.
 - Run `git rev-parse HEAD` and `git log -1 --format=%cI` to identify this checkout. GitHub records publication time on the release page.
 
 <details>
@@ -30,21 +30,21 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
 {
     "schemaVersion":  1,
     "branch":  "production",
-    "releaseTag":  "v2.20.1",
-    "preparedAt":  "2026-12-13T18:14:18+03:30",
+    "releaseTag":  "v2.20.2",
+    "preparedAt":  "2026-12-15T04:41:54+03:30",
     "chartVersion":  "3.4.1",
-    "sourceMainTree":  "2fcd220e707b2f733bf75b7414edf58e14bfd887",
+    "sourceMainTree":  "d58c2035ee49408a2812e1373d024c8b1999c4f5",
     "previousProduction":  {
-                               "commit":  "b9161082cb83b47b717e4f3a02f8f51b70738d53",
-                               "committedAt":  "2026-12-13T12:36:25+03:30"
+                               "commit":  "e9a0563e4034596061d29457f2633286708990b3",
+                               "committedAt":  "2026-12-13T18:16:04+03:30"
                            },
     "runtimeFileCount":  141,
     "sha256":  {
                    ".gitattributes":  "98e4c7f1e72998765aad6d9c62f42f22c9b3c8ec007638ae363be4e5e6019152",
                    "apps/chart/package.json":  "ccc67bd56221067690f27e5ca441af2f737a2147fe0020ffc9ed0c3f68b0b169",
                    "apps/chart/package-lock.json":  "70b1ee1b6b8155c7e5cce06f24852f463406aead4e657938f92e3b723eaeacaf",
-                   "apps/chart/src/main.js":  "1b7a07d3b207a588a10599842751bb7e4307fa00b5855235d0f0f2680a0a1503",
-                   "apps/chart/vite.config.js":  "b562f1d4b8c514560a8bdf53f9aebc677332ab220cddc768b281d7b0e73da0bd",
+                   "apps/chart/src/main.js":  "0c762a0fd172fa1fde1757d444b27d23047d88b987554bd4f6dd52a72df8c662",
+                   "apps/chart/vite.config.js":  "43f1ae873567ce7ee2a5491415d7ae3b5d14ff47024388b713bdca0475b124e3",
                    "engine/__init__.py":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                    "engine/bridge/__init__.py":  "2bc59770b9d4313c0e6306287d074487b9e1672dbaf3ada9a8be381e7123f0b8",
                    "engine/bridge/cooking_catalog.json":  "03fca76e1677ffab4b450e872346bd98b939d1a09188a82b11b10e566e702fae",

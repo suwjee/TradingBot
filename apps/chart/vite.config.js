@@ -422,12 +422,16 @@ function engineCalculationArgs(dataPath, request, bounds, rawTimeframe) {
     '--a-zones', 'enabled', '--s-zones', 'enabled', '--bridge-output'];
 }
 
-function seedLiveEngine({ chartId, tabId, cacheId, workerFingerprint, request, sourcePath, args, onProgress, rawSha256, rawTimeframe, signal }) {
-  signal?.throwIfAborted();
+function liveEngineSharingKey(chartId, tabId, workerFingerprint, rawTimeframe, request) {
   // A continuation always extends to the requested RAW tail, independently
   // of the end of the range that originally seeded this worker.
-  const sharingKey = tabId && JSON.stringify([chartId, workerFingerprint, parseResolutionToSeconds(rawTimeframe),
+  return tabId && JSON.stringify([chartId, workerFingerprint, parseResolutionToSeconds(rawTimeframe),
     request.from, request.timeframe, request.chartTimeframe, request.direction, request.blueLines, request.bridgeOutput]);
+}
+
+function seedLiveEngine({ chartId, tabId, cacheId, workerFingerprint, request, sourcePath, args, onProgress, rawSha256, rawTimeframe, signal }) {
+  signal?.throwIfAborted();
+  const sharingKey = liveEngineSharingKey(chartId, tabId, workerFingerprint, rawTimeframe, request);
   return liveEngineSessions.seed({ chartId, tabId, cacheId, sourceFingerprint: workerFingerprint, request, rawSha256, sharingKey },
     () => startLiveEngineWorker({
       command: pythonCommand, args: [liveBridgePath, ...engineArgs, ...args],
@@ -517,6 +521,11 @@ async function recoverLiveEngine({ selected, proof, tabId, cacheId, workerFinger
   const decode = bytes => JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
   const snapshot = proof.workerFingerprint === workerFingerprint && restoreRawSnapshot(bytes, proof);
   if (snapshot) {
+    const token = liveEngineSessions.resume({
+      chartId: selected.chartId, tabId, cacheId, sourceFingerprint: workerFingerprint, request, proof,
+      sharingKey: liveEngineSharingKey(selected.chartId, tabId, workerFingerprint, selected.timeframe, request),
+    });
+    if (token) return { token };
     const seed = await withIndicatorRawSnapshot(snapshot,
       (sourcePath, taskSignal) => runSeed(decode(snapshot), sourcePath, request, proof.to, proof.rawSha256, taskSignal), { signal })
       .catch(error => {
@@ -1377,6 +1386,7 @@ function localDataApi() {
                     assertCacheNotCleared();
                     assertSaved();
                     result = livePublication(selected, fresh.request, fresh.to, fresh.payload, sourceFingerprint, workerFingerprint, tabId, cacheId);
+                    liveEngineSessions.recordCheckpoint(token, result.proof);
                   } else {
                     result = await advance(token, revision, { reportProgress: publish, ownsCalculationSlot: true, signal });
                   }
@@ -1574,6 +1584,7 @@ function localDataApi() {
           }
           if (liveRequested) {
             const live = livePublication(valid, calculationRequest, to, payload ?? JSON.parse(output), sourceFingerprint, workerFingerprint, tabId, cacheId);
+            if (liveSessionId) liveEngineSessions.recordCheckpoint(liveSessionId, live.proof);
             output ??= live.output;
             res.setHeader('X-QG-Live-Proof', JSON.stringify(live.proof));
             res.setHeader('X-QG-Calculation-Id', live.calculationId);

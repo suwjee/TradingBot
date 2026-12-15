@@ -100,10 +100,28 @@
   color: var(--ui-text-primary);
 }
 
-#extendLiquidity {
+.drawing-step-controls {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  margin-inline: 2px;
+  padding: 1px;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-sm);
+  white-space: nowrap;
+  font: 600 var(--ui-text-xs)/1 var(--ui-font-numeric);
+}
+.drawing-toolbar .drawing-step-controls button {
   width: auto;
-  padding-inline: 5px;
-  font-size: var(--ui-text-xs);
+  min-width: 26px;
+  padding-inline: 6px;
+  font: inherit;
+}
+.drawing-step-controls output { padding-inline: 4px; }
+.drawing-step-controls button:disabled {
+  opacity: .45;
+  cursor: default;
 }
 
 .drawing-toolbar button.active {
