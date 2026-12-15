@@ -233,19 +233,21 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     await page.getByRole("button", { name: "Close error log" }).click();
 
     let inventoryFailures = 1;
+    const retriedInventoryRequests = new WeakSet();
     const inventoryRoute = route => {
       if (inventoryFailures > 0) {
         inventoryFailures--;
         return route.abort("connectionreset");
       }
+      retriedInventoryRequests.add(route.request());
       return route.continue();
     };
-    const inventoryResponse = response => new URL(response.url()).pathname === "/api/symbols" && response.ok();
     const readInventoryErrors = async () => (await (await fetch(origin + "/api/error-journal")).json())
       .entries.filter(entry => entry.route === "/api/symbols");
+    const recoveredInventory = page.waitForResponse(response => retriedInventoryRequests.has(response.request()) && response.ok());
     await page.route("**/api/symbols", inventoryRoute);
     try {
-      await page.waitForResponse(inventoryResponse);
+      await recoveredInventory;
       assert.equal(inventoryFailures, 0);
       assert.deepEqual(await readInventoryErrors(), [], "A recovered inventory refresh must not enter the Error log");
 
