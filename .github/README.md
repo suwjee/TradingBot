@@ -3,7 +3,7 @@ title: TradingBot
 document_role: reference
 lifecycle: maintained
 owner: project-navigation
-last_modified_at: 2026-12-08T21:59:08+03:30
+last_modified_at: 2026-12-13T22:59:37+03:30
 ---
 
 # TradingBot
@@ -17,7 +17,8 @@ TradingBot is a Windows candlestick workstation for inspecting market history, d
 | `apps/chart/` | Browser application, local HTTP/SSE server, application state and chart tests |
 | `engine/` | Calculation bridge, stage owners, current exact-source references and local Engine verification |
 | `scripts/` | Workstation startup, GitHub release tooling, and repository verification |
-| `engineering/` | Maintained documentation, historical archives and local verification evidence |
+| `engineering/` | Maintained documentation, historical archives and verification evidence |
+| `GPT_bot/` | Portable AI task instructions for sessions with a partial project view |
 
 ## Install and start
 
@@ -27,7 +28,7 @@ Double-click [`scripts/launch.bat`](../scripts/launch.bat) on Windows, or run th
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start.ps1
 ```
 
-Use `pwsh -NoProfile -File ./scripts/start.ps1` with PowerShell 7 on Linux. Press **C** to copy the actual local address, **H** to check the Chart HTTP response, **R** to restart Chart, or **Q / Ctrl+C** to quit. The server prefers port 5173, and browser storage is specific to the URL origin.
+Use `pwsh -NoProfile -File ./scripts/start.ps1` with PowerShell 7 on Linux. Press **C** to copy the actual local address, **H** to open Health, **R** to restart Chart, or **Q / Ctrl+C** to quit. Use **K** to list or stop selected launcher instances. A second launcher for the same checkout lets you keep the existing PID or replace it. The server prefers port 5173, and browser storage is specific to the URL origin.
 
 The launcher starts Chart offline when the required runtimes and packages are installed. After Chart responds over HTTP, the launcher probes internet reachability every three seconds. It checks the published `production` revision in the background on connection and repeats the check every five minutes while the launcher is open and online.
 
@@ -50,14 +51,16 @@ npm.cmd ci --include=dev
 npm.cmd run dev -- --host 127.0.0.1 --configLoader native
 ```
 
-Build with `npm.cmd run build` from `apps/chart`. These commands keep generated output inside the project.
+If `python` resolves to a Windows Store alias, install dependencies with `py -m pip install orjson tzdata` and set `$env:TRADINGBOT_PYTHON = (& py -c 'import sys; print(sys.executable)').Trim()` before running the Chart development command. Build with `npm.cmd run build` from `apps/chart`. Generated output stays inside the project.
 
 ## Workstation workflows
 
 - Open a RAW file in Chart, choose a display timeframe, and add drawings or apply an indicator to the full chart or a selected range.
 - Use Real-time Chart to acquire confirmed candles and continue the applied indicator. The chart restores its latest saved result for the selected timeframe. Use Project cache to load another saved calculation, continue it under the same ID, or delete selected caches. Apply and Live calculate from RAW and share three active calculation slots by default. Set `TRADINGBOT_MAX_ENGINE_CONCURRENCY` to an integer from `1` to `8` before launch to change that limit.
 - Open Manual Review from a completed calculation to inspect or export the saved report separately from the active Chart.
-- Use FARAZ for acquisition and coverage decisions, and Alerts to monitor configured rules against published live events. [Workstation controls and behavior](../engineering/docs/architecture/ui-ux-reference.md)
+- Use FARAZ to sign in, acquire candle history and resolve source-coverage decisions.
+- Use Price alerts to monitor incoming RAW closes. Use Advanced Alert with an applied Live indicator to match published behavior events and ordered sequences.
+- Open Cooking to run a text strategy on the active RAW resource. Use the calendar, Health and Project cache panels for Forex news, local errors and cached data. [Workstation controls and behavior](../engineering/docs/architecture/ui-ux-reference.md)
 
 In dev mode, saving a stylesheet or an indicator-renderer module updates the open chart. Saving a watched Python calculation file refreshes an already-applied indicator for its selected chart and range. The tab stays open when a change requires loading a new interface shell. The chart displays a notification for such changes. Dev mode polls the UI and active Python sources every 1,500 ms by default. Set `TRADINGBOT_VITE_POLLING=false` before starting Vite to disable this check, or set `TRADINGBOT_VITE_POLL_INTERVAL_MS` to adjust it with a 500 ms minimum.
 

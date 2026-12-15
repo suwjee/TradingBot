@@ -138,7 +138,7 @@ test("chart navigation, locked positions, screenshots and saved price alerts wor
           scale.setVisibleLogicalRange(range);
           await new Promise(resolve => requestAnimationFrame(resolve));
         }
-        const ctx = document.querySelector("#draw").getContext("2d");
+        const ctx = document.querySelector(".price-alert-layer").getContext("2d");
         const { moveTo, lineTo, stroke } = ctx;
         const points = [];
         const strokes = [];
@@ -244,8 +244,7 @@ test("chart navigation, locked positions, screenshots and saved price alerts wor
       window.dispatchEvent(new StorageEvent("storage", { key }));
     }, dense.chartId);
     await page.waitForFunction(() => window.chartControlFixture.state.chartRender.stride > 1);
-    const distantStart = distantTouch - 2_000;
-    const recentAlert = await readAlertPaint(distantStart);
+    const recentAlert = await readAlertPaint(distantTouch);
     assert.ok(recentAlert.start > 0 && recentAlert.start < recentAlert.right);
     assertAlertSegment(recentAlert);
     await assertLastPrice(534.996, "#089981");
@@ -258,7 +257,7 @@ test("chart navigation, locked positions, screenshots and saved price alerts wor
     }, dense.chartId);
     const denseAlertEdit = page.getByRole("button", { name: "Edit Dense line", exact: true });
     await denseAlertEdit.hover();
-    const hovered = await readAlertPaint(distantStart);
+    const hovered = await readAlertPaint(distantTouch);
     assert.equal(hovered.strokes.length, 2);
     const [regular, extension] = hovered.strokes;
     assert.equal(regular.points.length, 4);
@@ -267,7 +266,7 @@ test("chart navigation, locked positions, screenshots and saved price alerts wor
     assert.ok(regular.points[2][1] > alertStart, "Each alert has its own candle-touch boundary");
     assert.deepEqual(extension, { opacity: 1, points: [["move", alertStart, alertY], ["line", 0, alertY]] });
     await page.evaluate(() => {
-      const ctx = document.querySelector("#draw").getContext("2d");
+      const ctx = document.querySelector(".price-alert-layer").getContext("2d");
       const stroke = ctx.stroke;
       const fade = window.alertExtensionFade = { sawPartial: false, opacity: 1 };
       ctx.stroke = function (...args) {
@@ -282,15 +281,14 @@ test("chart navigation, locked positions, screenshots and saved price alerts wor
     await page.mouse.move(5, 5);
     await page.waitForFunction(() => window.alertExtensionFade.sawPartial && window.alertExtensionFade.opacity === 0);
     await page.evaluate(() => window.alertExtensionFade.restore());
-    assert.equal((await readAlertPaint(distantStart)).strokes.length, 1);
+    assert.equal((await readAlertPaint(distantTouch)).strokes.length, 1);
 
     const denseLatest = store.list().find(row => row.chartId === dense.chartId);
     const newTouch = { ...make(denseLatest.to + 5, 535.25), high: 537, open: 536 };
     await store.appendLatest(denseLatest, [newTouch], 5, store.version(denseLatest.id), new AbortController().signal);
     await page.evaluate(() => window.chartControlFixture.refreshSymbolInventory());
     await page.waitForFunction(time => window.chartControlFixture.state.data.at(-1)?.time === time, newTouch.time);
-    const newStart = denseCount - 2_000;
-    const updatedAlert = await readAlertPaint(newStart);
+    const updatedAlert = await readAlertPaint(denseCount);
     assertAlertSegment({ ...updatedAlert, points: updatedAlert.points.slice(0, 2) });
 
     const revisedDense = store.list().find(row => row.chartId === dense.chartId);
@@ -299,7 +297,7 @@ test("chart navigation, locked positions, screenshots and saved price alerts wor
       { corrections: [correctedTouch] });
     await page.evaluate(() => window.chartControlFixture.refreshSymbolInventory());
     await page.waitForFunction(high => window.chartControlFixture.state.data.at(-1)?.high === high, correctedTouch.high);
-    const correctedAlert = await readAlertPaint(distantStart);
+    const correctedAlert = await readAlertPaint(distantTouch);
     assertAlertSegment({ ...correctedAlert, points: correctedAlert.points.slice(0, 2) });
 
     await center(true);
@@ -307,16 +305,16 @@ test("chart navigation, locked positions, screenshots and saved price alerts wor
 
     await center(false);
     await page.evaluate(() => window.chartControlFixture.series.priceScale().setVisibleRange({ from: 524, to: 544 }));
-    const historicalAlert = await readAlertPaint(distantStart);
+    const historicalAlert = await readAlertPaint(distantTouch);
     assert.ok(historicalAlert.start > historicalAlert.right);
     assert.deepEqual(historicalAlert.points, []);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await denseAlertEdit.hover();
-    const historicalHover = await readAlertPaint(distantStart);
+    const historicalHover = await readAlertPaint(distantTouch);
     const historicalY = historicalHover.points[0]?.[2];
     assert.deepEqual(historicalHover.points, [["move", historicalHover.right, historicalY], ["line", 0, historicalY]]);
     await page.mouse.move(5, 5);
-    assert.deepEqual((await readAlertPaint(distantStart)).points, []);
+    assert.deepEqual((await readAlertPaint(distantTouch)).points, []);
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.evaluate(chartId => {
       const key = `qg:price-alerts:${chartId}`;
@@ -484,25 +482,63 @@ test("chart navigation, locked positions, screenshots and saved price alerts wor
     const originalLabel = priceLabel("alert-1");
     await originalLabel.waitFor();
     assert.equal(await originalLabel.textContent(), "156.00");
-    assert.equal(await originalLabel.evaluate(el => getComputedStyle(el).opacity), "0.15");
-    const originalLabelHandle = await originalLabel.elementHandle();
-    const waitForLabelOpacity = opacity => page.waitForFunction(({ element, opacity }) =>
-      getComputedStyle(element).opacity === opacity, { element: originalLabelHandle, opacity }, { timeout: 3_000 });
+    const priceText = originalLabel.locator("span");
+    assert.ok(await priceText.isHidden());
+    assert.equal(await originalLabel.evaluate(element => getComputedStyle(element, "::before").width), "7px");
     const labelBounds = await originalLabel.boundingBox();
     const toolbarBounds = await toolbar.boundingBox();
     assert.ok(labelBounds.x >= toolbarBounds.x + toolbarBounds.width);
-    assert.ok(labelBounds.x + labelBounds.width < bounds.x + plotWidth);
+    assert.ok(labelBounds.x >= bounds.x + plotWidth);
+    await page.getByRole("button", { name: "Hide drawings" }).click();
+    assert.ok(await originalLabel.isHidden());
+    assert.deepEqual((await readAlertPaint(0)).points, []);
+    await page.getByRole("button", { name: "Show drawings" }).click();
+    assert.ok(await originalLabel.isVisible());
+    assertAlertSegment(await readAlertPaint(0));
     await toolbar.hover();
     await page.waitForFunction(() => getComputedStyle(document.querySelector(".price-alert-line-actions")).opacity === "1");
-    await waitForLabelOpacity("1");
+    await priceText.waitFor({ state: "visible" });
     await page.mouse.move(5, 5);
     assert.equal(await toolbar.evaluate(el => getComputedStyle(el).opacity), "1");
     await page.waitForFunction(() => getComputedStyle(document.querySelector(".price-alert-line-actions")).opacity === "0.1");
     assert.ok(await originalLabel.isVisible());
-    await waitForLabelOpacity("0.15");
+    await priceText.waitFor({ state: "hidden", timeout: 3_000 });
     await originalLabel.hover();
-    await waitForLabelOpacity("1");
-    await waitForLabelOpacity("0.15");
+    await priceText.waitFor({ state: "visible" });
+    await priceText.waitFor({ state: "hidden", timeout: 3_000 });
+    const capturesWithAlertState = [];
+    for (const hide of [false, true]) {
+      if (hide) {
+        await page.evaluate(() => {
+          window.chartControlFixture.state.drawingsVisible = false;
+          window.chartControlFixture.drawAll();
+        });
+      }
+      const capture = page.waitForResponse(response => response.url().includes("/api/chart-screenshot?"));
+      await page.locator("#screenshotBtn").click();
+      const saved = await capture;
+      assert.equal(saved.status(), 201);
+      const { date, filename } = await saved.json();
+      const bytes = await fs.readFile(path.join(pictures, "QG chart workstation", date, filename));
+      capturesWithAlertState.push(bytes.toString("base64"));
+    }
+    // Both captures use the same chart contents, with the timestamp header changing independently.
+    const matchingPlot = await page.evaluate(async buffers => {
+      const plots = await Promise.all(buffers.map(async base64 => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+        const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(bitmap, 0, 0);
+        const pixels = ctx.getImageData(0, 120, bitmap.width, bitmap.height - 120);
+        return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", pixels.data))).join();
+      }));
+      return plots[0] === plots[1];
+    }, capturesWithAlertState);
+    assert.ok(matchingPlot, "Visible and hidden alerts must yield the same captured plot");
+    await page.evaluate(() => {
+      window.chartControlFixture.state.drawingsVisible = true;
+      window.chartControlFixture.drawAll();
+    });
     await copy("alert-1").click();
     await copy("alert-1").click();
     await edit("alert-1 - copy 2").waitFor();
@@ -522,6 +558,12 @@ test("chart navigation, locked positions, screenshots and saved price alerts wor
     assert.equal(alertToolbars.length, 3);
     assert.ok(alertToolbars.every(([x]) => Math.abs(x - alertToolbars[0][0]) < 1));
     assert.ok(alertToolbars.slice(1).every(([, y], index) => y - alertToolbars[index][1] >= 22));
+    const distanceToLastPrice = await page.locator(".price-alert-line").evaluateAll(rows => {
+      const { series, state } = window.chartControlFixture;
+      const currentY = series.priceToCoordinate(state.data.at(-1).close);
+      return rows.map(row => Math.abs(parseFloat(row.style.top) - currentY));
+    });
+    assert.ok(distanceToLastPrice.every(distance => distance >= 22));
     await page.evaluate(range => window.chartControlFixture.series.priceScale().setVisibleRange(range), alertScale);
     const [original, copied, secondCopy] = await rules();
     assert.ok(original.price < copied.price && copied.price < secondCopy.price);

@@ -28,6 +28,32 @@ const publishPayload = (payload, request) => ({ payload, request });
 const validate = async includeBytes => includeBytes ? Buffer.from("current.json") : undefined;
 const defaultHooks = { validate, publish: publishPayload };
 
+test("temporarily detached native checkpoints require matching range, RAW and result proofs", async t => {
+  let time = 0;
+  const f = fixture(t, { checkpointTtlMs: 100, now: () => time });
+  const owner = { ...seedArgs, tabId: "owner", cacheId: "saved", sharingKey: "range", rawSha256: "raw" };
+  const proof = { rawSha256: "raw", to: 150, resultDigest: "accepted" };
+  const { sessionId } = await f.sessions.seed(owner, f.worker);
+  f.sessions.recordCheckpoint(sessionId, proof);
+  f.sessions.release({ ...owner, sessionId, retainCheckpoint: true });
+  assert.equal(f.closes, 0);
+  assert.throws(() => f.sessions.keepAlive({ ...owner, sessionId }), { code: "LIVE_SESSION_EXPIRED" });
+  const restore = { ...owner, tabId: "restored", proof };
+  assert.equal(f.sessions.resume({ ...restore, sharingKey: "different range" }), null);
+  for (const mismatch of [{ rawSha256: "different raw" }, { resultDigest: "different result" }, { to: 160 }]) {
+    assert.equal(f.sessions.resume({ ...restore, proof: { ...proof, ...mismatch } }), null);
+  }
+  const resumed = f.sessions.resume(restore);
+  assert.ok(resumed && resumed !== sessionId);
+  assert.deepEqual(await f.sessions.advance(snapshot(resumed, restore), defaultHooks), {
+    payload: indicator("current.json"), request: owner.request,
+  });
+  f.sessions.release({ ...restore, sessionId: resumed, retainCheckpoint: true });
+  time += 100;
+  assert.equal(f.sessions.resume(restore), null);
+  assert.equal(f.closes, 1);
+});
+
 test("verified RAW deltas use the retained worker and retry a rejected delta with the full snapshot", async t => {
   const f = fixture(t);
   const updates = [];

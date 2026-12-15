@@ -9,7 +9,7 @@ scope:
   - generated-content
   - archive
   - verification
-last_modified_at: 2026-11-27T06:56:09+03:30
+last_modified_at: 2026-12-13T22:53:26+03:30
 ---
 
 # TradingBot Repository Integrity
@@ -111,7 +111,7 @@ and:
 
 `excluded from production != Git-ignored`
 
-Maintained tests, engineering documentation/evidence, release tooling, and selected reproducibility evidence may be legitimate tracked engineering content while being excluded from the runtime production closure.
+Maintained tests, engineering documentation and evidence, assistant instructions, release tooling, and selected reproducibility evidence are eligible for engineering main under the live policy. Verify candidates against the actual production inventory. Repository coverage also considers untracked eligible additions and intentional removals.
 
 Check both Current `.gitignore` and release policy when classifying a candidate: ignore rules affect ordinary discovery of untracked files, while release policy can reject an already-tracked excluded artifact or unsafe content inside an eligible archive. A locally retained, excluded historical artifact still requires the ownership and evidence review in [Conservative repository cleanup](#18-conservative-repository-cleanup) before deletion.
 
@@ -143,7 +143,7 @@ Delete or regenerate only through the owning workflow and only after confirming 
 
 ## 8. Graphify classification
 
-Current Graphify material under the engineering archive is generated repository-analysis evidence and navigation support.
+The engineering archive preserves prior Graphify output as generated evidence for the runs that produced it. Use Git, current imports, manifests, tests and runtime registration for a live repository audit.
 
 It may help with:
 
@@ -158,7 +158,7 @@ It is not:
 - Technical Architecture;
 - canonical project truth.
 
-Graphify timestamps or graph recency never outrank live Current Source. Validate important relationships directly against Current Source. Running Graphify requires its own current authorization; repository-integrity work does not silently regenerate it.
+Keep historical generation metadata tied to the original run. Running Graphify requires explicit approval for that execution, as defined in the root instructions.
 
 See [Graphify Artifacts](../../archive/repository-graphify/README.md).
 

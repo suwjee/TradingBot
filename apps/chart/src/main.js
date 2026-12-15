@@ -756,7 +756,7 @@ const indicatorLayerGroups = [
     ["trendLineVisible", "Change market line", true, "Line and timestamp"],
   ] },
   { id: "positions", title: "Positions", groups: POSITION_VISIBILITY_GROUPS.map(([label, types]) => ({
-    label, rows: types.map(type => [positionVisibilityKey(type), type]),
+    label, rows: types.map(type => [positionVisibilityKey(type), type, false]),
   })) },
   { id: "liquidity", title: "Liquidity", rows: [
     ["liquidityActiveVisible", "Active liquidity"],
@@ -808,10 +808,10 @@ function marketTransitionAppearance() {
 }
 document.body.insertAdjacentHTML(
   "beforeend",
-  `<div id="drawingToolbar" class="drawing-toolbar hidden"><span class="toolbar-grip">⋮⋮</span><input id="objectText" class="object-text hidden" type="text" maxlength="24" aria-label="Object text"><select id="objectSize" class="object-size hidden" aria-label="Text size"><option>9</option><option>11</option><option>13</option><option>14</option><option>16</option></select><input id="strokeColor" type="color" value="#2962ff" title="Line color" aria-label="Line color and opacity"><input id="fillColor" type="color" value="#2962ff" title="Fill color" aria-label="Fill color and opacity"><select id="lineWidth" title="Line width"><option value="0.5">0.5</option><option value="0.75">0.75</option><option value="1">1</option><option value="2">2</option></select><select id="lineStyle" title="Line style"><option value="solid">Solid</option><option value="dash">Dashed</option><option value="dot">Dotted</option></select><label class="opacity-control hidden"><span>Opacity</span><input id="fillOpacity" type="range" min="0" max="1" step="0.01" value="0.1"></label><button id="rrAddLevels" class="hidden" type="button" title="Add 10 risk-reward levels">+10 R</button><button id="lockDrawing" title="Lock" aria-label="Lock drawing">${icon("lock", 18)}</button><button id="copyDrawing" title="Duplicate" aria-label="Duplicate drawing">${icon("copy", 18)}</button><button id="deleteDrawing" class="danger" title="Delete" aria-label="Delete drawing">${icon("trash", 18)}</button></div>`,
+  `<div id="drawingToolbar" class="drawing-toolbar hidden"><span class="toolbar-grip">⋮⋮</span><input id="objectText" class="object-text hidden" type="text" maxlength="24" aria-label="Object text"><select id="objectSize" class="object-size hidden" aria-label="Text size"><option>9</option><option>11</option><option>13</option><option>14</option><option>16</option></select><input id="strokeColor" type="color" value="#2962ff" title="Line color" aria-label="Line color and opacity"><input id="fillColor" type="color" value="#2962ff" title="Fill color" aria-label="Fill color and opacity"><select id="lineWidth" title="Line width"><option value="0.5">0.5</option><option value="0.75">0.75</option><option value="1">1</option><option value="2">2</option></select><select id="lineStyle" title="Line style"><option value="solid">Solid</option><option value="dash">Dashed</option><option value="dot">Dotted</option></select><label class="opacity-control hidden"><span>Opacity</span><input id="fillOpacity" type="range" min="0" max="1" step="0.01" value="0.1"></label><div id="rrLevelControls" class="drawing-step-controls hidden" role="group" aria-label="Risk-reward levels"><button id="rrRemoveLevels" type="button" title="Remove 5 risk-reward levels" aria-label="Remove 5 risk-reward levels">−5</button><output id="rrLevelCount" aria-label="Risk-reward level count">10 R</output><button id="rrAddLevels" type="button" title="Add 5 risk-reward levels" aria-label="Add 5 risk-reward levels">+5</button></div><button id="lockDrawing" title="Lock" aria-label="Lock drawing">${icon("lock", 18)}</button><button id="copyDrawing" title="Duplicate" aria-label="Duplicate drawing">${icon("copy", 18)}</button><button id="deleteDrawing" class="danger" title="Delete" aria-label="Delete drawing">${icon("trash", 18)}</button></div>`,
 );
 $("#lockDrawing").insertAdjacentHTML("beforebegin", `<span id="positionLevels" class="position-levels hidden"><label>Target<input id="positionTarget" type="number" step="any" aria-label="Position target price"></label><label>Stop<input id="positionStop" type="number" step="any" aria-label="Position stop price"></label><label>Bars<input id="positionBars" type="number" min="0.001" step="any" aria-label="Position width in candles"></label></span>`);
-$("#lockDrawing").insertAdjacentHTML("beforebegin", `<button id="extendLiquidity" class="hidden" type="button" title="Extend liquidity line by 200 candles" aria-label="Extend liquidity line by 200 candles">+200</button>`);
+$("#lockDrawing").insertAdjacentHTML("beforebegin", `<div id="liquidityLengthControls" class="drawing-step-controls hidden" role="group" aria-label="Liquidity line length"><button id="shortenLiquidity" type="button" title="Shorten liquidity line by 200 candles" aria-label="Shorten liquidity line by 200 candles">−200</button><button id="extendLiquidity" type="button" title="Extend liquidity line by 200 candles" aria-label="Extend liquidity line by 200 candles">+200</button></div>`);
 const DEFAULT_CANDLE_SPACING = 8;
 const chart = createChart($("#chart"), {
   layout: {
@@ -3222,14 +3222,13 @@ function positionGeometry(d) {
 }
 function drawPosition(d, selected, geometry = positionGeometry(d)) {
   if (!geometry) return;
-  const { left, right, target, stop, levels, handles } = geometry;
+  const { left, right, handles } = geometry;
   const s = styleOf(d);
-  const label = `R:R ${Number(levels.riskReward.toFixed(2))}`;
-  const padding = Math.max(8, s.width, label.length * 10);
+  const padding = Math.max(100, s.width);
   if (overlayFrame && (Math.max(left, right) < -padding || Math.min(left, right) > overlayFrame.width + padding)) return;
   ctx.save();
   paintPositionBoxes(ctx, geometry, s);
-  paintPositionRatio(ctx, label, (left + right) / 2, (target + stop) / 2, s.stroke);
+  paintPositionRatio(ctx, geometry, (left + right) / 2, s.stroke);
   ctx.restore();
   if (selected && !d.locked) handles.forEach(handle);
 }
@@ -3963,8 +3962,13 @@ function drawOverlay(width, height, plotWidth, plotHeight) {
     ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
     ctx.restore();
   }
-  priceAlerts.paint(ctx, plotWidth, plotHeight, overlayPriceCoordinate,
-    index => rawIndexToCoordinate(index, overlayFrame.anchors));
+  const lastPrice = state.data.at(-1)?.close;
+  priceAlerts.paint(plotWidth, plotHeight, overlayPriceCoordinate,
+    index => rawIndexToCoordinate(index, overlayFrame.anchors), {
+      visible: state.drawingsVisible && chartWorkspaceActive(),
+      lastPriceY: lastPrice == null ? null : overlayPriceCoordinate(lastPrice),
+      pixelRatio: window.devicePixelRatio || 1,
+    });
   drawLastPrice(plotWidth, plotHeight);
   if (state.selected || state.indicator.selectedObjectId)
     scheduleDrawingToolbarPosition();
@@ -4219,10 +4223,12 @@ function updateToolbar() {
   bar.classList.toggle("hidden", !visible);
   if (!visible) return;
   const riskReward = d?.type === "rr";
-  $("#rrAddLevels").classList.toggle("hidden", !riskReward);
+  const rrCount = d?.rrLevels ?? DEFAULT_RISK_REWARD_LEVELS;
+  $("#rrLevelControls").classList.toggle("hidden", !riskReward);
+  $("#rrLevelCount").textContent = `${rrCount} R`;
   $("#rrAddLevels").disabled = Boolean(d?.locked);
-  if (riskReward) $("#rrAddLevels").textContent = `+10 R (to ${(d.rrLevels ?? DEFAULT_RISK_REWARD_LEVELS) + 10})`;
-  $("#extendLiquidity").classList.toggle("hidden", indicatorItem?.type !== "indicator-liquidity");
+  $("#rrRemoveLevels").disabled = Boolean(d?.locked) || rrCount <= 0;
+  $("#liquidityLengthControls").classList.toggle("hidden", indicatorItem?.type !== "indicator-liquidity");
   const s = d ? styleOf(d) : null;
   const positionDrawing = positionDrawingFor(selectedPositionItem());
   const position = positionDrawing ? positionLevels(positionDrawing) : null;
@@ -5210,29 +5216,41 @@ $("#lockDrawing").onclick = () => {
   updateToolbar();
   drawAll();
 };
-$("#rrAddLevels").onclick = () => {
+function changeRiskRewardLevels(delta) {
   const d = selected();
   if (d?.type !== "rr" || d.locked) return;
+  const count = d.rrLevels ?? DEFAULT_RISK_REWARD_LEVELS;
+  const next = Math.max(0, count + delta);
+  if (next === count) return;
   checkpoint();
-  d.rrLevels = (d.rrLevels ?? DEFAULT_RISK_REWARD_LEVELS) + 10;
+  d.rrLevels = next;
   saveDrawings();
   updateToolbar();
   drawAll();
-};
-$("#extendLiquidity").onclick = () => {
+}
+$("#rrAddLevels").onclick = () => changeRiskRewardLevels(5);
+$("#rrRemoveLevels").onclick = () => changeRiskRewardLevels(-5);
+function changeLiquidityLength(delta) {
   const item = selectedIndicatorObject();
   if (item?.type !== "indicator-liquidity") return;
   const ends = liquidityEndpoints(item);
   const right = ends.a.time > ends.b.time ? "a" : "b";
+  const left = ends[right === "a" ? "b" : "a"];
   const endpoint = ends[right];
-  const time = positionEndTime(state.data, endpoint.time, state.tf, 200);
-  if (!Number.isFinite(time) || time <= endpoint.time) return;
+  let time = positionEndTime(state.data, endpoint.time, state.tf, delta);
+  if (delta < 0) {
+    const minimum = positionEndTime(state.data, left.time, state.tf, 1);
+    time = Math.max(time, Math.min(minimum, endpoint.time));
+  }
+  if (!Number.isFinite(time) || time === endpoint.time) return;
   checkpoint();
   item.liquidityEdit = { ...ends, [right]: { ...endpoint, time } };
   item.customized = true;
   saveIndicatorObjectOverrides();
   drawAll();
-};
+}
+$("#extendLiquidity").onclick = () => changeLiquidityLength(200);
+$("#shortenLiquidity").onclick = () => changeLiquidityLength(-200);
 $("#copyDrawing").onclick = () => {
   const d = selected();
   if (!d) return;
@@ -5303,7 +5321,7 @@ if ($("#lockAllBtn")) $("#lockAllBtn").onclick = () => {
   drawAll();
 };
 $("#hideAllBtn").onclick = () => {
-  const hide = state.drawings.some((drawing) => !drawing.hidden);
+  const hide = state.drawingsVisible;
   state.drawings.forEach((drawing) => (drawing.hidden = hide));
   state.drawingsVisible = !hide;
   state.selected = null;
@@ -6753,7 +6771,7 @@ const LIVE_INDICATOR_RECONNECT_DELAYS_MS = [500, 1500];
 const LIVE_INDICATOR_READINESS_DELAYS_MS = [3000, 5000, 8000, 12000, 15000, 15000, 15000];
 const LIVE_INDICATOR_RECONNECT_WINDOW_MS = 75_000;
 
-function replaceIndicatorResultContext(next) {
+function replaceIndicatorResultContext(next, { retainCheckpoint = false } = {}) {
   const previous = state.indicator.resultContext;
   state.indicator.resultContext = next;
   if (!previous?.liveSessionId || previous.liveSessionId === next?.liveSessionId ||
@@ -6763,14 +6781,14 @@ function replaceIndicatorResultContext(next) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ sessionId: previous.liveSessionId, chartId: previous.chartId,
-      cacheId: previous.cacheId, tabId: liveIndicatorTabId }),
+      cacheId: previous.cacheId, tabId: liveIndicatorTabId, retainCheckpoint }),
     keepalive: true,
   }).catch(() => {}); // The server expires abandoned tokens if this tab cannot notify it.
 }
 
 function releaseActiveLiveIndicator() {
   const context = state.indicator.resultContext;
-  if (context?.liveSessionId) replaceIndicatorResultContext({ ...context, liveSessionId: null });
+  if (context?.liveSessionId) replaceIndicatorResultContext({ ...context, liveSessionId: null }, { retainCheckpoint: true });
 }
 
 function resultCoversRawTail(proof, chartTimeframe, rawTo, file) {

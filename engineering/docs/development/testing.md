@@ -13,7 +13,7 @@ scope:
   - release-tooling
 supersedes: engineering/archive/documentation/local-tests-legacy-2026-09-30.md
 created_at: 2026-09-30T11:40:11+03:30
-last_modified_at: 2026-12-03T16:55:47+03:30
+last_modified_at: 2026-12-13T22:53:26+03:30
 ---
 
 # TradingBot Testing
@@ -72,11 +72,13 @@ Before executing tests, inspect the live project for:
 
 Use the current supported command from those sources. Do not copy an old command merely because it worked in a previous report.
 
-Run `npm.cmd test` from `apps/chart` for the manifest's Chart unit command. Run `node --test tests/integration/live-indicator-recovery.test.mjs` there on Windows for the Live integration tests. They start isolated Vite processes and use the configured Python Engine through application endpoints.
+Run `npm.cmd test` from `apps/chart` for the Chart unit suite. Set `TRADINGBOT_PYTHON` to an executable that imports the required Engine packages, especially when an OS app alias owns `python`. Use the serial integration command in the [test map](project-test-map.md#execution-order-and-commands) for local API, browser, Live continuation, preferences, and diagnostics. The integration harness uses isolated Vite processes and controlled state. Report Chromium-dependent skips separately.
 
 The Live tests cover disconnection while queued or active, remaining subscribers to identical requests, late cancellation progress, restart/catch-up, and confirmed append parity against fresh Apply. The browser test throttles the hidden Chart's timers and checks consecutive native five-second polls and indicator publication. The repair test holds an in-flight rebuild while a new candle commits and compares the rebuilt output with a fresh Apply on the pinned input. The tests use synthetic market input by default. The restart case also accepts an explicitly authorized representative five-second RAW file via `TRADINGBOT_LIVE_TEST_RAW`. A recorded input and simulated FARAZ responses establish different evidence scopes.
 
-If no supported runner exists for a required check, report that limitation explicitly instead of inventing a false PASS.
+The [Anti-Drift workflow](../../../.github/workflows/anti-drift.yml) runs structural verification and checks deterministic JSON output. For main pushes and pull requests targeting main, it also exercises the release inventory, Engine/reference tests, Chart unit and serial integration tests, the build and the Windows launcher. The [CodeQL workflow](../../../.github/workflows/codeql.yml) is a separate analysis job with its own triggers and pull-request merge tree. Local checks establish only their executed scope.
+
+For documentation-only changes, check metadata, local links and anchors, authority and lifecycle consistency, and release classification. Add exact-source reconstruction checks when making claims about an embedded reference. Report unavailable inputs and checks explicitly.
 
 For Git Manager or release-workflow changes, discover the focused tests and commands through [Release Operations](../../../scripts/git/README.md) and the current `scripts/git/` implementation. Its tests use disposable local repositories and bare remotes. Their results verify the exercised local workflow; live GitHub authentication, remote branch protections, and publication state require separate evidence when the task authorizes those operations. Release Operations owns the exact invocation and publication procedure.
 

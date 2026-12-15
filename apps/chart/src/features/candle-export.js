@@ -77,12 +77,12 @@ function markup(icon) {
             </div>
             <div id="candleCountMode" class="candle-mode-panel hidden">
               <label class="candle-inline-field"><span>Number of candles</span><input id="candleExportCount" type="number" min="1" value="1000"></label>
-              <div class="candle-toggle-row"><span><b>End at current time</b><output class="candle-current-time" data-current-time-output="count" aria-live="off">—</output></span><input id="candleCountToNow" type="checkbox" checked aria-label="End at current time"></div>
+              <div class="candle-toggle-row"><span><b>End at current time</b><output class="candle-current-time" data-current-time-output="count" aria-live="off"><time data-current-time>—</time> <span>Asia/Tehran</span></output></span><input id="candleCountToNow" type="checkbox" checked aria-label="End at current time"></div>
               <div id="candleCountToRow" class="candle-date-row hidden"><span>End</span><span class="candle-date-control"><button id="candleCountToButton" class="candle-date-button" type="button"><b id="candleCountToDisplay">Select date & time</b>${icon("calendar", 16)}</button><output id="candleCountToReadable" class="candle-readable-time">—</output></span><input id="candleCountTo" type="hidden"></div>
             </div>
             <div id="candleRangeMode" class="candle-mode-panel hidden">
               <div class="candle-date-row"><span>From</span><span class="candle-date-control"><button id="candleRangeFromButton" class="candle-date-button" type="button"><b id="candleRangeFromDisplay">Select date & time</b>${icon("calendar", 16)}</button><output id="candleRangeFromReadable" class="candle-readable-time">—</output></span><input id="candleRangeFrom" type="hidden"></div>
-              <div class="candle-toggle-row"><span><b>End at current time</b><output class="candle-current-time" data-current-time-output="range" aria-live="off">—</output></span><input id="candleRangeToNow" type="checkbox" checked aria-label="End at current time"></div>
+              <div class="candle-toggle-row"><span><b>End at current time</b><output class="candle-current-time" data-current-time-output="range" aria-live="off"><time data-current-time>—</time> <span>Asia/Tehran</span></output></span><input id="candleRangeToNow" type="checkbox" checked aria-label="End at current time"></div>
               <div id="candleRangeToRow" class="candle-date-row hidden"><span>To</span><span class="candle-date-control"><button id="candleRangeToButton" class="candle-date-button" type="button"><b id="candleRangeToDisplay">Select date & time</b>${icon("calendar", 16)}</button><output id="candleRangeToReadable" class="candle-readable-time">—</output></span><input id="candleRangeTo" type="hidden"></div>
               <label class="candle-toggle-row"><span><b>Save available candles</b><small>Save automatically if FARAZ has gaps in this date range.</small></span><input id="candleSaveAvailable" type="checkbox" checked></label>
             </div>
@@ -877,7 +877,7 @@ export function initCandleExport({ root, headerRoot, icon, toast, getDefaults, i
   });
   function readableJobTime(value) {
     const numeric = Number(value);
-    return Number.isFinite(numeric) ? `${inputFromTehran(numeric).replace("T", " ")} Asia/Tehran` : "—";
+    return value != null && Number.isFinite(numeric) ? `${inputFromTehran(numeric).replace("T", " ")} Asia/Tehran` : "—";
   }
 
   function renderReadableTimes() {
@@ -886,8 +886,12 @@ export function initCandleExport({ root, headerRoot, icon, toast, getDefaults, i
       const value = toNow ? now : parseTehranInput($id(view, inputId).value);
       $id(view, outputId).textContent = readableJobTime(value);
     }
-    view.querySelector('[data-current-time-output="count"]').textContent = readableJobTime(now);
-    view.querySelector('[data-current-time-output="range"]').textContent = readableJobTime(now);
+    const tehran = inputFromTehran(now).replace("T", " ");
+    const instant = new Date(now * 1000).toISOString();
+    for (const output of view.querySelectorAll("[data-current-time]")) {
+      output.textContent = tehran;
+      output.dateTime = instant;
+    }
   }
 
   function updateReadableTimeTimer() {

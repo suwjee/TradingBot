@@ -10,7 +10,7 @@ scope:
   - source-reference-synchronization
 supersedes: engineering/archive/documentation/standalone-reference-specification-legacy-2026-09-30.md
 created_at: 2026-09-30T11:40:11+03:30
-last_modified_at: 2026-12-01T20:17:46+03:30
+last_modified_at: 2026-12-13T22:53:26+03:30
 ---
 
 # TradingBot Algorithm Reference Maintenance
@@ -80,6 +80,8 @@ At maintenance time:
 7. automatically include future production modules when live runtime/ownership evidence makes them part of the contract.
 
 Familiar current paths are discovery anchors only.
+
+The directional pair embeds the indicator runtime and the Cooking bridge/catalog. The primary-structure and verdict companion reconstructs the indicator Engine and a focused Chart rendering closure. Its manifest intentionally omits the independent Cooking path and the rest of the workstation. The position reference is maintained prose with separate Source and behavioral fixtures. Check each declared scope independently.
 
 ## 5. Establish Source coverage
 
@@ -287,7 +289,9 @@ Before declaring Reference synchronization successful, verify every applicable i
 - appropriate tests/regression completed under [Testing](testing.md);
 - final diff contains only intended Reference/task changes.
 
-Use the standard status model from Testing. Never infer PASS from file existence.
+If the Vault is in scope, compare the whole live reference files with the Vault registry and compare the captured Source paths within the Vault's declared scope. Same name and document version can identify different bytes. Record exact mismatches before any refresh. Use the Vault's own maintenance workflow for an authorized synchronization and re-run retrieval and pin validation afterward.
+
+Use the standard status model from Testing. Record embedded Source parity, reference/Vault pin parity and behavioral validation as separate checks.
 
 ## 18. Version and hash policy
 

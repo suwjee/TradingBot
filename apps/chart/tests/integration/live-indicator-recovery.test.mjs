@@ -1644,6 +1644,21 @@ test("a confirmed realtime append continues in the same worker and matches a fre
     assert.ok(completed.every(event => event.totalStages === 6));
     const expected = await indicator(await server.post("", { ...request, id: updated.file.id, to: Math.floor(updated.file.to / 30) * 30 }));
     assert.deepEqual(actual, expected);
+    const restoredTab = "append-restored-tab";
+    cacheQuery.set("tabId", restoredTab);
+    const resumedCache = await (await fetch(`${server.origin}/api/reactions/cached?${cacheQuery}`)).json();
+    const resumeId = "verified-realtime-resume";
+    const resumeProgress = await server.progress(resumeId);
+    const [resumedCalculation, resumeEvents] = await Promise.all([
+      server.post("/continue", { id: replayed.file.id, chartId: raw.chartId, tabId: restoredTab,
+        proof: resumedCache.proof, requestId: resumeId }),
+      indicatorProgress(resumeProgress),
+    ]);
+    assert.deepEqual(await indicator(resumedCalculation), expected);
+    assert.ok(resumedCalculation.headers.get("X-QG-Live-Session"));
+    assert.notEqual(resumedCalculation.headers.get("X-QG-Live-Session"), sessionId);
+    assert.ok(resumeEvents.some(event => event.label === "Recover live Engine checkpoint"));
+    assert.ok(resumeEvents.every(event => event.label !== "Load Reaction engine"), "Recovery must reuse the verified native checkpoints");
     const reportId = continued.headers.get("X-QG-Calculation-Id");
     const report = await server.getReport(reportId);
     const review = await report.json();

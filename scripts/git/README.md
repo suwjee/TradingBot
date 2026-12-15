@@ -3,7 +3,7 @@ title: TradingBot Release Operations
 document_role: procedure
 lifecycle: maintained
 owner: release-tooling
-last_modified_at: 2026-12-13T13:47:31+03:30
+last_modified_at: 2026-12-13T22:53:26+03:30
 ---
 
 # TradingBot release operations
@@ -52,13 +52,13 @@ The main release stops if an excluded artifact is already tracked, including one
 
 Run the workstation with [the PowerShell launcher](../start.ps1) or double-click [the Windows entry point](../launch.bat). The launcher resolves the checkout relative to itself and reports startup status in the terminal. It requires the Chart lockfile and both Engine entry points. Its Python syntax check discovers the current bridge and pipeline modules.
 
-The supported launcher entry points are part of both `main` and `production`. Launcher tests, documentation, and release policy stay in `main`. The desktop QA sample uses a local root `launcher.bat` and a `scripts/start-preview.ps1` overlay. Both checkout-only paths stay outside the release branches.
+The supported launcher entry points are part of both `main` and `production`. Launcher tests, maintained project documentation, assistant instructions, and release policy belong to `main`. The generated production `readme.md` supplies workstation installation and updater metadata. The desktop QA sample uses a local root `launcher.bat` and a `scripts/start-preview.ps1` overlay. Both checkout-only paths stay outside the release branches.
 
 Startup validates available Python executables before installing packages. It runs `npm ci --include=dev` when the Chart lockfile differs from the last successful launcher installation or a required package file is missing. It stores the lockfile digest under `node_modules` and reuses a complete installation with a matching digest. The Chart server starts through the native Vite config loader and reports its actual port after an HTTP readiness check.
 
 A new `engine/pipeline/xyz.py`, a new configuration file, or a renamed runtime folder is picked up automatically. Runtime package markers and helpers remain eligible even before a caller imports them; exclusions describe non-runtime categories rather than individual source filenames. Additions, modifications, renames, and deletions appear in the branch previews. Main includes all eligible project files; eligible files accidentally matching `.gitignore` are explicitly staged after policy and sensitive-content checks. Individual detector filenames are not a permanent production allowlist.
 
-Check release coverage whenever project files change. The release-inventory check on `main` verifies the committed tree and tests discovery of newly added runtime modules and main-only tests. The local `git.bat` dry run also exercises uncommitted changes before publication. The production coverage fixture verifies newly added Chart modules, styles, API handlers, and Engine modules alongside main-only tests and Algorithm References.
+Check release coverage whenever project files change. The release-inventory check on `main` verifies the committed tree and tests discovery of newly added runtime modules and main-only tests. The local `git.bat` dry run also exercises uncommitted changes before publication. For a documentation-only candidate, verify main inclusion and identical selected runtime paths before and after the edit. A future release can still refresh the production metadata as part of normal provenance generation. The production coverage fixture verifies newly added Chart modules, styles, API handlers, and Engine modules alongside main-only tests and Algorithm References.
 
 Both branch inventories are passed to Git as UTF-8, NUL-delimited files of literal paths. Their size is independent of Windows' native command-line length limit, and filenames containing spaces, Unicode, or brackets retain their exact identities.
 

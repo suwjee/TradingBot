@@ -168,10 +168,13 @@ test("Ctrl-drag copies an unlocked drawing on drop with one undo step", {
       assert.match(font, /\b11px\b/);
     }
     const addLevels = page.locator("#rrAddLevels");
-    for (const limit of [20, 30]) {
-      assert.equal(await addLevels.textContent(), `+10 R (to ${limit})`);
-      await Promise.all([waitForSave(), addLevels.click()]);
+    const removeLevels = page.locator("#rrRemoveLevels");
+    assert.equal(await addLevels.textContent(), "+5");
+    assert.equal(await removeLevels.textContent(), "−5");
+    for (const [button, limit] of [[addLevels, 15], [addLevels, 20], [removeLevels, 15]]) {
+      await Promise.all([waitForSave(), button.click()]);
       assert.equal((await readDrawings()).find(item => item.id === rr.id).rrLevels, limit);
+      assert.equal(await page.locator("#rrLevelCount").textContent(), `${limit} R`);
     }
 
     await page.evaluate(() => { void Promise.reject(new Error("Journal fixture error", { cause: new Error("Fixture cause") })); });
@@ -351,8 +354,8 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
       if (await header.getAttribute("aria-expanded") !== "true") await header.click();
     };
     await page.goto(`${origin}/?chartId=${raw.chartId}&tf=5`, { waitUntil: "domcontentloaded" });
-    await waitForLabel(true);
-    assert.equal(await page.locator('#cacheStatusFooter').getAttribute('data-state'), 'cache');
+    await page.locator("#cacheStatusFooter[data-state='cache']").waitFor();
+    await waitForLabel(false);
     const waitForLiquidity = count => page.waitForFunction(expected =>
       window.positionPaint.liquidity.length === expected
       && window.positionPaint.liquidity.every(({ color, font, width }) =>
@@ -360,6 +363,11 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
     await waitForLiquidity(2);
     await openIndicator();
     await page.locator('[data-indicator-tab="inputs"]').click();
+    await openPositions();
+    const positionToggle = page.locator("label:has(#position1_1BVisible)");
+    assert.equal(await positionToggle.locator("input").isChecked(), false);
+    await positionToggle.click();
+    await waitForLabel(true);
     const collectedLiquidity = page.locator("label:has(#liquidityCollectedVisible)");
     await collectedLiquidity.click();
     await waitForLiquidity(1);
@@ -434,6 +442,11 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
     assert.deepEqual(await readLiquidityEdit(), extended);
     assert.ok(Math.abs(await rightEdge() - originalEdge - 200 * barWidth) < 1);
     await extendLiquidity.press("Enter");
+    assert.deepEqual(await readLiquidityEdit(), { ...extended, b: { time: extendedTime + 200 * 5, price: 105 } });
+    const shorten = page.getByRole("button", { name: "Shorten liquidity line by 200 candles" });
+    await shorten.click();
+    assert.deepEqual(await readLiquidityEdit(), extended);
+    await page.locator("#undoBtn").click();
     assert.deepEqual(await readLiquidityEdit(), { ...extended, b: { time: extendedTime + 200 * 5, price: 105 } });
     await page.locator("#undoBtn").click();
     assert.deepEqual(await readLiquidityEdit(), extended);

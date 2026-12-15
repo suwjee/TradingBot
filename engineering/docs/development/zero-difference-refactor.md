@@ -8,7 +8,7 @@ scope:
   - performance
   - equivalence
   - deterministic-verification
-last_modified_at: 2026-12-09T11:21:16+03:30
+last_modified_at: 2026-12-13T22:57:22+03:30
 ---
 
 # TradingBot Zero-Difference Refactor
@@ -337,7 +337,7 @@ This contract applies to changes affecting Indicator Calculation in Realtime Cha
 3. Keep the saved normalized RAW, timeframe candles, and market indexes. Extend or refresh them from the earliest dirty candle, including the forming analysis candle and its lower-timeframe events. Process the entire pending suffix in chronological order when several candles arrive during a pause, catch-up, or calculation.
 4. Resume each native stage from its last valid state. Reevaluate open orders and every changed dependency that can revise an earlier decision. Keep independently calculated closed trend regimes only while their boundary, display bounds, and input prefix still match. Resume the active regime with the correct local indexes and full applicable historical context.
 5. Reuse an E detection only after its upstream state, exact Order confirmations, strict crossings, affected extrema, and bounded Order geometry still agree. Restore an independent ledger for downstream reconciliation. Retain primary decisions only while the governing market, Order ledger, and earlier registrations remain valid. Recompute the affected work when a dependency invalidates a checkpoint.
-6. Publish retained and recomputed results as one finalized Engine result for the validated horizon. Preserve Decimal precision, exact lower-timeframe event order, ties and strict boundaries, identities, provenance, lifecycle, trend reversal boundaries, public ordering, Bridge Output, and downstream verdicts, liquidity, positions, and alerts. Retain the last accepted publication until its replacement is complete and verified.
+6. Publish retained and recomputed results as one finalized Engine result for the validated horizon. Preserve Decimal precision, exact lower-timeframe event order, ties and strict boundaries, identities, provenance, lifecycle, trend reversal boundaries, public ordering, Bridge Output, and downstream verdicts, liquidity, positions, and alerts. Retain the last accepted publication until its replacement is complete and verified. Keep per-tab publication and saved calculation identity checks explicit when multiple subscribers share worker computation. The independently pinned Full verification horizon can coexist with a newer committed RAW tail.
 
 #### Invalidation and recovery
 
@@ -355,6 +355,7 @@ This contract applies to changes affecting Indicator Calculation in Realtime Cha
 | Trend reversal, historical correction, or incompatible calculation context | Eligible closed regimes retain their exact output. Affected state is recalculated and the result matches fresh Apply. |
 | RAW rename, unavailable delta, failed append, restart, or superseded request | A valid append continues after verification. Invalid or lost state recovers safely and publication accepts only a complete result for verified input. |
 | Chart in a background tab | Confirm that RAW acquisition continues and the normal application path publishes a matching indicator result despite background timer throttling. |
+| Full verification while new candles commit | Assert that the historical scan retains its admitted endpoint. Check the independent Live publication against fresh Apply at its own committed horizon. |
 
 Exercise both directions with the affected timeframes and settings. Compare the candidate Live result byte for byte with the known-good Live result at every tested horizon after excluding documented timing telemetry. Run fresh Apply on the same frozen RAW prefix and settings at representative horizons, including a changed decision and a recovery. Investigate the earliest difference in the Engine or publication path before accepting a change.
 

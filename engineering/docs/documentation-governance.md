@@ -11,7 +11,7 @@ scope:
   - documentation-placement
   - documentation-maintenance
 created_at: 2026-09-30T09:24:20+03:00
-last_modified_at: 2026-11-20T11:55:09+03:30
+last_modified_at: 2026-12-13T22:53:26+03:30
 ---
 
 # TradingBot Documentation Governance
@@ -99,6 +99,8 @@ One knowledge class should have one clear maintained owner. The current project 
 | Owner | Owns | Must not become |
 | --- | --- | --- |
 | Root [`AGENTS.md`](../../AGENTS.md) | Project authority, root workflow, discovery, safety, durable engineering obligations | A detailed algorithm specification |
+| [AI engineering workflow](ai/engineering-workflow.md) | Task execution steps, intake, authority retrieval, verification and reporting | A duplicate authority hierarchy or a trading specification |
+| [Gemini entry point](../../GEMINI.md) and [portable assistant protocol](../../GPT_bot/TradingBot_AI_Operating_Protocol.md) | Environment-specific navigation and input/output expectations for partial contexts | Independent project-wide rulebooks |
 | This governance document | Documentation classification, lifecycle, ownership, placement, duplication, archiving, generated-material policy, maintenance triggers, creation/split/merge rules | A second `AGENTS.md`, architecture manual, test guide, release guide, or audit |
 | TradingBot Intelligence Plugin / canonical Vault | Intended trading-semantic knowledge according to current root authority | Generic engineering documentation |
 | Current accepted Algorithm References | Maintained formal/reconstructable algorithm specification according to current project policy | Generic governance or release policy |
@@ -298,6 +300,8 @@ Rules:
 - do not require commit SHA, Source hashes, package versions, or exhaustive module inventory in maintained-document metadata.
 
 For special-purpose Markdown whose parsing/discovery could be affected by frontmatter, use a safe explicit metadata block near the top instead.
+
+For broad documentation reviews, inventory tracked and eligible untracked documentation across component roots, including hidden assistant configuration, local instruction files and doc-like procedures near tooling. Verify which maintained files each assistant actually starts from. Route each current claim to its owner and compare with the current source, workflow or canonical reference. Inspect historical records for lifecycle, navigation and provenance. Retain dated test results, accepted rule history and generated evidence in their original context.
 
 ## 14. Review and update triggers
 

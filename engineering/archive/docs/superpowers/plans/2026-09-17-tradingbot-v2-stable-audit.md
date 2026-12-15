@@ -1,5 +1,7 @@
 # TradingBot v2.0.0 Stable Audit and Documentation Implementation Plan
 
+> Archived implementation plan. Use the [current AI engineering workflow](../../../../docs/ai/engineering-workflow.md) for present work. The original task directives and checkboxes record the historical plan.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Reconstruct and document the existing TradingBot implementation, generate a verified Graphify model, conservatively clean only proven disposable non-code artifacts, validate the unchanged source tree, and publish an annotated `v2.0.0` stable checkpoint.

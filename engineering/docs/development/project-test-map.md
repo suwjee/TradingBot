@@ -10,7 +10,7 @@ scope:
   - engine
   - operations
 created_at: 2026-12-13T01:42:36+03:30
-last_modified_at: 2026-12-13T01:58:04+03:30
+last_modified_at: 2026-12-15T02:33:04+03:30
 ---
 
 # TradingBot Project Test Map
@@ -216,7 +216,7 @@ Enumerate the current broker/symbol profiles in [market-sessions.js](../../../ap
 | Advanced Alert rules and editor | Create, edit, reorder, disable and delete rules with arbitrary step count and OR within a step. Test optional behavior number/verdict/direction filters, validation and persisted definitions. Include a canceled edit and a legacy rule. | `alert-rules.test.mjs`. Add complete browser editor and persisted preference traces. |
 | Advanced Alert matching and delivery | Replay published events with equal or out-of-order decision times, mixed directions, baseline/reset, repaired history and repeated matches. Assert strictly causal steps, rearm, independent tabs and one delivery per match. Test notification permission and sound states with injected browser channels. | `alert-rules.test.mjs`, `alert-sound.test.mjs`, `live-indicator-recovery.test.mjs` |
 | Price alert rule lifecycle | Test plus/editor, saved list, groups, unique names, duplicate, two-step delete, enable/disable, expiry and drag-to-save. Use confirmed RAW closes for strict crossing with exact equality, both directions, once/repeat, baseline/load and repair-only cases. Check permission, in-app text and timed/manual audio. Validate unavailable delivery channels as unavailable controls. | `price-alert-rules.test.mjs`, `alert-sound.test.mjs`, `chart-controls.test.mjs` |
-| Price alert line and label presentation | Use an independent `low <= price <= high` search. Assert the line reaches the latest body/wick contact and extends 2,000 more selected-timeframe candles, with first-candle fallback. Check append, repair, zoom, hover extension/fade, drag preview and price label left of the right axis. Assert 15% idle opacity and two-second reveal on icons or label, including reduced motion behavior where documented. | `chart-controls.test.mjs` |
+| Price alert line and label presentation | Use an independent `low <= price <= high` search. Assert the resting line ends at the latest selected-timeframe body or wick contact, with first-candle fallback. Check append, repair, zoom, hover extension and fade, and drag preview. Assert right-scale blue dots, two-second reveal, spacing around the live price, Hide/Show drawings, and alert-free capture. | `chart-controls.test.mjs` |
 | Forex calendar acquisition and filtering | Replay provider events for gold and oil, exact event filters, High/Medium and unsupported cases, fresh/old cache, unavailable provider and reconnect. Assert event identity, times, source links, and persisted filter state. | `forex-calendar.test.mjs`, `workstation-diagnostics-news.test.mjs` |
 | News markers, countdown and calendar surfaces | Freeze time before, within and after alert/marker windows. Assert chart line/dot, detail panel, icon, filter swatches, countdown and past/upcoming view. Verify Medium pale yellow-orange consistently, High red, simultaneous markers, portrait/landscape popup fit and reduced motion. | `workstation-diagnostics-news.test.mjs` |
 
@@ -231,6 +231,8 @@ Enumerate the current broker/symbol profiles in [market-sessions.js](../../../ap
 | Diagnostics, status bar and service recovery | Inject HTTP, worker, browser, provider and filesystem failures. Assert structured status, request correlation, warning/error separation, redacted details, recovery, dedup and journal read/delete semantics. Confirm Chart retains state on service loss and replays eligible work on recovery. | `error-journal.test.mjs`, `feedback.test.mjs`, `workstation-diagnostics-news.test.mjs`, `live-indicator-recovery.test.mjs` |
 
 ## Local API contract map
+
+Check that wrong methods on registered routes return JSON `405` with `Allow`, unknown API paths return JSON `404`, and candle `HEAD` uses the GET validators and size without a body. Use the actual registered paths and allow list for the running candidate.
 
 Read `GET /api` from the exact candidate server and reconcile it with [route registration](../../../apps/chart/server/api-routing.js), [Vite handlers](../../../apps/chart/vite.config.js), [FARAZ handlers](../../../apps/chart/server/faraz-candle-api.js), and call sites. Run [`local-api-contract.test.mjs`](../../../apps/chart/tests/integration/local-api-contract.test.mjs) as a starting contract test. The inventory below records the discovered API families. Add new paths through the same cross-check. Paths beginning with `/api/` are HTTP routes. Browser workspace paths are handled by the workstation shells.
 
@@ -314,6 +316,8 @@ npm.cmd test
 node --test --test-concurrency=1 tests/integration/*.test.mjs
 npm.cmd run build
 ```
+
+For browser health and launcher-outage probes, control time and confirm the initial heartbeat before asserting a failed or restored one. Keep the Chart five-minute warning independent of the launcher watchdog and of real-market timing. Use the [diagnostics and news integration suite](../../../apps/chart/tests/integration/workstation-diagnostics-news.test.mjs) for the corresponding fixtures.
 
 For a focused run, invoke the named Chart unit or integration file with `node --test` from `apps/chart`. Invoke the named Engine unit file with `py -B -m pytest -q` from the repository root. Read each runner's prerequisites and skip reasons before accepting its results.
 

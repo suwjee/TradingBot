@@ -9,7 +9,7 @@ scope:
   - reconstructable-Engine-Source
   - primary-and-verdict-Chart-rendering
 created_at: 2026-11-21T11:41:00+03:30
-last_modified_at: 2026-12-11T22:35:33+03:30
+last_modified_at: 2026-12-15T02:25:41+03:30
 ---
 
 # TradingBot Primary Structures and True/False Algorithm Reference
@@ -22,7 +22,7 @@ last_modified_at: 2026-12-11T22:35:33+03:30
 
 ## 0. Scope, authority and reading order
 
-This reference specifies the formation and ownership of Primary Lows (PL), Primary Highs (PH), and Matching Behavior Legs (MBL), the resulting alternating trend regimes, and the independent True/False (T/F) evaluation of accepted behavior. It is a companion to the [Bullish Algorithm Reference](TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md) and the [Bearish Algorithm Reference](TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md). It contains the complete production Python Engine, the relevant Chart renderers and their local module closure, and a source-only reconstruction procedure. A reader can reconstruct that scope with this file and a Python runtime. Actual market candles and a running workstation are separate inputs.
+This reference specifies the formation and ownership of Primary Lows (PL), Primary Highs (PH), and Matching Behavior Legs (MBL), the resulting alternating trend regimes, and the independent True/False (T/F) evaluation of accepted behavior. It is a companion to the [Bullish Algorithm Reference](TradingBot_Bullish_Algorithm_Reference_V5.4.33_Source_Synchronized.md) and the [Bearish Algorithm Reference](TradingBot_Bearish_Algorithm_Reference_V5.4.33_Source_Synchronized.md). It contains the production Python closure for manual and Live indicator calculation, the relevant Chart renderers and their local dependencies, and a source-only reconstruction procedure. This scope excludes the separate Cooking strategy evaluator, its catalog and outcome replay, and the rest of the workstation. For Cooking source, use the accepted directional references or live repository. Actual market candles and the workstation are separate inputs.
 
 The current explicit trading requirements and the project authority model govern intended semantics. The procedural specification below identifies current implementation behavior and calls out the remaining distinctions. Section 16 provides executable evidence. Hashes and versions establish the snapshot's identity. They do not establish intended trading semantics or market correctness. The upstream directional sections in Appendix A record the contracts needed to interpret the embedded Engine Source.
 
@@ -35,7 +35,7 @@ The position algorithm reference defines [Foundation liquidity](TradingBot_Posit
 
 ## 1. Source manifest
 
-Paths are relative to the reconstruction destination. The manifest is generated from the live production Engine and focused renderer imports. Versions, line counts and hashes describe this snapshot.
+Paths are relative to the reconstruction destination. The manifest captures the indicator Engine and focused renderer imports for the stated reconstruction scope. Versions, line counts and hashes describe this snapshot.
 
 | Module | Owner | Version | Lines | Bytes | SHA-256 |
 |---|---|---|---:|---:|---|
@@ -61,13 +61,13 @@ Paths are relative to the reconstruction destination. The manifest is generated 
 | `apps/chart/src/chart/primary-structure.js` | Chart presentation | `unversioned` | 428 | 18405 | `3acc7c4322dfa5284267958101812974168144599150126e4e141c01cffb5656` |
 | `apps/chart/src/chart/true-false-label.js` | Chart presentation | `unversioned` | 108 | 5473 | `d319f89c21e59d3cdb0933bd5c06605a2a3c5708a83f4ede60ae6f49b9bf1039` |
 | `apps/chart/src/features/raw-file-contract.js` | Tehran timestamp formatting dependency | `unversioned` | 54 | 2839 | `bba680048147f385d38a97b30e702e1c1d3a00d8777b852bcef8e95025c29616` |
-| `apps/chart/src/chart/indicator-positions.js` | Chart presentation | `unversioned` | 213 | 8641 | `85a688e0e4b9b2951b1bdd677c39f18e64e459c08369dc62072358a9eeaa4651` |
+| `apps/chart/src/chart/indicator-positions.js` | Chart presentation | `unversioned` | 214 | 8702 | `237d28a5221eb3a8a5250848e89fe7002ac50c79d8dd889f82df8fd3883a204a` |
 | `apps/chart/src/drawings/drawing-math.js` | Chart presentation | `unversioned` | 154 | 7232 | `b2e05153cd45711faaadf7369ad45ac60233bb3467a3fcbf83cbecda10c42603` |
 | `engine/buy_algorithm.py` | Bullish Buy entry point | `unversioned` | 13 | 790 | `a6b74258febf3fdc1337df7085da0e2d91902e1802871f501a0d16b41c66002a` |
 | `engine/pipeline/position_rules.py` | Shared mirrored positions, strict stops and liquidity | `unversioned` | 575 | 24952 | `cd3de201ac741b0930bcbcc94ac250167db0d33c09d0a3654016f10c7885d17f` |
 | `engine/sell_algorithm.py` | Bearish Sell entry point | `unversioned` | 13 | 792 | `26c7869e5a9cb017d133c9c766944e03977baddba94ff1a1eec38febc466eb6a` |
 
-The Engine Python inventory was captured at `2026-11-24T16:54:32+03:30`. The Chart presentation closure was refreshed at `2026-11-24T01:36:53+03:30`.
+The manifest describes the embedded files for the document revision at the top. Section 13.1 separately records earlier verification runs and their original coverage.
 
 
 ## 2. Execution, ownership and time model
@@ -23521,9 +23521,9 @@ export function parseRawFilename(filename) {
 
 ### 16.22 `apps/chart/src/chart/indicator-positions.js` — Chart presentation
 
-**SHA-256:** `85a688e0e4b9b2951b1bdd677c39f18e64e459c08369dc62072358a9eeaa4651`  
-**Bytes:** `8641`  
-**LF count:** `213`
+**SHA-256:** `237d28a5221eb3a8a5250848e89fe7002ac50c79d8dd889f82df8fd3883a204a`  
+**Bytes:** `8702`  
+**LF count:** `214`
 
 <!-- EXACT-SOURCE-BEGIN:apps/chart/src/chart/indicator-positions.js -->
 ````javascript
@@ -23669,7 +23669,9 @@ export function paintPositionBoxes(ctx, { left, right, entry, target, stop }, { 
   ctx.stroke();
 }
 
-export function paintPositionRatio(ctx, label, x, y, stroke) {
+export function paintPositionRatio(ctx, { entry, target, levels }, x, stroke) {
+  const label = `R:R ${Number(levels.riskReward.toFixed(2))}`;
+  const y = target < entry ? target - 8 : target + 8;
   ctx.setLineDash([]);
   ctx.font = POSITION_FONT;
   const labelWidth = ctx.measureText(label).width + 4;
@@ -23712,8 +23714,7 @@ export function drawIndicatorPositions(ctx, rows, {
       width: item.width ?? 0.5,
       entryDash: item.lineStyle ? dash(item.lineStyle) : undefined,
     });
-    paintPositionRatio(ctx, `R:R ${Number(geometry.levels.riskReward.toFixed(2))}`,
-      labelX, (target + stop) / 2, item.color ?? base.color);
+    paintPositionRatio(ctx, geometry, labelX, item.color ?? base.color);
     ctx.fillStyle = "#171a21";
     ctx.font = POSITION_FONT;
     ctx.textAlign = "center";

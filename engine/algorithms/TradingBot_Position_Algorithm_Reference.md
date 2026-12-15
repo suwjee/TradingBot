@@ -9,7 +9,7 @@ scope:
   - foundation-liquidity
   - stopall-liquidity
 created_at: 2026-11-26T23:47:55+03:30
-last_modified_at: 2026-12-05T01:14:18+03:30
+last_modified_at: 2026-12-13T22:53:26+03:30
 ---
 
 # TradingBot position algorithm
@@ -87,6 +87,8 @@ Buy follows PL-1, PL-2 and PL-3. Sell follows PH-1, PH-2 and PH-3. A reversal en
 When the second primary confirms before any 3.1 has qualified, the search for 3.1 stays open while its anchor can still qualify. A completed 3.1 makes 3.3 ineligible. Types 3.2 and 3.3 enter on their own primary confirmation without requiring S.
 
 ## Engine output and chart behavior
+
+The Buy and Sell entry points call the shared mirrored rules in [position_rules.py](../pipeline/position_rules.py). The indicator bridge supplies its finalized behavior rows and exact RAW evidence. The Chart consumes the published setups and liquidity lines through its [position renderer](../../apps/chart/src/chart/indicator-positions.js) and [liquidity renderer](../../apps/chart/src/chart/indicator-liquidity.js). The Engine tests cover positions and liquidity separately. [Position fixtures](../tests/unit/test_position_algorithms.py), [liquidity fixtures](../tests/unit/test_position_liquidity.py).
 
 The Engine publishes finalized setup rows in `positions` for Chart rendering. A row has these fields.
 

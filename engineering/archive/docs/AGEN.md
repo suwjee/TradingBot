@@ -1,5 +1,7 @@
 # AGENT.md — TradingBot / TRADE | Unified AI Operating Contract
 
+> Historical snapshot from September 2026. Use the [root project instructions](../../../AGENTS.md) for present work. The original contract below is preserved as evidence.
+
 **Document revision:** `2026-09-23 / integrated operating guide + complete TradingBot historical memory ledger`  
 **Purpose:** Mandatory project-wide instructions for any AI agent, coding assistant, reviewer, forensic debugger, refactoring engineer, or specification auditor working on TradingBot.  
 **Scope:** The deterministic trading calculation engine, its actual production Source, matching Bullish/Bearish Algorithm References, market RAW, lifecycle and Order provenance, reproducibility, regression, release management, and technical reporting.  

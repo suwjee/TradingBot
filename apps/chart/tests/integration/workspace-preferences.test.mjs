@@ -245,6 +245,18 @@ test("filesystem preferences survive a fresh server and browser context", {
     await restored.waitForFunction(() => document.querySelector("[data-workspace=alert]"));
     await restored.locator("#candleExportBtn").click();
     await restored.waitForURL("**/faraz?*");
+    const farazEndClock = await restored.locator(".candle-current-time").evaluateAll(outputs => outputs.map(output => {
+      const time = output.querySelector("time");
+      const expected = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tehran",
+        year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
+      }).format(new Date(time.dateTime));
+      return { displayed: time.textContent, expected, zone: output.querySelector("span").textContent };
+    }));
+    assert.equal(farazEndClock.length, 2);
+    for (const { displayed, expected, zone } of farazEndClock) {
+      assert.equal(displayed, expected);
+      assert.equal(zone, "Asia/Tehran");
+    }
     const algorithmRequests = [];
     restored.on("request", request => {
       if (request.resourceType() !== "document" && /\/algorithm(?:\/|$)/.test(new URL(request.url()).pathname)) {

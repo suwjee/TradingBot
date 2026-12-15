@@ -319,8 +319,8 @@ test("position visibility, retained pre-entry stops and edited geometry drive pa
     } : undefined,
   });
   assert.deepEqual(labels, [
-    { text: "R:R 4", x: 110, y: 37.5 }, { text: "2.2B", x: 110, y: 53 },
-    { text: "R:R 3.14", x: 87.5, y: 52.5 }, { text: "2.2B", x: 87.5, y: 70 },
+    { text: "R:R 4", x: 110, y: 22 }, { text: "2.2B", x: 110, y: 53 },
+    { text: "R:R 3.14", x: 87.5, y: 30 }, { text: "2.2B", x: 87.5, y: 70 },
   ]);
   const [earlyHit, editedHit] = state.indicator.hitBoxes;
   assert.equal(state.indicator.hitBoxes.length, 2);

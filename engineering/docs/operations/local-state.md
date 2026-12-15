@@ -9,7 +9,7 @@ scope:
   - sessions
   - cache
   - raw
-last_modified_at: 2026-12-08T21:59:08+03:30
+last_modified_at: 2026-12-13T22:53:26+03:30
 ---
 
 # TradingBot Local State
@@ -34,7 +34,9 @@ TradingBot has more than one kind of local state. Classify an artifact by its ow
 | Browser workspace/preferences | Chart | Browser-local persistent state | Some preferences can be recreated; user work may not be reconstructable exactly | Clear only through a scoped user/maintenance action |
 | Workstation preferences and bookmarks | Chart/Vite | Filesystem state with browser fallback | User-authored preferences follow the workstation across restarts | Preserve during calculation-cache maintenance |
 | Saved drawings/templates | Chart | Persistent filesystem/browser state | User-created; not assumed rebuildable | Preserve unless deletion is explicitly requested and scoped |
-| Price alert rules | Chart | Browser storage per chart ID | Includes notification preferences and most recent trigger | Preserve as user-authored rules |
+| Advanced Alert rules | Chart and workstation preferences | Persistent preferences, with browser fallback | Saved rule definitions persist. Each tab owns its in-memory sequence progress. | Preserve as user-authored rules |
+| Price alert rules | Chart | Browser storage per chart ID and origin | Includes notification preferences and most recent trigger | Preserve as user-authored rules |
+| Forex news cache | Local calendar service | Filesystem cache under the resolved state root | Refreshes from the weekly feed and supplies the last saved calendar offline | Use the cache controls to inspect usage and check the active removal scope |
 | Chart screenshots | Local Chart server | PNG files under `QG chart workstation` in the launcher user's Windows Pictures folder, including redirected locations | User-created captures arranged by Tehran date | Preserve as user exports |
 | Calculation results and reports | Vite/Chart integration | Latest successful result per cache ID, saved report snapshots, and bounded in-memory report history | A saved result can be displayed directly. Live recovery validates the current inputs and Source. | Use Project cache to delete selected results |
 | FARAZ authentication/session | FARAZ integration | Persistent secret-sensitive state | Normally reacquired by authentication, not reconstructed from public project data | Treat as credentials; never commit, report, or copy casually |
@@ -190,6 +192,8 @@ Browser storage, browser Cache Storage, and IndexedDB also require scoped owners
 Temporary state can include unpublished acquisition payloads, process/intermediate files, lock/process artifacts, and validation residue. It is safe to remove only after the owning process has stopped or released it and after confirming no unique user/evidence value remains.
 
 Current project evidence does not establish one universal log-retention policy. Do not invent a retention period.
+
+The workstation error journal persists in local state and can be reopened after the local server restarts. The browser keeps an outbox for diagnostics waiting on acknowledgment. Ordinary warnings and transient, recovered status probes have their own presentation. If removing diagnostic history, use the scoped journal operation rather than clearing all workstation caches.
 
 Diagnostics can contain request/response or operational context. Treat diagnostic output as potentially sensitive until reviewed; redact secret values before retaining, reporting, or delivering it.
 

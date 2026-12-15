@@ -11,7 +11,7 @@ scope:
   - manual-review
   - faraz-ui
   - responsive-accessibility
-last_modified_at: 2026-12-13T01:27:41+03:30
+last_modified_at: 2026-12-15T02:33:04+03:30
 ---
 
 # TradingBot UI/UX Reference
@@ -160,7 +160,7 @@ The compact dropdown and settings dialog share three collapsible groups with rul
 
 A rule triggers when candle closes cross its price in either direction, including for previously saved directional rules. Rules support one-time or repeated delivery, a custom message, and optional Tehran-time expiration through the shared picker. In-app and system notifications are selected by default. System delivery uses browser permission. Telegram and SMS appear as unavailable options. New rules default to five seconds of Chime at full volume. Five sounds support volume adjustment, preview, timed playback, or continuous playback until manually stopped.
 
-Rules follow the stable chart ID and are saved in the browser. Each rule has a unique name. Active rules draw a 0.6 px dotted black line from the right edge of the plot through the most recent candle whose low-to-high range includes the alert price. The line extends another 2,000 candles to the left in the selected timeframe and ends at the first available candle if history runs out or has no touch. The endpoint updates as candle data or the displayed alert price changes. Hovering over an alert’s controls extends its dotted line across the plot. The extension fades when the pointer leaves and disappears immediately with reduced motion enabled. Each active alert shows a price label inside the plot, just left of the right price scale. Labels have 15% opacity by default. Moving the mouse onto a label or its controls reveals that label at full opacity for two seconds. Labels and controls stack vertically in price order. The controls open the editor, duplicate the rule above the saved level, or confirm deletion in two steps. Dragging any of the controls moves the line and updates its price label. Releasing the control saves the adjusted price. Duplicates append ` - copy` and a number when needed.
+Rules follow the stable chart ID and are saved in the browser. Each rule has a unique name. Active rules draw a 0.6 px dotted black line from the right edge of the plot to the most recent selected-timeframe candle whose low-to-high range includes the alert price. The first available candle is the fallback when no candle touches the price. The endpoint updates as candle data or the displayed alert price changes. Hovering over an alert’s controls extends its dotted line across the plot. The extension fades over 180 ms when the pointer leaves. Reduced motion removes it immediately. Touch can operate the controls and leaves the hover extension inactive. The right price scale shows one blue dot per visible alert. Hovering over a dot or its controls reveals the existing blue price label for two seconds. Alert markers stack vertically in price order with space reserved for the latest candle’s price label. Hide drawings also hides the alert lines, markers and controls, and Show drawings restores them. Chart capture excludes the alert layer. The controls open the editor, duplicate the rule above the saved level, or confirm deletion in two steps. Dragging any of the controls moves the line and updates its price label. Releasing the control saves the adjusted price. Duplicates append ` - copy` and a number when needed.
 
 An in-app banner appears above the plot when a rule triggers. The banner ends with the configured playback time or stays visible for manual-stop alerts. Dismissing a banner stops the sound for that occurrence.
 
@@ -168,7 +168,7 @@ The open chart evaluates newly received RAW candle closes. Automatic monitoring 
 
 ### 6.6 Forex news
 
-Medium-impact news uses a light yellow-orange palette on chart markers and time-axis dots, the status icon, event details, filter swatches, and the calendar. Dark amber text keeps the impact badges and countdown readable on their light backgrounds.
+Click the news status control or open `?panel=news` for the current symbol. The popup uses the local calendar cache and shows upcoming and recent events with impact and time status. Time-confirmed events can appear on the Chart timeline and trigger the five-minute pre-event warning. Medium-impact news uses a light yellow-orange palette on chart markers and time-axis dots, the status icon, event details, filter swatches, and the calendar. Dark amber text keeps the impact badges and countdown readable on their light backgrounds.
 
 ## 7. Full Chart vs Selected Range UX
 
@@ -297,11 +297,11 @@ The Object Tree provides a shared inspection/selection surface for user drawings
 
 Selecting an object can focus it in the Chart context. Object visibility, locking, grouping/organization, and deletion actions remain UI concerns.
 
-Finalized Buy and Sell positions appear in the Object Tree under their compact type labels. The position object supports selection, locking, visibility and deletion through the same Chart controls. Chart draws the position to the first later candle that reaches the stop or target, up to 200 chart candles from entry. Unlock the object to move its time and price coordinates or adjust its stop, target and width. Drag either entry handle horizontally or edit the Bars field to set a custom width without a maximum candle count. For both manual and indicator positions, a vertical drag on either entry handle changes the entry price within the stop and target. The two boundary prices and the width stay fixed, and the risk-to-reward ratio updates from the new entry. Configuration includes a Positions section with separate Buy and Sell lists and one visibility switch per type. The type switch acts on the whole type, and the Object Tree acts on one drawing.
+Finalized Buy and Sell positions appear in the Object Tree under their compact type labels. Their chart drawings are hidden by default. Configuration has separate Buy and Sell lists and one visibility switch per type. The type switch acts on the whole type, and the Object Tree acts on one drawing. The position object supports selection, locking, visibility and deletion through the same Chart controls. Chart draws the position to the first later candle that reaches the stop or target, up to 200 chart candles from entry. Unlock the object to move its time and price coordinates or adjust its stop, target and width. Drag either entry handle horizontally or edit the Bars field to set a custom width without a maximum candle count. For both manual and indicator positions, a vertical drag on either entry handle changes the entry price within the stop and target. The two boundary prices and the width stay fixed, and the risk-to-reward ratio updates from the new entry. The ratio label sits above the green target area for Buy and below it for Sell.
 
 The 2.3 visibility controls also toggle the corresponding dashed purple breakout reference and its position-related N/A labels. Those labels follow the existing StopAll and secondary verdict settings. Chart retains position edits and deletions by the finalized position ID. They are applied when the same position is available on a subsequent Apply, Live update or chart reload. Editing the chart changes its presentation geometry. The Engine result and Manual Review evidence keep the finalized values. See the [position algorithm reference](../../../engine/algorithms/TradingBot_Position_Algorithm_Reference.md) for the Engine contract.
 
-Configure includes a Liquidity section with visibility switches for active, collected, and repeated F liquidity. Collected visibility also applies to collected members of repetition groups. Eligible lines use the same half-pixel gray stroke regardless of status. The centered `$$$` follows its source S/E label size. A liquidity line appears in the Object Tree and supports presentation edits, movement, endpoint resizing, locking, and deletion. Shift holds the other endpoint's price during endpoint edits. Double-clicking an indicator object copies its Tehran timestamp, direction, and behavior or object label.
+Configure includes a Liquidity section with visibility switches for active, collected, and repeated F liquidity. Collected visibility also applies to collected members of repetition groups. Eligible lines use the same half-pixel gray stroke regardless of status. The centered `$$$` follows its source S/E label size. A liquidity line appears in the Object Tree and supports presentation edits, movement, endpoint resizing, locking, and deletion. The selected line’s `−200` and `+200` buttons move the right endpoint by chart candles with a minimum length of one candle. Shift holds the other endpoint's price during endpoint edits. Double-clicking an indicator object copies its Tehran timestamp, direction, and behavior or object label.
 
 ## 10. Drawings and annotations
 
@@ -331,7 +331,7 @@ Clicking a locked drawing selects it. Dragging from over a locked drawing pans t
 
 The drawing toolbar itself has persistent ordering. Desktop users can reorder tools by drag and can move a focused tool with the implemented keyboard reorder shortcut. On narrow touch-oriented layouts, the header/toolbar favors horizontal panning instead of desktop drag-reordering.
 
-The R:R tool draws levels 1 through 10 from the entry and stop. Each press of `+10 R` adds ten levels to the drawing.
+The R:R tool draws levels 1 through 10 from the entry and stop by default. Its toolbar displays the current level count and adjusts it in steps of five with `−5` and `+5`.
 
 ### 10.4 Undo and redo
 
@@ -450,6 +450,7 @@ The exporter supports both:
 - an explicit time-range workflow.
 
 The current Chart context can supply sensible defaults, while the FARAZ workspace retains user-editable acquisition settings.
+Both modes display the current date and time with seconds and a separate Asia/Tehran timezone label beside the End at current time setting.
 
 ### 12.3 Extraction progress
 
@@ -572,7 +573,7 @@ Transient notifications use semantic presentation. Errors and trading alerts use
 
 ## 18. Error handling and recovery UX
 
-UI error handling aims to preserve user context and present an actionable next step.
+UI error handling preserves the loaded chart during a local-service outage. The browser retries the initial transport failure and starts the outage interval after a failed retry or an explicit stopped/unready status. After more than five continuous minutes it shows the disconnected warning and reports the outage. A healthy heartbeat clears the warning, refreshes inventory, and resumes applicable Live work. The launcher handles the shorter service restart threshold independently. [Reconnection behavior](../../../apps/chart/src/features/launcher-health.js).
 
 Examples of current behavior include:
 

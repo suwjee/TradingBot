@@ -123,7 +123,9 @@ for (const indicatorCalculation of [true, false]) {
     h.resolve(0, new Headers({ "X-QG-Live-Session": "new-worker", "X-QG-Cache-Id": "new-cache",
       "X-QG-Live-Proof": JSON.stringify(proof) }));
     assert.equal(await run, true);
-    assert.deepEqual(h.releases, [{ sessionId: "checkpoint", chartId: "A", cacheId: "previous-cache", tabId: "manual-apply-tab" }]);
+    assert.deepEqual(h.releases, [{
+      sessionId: "checkpoint", chartId: "A", cacheId: "previous-cache", tabId: "manual-apply-tab", retainCheckpoint: false,
+    }]);
     assert.equal(h.state.indicator.resultContext.liveSessionId, "new-worker");
     assert.equal(h.state.indicator.resultContext.liveRawTo, 300);
     assert.ok(Number.isFinite(h.state.indicator.resultContext.liveContactAt));
