@@ -1082,7 +1082,7 @@ test("latest applied and live results survive server restart and are isolated by
       await otherTab.goto(tab.url());
       await otherTab.waitForSelector('#indicatorStatusFooter[data-state="active"]', { timeout: 10_000 });
       await tab.bringToFront();
-      assert.equal(await tab.locator("#indicatorStatusFooter").getAttribute("data-state"), "active");
+      await tab.waitForSelector('#indicatorStatusFooter[data-state="active"]', { timeout: 10_000 });
       await tab.locator("#copyRawFilename").click();
       assert.equal(await tab.evaluate(() => navigator.clipboard.readText()), raw.id.split("/").at(-1));
       const footer = await tab.locator(".status-runtime .status-state b").allTextContents();
