@@ -570,7 +570,7 @@ function Get-ProductionArchiveChecksums {
     'apps/chart/package-lock.json', 'apps/chart/vite.config.js', 'apps/chart/src/main.js')
   $archivePath = Join-Path $Context.TemporaryRoot 'runtime-metadata.zip'
   # Match GitHub archives: use LF for implicit text and honor explicit eol attributes.
-  $archived = Invoke-ReleaseGit -Root $Context.Root -WorkingDirectory $Context.WorktreePath -Arguments @(
+  $archived = Invoke-ReleaseGit -Root $Context.Root -Arguments @(
     '-c', 'core.autocrlf=false', '-c', 'core.eol=lf', 'archive', '--format=zip',
     "--output=$archivePath", $Tree
   )
