@@ -1,13 +1,19 @@
 # created_at: 2026-09-30T16:20:59+03:30
-# last_modified_at: 2026-12-01T06:20:32+03:30
+# last_modified_at: 2026-12-15T23:20:33+03:30
 name: TradingBot Anti-Drift Verification
 
 on:
   push:
+    branches-ignore:
+      - 'codex/release-candidates/**/production'
   pull_request:
 
 permissions:
   contents: read
+
+concurrency:
+  group: anti-drift-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   anti-drift:
@@ -30,9 +36,9 @@ jobs:
           cmp "$RUNNER_TEMP/anti-drift-1.json" "$RUNNER_TEMP/anti-drift-2.json"
 
   release-inventory:
-    if: github.ref == 'refs/heads/main' || github.base_ref == 'main'
+    if: github.ref == 'refs/heads/main' || github.base_ref == 'main' || startsWith(github.ref, 'refs/heads/codex/release-candidates/')
     runs-on: windows-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: Check out repository with merge parents
         uses: actions/checkout@v7
@@ -46,16 +52,22 @@ jobs:
           # The merge's first parent is the exact main tree used by this run.
           git switch --detach 'HEAD^1'
           exit $LASTEXITCODE
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
       - name: Verify release coverage and automatic file discovery
         shell: powershell
         run: |
-          .\scripts\git\Test-ReleaseWorkflow.ps1 -Case RepositoryCoverage
+          .\scripts\git\Test-ReleaseWorkflow.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          .\scripts\git\Test-ReleaseWorkflow.ps1 -Case ProductionClosure
+          .\scripts\git\Test-GitManager.ps1
           exit $LASTEXITCODE
 
   runtime-tests:
-    if: github.ref == 'refs/heads/main' || github.base_ref == 'main'
+    if: github.ref == 'refs/heads/main' || github.base_ref == 'main' || startsWith(github.ref, 'refs/heads/codex/release-candidates/')
     runs-on: windows-latest
     timeout-minutes: 20
     steps:
@@ -85,6 +97,15 @@ jobs:
       - name: Test Chart unit contracts
         working-directory: apps/chart
         run: npm test
+      - name: Resolve browser for required integration tests
+        shell: pwsh
+        run: |
+          $browser = @(
+            'C:/Program Files/Google/Chrome/Application/chrome.exe',
+            'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'
+          ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if (-not $browser) { throw 'Chrome or Edge is required for browser integration coverage.' }
+          "TRADINGBOT_TEST_CHROMIUM=$browser" >> $env:GITHUB_ENV
       - name: Test Chart, Live Engine and browser integration
         working-directory: apps/chart
         run: node --test --test-concurrency=1 tests/integration/*.test.mjs
@@ -94,3 +115,44 @@ jobs:
       - name: Test the Windows launcher
         shell: powershell
         run: .\scripts\verification\test-launcher.ps1
+
+  production-candidate:
+    if: startsWith(github.ref, 'refs/heads/codex/release-candidates/') && endsWith(github.ref, '/main')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/chart/package-lock.json
+      - name: Install runtime dependencies
+        run: python -m pip install orjson tzdata
+      - name: Verify the exact production commit, archive metadata, merge and build
+        shell: powershell
+        run: .\scripts\git\Test-ReleaseCandidate.ps1
+
+  ci-required:
+    if: always() && (github.ref == 'refs/heads/main' || github.base_ref == 'main' || startsWith(github.ref, 'refs/heads/codex/release-candidates/'))
+    needs: [anti-drift, release-inventory, runtime-tests, production-candidate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require each applicable check to succeed
+        env:
+          ANTI_DRIFT: ${{ needs.anti-drift.result }}
+          INVENTORY: ${{ needs.release-inventory.result }}
+          RUNTIME: ${{ needs.runtime-tests.result }}
+          PRODUCTION: ${{ needs.production-candidate.result }}
+          EXPECT_PRODUCTION: ${{ startsWith(github.ref, 'refs/heads/codex/release-candidates/') && endsWith(github.ref, '/main') }}
+        run: |
+          expected_production=skipped
+          if [[ "$EXPECT_PRODUCTION" == true ]]; then expected_production=success; fi
+          [[ "$ANTI_DRIFT" == success && "$INVENTORY" == success && "$RUNTIME" == success && "$PRODUCTION" == "$expected_production" ]]

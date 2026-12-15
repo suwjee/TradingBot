@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-  [ValidateSet('All', 'RootResolution', 'MainPolicy', 'ProductionClosure', 'RepositoryCoverage', 'Snapshot', 'Publication', 'MenuSafety', 'Documentation')]
+  [ValidateSet('All', 'RootResolution', 'MainPolicy', 'ProductionClosure', 'RepositoryCoverage', 'Snapshot', 'Publication', 'CandidateCi', 'MenuSafety', 'Documentation')]
   [string] $Case = 'All'
 )
 
@@ -410,6 +410,7 @@ function Invoke-SnapshotTests {
 
     $policy = @{
       Production = @{
+        GeneratedMetadataPath = 'readme.md'
     MandatoryPaths = @('.gitattributes', 'scripts/launch.bat', 'scripts/start.ps1', 'apps/chart/package.json', 'apps/chart/package-lock.json', 'apps/chart/vite.config.js', 'apps/chart/index.html', 'apps/chart/review.html', 'engine/bridge/trading_pipeline.py', 'engine/pipeline/detector.py')
         RuntimeRoots = @('apps/chart/src/', 'apps/chart/server/', 'engine/bridge/', 'engine/pipeline/')
         ExcludedPathPatterns = @('apps/chart/state/**', 'apps/chart/tests/**', 'engine/tests/**', 'engineering/**', 'scripts/git/**')
@@ -443,6 +444,9 @@ function Invoke-SnapshotTests {
     Assert-True ($snapshotStatePaths.Count -eq 0) ("snapshot excludes local state: " + ($snapshotStatePaths -join ', '))
     $validation = Test-ProductionSnapshot -Snapshot $snapshot
     Assert-True ($validation.Errors.Count -eq 0) 'candidate snapshot passes structural validation'
+    $candidateChecks = @(Test-ReleaseCandidateSnapshot -Root $fixture.Root -MainSha $sourceSha -ProductionSha $snapshot.ProductionSha -Policy $policy)
+    Assert-True (@($candidateChecks | Where-Object { $_.Status -eq 'PASS' }).Count -eq 4) 'remote candidate validator verifies blobs, checksums and structure'
+    Assert-Throws { Test-ReleaseCandidateSnapshot -Root $fixture.Root -MainSha $fixture.Sha -ProductionSha $snapshot.ProductionSha -Policy $policy } 'a different source commit is rejected'
     Assert-True ($null -ne (Get-Command Assert-ReleaseValidationComplete -ErrorAction SilentlyContinue)) 'publication validation gate is exported'
     Assert-Throws { Assert-ReleaseValidationComplete -Validation $validation } 'structural-only validation cannot authorize publication'
     $incompleteValidation = [pscustomobject]@{ Errors=@(); Checks=@([pscustomobject]@{ Name='node-check'; Status='NOT_TESTED_DEPENDENCY_UNAVAILABLE' }) }
@@ -609,6 +613,43 @@ function Invoke-PublicationTests {
   }
 }
 
+function Invoke-CandidateCiTests {
+  $module = Import-Module $script:ModulePath -Force -DisableNameChecking -PassThru
+  $cases = & $module {
+    $mainSha = 'a' * 40
+    $branch = 'codex/release-candidates/fixture/main'
+    $run = @{
+      databaseId=123; headSha=$mainSha; headBranch=$branch; event='push'; status='completed'
+      conclusion='success'; url='https://github.com/example/project/actions/runs/123'
+    }
+    $jobs = @(@{ name='ci-required'; conclusion='success' }, @{ name='production-candidate'; conclusion='success' })
+    $gh = {
+      param($root, $options)
+      $response = if ($options[1] -eq 'list') { ConvertTo-Json -InputObject @($run) }
+      else { ConvertTo-Json -InputObject @{ jobs=$jobs } -Depth 4 }
+      [pscustomobject]@{ ExitCode=0; StdOut=$response; StdErr='' }
+    }.GetNewClosure()
+    $args = @{
+      Root='fixture'; Repository='example/project'; Branch=$branch; MainSha=$mainSha
+      RequiredJobs=@{ 'anti-drift.yml'=@('ci-required', 'production-candidate') }; Gh=$gh
+    }
+    @(
+      @(Get-CandidateCiStatus @args).Count -eq 1
+      $run.status = 'in_progress'
+      @(Get-CandidateCiStatus @args).Count -eq 0
+      $run.status = 'completed'
+      $jobs[1].conclusion = 'skipped'
+      try { $null = Get-CandidateCiStatus @args; $false } catch { $_.Exception.Message -like "*'production-candidate' did not pass*" }
+      $run.conclusion = 'cancelled'
+      try { $null = Get-CandidateCiStatus @args; $false } catch { $_.Exception.Message -like "*concluded 'cancelled'*" }
+      $run.conclusion = 'success'
+      $run.headSha = 'b' * 40
+      try { $null = Get-CandidateCiStatus @args; $false } catch { $_.Exception.Message -like '*a different candidate*' }
+    )
+  }
+  Assert-True ($cases.Count -eq 5 -and $false -notin $cases) 'CI requires the expected commit and every mandatory job to succeed'
+}
+
 function Invoke-DocumentationTests {
   Assert-True (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'Invoke-TradingBotRelease.ps1') -PathType Leaf) 'documented scripted release entry point exists'
   $readmePath = Join-Path $PSScriptRoot 'README.md'
@@ -659,9 +700,10 @@ try {
       Invoke-RepositoryCoverageTests
       Invoke-SnapshotTests
       Invoke-PublicationTests
+      Invoke-CandidateCiTests
       Invoke-MenuSafetyTests
       Invoke-DocumentationTests
-      $script:Passed += 8
+      $script:Passed += 9
     }
     'RootResolution' { Invoke-RootResolutionTests; $script:Passed++ }
     'MainPolicy' { Invoke-MainPolicyTests; $script:Passed++ }
@@ -669,6 +711,7 @@ try {
     'RepositoryCoverage' { Invoke-RepositoryCoverageTests; $script:Passed++ }
     'Snapshot' { Invoke-SnapshotTests; $script:Passed++ }
     'Publication' { Invoke-PublicationTests; $script:Passed++ }
+    'CandidateCi' { Invoke-CandidateCiTests; $script:Passed++ }
     'MenuSafety' { Invoke-MenuSafetyTests; $script:Passed++ }
     'Documentation' { Invoke-DocumentationTests; $script:Passed++ }
   }

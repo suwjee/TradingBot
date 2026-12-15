@@ -53,6 +53,7 @@ function New-ManagerFixture {
   Copy-Item -LiteralPath (Join-Path $script:SourceDirectory 'git.bat') -Destination (Join-Path $path 'scripts/git')
   Copy-Item -LiteralPath (Join-Path $script:SourceDirectory 'Git.Menu.ps1') -Destination (Join-Path $path 'scripts/git')
   Copy-Item -LiteralPath (Join-Path $script:SourceDirectory 'Release.Workflow.psm1') -Destination (Join-Path $path 'scripts/git')
+  Copy-Item -LiteralPath (Join-Path $script:SourceDirectory 'Release.CI.ps1') -Destination (Join-Path $path 'scripts/git')
   Copy-Item -LiteralPath (Join-Path $script:SourceDirectory 'production-policy.psd1') -Destination (Join-Path $path 'scripts/git')
   [IO.File]::WriteAllText((Join-Path $path 'apps/chart/package.json'), '{}')
   [IO.File]::WriteAllText((Join-Path $path '.gitignore'), "origin.git/`n")

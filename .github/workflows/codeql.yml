@@ -2,7 +2,10 @@ name: TradingBot CodeQL
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - 'codex/release-candidates/**/main'
+      - 'codex/release-candidates/**/main-only'
   pull_request:
     branches: [main]
   schedule:
@@ -11,6 +14,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: codeql-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   analyze:

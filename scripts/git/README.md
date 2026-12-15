@@ -3,7 +3,7 @@ title: TradingBot Release Operations
 document_role: procedure
 lifecycle: maintained
 owner: release-tooling
-last_modified_at: 2026-12-13T22:53:26+03:30
+last_modified_at: 2026-12-15T23:20:33+03:30
 ---
 
 # TradingBot release operations
@@ -70,7 +70,15 @@ The maintained project README lives at [.github/README.md](../../.github/README.
 
 [CodeQL](../../.github/workflows/codeql.yml) uses GitHub's advanced setup to analyze Actions, JavaScript and TypeScript, and Python on main and on pull request merge commits. The merge commit supplies the workflows from main when the pull request head is the runtime-only production snapshot. The workflow also runs weekly.
 
-Check the results for the exact main push and the current production-to-main pull request after publication. Release verification is complete once all applicable checks pass on both.
+## GitHub CI before publication
+
+Open changes as a pull request to `main`. GitHub tests the proposed merge with Anti-Drift, Windows release-tooling fixtures, the Engine suite and reference verifier, Chart unit and integration suites, the Chart build, the Windows launcher, and CodeQL. The `ci-required` job succeeds only when each applicable test job succeeds. CodeQL publishes separate checks for Actions, JavaScript and TypeScript, and Python. Review the findings from CodeQL and the independently reported SonarCloud analysis on the PR.
+
+The scripted command and interactive manager run GitHub CI before advancing the remote release refs. The manager also gates main-only updates. The release tooling pushes temporary `codex/release-candidates/` branches for the exact source main and production commits. In the production job, GitHub checks the runtime inventory and its blob and mode equality with main, verifies the archive SHA-256 metadata, checks the proposed merge into main, and validates syntax, Engine entry points and the Chart build from the production commit. Local Git and GitHub CLI access must allow candidate branches to be created, inspected and removed.
+
+The release command waits for the Actions results for the specific candidate branch and source SHA. Any missing, failed, skipped or cancelled mandatory job blocks remote publication. The 45-minute deadline includes runner queue time. The command prints successful run URLs, and failed checks remain available in the repository's Actions history. A local main commit can remain after a CI failure. Fix the cause and run the release command again with the same unused tag.
+
+`-DryRun` validates locally. A release candidate run uses temporary remote refs and removes them with lease protection when it finishes. If a workstation stops mid-run, inspect the candidate refs and their Actions runs before removing an abandoned pair. After publication check the exact main push, the current production-to-main pull request, the GitHub Release and the tag.
 
 ## Branch and authentication safety
 
@@ -90,7 +98,7 @@ The scripted workflow appends provenance to any supplied Markdown and verifies t
 
 If validation fails, inspect the reported policy, closure, or tool check and correct it before retrying. If publication reports partial failure, do not retry blindly: compare the reported remote `main`, `production`, and tag OIDs, reconcile the remote state deliberately, then rerun with a new unused tag only when appropriate. Temporary worktree cleanup is reported separately.
 
-No publication occurs during implementation validation or `-DryRun`.
+No publication occurs during implementation validation or `-DryRun`. Candidate CI uses isolated branches with no version tag or GitHub Release.
 
 ## Interactive Git Manager
 

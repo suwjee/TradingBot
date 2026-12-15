@@ -885,16 +885,26 @@ function Invoke-InteractiveOperation {
         $prodValidation = Test-ProductionSnapshot -Snapshot $actualProd -RunRuntimeValidation -PullRequestMainSha $actualPrBase -ProgressCallback { param($message) Write-SubRun $message }
         Assert-ReleaseValidationComplete -Validation $prodValidation
         Write-Ok 'Production validation passed'
-        Write-SubRun 'Advancing local production after validation'
-        $branch = Finalize-ProductionBranch -Root $script:Root -Snapshot $actualProd
-        $actualProductionSha = $branch.ProductionSha
-        if ($actualProd.ProductionChanged) { $result.ProductionCommit = 'PASS'; Write-Ok ("Production commit: {0}" -f $actualProductionSha) }
-        else { $result.ProductionCommit = 'SKIPPED'; Write-Skip 'Production tree unchanged; no empty production commit created.' }
+        $actualProductionSha = $actualProd.ProductionSha
       } else {
         $prodTarget = Get-ProductionPushTargetWithoutCommit -State $ctx.State
         $actualProductionSha = $prodTarget.TargetSha
         Write-Skip 'Production commit message is empty; no new production commit created.'
       }
+    }
+
+    $productionSelected = $Target -in @('production','both')
+    if ($ctx.Tag -or -not (Test-OidEqual $actualMainSha $ctx.State.RemoteMain) -or
+        ($productionSelected -and -not (Test-OidEqual $actualProductionSha $ctx.State.RemoteProduction))) {
+      $ciProduction = if ($productionSelected) { $actualProductionSha } else { '' }
+      $null = Invoke-ReleaseCandidateCi -Root $script:Root -MainSha $actualMainSha -ProductionSha $ciProduction
+    }
+    if ($null -ne $actualProd) {
+      Write-SubRun 'Advancing local production after validation'
+      $branch = Finalize-ProductionBranch -Root $script:Root -Snapshot $actualProd
+      $actualProductionSha = $branch.ProductionSha
+      if ($actualProd.ProductionChanged) { $result.ProductionCommit = 'PASS'; Write-Ok ("Production commit: {0}" -f $actualProductionSha) }
+      else { $result.ProductionCommit = 'SKIPPED'; Write-Skip 'Production tree unchanged; no empty production commit created.' }
     }
 
     Write-Run 'Preparing optional tag'

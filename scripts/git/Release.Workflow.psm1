@@ -1,5 +1,7 @@
 Set-StrictMode -Version Latest
 
+. (Join-Path $PSScriptRoot 'Release.CI.ps1')
+
 function Assert-ReleaseCondition {
   [CmdletBinding()]
   param(
@@ -561,23 +563,16 @@ function New-TemporaryReleaseContext {
   }
 }
 
-function Write-ProductionReleaseMetadata {
-  param($Context, $FileSet, [string]$Path, [string]$MainTree, [string]$BaseCommit, [string]$BaseCommittedAt,
-    [string]$ReleaseTag, [DateTimeOffset]$PreparedAt)
-
-  $prepared = $PreparedAt.ToString('yyyy-MM-ddTHH:mm:sszzz')
-  $chart = Get-Content -LiteralPath (Join-Path $Context.WorktreePath 'apps/chart/package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-  $chartVersion = if ($chart.PSObject.Properties['version']) { [string]$chart.version }
+function Get-ProductionArchiveChecksums {
+  param($Context, $FileSet, [string] $Tree)
   $checksums = [ordered]@{}
   $keyPaths = @('.gitattributes', 'scripts/start.ps1', 'scripts/launch.bat', 'apps/chart/package.json',
     'apps/chart/package-lock.json', 'apps/chart/vite.config.js', 'apps/chart/src/main.js')
-  $tree = Invoke-ReleaseGit -Root $Context.Root -WorkingDirectory $Context.WorktreePath -Arguments @('write-tree')
-  Assert-ReleaseCondition ($tree.ExitCode -eq 0) 'Could not resolve the staged production runtime tree for release checksums.'
   $archivePath = Join-Path $Context.TemporaryRoot 'runtime-metadata.zip'
   # Match GitHub archives: use LF for implicit text and honor explicit eol attributes.
   $archived = Invoke-ReleaseGit -Root $Context.Root -WorkingDirectory $Context.WorktreePath -Arguments @(
     '-c', 'core.autocrlf=false', '-c', 'core.eol=lf', 'archive', '--format=zip',
-    "--output=$archivePath", $tree.StdOut.Trim()
+    "--output=$archivePath", $Tree
   )
   Assert-ReleaseCondition ($archived.ExitCode -eq 0) 'Could not archive the staged production runtime tree for release checksums.'
   Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -596,6 +591,19 @@ function Write-ProductionReleaseMetadata {
     $sha256.Dispose()
     $archive.Dispose()
   }
+  return $checksums
+}
+
+function Write-ProductionReleaseMetadata {
+  param($Context, $FileSet, [string]$Path, [string]$MainTree, [string]$BaseCommit, [string]$BaseCommittedAt,
+    [string]$ReleaseTag, [DateTimeOffset]$PreparedAt)
+
+  $prepared = $PreparedAt.ToString('yyyy-MM-ddTHH:mm:sszzz')
+  $chart = Get-Content -LiteralPath (Join-Path $Context.WorktreePath 'apps/chart/package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+  $chartVersion = if ($chart.PSObject.Properties['version']) { [string]$chart.version }
+  $tree = Invoke-ReleaseGit -Root $Context.Root -WorkingDirectory $Context.WorktreePath -Arguments @('write-tree')
+  Assert-ReleaseCondition ($tree.ExitCode -eq 0) 'Could not resolve the staged production runtime tree for release checksums.'
+  $checksums = Get-ProductionArchiveChecksums $Context $FileSet $tree.StdOut.Trim()
   $metadata = [ordered]@{
     schemaVersion = 1
     branch = 'production'
@@ -1208,6 +1216,12 @@ function Invoke-TradingBotRelease {
     $fileSet.MainSha = $main.MainSha
     $snapshot = New-ProductionSnapshot -Root $root -SourceMainSha $main.MainSha -ProductionBaseSha $preflight.ProductionBaseSha -FileSet $fileSet -CommitMessage $inputs.CommitMessage @productionMetadata
     Assert-ReleaseCondition ((Get-ReleaseObjectOid -Root $root -Ref "$($snapshot.ProductionSha)^{tree}") -eq $validatedProductionTree) 'The production release tree differs from the validated candidate.'
+    $candidateCi = @(Invoke-ReleaseCandidateCi -Root $root -MainSha $main.MainSha -ProductionSha $snapshot.ProductionSha)
+    Assert-ReleaseCondition ($candidateCi.Count -eq 2) 'The scripted GitHub release requires both candidate workflows.'
+    foreach ($baseline in @(@('refs/heads/main', $preflight.RemoteMainSha), @('refs/heads/production', $preflight.ProductionBaseSha), @("refs/tags/$($inputs.ReleaseTag)", $null))) {
+      $remote = Get-RemoteReleaseRefOid -Root $root -Ref $baseline[0]
+      Assert-ReleaseCondition (Test-ReleaseOidEqual $remote $baseline[1]) "Remote ref changed during candidate CI: $($baseline[0]). Re-run release preparation."
+    }
     $branch = Finalize-ProductionBranch -Root $root -Snapshot $snapshot
     $tag = New-ReleaseTag -Root $root -Tag $inputs.ReleaseTag -ProductionSha $branch.ProductionSha -MainSha $main.MainSha
     $prepared = [pscustomobject]@{ MainSha=$main.MainSha; ProductionSha=$branch.ProductionSha; ProductionChanged=$snapshot.ProductionChanged; Tag=$tag.Tag; TagObjectSha=$tag.TagObjectSha; RemoteMainSha=$preflight.RemoteMainSha; RemoteProductionSha=$preflight.ProductionBaseSha; RemoteTagSha=$null }
@@ -1225,7 +1239,7 @@ function Invoke-TradingBotRelease {
       $outcome = [pscustomobject]@{ Mode='GITHUB_RELEASE_UNVERIFIED'; LocalMain=$main.MainSha; LocalProduction=$branch.ProductionSha; RemoteMain=$publication.RemoteMain; RemoteProduction=$publication.RemoteProduction; RemoteTag=$publication.RemoteTag; Tag=$tag.Tag; TagStatus='PUBLISHED'; TagObjectSha=$tag.TagObjectSha; GitHubRelease='UNVERIFIED'; TemporaryWorktree='CLEANUP_PENDING'; ProductionDrift=@($fileSet.Drift); Publication=$publication; Error=$_.Exception.Message; Checks=@($validation.Checks) }
       return $outcome
     }
-    $outcome = [pscustomobject]@{ Mode='PUBLISHED'; LocalMain=$main.MainSha; LocalProduction=$branch.ProductionSha; RemoteMain=$publication.RemoteMain; RemoteProduction=$publication.RemoteProduction; RemoteTag=$publication.RemoteTag; Tag=$tag.Tag; TagStatus='PUBLISHED'; TagObjectSha=$tag.TagObjectSha; GitHubRelease=$github.Url; TemporaryWorktree='CLEANUP_PENDING'; ProductionDrift=@($fileSet.Drift); Publication=$publication; Checks=@($validation.Checks) }
+    $outcome = [pscustomobject]@{ Mode='PUBLISHED'; LocalMain=$main.MainSha; LocalProduction=$branch.ProductionSha; RemoteMain=$publication.RemoteMain; RemoteProduction=$publication.RemoteProduction; RemoteTag=$publication.RemoteTag; Tag=$tag.Tag; TagStatus='PUBLISHED'; TagObjectSha=$tag.TagObjectSha; GitHubRelease=$github.Url; CandidateCi=$candidateCi; TemporaryWorktree='CLEANUP_PENDING'; ProductionDrift=@($fileSet.Drift); Publication=$publication; Checks=@($validation.Checks) }
     return $outcome
   } finally {
     if ($null -ne $snapshot) {
@@ -1256,4 +1270,4 @@ function Test-ProductionFileSet {
   return [pscustomobject]@{ Errors = @($errors) }
 }
 
-Export-ModuleMember -Function Assert-ReleaseCondition, Assert-ReleaseValidationComplete, Resolve-TradingBotProjectRoot, Invoke-ReleaseGit, Invoke-ReleaseGh, Import-ReleasePolicy, Get-MainPolicyReport, Test-SensitiveCandidate, Get-GitTreePaths, Get-GitBlobText, Get-ProductionFileSet, Test-ProductionFileSet, Test-ReleasePreflight, New-TemporaryReleaseContext, New-ProductionSnapshot, Test-ProductionSnapshot, Test-ProductionPullRequestTree, Remove-TemporaryReleaseContext, Read-ReleaseInputs, New-MainReleaseSource, New-ReleaseTag, Finalize-ProductionBranch, Publish-ReleaseRefs, New-GitHubRelease, Invoke-TradingBotRelease
+Export-ModuleMember -Function Assert-ReleaseCondition, Assert-ReleaseValidationComplete, Resolve-TradingBotProjectRoot, Invoke-ReleaseGit, Invoke-ReleaseGh, Import-ReleasePolicy, Get-MainPolicyReport, Test-SensitiveCandidate, Get-GitTreePaths, Get-GitBlobText, Get-ProductionFileSet, Test-ProductionFileSet, Test-ReleasePreflight, New-TemporaryReleaseContext, New-ProductionSnapshot, Test-ProductionSnapshot, Test-ProductionPullRequestTree, Test-ReleaseCandidateSnapshot, Invoke-ReleaseCandidateCi, Remove-TemporaryReleaseContext, Read-ReleaseInputs, New-MainReleaseSource, New-ReleaseTag, Finalize-ProductionBranch, Publish-ReleaseRefs, New-GitHubRelease, Invoke-TradingBotRelease
