@@ -336,7 +336,8 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     for (const tab of tabs) {
       await tab.locator("#loading").waitFor({ state: "hidden" });
       await tab.evaluate(() => {
-        const now = performance.now();
+        // Keep elapsed time exact at the five-minute boundary in both tabs.
+        const now = Math.floor(performance.now());
         window.outageTestOffset = 0;
         performance.now = () => now + window.outageTestOffset;
         window.outageTestChart = document.querySelector("#chart canvas");
