@@ -1178,9 +1178,19 @@ test("latest applied and live results survive server restart and are isolated by
       assert.equal(await report.locator(".event").count(), reviewRecords(updated.payload).length);
       assert.notEqual((await (await server.getReport(reportId)).json()).snapshot.calculation.calculationId, updated.id);
       await report.close();
+      await tab.bringToFront();
+      // The report can see the new RAW before the Chart tab has synchronized its inventory.
+      const currentRawFilename = raw.id.split("/").at(-1);
+      await tab.waitForFunction(filename => document.querySelector("#copyRawFilename")?.title.endsWith(filename), currentRawFilename);
+      const restoredTimeframe = tab.waitForResponse(response => {
+        const url = new URL(response.url());
+        return url.pathname === "/api/reactions/cached" && url.searchParams.get("chartTimeframe") === "60"
+          && url.searchParams.get("id") === raw.id;
+      });
       await tab.locator("#timeframeMenuButton").click();
       await tab.locator('[data-timeframe-select="60"]').click();
       await tab.waitForURL("**&tf=60");
+      assert.equal((await restoredTimeframe).status(), 200);
       await tab.waitForSelector('#indicatorStatusFooter[data-state="active"]', { timeout: 10_000 });
 
       const settingsTab = await browser.newPage({ viewport: { width: 1280, height: 820 } });
