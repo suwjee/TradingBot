@@ -10,7 +10,7 @@ scope:
   - engine
   - runtime-boundaries
   - state-and-transport
-last_modified_at: 2026-12-16T09:45:16+03:30
+last_modified_at: 2026-12-17T01:15:43+03:30
 ---
 
 # TradingBot Technical Architecture
@@ -88,7 +88,7 @@ The Chart links `?panel=news`, `?panel=errors`, `?panel=cache`, `?panel=cache-cu
 
 `GET /api` lists the paths and allowed HTTP methods registered by the running server, including FARAZ routes and the event streams. Register each local route with its accepted methods so that discovery and enforcement use the same declaration. A rejected method returns JSON `405` with an `Allow` header. An unknown path returns JSON `404` with `API_ROUTE_NOT_FOUND`. The report path accepts a slash-separated report ID. Archived reports support GET and live reports also support POST.
 
-`GET /api/health` is the lightweight launcher probe. It reports whether the local service is ready and whether a managed launcher is alive. It returns `503` if the managed launcher has stopped. `GET /api/runtime` retains the diagnostic status response used by Chart. These checks do not call FARAZ, read RAW, or start calculations.
+`GET /api/health` is the lightweight launcher probe. It reports whether the local service is ready and whether a managed launcher is alive. It returns `503` if the managed launcher has stopped. `GET /api/runtime` reports Chart API availability independently of the launcher process status. It identifies the current server instance for automatic reconnection and the current launcher session for the verification-run counter. These checks do not call FARAZ, read RAW, or start calculations.
 
 The RAW candle endpoint supports `HEAD` with the same validators and content length as `GET`. It skips streaming the body and returns `304` for a matching conditional request.
 
@@ -312,6 +312,8 @@ Current Source contains separate owners for concepts such as Reaction/Reset, Blu
 These names describe the current conceptual stage ownership. They are not a permanent exhaustive module list.
 
 The bridge is the Engine integration/orchestration boundary. It loads the current calculation owners, prepares shared market context, coordinates the requested direction and required opposite-direction context, permits bounded lifecycle/order feedback where the current Engine requires it, finalizes public visibility, then serializes the result. Order_B feedback supplies the converged E and StopAll lifecycle to primary detection and visibility. Publication uses that same accepted state.
+
+Apply skips serializing provisional direction results when a confirmed reversal will replace them with independently calculated segments. The Engine reuses native price extrema and exact confirmation lookups within each market horizon. On Live appends, a restored accepted Order ledger resolves uncached strict crossings through the current chronology before its indexed query is used. Closed-regime and append proofs remain in force. Dedicated Python workers amortize cyclic collection across calculation batches.
 
 ### Direction handling
 

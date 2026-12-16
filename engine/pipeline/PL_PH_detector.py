@@ -20,7 +20,8 @@ from lifecycle_engine import advance_dominant_behavior, reconcile_primary_stopal
 from order_audit_engine import relabel_primary_causes
 
 PL_PH_VERSION = "1.6.4"
-PL_PH_LAST_MODIFIED = "2026-12-11T22:32:47+03:30"
+PL_PH_IMPLEMENTATION_VERSION = "1.6.7"
+PL_PH_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
 
 
 @dataclass(frozen=True, slots=True)
@@ -247,6 +248,34 @@ def primary_continuation_stops(chronology, points, *, through_index, cross=stric
     return stops
 
 
+def extended_primary_points(chronology, detector, transition, *, through_index):
+    """Project a separate post-primary3 chain from canonical physical Orders."""
+    above = transition.target_direction == "bullish"
+    gate, event = transition.index, transition.event_time
+    ranked = []
+    for number, reaction in enumerate(detector.opposite_reactions, 1):
+        if reaction.first_idx < gate or reaction.break_idx > through_index:
+            continue
+        confirmation = chronology.reaction_confirmation(detector.order_direction, reaction)
+        if confirmation < event:
+            continue
+        stop = detector.order_stop(number, reaction)
+        level, _, _ = stop
+        stopped = strict_cross(chronology, confirmation, level, not above)
+        if stopped is not None and stopped[0] <= through_index:
+            order = (number, reaction, stop)
+            ranked.append((stopped[1], -reaction.first_idx, reaction.break_idx, stopped[0], confirmation, order))
+    for decision, negative_first, _, decision_index, confirmation, order in sorted(ranked, key=lambda row: row[:5]):
+        if -negative_first < gate or confirmation < event or decision <= event:
+            continue
+        source, price = _extreme(chronology, gate, decision_index, above)
+        yield source, price, decision_index, decision, order
+        stopped = strict_cross(chronology, decision, price, above)
+        if stopped is None or stopped[0] > through_index:
+            return
+        gate, event = stopped
+
+
 def _cross_from(chronology, left, level, above):
     index = chronology.lower_index
     position = (index.first_greater if above else index.first_less)(
@@ -259,6 +288,11 @@ def _cross_from(chronology, left, level, above):
 
 
 def _extreme(chronology, left: int, right: int, high: bool):
+    index = getattr(chronology, "main_range_index", None)
+    if getattr(index, "candles", None) is chronology.candles and 0 <= left <= right < len(chronology.candles):
+        query = index.range_maximum if high else index.range_minimum
+        price, source = query(left, right + 1)
+        return source, price
     attribute = "high" if high else "low"
     # Python min/max retain the first index on equality, as specified.
     chooser = max if high else min

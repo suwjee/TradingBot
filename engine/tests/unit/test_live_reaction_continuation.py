@@ -7,6 +7,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pipeline"))
+import reaction_engine
 from reaction_engine import (
     BullishDetector, Candle, LiveReactionContinuation, LiveReactionUnavailable,
     UnifiedReactionDetector, classify_candle_color, mirror_candle,
@@ -31,6 +32,48 @@ def bullish():
         ("11.5", "13", "10", "12.5"), ("12.5", "12.8", "9", "10"),
         ("10", "14", "9.1", "13"), ("13", "13.2", "8.5", "9"),
     ])
+
+
+@pytest.mark.parametrize("direction", ("bullish", "bearish"))
+@pytest.mark.parametrize("event_order", ("break-first", "invalidation-first", "same-event"))
+def test_long_order_gate_preserves_first_owner_and_intrabar_priority(direction, event_order, monkeypatch):
+    candles = bars([
+        ("102", "120.00", "100.0", "115"), ("109", "110", "100.00", "101"),
+    ] * 80 + [("110", "121.00", "99.0", "119")])
+    breakout = replace(candles[-1], high=Decimal("121.00"), low=Decimal("100"))
+    invalidation = replace(candles[-1], high=Decimal("120"), low=Decimal("99.0"))
+    intrabar = {
+        "break-first": (breakout, invalidation),
+        "invalidation-first": (invalidation, breakout),
+        "same-event": (candles[-1],),
+    }[event_order]
+    lower = [*candles[:-1], *(replace(row, index=len(candles) - 1 + i,
+                                     timestamp=row.timestamp + timedelta(seconds=i))
+                            for i, row in enumerate(intrabar))]
+    if direction == "bearish":
+        candles = list(map(mirror_candle, candles))
+        lower = list(map(mirror_candle, lower))
+
+    detector = UnifiedReactionDetector(candles, lower, 0, len(candles) - 1, direction)
+    with monkeypatch.context() as legacy:
+        legacy.setattr(reaction_engine, "_ORDER_GATE_SCAN_BUDGET", sys.maxsize)
+        expected = detector._earliest_confirmed_geometry(direction, 1)
+
+    indexed = detector._indexed_gate_confirmation
+    visits = []
+
+    def track_index(*args):
+        visits.append(True)
+        return indexed(*args)
+
+    monkeypatch.setattr(detector, "_indexed_gate_confirmation", track_index)
+    actual = detector._earliest_confirmed_geometry(direction, 1)
+    assert visits == [True]
+    assert repr(actual) == repr(expected)
+    if event_order == "break-first":
+        assert (actual.first_idx, actual.break_idx) == (1, len(candles) - 1)
+    else:
+        assert actual is None
 
 
 @pytest.mark.parametrize("direction", ("bullish", "bearish"))

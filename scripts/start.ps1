@@ -16,6 +16,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $script:OnWindows = [Environment]::OSVersion.Platform -eq 'Win32NT'
 $script:launcherStarted = [DateTime]::UtcNow
+$script:verificationSession = [Guid]::NewGuid().ToString('N')
 $script:initialColumns = 132
 $script:initialRows = 36
 $script:screenActive = $false
@@ -1810,6 +1811,7 @@ function Start-DevServer([string]$Node, [string]$Python) {
   if ($script:stableChartPort) { $serverArgs += "--port=$script:stableChartPort" }
   $processInfo = New-LauncherProcessInfo $Node $ChartRoot $serverArgs
   $processInfo.EnvironmentVariables['TRADINGBOT_LAUNCHER_PID'] = [string]$PID
+  $processInfo.EnvironmentVariables['TRADINGBOT_LAUNCHER_SESSION'] = $script:verificationSession
   $processInfo.RedirectStandardInput = $true
   $process = [Diagnostics.Process]::Start($processInfo)
   $script:launcherDiagnosticInput = $process.StandardInput
@@ -1835,6 +1837,7 @@ function Start-DevServer([string]$Node, [string]$Python) {
   $healthOutageSince = $null
   $healthProbeStarted = 0L
   $script:launcherResources = $null
+
   try {
     $script:addresses = @('Waiting for the Chart server')
     $script:runner.LocalUrl = ''
@@ -1904,7 +1907,10 @@ function Start-DevServer([string]$Node, [string]$Python) {
         if (Update-LauncherProcessView $key) { return 'Stopped' }
         $key = $null
       }
-      if ($key -eq 'R') { return 'Restart' }
+      if ($key -eq 'R') {
+        $script:verificationSession = [Guid]::NewGuid().ToString('N')
+        return 'Restart'
+      }
       if ($key -eq 'H') {
         Set-LauncherViewKey $key
         if ($script:screenView.Mode -eq 'Health') {

@@ -361,3 +361,32 @@ def test_reflection_preserves_long_decimal_lexemes_under_a_small_context():
         context.prec = 8
         result = run_bullish(values, {("PL", 8): [(10,)]})
     assert result.lows[0].price == exact
+@pytest.mark.parametrize("bearish", [False, True])
+def test_extended_primary_chain_stays_independent_of_later_analysis(bearish):
+    from datetime import datetime, timedelta
+
+    base = datetime(2026, 12, 1)
+    times = [base + timedelta(seconds=index * 30) for index in range(12)]
+    # A strict breakout at 7 opens the second race after the first low at 3.
+    lows = [8, 8, 7, 5, 6, 6, 5, 4, 3, 4, 4, 4]
+    highs = [8, 8, 8, 7, 8, 10, 8, 6, 6, 8, 10, 10]
+    rows = [NS(index=index, timestamp=time, low=Decimal(-high if bearish else low),
+               high=Decimal(-low if bearish else high))
+            for index, (time, low, high) in enumerate(zip(times, lows, highs))]
+    market = MarketChronology(rows, rows, 30)
+    market_confirmation = lambda _direction, reaction: times[reaction.break_idx]
+    market = NS(candles=rows, times=times, seconds=rows, second_times=times,
+                lower_index=market.lower_index, main_index=market.main_index,
+                reaction_confirmation=market_confirmation)
+    detector = NS(opposite_reactions=[NS(first_idx=2, break_idx=2), NS(first_idx=8, break_idx=9)],
+                  order_direction="bullish" if bearish else "bearish",
+                  order_stop=lambda *_: (Decimal(-9 if bearish else 9), 0, times[0]))
+    transition = NS(target_direction="bullish" if bearish else "bearish", index=2, event_time=times[2])
+    expected = [(3, Decimal(-5 if bearish else 5), 5, times[5]),
+                (8, Decimal(-3 if bearish else 3), 10, times[10])]
+    before_second_stop = list(primary.extended_primary_points(market, detector, transition, through_index=9))
+    completed = list(primary.extended_primary_points(market, detector, transition, through_index=11))
+    assert before_second_stop == completed[:1]
+    assert [point[:4] for point in completed] == expected
+    for number, (*_, order) in enumerate(completed, 1):
+        assert order == (number, detector.opposite_reactions[number - 1], detector.order_stop())

@@ -72,6 +72,16 @@ export function coordinateToRawTime(rows, coordinate, anchors) {
   return numericTime(rows[index]);
 }
 
+export function fractionalTimeAtCoordinate(rows, coordinate, anchors, timeframe, spacing) {
+  if (!rows.length || !Number.isFinite(coordinate) || !anchors.length) return null;
+  const index = anchors.length > 1 ? interpolate(coordinate, anchors, "coordinate", "rawIndex")
+    : anchors[0].rawIndex + (coordinate - anchors[0].coordinate) / (spacing || 1);
+  const left = Math.max(0, Math.min(rows.length - 1, Math.floor(index)));
+  const time = numericTime(rows[left]);
+  const span = index >= 0 && left + 1 < rows.length ? numericTime(rows[left + 1]) - time : timeframe;
+  return time + (index - left) * span;
+}
+
 export function createViewAnchorCache() {
   let entry = null;
   return {

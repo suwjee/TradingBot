@@ -186,6 +186,7 @@ export function drawIndicatorPositions(ctx, rows, {
       top: Math.min(entry, target, stop), bottom: Math.max(entry, target, stop),
       clipRight: rightBoundary, handles: handles.filter(handle => handle.x >= 0 && handle.x <= rightBoundary),
     });
+    ctx.captureObject?.(base.id);
     ctx.save();
     const customized = item.customized ? item : null;
     const style = customized?.lineStyle ?? settings.positionLineStyle;
@@ -211,22 +212,35 @@ export function drawIndicatorPositions(ctx, rows, {
   }
 }
 
-export function drawPositionBreakout(ctx, breakout, { timeToX, priceToY, width, height, settings = {}, dash }) {
-  const source = timeToX(breakout.sourceTime);
-  const end = timeToX(breakout.endTime);
-  const y = priceToY(Number(breakout.price));
-  if (![source, end, y].every(Number.isFinite) || y < 0 || y > height) return;
-  const left = Math.max(0, source), right = Math.min(width, end);
+export function positionBreakoutObject(breakout, direction, settings) {
+  return { id: `indicator:${direction}:position-breakout:${breakout.sourceTime}`, type: "indicator-stop",
+    name: "Position breakout", time: breakout.sourceTime, price: breakout.price,
+    color: settings.positionBreakoutColor ?? "#6d28d9" };
+}
+
+export function drawPositionBreakout(ctx, breakout, { timeToX, priceToY, width, height, settings = {}, dash,
+  direction, objectFor = () => null, offsetRect = (_item, x1, y1, x2, y2) => ({ x1, y1, x2, y2 }), onHit = () => {} }) {
+  const marker = positionBreakoutObject(breakout, direction, settings);
+  const item = objectFor(marker.id);
+  if (item?.hidden) return;
+  const source = timeToX(breakout.sourceTime), end = timeToX(breakout.endTime), price = priceToY(Number(breakout.price));
+  if (![source, end, price].every(Number.isFinite)) return;
+  const { x1, x2, y1: y } = offsetRect(item, source, price, end, price);
+  if (y < 0 || y > height) return;
+  const left = Math.max(0, x1), right = Math.min(width, x2);
   if (right <= left) return;
+  const appearance = item?.customized ? item : null;
+  ctx.captureObject?.(marker.id);
   ctx.save();
-  ctx.strokeStyle = settings.positionBreakoutColor ?? "#6d28d9";
-  ctx.globalAlpha = (settings.positionBreakoutOpacity ?? 100) / 100;
-  ctx.lineWidth = settings.positionBreakoutWidth ?? 1;
-  const pattern = settings.positionBreakoutLineStyle ?? "dash";
+  ctx.strokeStyle = appearance?.color ?? marker.color;
+  ctx.globalAlpha = appearance?.opacity ?? (settings.positionBreakoutOpacity ?? 100) / 100;
+  ctx.lineWidth = appearance?.width ?? settings.positionBreakoutWidth ?? 1;
+  const pattern = appearance?.lineStyle ?? settings.positionBreakoutLineStyle ?? "dash";
   ctx.setLineDash(pattern === "dash" ? [6, 5] : dash(pattern));
   ctx.beginPath();
   ctx.moveTo(left, y);
   ctx.lineTo(right, y);
   ctx.stroke();
   ctx.restore();
+  onHit({ objectId: marker.id, shape: "line", x1: left, y1: y, x2: right, y2: y });
 }

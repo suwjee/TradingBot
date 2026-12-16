@@ -15,12 +15,13 @@ from weakref import ref
 
 from trading_pipeline import (
     LiveMarketBuckets, LiveMarketViews, MarketIndexWindow, calculate_live_from_buckets,
-    decode_raw_json, emit_progress, load_engines, parse_arguments, progress_events_to, timed,
+    configure_calculation_worker, decode_raw_json, emit_progress, load_engines, parse_arguments,
+    progress_events_to, timed,
 )
 from order_audit_engine import LiveOrderBResetLegs
 
 
-LIVE_PIPELINE_VERSION = "1.3.0"
+LIVE_PIPELINE_VERSION = "1.3.2"
 
 
 def _blue_dependencies(result):
@@ -155,7 +156,7 @@ class _LiveStageCheckpoints:
                     initial_bullish_trend=market.initial_bullish_trend and direction == "bullish",
                     initial_bearish_trend=market.initial_bearish_trend and direction == "bearish",
                 )
-            else:
+            elif new_main or new_lower:
                 stage.advance(new_main, new_lower)
             result = stage.preview(preview_main, preview_lower)
             # Native Order_A still reads the complete accepted Reaction context.
@@ -482,6 +483,7 @@ def _report_worker_progress(event):
 
 def main():
     """Serve the selected RAW and subsequent appends on the private pipe."""
+    configure_calculation_worker()
     try:
         args = parse_arguments()
         original_path = Path(os.environ["TRADINGBOT_LIVE_RAW_SOURCE"])

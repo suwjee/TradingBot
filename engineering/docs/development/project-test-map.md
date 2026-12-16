@@ -10,7 +10,7 @@ scope:
   - engine
   - operations
 created_at: 2026-12-13T01:42:36+03:30
-last_modified_at: 2026-12-16T09:45:16+03:30
+last_modified_at: 2026-12-16T19:22:05+03:30
 ---
 
 # TradingBot Project Test Map
@@ -136,6 +136,8 @@ Use the real Vite Chart with fresh browser contexts and an isolated state root. 
 | Published overlay families | Feed known payloads for Reaction, Reset, Blue, A, S, E, StopAll, Order, T/F, MBL, PH and PL. Check direction/family controls, native numbering, visibility groups, markers, clipping, style, hit targets and display at exact/dense LOD. Confirm absence stays absent and Chart uses published ordering and provenance. | `indicator-renderer.test.mjs`, `primary-structure.test.mjs`, `primary-detection-summary.test.mjs`, `true-false-label.test.mjs` |
 | Position and liquidity presentation | Test each available Buy/Sell type, long/short presentation, breakout references, position-related verdict labels, and active/collected/repeated F liquidity. Cover default width, custom entry/stop/target/width, lock/visibility, Shift resize, ID-based override/delete and regeneration across Apply, Live and reload. | `indicator-liquidity.test.mjs`, `manual-position-state.test.mjs`, `drawing-interaction.test.mjs` |
 | Result inspection and copying | Verify detail panes, Object Tree labels and double-click copy of the exact published direction, event family, label and Tehran time. Round-trip a copied lookup into Manual Review. Confirm presentation edits do not change the report or Engine data. | `primary-structure.test.mjs`, `manual-review.test.mjs`, `drawing-interaction.test.mjs` |
+| Duplicate indicator as drawing | Click an on-chart label or attached mark and duplicate it. Compare coordinates, fonts, colors and all marks. Disable the indicator, clear its calculation and reload. Confirm the saved copies still render and appear under Drawings. | `drawing-interaction.test.mjs`, `indicator-renderer.test.mjs` |
+| Apply history and E +n | Apply two ranges on one chart and verify Undo and Redo request the matching cache IDs without starting Python again. Verify post-primary3 markers in both directions and compare legacy fields with the optional output excluded. | `live-indicator-recovery.test.mjs`, `test_bullish_primary_mirror.py`, `indicator-renderer.test.mjs` |
 
 ## Engine and trading evidence
 

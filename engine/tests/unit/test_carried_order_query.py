@@ -277,13 +277,18 @@ def test_post_stop_stream_preserves_selected_metadata_failure_at_query_call():
         detector._iter_post_stop_accepted_orders(parent, moment(125))
 
 
-def test_post_stop_stream_preserves_legacy_cross_lookup_for_partial_row():
+def test_post_stop_stream_indexes_a_restored_row_with_an_empty_crossing_cache(monkeypatch):
     detector, parent, physical = detector_state("bullish")
     entry = ledger_entry(physical, confirmation=190, crossing=None)
     detector.order_audit[(5, 6)] = entry
     detector._index_order_audit_identity((5, 6), entry["confirmation_time"])
     expected = detector._post_stop_accepted_orders_for_parent(parent, moment(125))
     assert expected
+    detector._cross_order_cache.clear()
+    detector._post_stop_orders_cache.clear()
+    monkeypatch.setattr(detector, "_post_stop_accepted_orders_for_parent", lambda *_: pytest.fail(
+        "A native restored ledger should use the indexed query."
+    ))
     assert repr(list(detector._iter_post_stop_accepted_orders(parent, moment(125)))) == repr(expected)
 
 

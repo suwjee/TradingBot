@@ -84,3 +84,35 @@ def test_live_view_preserves_the_public_decimal_representation():
     fresh = results(candles, [revised], [])
     checkpoint.update(fresh, market, first_dirty_main=3)
     assert str(fresh["bullish"].reactions[0].behavior_public_box_top) == "11.00"
+
+
+@pytest.mark.parametrize("inner_direction", ("bullish", "bearish"))
+def test_large_catch_up_matches_fresh_reaction_ownership(inner_direction):
+    candles = bars([("10", "11", "9", "10")] * 230)
+    inner = [candidate(candles, index, index + 1, "11", "9") for index in range(1, 135)]
+    outer = [candidate(candles, index, index + 80, "12", "8") for index in range(131, 99, -1)]
+
+    def inputs(count, owners):
+        directions = {inner_direction: inner, engine.opposite_direction(inner_direction): owners}
+        return results(candles[:count], directions["bullish"], directions["bearish"])
+
+    prefix = candles[:150]
+    checkpoint = engine.LiveBehaviorReactionViews(inputs(150, []), engine.MarketChronology(prefix, prefix, 30))
+    market = engine.MarketChronology(candles, candles, 30)
+    published = checkpoint.update(inputs(len(candles), outer), market, first_dirty_main=len(prefix))
+    assert published == engine.build_behavior_reaction_views(inputs(len(candles), outer), market)
+    assert (100, 101) not in published[2][inner_direction]
+    assert (101, 102) in published[2][inner_direction]
+
+
+@pytest.mark.parametrize("direction, amount", (("bullish", "8.000"), ("bearish", "12.000")))
+def test_indexed_mode_a_order_stop_keeps_first_tied_decimal(direction, amount):
+    prices = [("10", "11", "9", "10")] * 32
+    prices[4] = ("10", "12.000", "8.000", "10")
+    prices[18] = ("10", "12.0", "8.0", "10")
+    candles = bars(prices)
+    prepared = engine.LowerTimeframeIndex(candles)
+    market = engine.MarketChronology(candles, candles, 30, prepared, prepared)
+    order = candidate(candles, 3, 29, "11", "9")
+    price, source, timestamp = market.canonical_order_stop(direction, 1, order, ())
+    assert (str(price), source, timestamp) == (amount, 4, candles[4].timestamp)

@@ -21,11 +21,12 @@ function harness() {
   const state = { file: { id: "A.json", chartId: "A", symbol: "A" }, tf: 30,
     raw: [{ time: 0 }, { time: 300 }], data: [],
     indicator: { loading: false, results: {}, resultContext: context }, indicatorRange: {} };
-  const posts = [], replies = [], applied = [], releases = [], candleUpdates = [];
+  const posts = [], replies = [], applied = [], releases = [], candleUpdates = [], history = [];
   const noop = () => {};
   const sandbox = { ...lifecycle, state, inputs, controls, posts, performance, AbortController, setTimeout, clearTimeout, clearInterval,
     saveCalculationChartTrace: (id, trace) => saveCalculationChartTrace(id, trace, sandbox.localStorage),
     liveIndicatorTabId: "manual-apply-tab",
+    checkpoint: entry => history.push(structuredClone(entry)),
     realtimeChart: { requestCandleUpdate: () => candleUpdates.push(state.file.chartId) },
     $: selector => selector === "[data-direction].active" ? { dataset: { direction: inputs.direction } }
       : controls[selector.replace(/^#/, "")] ||= { dataset: {}, focus: noop, setAttribute: noop, classList: { toggle: noop } },
@@ -65,8 +66,9 @@ let symbolLoadRevision = 0;
 let symbolLoadController = null;
 let indicatorRestoreController = null;
 let indicatorCacheClearing = false;
+let restoringCalculationHistory = false;
 ${invalidate}\n${sessionHelpers}\n${actualCalculate}`, runtime);
-  return { state, controls, inputs, posts, applied, releases, candleUpdates, runtime,
+  return { state, controls, inputs, posts, applied, releases, candleUpdates, history, runtime,
     calculate: () => vm.runInContext("calculateIndicator()", runtime),
     resolve: (index = 0, headers = new Headers()) => replies[index]({ ok: true,
       headers, json: async () => ({ directions: {}, timings: { bridgeTotalMs: 61_250 } }) }),
@@ -128,6 +130,7 @@ for (const indicatorCalculation of [true, false]) {
     assert.deepEqual(h.releases, [{
       sessionId: "checkpoint", chartId: "A", cacheId: "previous-cache", tabId: "manual-apply-tab", retainCheckpoint: false,
     }]);
+    assert.deepEqual(h.history, [{ chartId: "A", cacheId: "previous-cache" }]);
     assert.equal(h.state.indicator.resultContext.liveSessionId, "new-worker");
     assert.equal(h.state.indicator.resultContext.liveRawTo, 300);
     assert.ok(Number.isFinite(h.state.indicator.resultContext.liveContactAt));

@@ -114,14 +114,17 @@ async function realtimeFixture(t, fetchImpl, { nowSeconds = 120, last = 100, row
   const rootDir = path.join(workspaceRoot, "apps", "chart", "state", "data", "raw");
   const rawStore = createRawResourceStore({ rootDir });
   const old = rawStore.write({ broker: "TEST", symbol: "PAIR", timeframe, candles: rows, source: "test" });
-  const origin = await listenForApi(t, createFarazCandleApi({ workspaceRoot, rawStore, fetchImpl, now: () => nowSeconds * 1000 }));
+  let origin = await listenForApi(t, createFarazCandleApi({ workspaceRoot, rawStore, fetchImpl, now: () => nowSeconds * 1000 }));
   const post = ({ baseSha256 = old.dataSha256, file = old, lastCandleTime = file.to ?? old.actualRange.to, verifyAll = false,
     phase, historyPacketLimit, previousTail, catchUp, catchUpThrough, verificationBoundary, verificationThrough, ...options } = {}) => fetch(`${origin}/api/candle-files/realtime`, {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ id: file.id, chartId: file.chartId, lastCandleTime, baseSha256, verifyAll, phase, historyPacketLimit,
       previousTail, catchUp, catchUpThrough, verificationBoundary, verificationThrough }), ...options,
   });
-  return { rawStore, old, post };
+  return { rawStore, old, post, async restartLauncher() {
+    origin = await listenForApi(t, createFarazCandleApi({ workspaceRoot, rawStore: createRawResourceStore({ rootDir }),
+      fetchImpl, now: () => nowSeconds * 1000 }));
+  } };
 }
 
 test("bounded Full verification commits repairs without dropping candles appended while it was running", async t => {
@@ -354,7 +357,7 @@ test("another tab receives the committed append from its exact RAW cursor withou
 test("live verification repairs history, confirms newly appended OHLC with a second fetch, and supports Verify All", async (t) => {
   const requests = [];
   let latestClose = 1.5;
-  const { old, rawStore, post } = await realtimeFixture(t, async (url) => {
+  const { old, rawStore, post, restartLauncher } = await realtimeFixture(t, async (url) => {
     const from = Number(url.searchParams.get("from"));
     requests.push(from);
     if (from === 105 && requests.filter(value => value === 105).length === 1) return historyResponse([105]);
@@ -389,7 +392,17 @@ test("live verification repairs history, confirms newly appended OHLC with a sec
   assert.deepEqual(requests, [105, 105, 95, 95]);
   const repeated = await post({ file: checked.file, baseSha256: checked.file.metadata.dataSha256, verifyAll: true });
   assert.equal(repeated.status, 200);
-  assert.equal((await repeated.json()).verification.successfulFullChecks, 2);
+  const second = await repeated.json();
+  assert.equal(second.verification.successfulFullChecks, 2);
+  assert.equal(second.verification.launcherSession, checked.verification.launcherSession);
+  await restartLauncher();
+  const latest = { file: second.file, baseSha256: second.file.metadata.dataSha256 };
+  const afterRestart = await (await post(latest)).json();
+  assert.equal(afterRestart.verification.verifiedCount, 3);
+  assert.equal(afterRestart.verification.successfulFullChecks, undefined);
+  const nextCheck = await (await post({ ...latest, verifyAll: true })).json();
+  assert.equal(nextCheck.verification.successfulFullChecks, 1);
+  assert.notEqual(nextCheck.verification.launcherSession, second.verification.launcherSession);
 });
 
 test("an unavailable source leaves RAW intact and returns verification status instead of an HTTP error", async (t) => {
@@ -1775,6 +1788,26 @@ test("chart history does not mark a historical packet missing with firstDataRequ
   assert.equal(response.status, 200);
   assert.deepEqual((await response.json()).map(({ time }) => time), [100, 101]);
   assert.deepEqual(flags, ["false"]);
+});
+
+test("FARAZ dispatches bare Binance symbols without a prefix and saves the Binance identity", async t => {
+  const workspaceRoot = fs.mkdtempSync(path.join(os.tmpdir(), "faraz-binance-"));
+  t.after(() => fs.rmSync(workspaceRoot, { recursive: true, force: true }));
+  writeFakeSession(workspaceRoot);
+  const calls = [];
+  const origin = await listenForApi(t, createFarazCandleApi({ workspaceRoot, fetchImpl: async url => {
+    calls.push(new URL(url).searchParams.get("symbolName"));
+    return Response.json({ s: "ok", t: [100], o: [1], h: [1], l: [1], c: [1] });
+  } }));
+  for (const [input, wire] of [["BTCUSDT", "BTCUSDT"], ["CAKEUSDT_FUTURES", "CAKEUSDT_FUTURES"],
+    ["BINANCE:BTCUSDT", "BTCUSDT"], ["FOREXCOM:XAUUSD", "FOREXCOM_XAUUSD"], ["FXCM:USOIL", "FXCM_USOIL"]]) {
+    const response = await fetch(`${origin}/api/faraz/history`, { method: "POST",
+      body: JSON.stringify({ symbolName: input, resolution: "1S", from: 100, to: 100 }) });
+    assert.equal(response.status, 200);
+    assert.equal(calls.at(-1), wire);
+  }
+  assert.match(buildCandleFilename("BTCUSDT", "30S", 100, 130), /^RAW BINANCE_BTCUSDT /);
+  assert.match(buildCandleFilename("CAKEUSDT_FUTURES", "30S", 100, 130), /^RAW BINANCE_CAKEUSDT_FUTURES /);
 });
 
 test("chart history proxy never retries an HTTP-200 partial candle packet", async (t) => {

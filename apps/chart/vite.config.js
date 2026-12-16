@@ -41,6 +41,8 @@ import { chartTimeframes } from './src/features/chart-timeframes.js';
 const chartRoot = path.dirname(fileURLToPath(import.meta.url));
 const workspaceRoot = path.resolve(chartRoot, '..', '..');
 const localState = resolveLocalStatePaths(workspaceRoot);
+const runtimeInstance = randomUUID();
+const launcherSession = process.env.TRADINGBOT_LAUNCHER_SESSION || runtimeInstance;
 const errorJournal = createErrorJournal(localState.cache);
 const inputDir = localState.raw;
 const rawStore = createRawResourceStore({ rootDir: inputDir });
@@ -458,7 +460,7 @@ function engineCalculationArgs(dataPath, request, bounds, rawTimeframe) {
     '--raw-timeframe', String(parseResolutionToSeconds(rawTimeframe)),
     '--from-time', String(bounds.fromTime), '--to-time', String(bounds.toTime),
     '--direction', request.direction, '--blue-lines', request.blueLines ? 'enabled' : 'disabled',
-    '--a-zones', 'enabled', '--s-zones', 'enabled', '--bridge-output'];
+    '--a-zones', 'enabled', '--s-zones', 'enabled', '--bridge-output', '--extended-primary'];
 }
 
 function liveEngineSharingKey(chartId, tabId, workerFingerprint, rawTimeframe, request) {
@@ -826,7 +828,8 @@ function localDataApi() {
           { ...status, code: 'LOCAL_LAUNCHER_STOPPED', error: 'The local launcher is stopped.' });
       });
       useApiRoute(server.middlewares, '/api/runtime', ['GET'], (_req, res) => {
-        return sendApiJson(res, 200, { ...localReadiness(), launcherUpdate,
+        // A serving Chart remains usable while launcher supervision recovers.
+        return sendApiJson(res, 200, { ...localReadiness(), ready: true, runtimeInstance, launcherSession, launcherUpdate,
           journalVersion: errorJournal.version(), warnings: errorJournal.warnings() });
       });
       useApiRoute(server.middlewares, '/api/forex-calendar', ['GET'], forex.api);
@@ -1721,7 +1724,7 @@ function infoPage() {
 }
 
 export default defineConfig({
-  plugins: [localDataApi(), createFarazCandleApi({ workspaceRoot, localStateRoot: localState.root, rawStore, rawUpdateGate,
+  plugins: [localDataApi(), createFarazCandleApi({ workspaceRoot, localStateRoot: localState.root, rawStore, rawUpdateGate, launcherSession,
     isRealtimeHistoryRepairActive, reportDiagnostic: errorJournal.report }),
     infoPage(), preserveOpenChart({ workspaceRoot, engineStyles, engineSources: liveUpdateEngineSources }), localApiIndex()],
   server: {

@@ -658,15 +658,29 @@ test("coverage follows verified candles independently of completed request packe
   assert.equal(fixture.view.verificationPercent, null);
 });
 
-test("stored coverage appears on load and follows replay for the current chart", async (t) => {
+test("stored coverage follows the current chart and the Verify All count resets on launcher restart", async (t) => {
   const fixture = await createScheduler(t);
   const { scheduler } = fixture;
-  scheduler.contextChanged("saved", 5, { status: "pending", verifiedCount: 6, totalCount: 10 });
+  scheduler.contextChanged("saved", 5, { status: "pending", verifiedCount: 6, totalCount: 10,
+    launcherSession: "first", successfulFullChecks: 3 });
   assert.equal(fixture.view.verificationPercent, 60);
+  assert.equal(fixture.view.successfulFullChecks, 0);
+  scheduler.setVerificationSession("first");
+  assert.equal(fixture.view.successfulFullChecks, 3);
   scheduler.useStoredVerification("previous", { verifiedCount: 2, totalCount: 2 });
   assert.equal(fixture.view.verificationPercent, 60);
   scheduler.useStoredVerification("saved", { status: "pending", verifiedCount: 9, totalCount: 12 });
   assert.equal(fixture.view.verificationPercent, 75);
+  scheduler.setVerificationSession("second");
+  assert.equal(fixture.view.verificationPercent, 75);
+  assert.equal(fixture.view.successfulFullChecks, 0);
+  scheduler.useStoredVerification("saved", { verifiedCount: 9, totalCount: 12,
+    launcherSession: "first", successfulFullChecks: 4 });
+  assert.equal(fixture.view.successfulFullChecks, 0);
+  scheduler.useStoredVerification("saved", { verifiedCount: 12, totalCount: 12,
+    launcherSession: "second", successfulFullChecks: 1 });
+  assert.equal(fixture.view.verificationPercent, 100);
+  assert.equal(fixture.view.successfulFullChecks, 1);
 });
 
 test("a slow one-second check keeps RAW acquisition single-flight", async (t) => {

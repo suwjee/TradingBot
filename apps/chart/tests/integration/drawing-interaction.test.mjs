@@ -16,6 +16,133 @@ const browserPaths = [
 ];
 const executablePath = browserPaths.find(candidate => candidate && existsSync(candidate));
 
+test("indicator copies retain all painted parts at their chart coordinates after disabling and reloading", {
+  skip: !executablePath && "Chromium or Edge is required for browser drawing tests",
+  timeout: 35_000,
+}, async () => {
+  const tempRoot = path.join(chart, "state", "tmp");
+  await fs.mkdir(tempRoot, { recursive: true });
+  const stateRoot = await fs.mkdtemp(path.join(tempRoot, "indicator-copy-"));
+  const previous = process.env.TRADINGBOT_LOCAL_STATE_ROOT;
+  process.env.TRADINGBOT_LOCAL_STATE_ROOT = stateRoot;
+  let server, browser;
+  try {
+    const candles = Array.from({ length: 240 }, (_, index) => {
+      const close = 100 + index * 13 % 41;
+      return { time: 1_798_000_020 + index * 5, open: close, high: close + 1, low: close - 1, close };
+    });
+    const store = createRawResourceStore({ rootDir: path.join(stateRoot, "data", "raw") });
+    const raw = store.write({ broker: "TEST", symbol: "COPIES", timeframe: "5S", candles });
+    server = await createServer({ root: chart, configFile: path.join(chart, "vite.config.js"), configLoader: "native",
+      cacheDir: path.join(stateRoot, "vite-cache"), server: { port: 0, host: "127.0.0.1", ws: false } });
+    await server.listen();
+    const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+    browser = await chromium.launch({ executablePath });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
+    await page.route("https://fonts.googleapis.com/**", route => route.fulfill({ contentType: "text/css", body: "" }));
+    const from = candles[0].time, to = candles.at(-1).time;
+    const payload = { timeframe: 5, actualFrom: from, actualTo: to, directions: { bullish: { reactions: [],
+      eZones: [{ number: 5, family: "red", sourceIndex: 175, sourceTime: candles[175].time, price: "132",
+        trueFalse: "F", trueFalseRepeated: true, trueFalseRepeatCount: 2, trueFalseRepeatF: true }],
+      stopAlls: [{ number: 1, sourceIndex: 195, sourceTime: candles[195].time, price: "114", trueFalse: "T", trueFalseRepeated: true }],
+    } } };
+    const calculation = { calculationId: "test", chartId: raw.chartId, direction: "bullish", timeframe: 5, from, to };
+    let hasCalculation = true;
+    await page.route("**/api/reactions/cached?*", route =>
+      route.fulfill(hasCalculation ? { json: { payload, snapshot: { calculation } } } : { status: 404 }));
+    await page.addInitScript(() => {
+      window.copiedMarks = [];
+      const { clearRect, fillText } = CanvasRenderingContext2D.prototype;
+      CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+        if (this.canvas.id === "draw") window.copiedMarks = [];
+        return clearRect.apply(this, args);
+      };
+      CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...args) {
+        if (this.canvas.id === "draw" && ["E5", "F", "**", "X", "1", "T", "N/A"].includes(text)) {
+          window.copiedMarks.push({ text, x, y, font: this.font, color: this.fillStyle, baseline: this.textBaseline });
+        }
+        return fillText.call(this, text, x, y, ...args);
+      };
+    });
+    await page.goto(`${origin}/?chartId=${raw.chartId}&tf=5`);
+    await page.locator('#cacheStatusFooter[data-state="cache"]').waitFor();
+    const labels = ["E5", "F", "**", "X", "1", "T", "N/A"];
+    await page.waitForFunction(texts => texts.every(text => window.copiedMarks.some(mark => mark.text === text)), labels);
+    await page.evaluate(() => document.fonts.ready);
+    const marks = () => page.evaluate(() => window.copiedMarks);
+    const before = await marks();
+    const bounds = await page.locator("#chart").boundingBox();
+    const duplicate = page.locator("#copyDrawing");
+    page.setDefaultTimeout(7_000);
+    const params = new URLSearchParams({ chartId: raw.chartId, id: raw.id });
+    const getDrawings = async () => (await fetch(`${origin}/api/drawings?${params}`)).json();
+    for (const [chosen, expected] of [["X", ["E5", "F", "**", "X"]], ["N/A", ["1", "T", "N/A"]]]) {
+      const { x, y, baseline } = before.find(mark => mark.text === chosen);
+      await page.mouse.click(bounds.x + x, bounds.y + y + (baseline === "top" ? 3 : -3));
+      await duplicate.locator(".duplicate-label").waitFor();
+      assert.equal(await duplicate.innerText(), "Duplicate");
+      const saved = page.waitForResponse(response => new URL(response.url()).pathname === "/api/drawings"
+        && response.request().method() === "PUT");
+      await duplicate.click();
+      assert.ok((await saved).ok());
+      const copy = (await getDrawings()).at(-1);
+      assert.equal(copy.type, "indicator-copy");
+      assert.equal(copy.locked, true);
+      assert.equal(copy.a.time, chosen === "X" ? candles[175].time : candles[195].time);
+      assert.deepEqual(copy.operations.filter(operation => operation.op === "fillText").map(operation => operation.text), expected);
+      await page.waitForFunction(texts => texts.every(text => window.copiedMarks.filter(mark => mark.text === text).length === 2), expected);
+    }
+    const copies = await getDrawings();
+    assert.equal(new Set(copies.map(copy => copy.id)).size, 2);
+    await page.mouse.move(bounds.x + bounds.width * .55, bounds.y + bounds.height * .45);
+    await page.mouse.wheel(0, -180);
+    await page.waitForFunction(original => window.copiedMarks.some(mark => mark.text === "X" && Math.abs(mark.x - original) > 2),
+      before.find(mark => mark.text === "X").x);
+    await page.mouse.move(bounds.x + bounds.width * .55, bounds.y + bounds.height * .35);
+    await page.mouse.down();
+    await page.mouse.move(bounds.x + bounds.width * .55 + 38, bounds.y + bounds.height * .35, { steps: 6 });
+    await page.mouse.up();
+    const zoomed = await marks();
+    for (const text of labels) {
+      const [original, copy] = zoomed.filter(mark => mark.text === text);
+      assert.ok(original && copy && Math.abs(original.x - copy.x) < 0.001 && Math.abs(original.y - copy.y) < 0.001, text);
+    }
+    assert.deepEqual(await getDrawings(), copies);
+    await page.locator("#indicatorBtn").click();
+    await page.locator('.master-switch[title="Enable indicator"]').click();
+    await page.locator("#closeIndicator").click();
+    assert.equal(await page.locator("#indicatorStatusFooter").getAttribute("data-state"), "inactive");
+    const expectCopiesOnly = async () => {
+      await page.waitForFunction(texts => texts.every(text => window.copiedMarks.filter(mark => mark.text === text).length === 1), labels);
+      const after = await marks();
+      for (const original of before) {
+        const copy = after.find(mark => mark.text === original.text);
+        assert.equal(copy.font, original.font);
+        assert.equal(copy.color, original.color);
+        assert.equal(copy.baseline, original.baseline);
+      }
+    };
+    await expectCopiesOnly();
+    await page.locator("#indicatorBtn").click();
+    await page.locator("#indicatorTf").selectOption("30");
+    await page.locator("#closeIndicator").click();
+    await expectCopiesOnly();
+    hasCalculation = false;
+    await page.reload();
+    await expectCopiesOnly();
+    await page.locator("#objectTreeBtn").click();
+    assert.deepEqual(await page.locator('[data-folder-drop="manual-unfiled"] [data-object]').count(), 2);
+    assert.deepEqual(await getDrawings(), copies);
+  } finally {
+    await browser?.close();
+    await server?.close();
+    if (previous === undefined) delete process.env.TRADINGBOT_LOCAL_STATE_ROOT;
+    else process.env.TRADINGBOT_LOCAL_STATE_ROOT = previous;
+    assert.equal(path.dirname(stateRoot), tempRoot);
+    await fs.rm(stateRoot, { recursive: true, force: true });
+  }
+});
+
 test("manual drawings support Ctrl-drag, Measure labels, and saved edits", {
   skip: !executablePath && "Chromium or Edge is required for browser drawing tests",
   timeout: 45_000,

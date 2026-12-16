@@ -714,6 +714,7 @@ try {
     $width, $height = $dimensions
     $resourceRows = @(Get-LauncherLayout $height $addresses @('test activity') 'Server' $width)
     $view = $resourceRows.Text -join "`n"
+    Assert-Launcher ($view -notmatch 'Mb/s|\bS:\s+.*\bR:\s+') 'Resources must contain only CPU and RAM readings.'
     Assert-Launcher ($resourceRows.Count -le $height -and
       $view -match '(?s)ACTIVITY.*CPU\s+31[.,\d]*%.*RAM\s+0[.,]\d+.*6[.,\d]*%') 'Resource usage belongs below activity and must remain usable in a compact terminal.'
     $panelTitle = $resourceRows.Text -match '\bRESOURCES\b' | Select-Object -First 1

@@ -39,6 +39,24 @@ function cacheTimestamp(value) {
   return timestamp;
 }
 
+export function cacheSavedAge(value, now = Date.now()) {
+  const timestamp = typeof value === "number" ? value * 1_000 : Date.parse(value);
+  if (!Number.isFinite(timestamp)) return "Unavailable";
+  const seconds = Math.floor(Math.max(0, now - timestamp) / 1_000);
+  const parts = [[Math.floor(seconds / 86400), "d"], [Math.floor(seconds / 3600) % 24, "h"],
+    [Math.floor(seconds / 60) % 60, "m"], [seconds % 60, "s"]];
+  const first = parts.findIndex(([count]) => count > 0);
+  return `${parts.slice(first === -1 ? -1 : first).map(([count, unit]) => `${count}${unit}`).join("  ")} ago`;
+}
+
+function savedTimestamp(value) {
+  const time = cacheTimestamp(value);
+  if (typeof time === "string") return time;
+  time.classList.add("indicator-cache-age");
+  time.textContent = cacheSavedAge(time.dateTime);
+  return time;
+}
+
 function resolution(seconds) {
   if (!seconds) return "—";
   if (seconds % 3_600 === 0) return `${seconds / 3_600}h`;
@@ -100,7 +118,6 @@ export function cacheManagerMarkup(icon) {
             <button type="button" class="btn indicator-cache-delete" data-cache-action="delete" disabled>${icon("trash", 13)}Delete selected</button>
             <span data-cache-selected aria-live="polite"></span>
           </div>
-          <label class="indicator-cache-resume"><input type="checkbox" data-cache-resume>${icon("activity", 13)}Continue Live after load</label>
         </div>
         <div class="indicator-cache-footer-content" data-app-cache-actions hidden>
           <span data-app-cache-selected aria-live="polite"></span>
@@ -157,6 +174,7 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
   const writes = new Map();
   let entries = [], brokers = [], opener, scope = "all", busy = false, revision = 0, anchor, hoverTimer, detailRevision = 0, confirmation, finishEdit;
   let activeRow;
+  let ageTimer;
 
   function closeDetails() {
     clearTimeout(hoverTimer);
@@ -217,7 +235,7 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
     add("RAW timeframe", resolution(entry.rawTimeframeSeconds));
     add("From", cacheTimestamp(entry.from));
     add("To", cacheTimestamp(entry.to));
-    add("Saved", cacheTimestamp(entry.calculatedAt));
+    add("Saved", savedTimestamp(entry.calculatedAt));
     add("Size on disk", cacheSize(entry.bytes));
     const realtime = add("Real-time Chart", entry.currentSourceFile ? "Loading…" : "Chart unavailable");
     const drawings = add("Saved drawings", entry.currentSourceFile ? "Loading…" : "Chart unavailable");
@@ -411,7 +429,7 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
     analysis.append(metrics);
     cell(row, "from", "From").append(cacheTimestamp(entry.from));
     cell(row, "to", "To").append(cacheTimestamp(entry.to));
-    cell(row, "saved", "Saved").append(cacheTimestamp(entry.calculatedAt));
+    cell(row, "saved", "Saved").append(savedTimestamp(entry.calculatedAt));
     const size = cell(row, "size", "Size");
     size.append(cacheSize(entry.bytes));
     if (Number.isFinite(entry.bytes)) size.title = `${entry.bytes.toLocaleString("en")} bytes`;
@@ -425,7 +443,7 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
     loadButton.disabled = !entry.currentSourceFile;
     if (loadButton.disabled) loadButton.title = "The linked chart is unavailable";
     loadButton.onclick = () => void run(async () => {
-      await load(entry, find("[data-cache-resume]").checked);
+      await load(entry);
       close(true, true);
     });
     const detailsButton = document.createElement("button");
@@ -566,6 +584,7 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
     finishEdit?.();
     revision += 1;
     closeDetails();
+    clearInterval(ageTimer);
     root.classList.add("hidden");
     onScope?.(null);
     renderConfirmation();
@@ -697,7 +716,11 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
       opener = trigger;
       for (const input of appInputs) input.checked = false;
       appStatus.textContent = "";
-      find("[data-cache-resume]").checked = false;
+      clearInterval(ageTimer);
+      ageTimer = setInterval(() => {
+        const now = Date.now();
+        for (const time of root.querySelectorAll(".indicator-cache-age")) time.textContent = cacheSavedAge(time.dateTime, now);
+      }, 1_000);
       root.classList.remove("hidden");
       const initial = requestedScope === "current" && !getChart()?.chartId ? "all" : requestedScope;
       void setScope(initial);

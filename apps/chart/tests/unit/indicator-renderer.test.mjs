@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { drawIndicator, indicatorDecorationObjects } from "../../src/chart/indicator-renderer.js";
+import { createIndicatorCopy, drawIndicatorCopy, indicatorCopyHits, indicatorCopyIds, recordIndicatorCopy } from "../../src/drawings/indicator-copy.js";
 
 test("reaction numbers and verdict decorations have separate paint and hit regions", () => {
   const settings = {
@@ -93,6 +94,75 @@ test("moved and partially customized indicator objects inherit missing appearanc
   assert.deepEqual(rects[0], [15, 72, 20, 10]);
   assert.deepEqual(fills, ["112233/0", "334455/0.35"]);
   assert.deepEqual(strokes, [["#aabbcc", 2, "dash"], ["2288cc/0.25", 3, "solid"], ["#667788", 5, "dot"]]);
+});
+
+test("an indicator rectangle copy freezes the real offset, fill and border as a movable drawing", () => {
+  const paint = [];
+  const context = {
+    save() {}, restore() {}, beginPath() {}, rect() {}, clip() {},
+    setLineDash(value) { this.lineDash = value; }, getLineDash() { return this.lineDash; },
+    fillRect(...rect) { paint.push(["fill", this.fillStyle, ...rect]); },
+    strokeRect(...rect) { paint.push(["stroke", this.strokeStyle, this.lineWidth, this.lineDash, ...rect]); },
+  };
+  const widget = "indicator:bullish:reaction:0";
+  const settings = { reactionVisible: true, bullWidth: 2, bullFill: "#123456", bullBorder: "#112233",
+    bullOpacity: 20, bullLineStyle: "dash" };
+  const group = { reactions: [{ boxTopSourceTime: 10, breakTime: 30, boxTop: 80, boxBottom: 60 }] };
+  const state = { tf: 5, indicator: { enabled: true, settings, results: { directions: { bullish: group } } } };
+  const capture = recordIndicatorCopy(context, indicatorCopyIds(widget), ctx => {
+    drawIndicator(200, 200, { ctx, state, indicatorTimeToCoordinate: time => time,
+      overlayPriceCoordinate: price => 100 - price, indicatorObject: () => undefined,
+      indicatorOffsetPixels: () => ({ x: 4, y: 7 }), rgba: (color, opacity) => `${color}/${opacity}`,
+      dash: () => [8, 4], priceToY: price => 100 - price });
+    return state.indicator.hitBoxes;
+  });
+  const copy = JSON.parse(JSON.stringify(createIndicatorCopy(capture, {
+    name: "Reaction 1", anchorAt: (x, y) => ({ time: x, price: 100 - y }), pixelLayout: false,
+  })));
+  const toPixel = ({ time, price }) => [time, 100 - price];
+  assert.deepEqual(paint, []);
+  drawIndicatorCopy(context, copy, toPixel, 200);
+  assert.deepEqual(paint, [["fill", "#123456/0.2", 14, 27, 20, 20],
+    ["stroke", "#112233", 2, [8, 4], 14, 27, 20, 20]]);
+  copy.a.time += 5;
+  copy.a.price -= 3;
+  assert.deepEqual(indicatorCopyHits(copy, toPixel)[0], { shape: "rect", left: 19, right: 39, top: 30, bottom: 50 });
+});
+
+test("E +n toggles mirrored markers, their stopped Order boxes and exact stop lines together", () => {
+  const labels = [];
+  const ctx = { save() {}, restore() {}, setLineDash() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
+    rect() {}, fill() {},
+    measureText() { return { width: 12 }; }, fillText(text, _x, y) { labels.push([text, y, this.fillStyle]); } };
+  const settings = { phLabelColor: "#123456", plLabelColor: "#654321", orderVisible: false, orderStopVisible: false };
+  const point = { id: "sample", number: 1, sourceTime: 50, price: "50", trueFalse: "F" };
+  const order = { boxTop: "75", boxBottom: "60", boxTopSourceTime: 25, boxBottomSourceTime: 30,
+    breakTime: 60, stopSourceTime: 33, stopHitEventTime: 71, stopLevel: "58" };
+  const state = { tf: 30, indicator: { enabled: true, settings, results: { directions: {}, extendedPrimary: [
+    { ...point, direction: "bullish", order: { ...order, direction: "bearish" } },
+    { ...point, direction: "bearish", order: { ...order, direction: "bullish", stopLevel: "76" } },
+  ] } } };
+  const render = () => drawIndicator(200, 200, { ctx, state, indicatorTimeToCoordinate: x => x,
+    overlayPriceCoordinate: price => 100 - price, priceToY: price => 100 - price, indicatorObject: () => null,
+    offsetIndicatorPoint: (_item, x, y) => ({ x, y }),
+    offsetIndicatorRect: (_item, x1, y1, x2, y2) => ({ x1, y1, x2, y2 }),
+    dash: () => [], rgba: () => "#fff" });
+  render();
+  assert.deepEqual(labels, []);
+  assert.deepEqual(state.indicator.hitBoxes, []);
+  settings.extendedPrimaryVisible = true;
+  render();
+  assert.deepEqual(labels.map(([text, y, color]) => [text, y > 50, color]),
+    [["+1", true, "#654321"], ["+1", false, "#123456"]]);
+  assert.deepEqual(state.indicator.hitBoxes.filter(hit => /:(order|stop)$/.test(hit.objectId)), [
+    { objectId: "indicator:bullish:extension:sample:order", shape: "rect", left: 30, right: 60, top: 25, bottom: 40 },
+    { objectId: "indicator:bullish:extension:sample:stop", shape: "line", x1: 33, x2: 71, y1: 42, y2: 42 },
+    { objectId: "indicator:bearish:extension:sample:order", shape: "rect", left: 25, right: 60, top: 25, bottom: 40 },
+    { objectId: "indicator:bearish:extension:sample:stop", shape: "line", x1: 33, x2: 71, y1: 24, y2: 24 },
+  ]);
+  settings.extendedPrimaryVisible = false;
+  render();
+  assert.deepEqual(state.indicator.hitBoxes, []);
 });
 
 test("A, S, E and StopAll render at the default dimensions and honor style overrides", () => {

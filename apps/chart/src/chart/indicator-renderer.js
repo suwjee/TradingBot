@@ -1,4 +1,4 @@
-import { clipHistoricalHitBoxes, drawPrimaryStructures, drawTrendTransitions, indicatorCalculationSegments } from "./primary-structure.js";
+import { clipHistoricalHitBoxes, drawPrimaryStructures, drawTrendTransitions, extendedPrimaryOrderObjects, extendedPrimaryVisualObjects, indicatorCalculationSegments } from "./primary-structure.js";
 import { drawIndicatorText, drawTrueFalseLabel, stopAllHasNA, trueFalseAppearance, trueFalseVisualObjects, TRUE_FALSE_STOPALL_PRIMARY_WEIGHT } from "./true-false-label.js";
 import { drawIndicatorPositions, drawPositionBreakout, positionVisibilityKey } from "./indicator-positions.js";
 import { drawLiquidityLines } from "./indicator-liquidity.js";
@@ -106,6 +106,52 @@ export function drawIndicator(canvasWidth, canvasHeight, {
     foundationVerdict = trueFalseAppearance(settings, "foundation");
   const onHit = hit => state.indicator.hitBoxes.push(hit);
   const textObjects = { objectFor: indicatorObject, offsetPoint: offsetIndicatorPoint, onHit };
+  function drawOrderBox(objectId, time, endTime, boxTop, boxBottom) {
+    const object = indicatorObject(objectId);
+    if (object?.hidden) return;
+    const x1 = indicatorTimeToCoordinate(time), x2 = indicatorTimeToCoordinate(endTime),
+      yTop = priceToY(+boxTop), yBottom = priceToY(+boxBottom);
+    if ([x1, x2, yTop, yBottom].some(value => !Number.isFinite(value))) return;
+    const shifted = offsetIndicatorRect(object, x1, yTop, x2, yBottom),
+      left = Math.min(shifted.x1, shifted.x2), right = Math.max(shifted.x1, shifted.x2),
+      top = Math.min(shifted.y1, shifted.y2), bottom = Math.max(shifted.y1, shifted.y2);
+    onHit({ objectId, shape: "rect", left, right, top, bottom });
+    const appearance = object?.customized ? object : null;
+    ctx.captureObject?.(objectId);
+    ctx.save();
+    ctx.fillStyle = rgba(appearance?.fill ?? settings.orderFill, appearance?.opacity ?? settings.orderOpacity / 100);
+    ctx.strokeStyle = lineColor(appearance?.color ?? settings.orderColor, (settings.orderBorderOpacity ?? 100) / 100, rgba);
+    ctx.lineWidth = appearance?.width ?? settings.orderWidth;
+    ctx.setLineDash(dash(appearance?.lineStyle ?? settings.orderLineStyle));
+    ctx.beginPath();
+    ctx.rect(left, top, Math.max(1, right - left), Math.max(1, bottom - top));
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawOrderStop(objectId, startTime, endTime, price) {
+    const object = indicatorObject(objectId);
+    if (object?.hidden) return;
+    const x1 = indicatorTimeToCoordinate(startTime), x2 = indicatorTimeToCoordinate(endTime),
+      y = priceToY(+price);
+    if ([x1, x2, y].some(value => value == null)) return;
+    const shifted = offsetIndicatorRect(object, x1, y, x2, y);
+    onHit({ objectId, shape: "line", x1: shifted.x1, y1: shifted.y1, x2: shifted.x2, y2: shifted.y2 });
+    const appearance = object?.customized ? object : null;
+    ctx.captureObject?.(objectId);
+    ctx.save();
+    ctx.strokeStyle = lineColor(appearance?.color ?? settings.orderStopColor, appearance?.opacity ?? (settings.orderStopOpacity ?? 100) / 100, rgba);
+    ctx.lineWidth = appearance?.width ?? settings.orderStopWidth;
+    ctx.lineCap = (appearance?.lineStyle ?? settings.orderStopLineStyle) === "dot" ? "round" : "butt";
+    ctx.setLineDash(dash(appearance?.lineStyle ?? (settings.orderStopLineStyle || "dot")));
+    ctx.beginPath();
+    ctx.moveTo(shifted.x1, shifted.y1);
+    ctx.lineTo(shifted.x2, shifted.y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
   const trendTransitions = [];
   for (const { direction, group, objectOffsets } of indicatorCalculationSegments(state.indicator.results)) {
     ctx.save();
@@ -158,7 +204,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
     if (breakout) {
       drawPositionBreakout(ctx, breakout, {
         timeToX: positionTimeToCoordinate, priceToY: overlayPriceCoordinate, width: plotWidth, height: plotHeight,
-        settings, dash,
+        settings, dash, direction, objectFor: indicatorObject, offsetRect: offsetIndicatorRect, onHit,
       });
     }
     if (group.positions?.length) {
@@ -183,6 +229,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
       ctx.beginPath();
       ctx.rect(0, 0, Math.max(0, historicalEndX), canvasHeight);
       ctx.clip();
+      ctx.captureRight?.(historicalEndX);
     }
     const reactions = settings.reactionVisible ? group.reactions : [];
     const numbers = reactions.length && settings.numberEnabled ? reactionNumbers(group, settings.numberMode) : [];
@@ -208,6 +255,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
       if (yTop == null || yBottom == null) continue;
       const top = Math.min(yTop, yBottom) + offset.y, bottom = Math.max(yTop, yBottom) + offset.y;
       if (!reactionObject?.hidden) {
+        ctx.captureObject?.(reactionObjectId);
         onHit({ objectId: reactionObjectId, shape: "rect", left, right, top, bottom, direction, reaction });
         if (activeReactionAppearance !== appearance) {
           // Reuse canvas state for consecutive boxes with the same appearance.
@@ -245,6 +293,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
         const shifted = offsetIndicatorRect(blueObject, x1, y, x2, y);
         state.indicator.hitBoxes.push({ objectId: blueObjectId, shape: "line", x1: shifted.x1, y1: shifted.y1, x2: shifted.x2, y2: shifted.y2 });
         const appearance = blueObject?.customized ? blueObject : null;
+        ctx.captureObject?.(blueObjectId);
         ctx.save();
         ctx.strokeStyle = rgba(appearance?.color ?? settings.blueColor, appearance?.opacity ?? settings.blueOpacity / 100);
         ctx.lineWidth = appearance?.width ?? settings.blueWidth;
@@ -295,6 +344,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
           bottom = Math.max(shifted.y1, shifted.y2);
         state.indicator.hitBoxes.push({ objectId: `indicator:${direction}:s-order:${zoneIndex + objectOffsets.sZones}`, shape: "rect", left, right, top, bottom });
         const appearance = orderObject?.customized ? orderObject : null;
+        ctx.captureObject?.(`indicator:${direction}:s-order:${zoneIndex + objectOffsets.sZones}`);
         ctx.save();
         ctx.fillStyle = rgba(appearance?.fill ?? settings.orderFill, appearance?.opacity ?? settings.orderOpacity / 100);
         ctx.strokeStyle = lineColor(appearance?.color ?? settings.orderColor, (settings.orderBorderOpacity ?? 100) / 100, rgba);
@@ -343,6 +393,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
           bottom = Math.max(shifted.y1, shifted.y2);
         state.indicator.hitBoxes.push({ objectId: `indicator:${direction}:e-order:${zoneIndex + objectOffsets.eZones}`, shape: "rect", left, right, top, bottom });
         const appearance = orderObject?.customized ? orderObject : null;
+        ctx.captureObject?.(`indicator:${direction}:e-order:${zoneIndex + objectOffsets.eZones}`);
         ctx.save();
         ctx.fillStyle = rgba(appearance?.fill ?? settings.orderFill, appearance?.opacity ?? settings.orderOpacity / 100);
         ctx.strokeStyle = lineColor(appearance?.color ?? settings.orderColor, (settings.orderBorderOpacity ?? 100) / 100, rgba);
@@ -392,6 +443,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
           bottom = Math.max(shifted.y1, shifted.y2);
         state.indicator.hitBoxes.push({ objectId: `indicator:${direction}:stopall-order:${zoneIndex + objectOffsets.stopAlls}`, shape: "rect", left, right, top, bottom });
         const appearance = orderObject?.customized ? orderObject : null;
+        ctx.captureObject?.(`indicator:${direction}:stopall-order:${zoneIndex + objectOffsets.stopAlls}`);
         ctx.save();
         ctx.fillStyle = rgba(appearance?.fill ?? settings.orderFill, appearance?.opacity ?? settings.orderOpacity / 100);
         ctx.strokeStyle = lineColor(appearance?.color ?? settings.orderColor, (settings.orderBorderOpacity ?? 100) / 100, rgba);
@@ -409,6 +461,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
       const appearance = object?.customized ? object : null;
       const color = appearance?.color ?? settings.stopAllBorder;
       if (!object?.hidden) {
+        ctx.captureObject?.(objectId);
         onHit({ objectId, shape: "point", x: shifted.x, y: shifted.y, radius: radius + 2 });
         ctx.save();
         ctx.fillStyle = rgba(appearance?.fill ?? settings.stopAllFill, appearance?.opacity ?? settings.stopAllOpacity / 100);
@@ -442,8 +495,6 @@ export function drawIndicator(canvasWidth, canvasHeight, {
         const key = [zone.orderDirection, zone.orderFirstIndex, zone.orderStopSourceIndex].join(":");
         if (seen.has(key)) continue;
         seen.add(key);
-        const stopObject = indicatorObject(`indicator:${direction}:stop:${key}`);
-        if (stopObject?.hidden) continue;
         const stopIndex = Number(zone.orderStopSourceIndex),
           endIndex = Math.min(
             Number.isFinite(+zone.decisionIndex) ? +zone.decisionIndex : stopIndex + settings.orderStopCap,
@@ -457,24 +508,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
           visibleEndTime = Number.isFinite(+zone.decisionTime)
             ? Math.min(+zone.decisionTime, endTime)
             : endTime;
-        const
-          x1 = indicatorTimeToCoordinate(startTime),
-          x2 = indicatorTimeToCoordinate(visibleEndTime),
-          y = priceToY(+zone.orderStopLevel);
-        if ([x1, x2, y].some((value) => value == null)) continue;
-        const shifted = offsetIndicatorRect(stopObject, x1, y, x2, y);
-        state.indicator.hitBoxes.push({ objectId: `indicator:${direction}:stop:${key}`, shape: "line", x1: shifted.x1, y1: shifted.y1, x2: shifted.x2, y2: shifted.y2 });
-        const appearance = stopObject?.customized ? stopObject : null;
-        ctx.save();
-        ctx.strokeStyle = lineColor(appearance?.color ?? settings.orderStopColor, appearance?.opacity ?? (settings.orderStopOpacity ?? 100) / 100, rgba);
-        ctx.lineWidth = appearance?.width ?? settings.orderStopWidth;
-        ctx.lineCap = (appearance?.lineStyle ?? settings.orderStopLineStyle) === "dot" ? "round" : "butt";
-        ctx.setLineDash(dash(appearance?.lineStyle ?? (settings.orderStopLineStyle || "dot")));
-        ctx.beginPath();
-        ctx.moveTo(shifted.x1, shifted.y1);
-        ctx.lineTo(shifted.x2, shifted.y2);
-        ctx.stroke();
-        ctx.restore();
+        drawOrderStop(`indicator:${direction}:stop:${key}`, startTime, visibleEndTime, zone.orderStopLevel);
       }
     }
     const representedOrderKeys = new Set(
@@ -482,35 +516,11 @@ export function drawIndicator(canvasWidth, canvasHeight, {
         .filter((item) => item.calculationValid !== false && item.orderFirstIndex != null && item.orderBreakIndex != null)
         .map((item) => `${item.orderFirstIndex}:${item.orderBreakIndex}`),
     );
-    for (const [auditIndex, order] of (group.orderAudit || []).entries()) {
+    for (const order of (group.orderAudit || [])) {
       const key = `${order.firstIndex}:${order.breakIndex}`;
-      if (representedOrderKeys.has(key)) continue;
-      const objectId = `indicator:${direction}:audit-order:${order.firstIndex}:${order.breakIndex}`,
-        object = indicatorObject(objectId),
-        orderBullish = order.direction === "bullish",
-        startTime = orderBullish ? order.boxTopSourceTime : order.boxBottomSourceTime,
-        x1 = indicatorTimeToCoordinate(startTime),
-        x2 = indicatorTimeToCoordinate(order.breakTime),
-        yTop = priceToY(+order.boxTop),
-        yBottom = priceToY(+order.boxBottom);
-      if (!settings.orderVisible || object?.hidden || [x1, x2, yTop, yBottom].some((value) => !Number.isFinite(value))) continue;
-      const shifted = offsetIndicatorRect(object, x1, yTop, x2, yBottom),
-        left = Math.min(shifted.x1, shifted.x2),
-        right = Math.max(shifted.x1, shifted.x2),
-        top = Math.min(shifted.y1, shifted.y2),
-        bottom = Math.max(shifted.y1, shifted.y2);
-      state.indicator.hitBoxes.push({ objectId, shape: "rect", left, right, top, bottom });
-      const appearance = object?.customized ? object : null;
-      ctx.save();
-      ctx.fillStyle = rgba(appearance?.fill ?? settings.orderFill, appearance?.opacity ?? settings.orderOpacity / 100);
-      ctx.strokeStyle = lineColor(appearance?.color ?? settings.orderColor, (settings.orderBorderOpacity ?? 100) / 100, rgba);
-      ctx.lineWidth = appearance?.width ?? settings.orderWidth;
-      ctx.setLineDash(dash(appearance?.lineStyle ?? settings.orderLineStyle));
-      ctx.beginPath();
-      ctx.rect(left, top, Math.max(1, right - left), Math.max(1, bottom - top));
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
+      if (!settings.orderVisible || representedOrderKeys.has(key)) continue;
+      const startTime = order.direction === "bullish" ? order.boxTopSourceTime : order.boxBottomSourceTime;
+      drawOrderBox(`indicator:${direction}:audit-order:${key}`, startTime, order.breakTime, order.boxTop, order.boxBottom);
     }
     if (settings.eStopVisible) {
       for (const [zoneIndex, zone] of (group.eZones || []).entries()) {
@@ -540,6 +550,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
           y2: shifted.y2,
         });
         const appearance = stopObject?.customized ? stopObject : null;
+        ctx.captureObject?.(objectId);
         ctx.save();
         ctx.strokeStyle = lineColor(appearance?.color ?? settings.eStopColor, appearance?.opacity ?? (settings.eStopOpacity ?? 100) / 100, rgba);
         ctx.lineWidth = appearance?.width ?? settings.eStopWidth;
@@ -564,6 +575,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
     if (Number.isFinite(historicalEndX)) {
       state.indicator.hitBoxes.push(...clipHistoricalHitBoxes(
         state.indicator.hitBoxes.splice(firstHitIndex), historicalEndX));
+      ctx.captureRight?.(null);
     }
     ctx.restore();
     for (const transition of group.trendTransitions || []) trendTransitions.push(transition);
@@ -576,4 +588,17 @@ export function drawIndicator(canvasWidth, canvasHeight, {
     settings,
     ...textObjects,
   });
+  const extensions = extendedPrimaryVisualObjects(state.indicator.results.extendedPrimary, settings);
+  for (const object of extendedPrimaryOrderObjects(extensions, settings)) {
+    if (object.type === "indicator-order") drawOrderBox(object.id, object.time, object.endTime, object.top, object.bottom);
+    else drawOrderStop(object.id, object.time, object.endTime, object.price);
+  }
+  for (const direction of ["bullish", "bearish"]) {
+    const points = extensions.filter(item => item.direction === direction);
+    if (!points.length) continue;
+    const owner = direction === "bullish" ? "primaryLows" : "primaryHighs";
+    drawPrimaryStructures(ctx, { [owner]: points }, { direction, timeframe, extended: true,
+      settings: { ...settings, phGroupVisible: true, plGroupVisible: true },
+      timeToX: indicatorTimeToCoordinate, priceToY, ...textObjects });
+  }
 }

@@ -1,8 +1,8 @@
 # TradingBot Bullish Algorithm Reference — Current Standalone Specification
 
 **Document Version:** `5.4.33`  
-**Last Modified:** `2026-12-11T22:35:33+03:30`  
-**last_modified_at:** `2026-12-11T22:35:33+03:30`  
+**Last Modified:** `2026-12-17T01:15:43+03:30`  
+**last_modified_at:** `2026-12-17T01:15:43+03:30`  
 **document_role:** `reference`  
 **lifecycle:** `maintained`  
 **owner:** `engine/algorithms`  
@@ -133,18 +133,18 @@ The position algorithm reference defines [Foundation liquidity](TradingBot_Posit
 |---|---|---|---:|---:|---|
 | `__init__.py` | Engine package marker | `unversioned` | 0 | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
 | `bridge/__init__.py` | Bridge package marker | `unversioned` | 1 | 64 | `2bc59770b9d4313c0e6306287d074487b9e1672dbaf3ada9a8be381e7123f0b8` |
-| `bridge/live_pipeline.py` | Production module | `1.3.0` | 543 | 24884 | `33440a65dc3265565ddb81198b2a45b889dc3055d771ac312e3fb31ed9802dbd` |
-| `bridge/trading_pipeline.py` | Final reconciled calculation objects | `1.16.0 (impl 1.23.3)` | 3964 | 160831 | `03167faada5159d7fdd08efd44c253d55b7e54be32f2df6216f748d80cf13bdc` |
+| `bridge/live_pipeline.py` | Production module | `1.3.2` | 545 | 24975 | `c3ae1bab0952b651c5efc80614b1f9b363e8ff5d50ecb00ce5386a495450fe9a` |
+| `bridge/trading_pipeline.py` | Final reconciled calculation objects | `1.16.0 (impl 1.23.7)` | 4015 | 164419 | `27c7f4971cfbe7983e4aa47ecdc462a987668be1c87f8f2750317f89e96370b3` |
 | `pipeline/__init__.py` | Compatibility package wrapper | `unversioned` | 28 | 653 | `d22a1b81495a6c97b5eccc4d921b1ba4b709bfbcd39be6ef34b9014690b9f460` |
 | `pipeline/a_zone_detector.py` | BlueState and first-stop/inherited/double-stop routes | `1.7.0 (impl 1.8.1)` | 1069 | 43435 | `a77c57d1c2e148461e5c9a5f1f9ea569a1a66c64e5b97b08380ec0d6a16d8593` |
 | `pipeline/blue_line_detector.py` | Confirmed Reaction/Reset, Fibonacci, exact confirmation prefix | `2.4.1` | 590 | 21498 | `0171a1bfc48bc40b3b82781ac935614b75905a740e69b703ef3654d897d76df5` |
 | `pipeline/core_utils.py` | Core Utilities | `1.1.0` | 66 | 2532 | `f0764f52943ed3a9b02e90183196f4cabcbcc99217480e063a271cb56c1d4fd0` |
 | `pipeline/direction_policy.py` | Direction Policy | `1.0.0` | 70 | 2282 | `a27ac63c2f066311c9381e2ead6fb44f0789f423a37b465da65c80e6329397ea` |
-| `pipeline/e_zone_detector.py` | S/E/Order lineage and parent stops | `6.16.2 (impl 6.20.5)` | 1861 | 86853 | `80b30aed6bdd92a6e72d4597cc3a5420817f3b3874ff08ff84977c4d94e66f12` |
-| `pipeline/lifecycle_engine.py` | Final S/E dominance, accepted strict behavior stops | `1.18.6 (impl 1.22.5)` | 1665 | 70542 | `a669b8f8308be470b29ea048e042dee04f75d2445ad6b4bcc10ff4390ac40114` |
-| `pipeline/order_audit_engine.py` | Physical Order identity and cause ledger | `1.8.3 (impl 1.9.7)` | 2969 | 133528 | `4327eaeef19733c5194e240c307f9f23a5c190e1030b5eeeaf7390663400bc97` |
-| `pipeline/PL_PH_detector.py` | Primary High / Low / Matching Behavior Leg | `1.6.4` | 1014 | 46936 | `4355e40daddb479827d4daa97e8b0078ef3d4964debb38daa67085442e6916c8` |
-| `pipeline/reaction_engine.py` | Canonical First candidate, Break, strict Reset, lower-TF chronology | `9.9.1 (impl 9.13.4)` | 2930 | 128301 | `ce6a9665fd41443e36a7927a9ce2b746f982a736d97be511757226b363896d41` |
+| `pipeline/e_zone_detector.py` | S/E/Order lineage and parent stops | `6.16.2 (impl 6.20.7)` | 1884 | 88323 | `6f5424bf623e64dc3cc92b845eca15f17cced399b2444be3c93f2a81dd9cfc31` |
+| `pipeline/lifecycle_engine.py` | Final S/E dominance, accepted strict behavior stops | `1.18.6 (impl 1.22.6)` | 1665 | 70702 | `8ea5ee478c1f1aa88eb79452e86deee846e3b5a7530628476734b45b7eff5032` |
+| `pipeline/order_audit_engine.py` | Physical Order identity and cause ledger | `1.8.3 (impl 1.9.9)` | 2967 | 133556 | `91274b5fbab780ae454f352ce50b6c155a5faf879e538b2db6077a2ba4dc2836` |
+| `pipeline/PL_PH_detector.py` | Primary High / Low / Matching Behavior Leg | `1.6.4 (impl 1.6.7)` | 1048 | 48799 | `34779142d84b8732325a0912a7b71ea701bd7a88f54016735a99fc1513d06f8c` |
+| `pipeline/reaction_engine.py` | Canonical First candidate, Break, strict Reset, lower-TF chronology | `9.9.1 (impl 9.13.7)` | 3050 | 135011 | `0bb68874ccb650fe46deb75ab495bdeabb491bd203d02cedaeaa3e090bc03890` |
 | `pipeline/s_zone_detector.py` | Accepted A stop, aligned Reaction, physical opposite Order | `4.21.0 (impl 4.23.0)` | 1571 | 67244 | `9341b76dade255860c1c529c83dee93711ba6e764755e2a87fa7c375ba69aaea` |
 | `pipeline/true_false.py` | Independent final behavior T/F and strict repair evidence | `unversioned` | 224 | 8451 | `e4be32f9654d15fed33100c9ee40856ddf6996fa629386eca280eec0fbec9579` |
 | `buy_algorithm.py` | Bullish Buy entry point | `unversioned` | 13 | 790 | `a6b74258febf3fdc1337df7085da0e2d91902e1802871f501a0d16b41c66002a` |
@@ -810,259 +810,262 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 #### `bridge/__init__.py`
 
 #### `bridge/live_pipeline.py`
-- Assignment `LIVE_PIPELINE_VERSION = '1.3.0'` (L23).
-- Function `_blue_dependencies(result)` (L26-L30).
-- Class `_LiveStageCheckpoints` (L33-L325).
-- Function `_LiveStageCheckpoints.__init__(self, engines)` (L36-L57).
-- Function `_LiveStageCheckpoints._indexed_reaction_type(self)` (L59-L70).
-- Class `_LiveStageCheckpoints._indexed_reaction_type.IndexedReactions` (L63-L68).
-- Function `_LiveStageCheckpoints._indexed_reaction_type.IndexedReactions._detector(self, candles, lower)` (L64-L68).
-- Function `_LiveStageCheckpoints.begin(self, market, first_dirty_main, closed_regime=None)` (L72-L81).
-- Function `_LiveStageCheckpoints._dirty_absolute(self)` (L83-L84).
-- Function `_LiveStageCheckpoints.closed_regime(self, direction, context, boundary, work)` (L86-L87).
-- Function `_LiveStageCheckpoints.reindex_regime_candles(self, offset, candles, seconds)` (L89-L109).
-- Function `_LiveStageCheckpoints.reindex_regime_candles.reindex(rows, previous, stable)` (L101-L105).
-- Function `_LiveStageCheckpoints.active_regime(self, context, direction)` (L111-L120).
-- Function `_LiveStageCheckpoints.finish_regimes(self)` (L122-L126).
-- Function `_LiveStageCheckpoints.reactions(self, detectors, timings)` (L128-L176).
-- Function `_LiveStageCheckpoints.reactions.continue_direction(direction, detector)` (L149-L164).
-- Function `_LiveStageCheckpoints.internal_reaction_identities(self, results)` (L178-L188).
-- Function `_LiveStageCheckpoints._update_order_dependencies(self, results)` (L190-L210).
-- Function `_LiveStageCheckpoints.order_geometry(self, detector, direction, gate, limit, event)` (L212-L225).
-- Function `_LiveStageCheckpoints.primary_structures(self, direction, chronology, groups, orders, detector, ledger_inputs)` (L227-L263).
-- Function `_LiveStageCheckpoints.primary_structures.dependency(point)` (L239-L243).
-- Function `_LiveStageCheckpoints.primary_structures.register(point)` (L247-L249).
-- Function `_LiveStageCheckpoints.blue_lines(self, direction, result)` (L265-L284).
-- Function `_LiveStageCheckpoints.a_zones(self, direction, reactions, blue_lines)` (L286-L294).
-- Function `_LiveStageCheckpoints.s_zones(self, direction, detector)` (L296-L300).
-- Function `_LiveStageCheckpoints.stopall_finder(self, scope)` (L302-L312).
-- Function `_LiveStageCheckpoints.stopall_finder.find(direction, s_zones, e_zones, chronology)` (L303-L311).
-- Function `_LiveStageCheckpoints.order_b_finder(self, scope)` (L314-L325).
-- Function `_LiveStageCheckpoints.order_b_finder.find(direction, chronology, trend, resets, opposite, stops, formations, *, behavior_anchors)` (L315-L324).
-- Class `LivePipelineContinuation` (L328-L381).
-- Function `LivePipelineContinuation.__init__(self, args, engines)` (L331-L340).
-- Function `LivePipelineContinuation.append(self, rows: list[dict], *, consume_rows: bool=False)` (L342-L381).
-- Function `LivePipelineContinuation.append.report_stage(label)` (L360-L364).
-- Class `LiveRawChanged` (L384-L385).
-- Class `LiveRawDeltaMismatch` (L388-L389).
-- Function `_decode_raw(data)` (L392-L396).
-- Class `LiveRawSource` (L399-L467).
-- Function `LiveRawSource.__init__(self, selected, data, original)` (L402-L409).
-- Function `LiveRawSource._remember_prefix(self, data)` (L411-L417).
-- Function `LiveRawSource._file_digest(prefix_hash, ending)` (L420-L423).
-- Function `LiveRawSource.append_delta(self, data, base_sha256, raw_sha256, pipeline)` (L425-L438).
-- Function `LiveRawSource.append(self, data, pipeline)` (L440-L456).
-- Function `LiveRawSource._append_rows(self, new_rows, pipeline)` (L458-L467).
-- Function `_send_worker_message(kind, **fields)` (L470-L471).
-- Function `_send_worker_progress(event)` (L474-L475).
-- Function `_report_worker_progress(event)` (L478-L480).
-- Function `main()` (L483-L539).
+- Assignment `LIVE_PIPELINE_VERSION = '1.3.2'` (L24).
+- Function `_blue_dependencies(result)` (L27-L31).
+- Class `_LiveStageCheckpoints` (L34-L326).
+- Function `_LiveStageCheckpoints.__init__(self, engines)` (L37-L58).
+- Function `_LiveStageCheckpoints._indexed_reaction_type(self)` (L60-L71).
+- Class `_LiveStageCheckpoints._indexed_reaction_type.IndexedReactions` (L64-L69).
+- Function `_LiveStageCheckpoints._indexed_reaction_type.IndexedReactions._detector(self, candles, lower)` (L65-L69).
+- Function `_LiveStageCheckpoints.begin(self, market, first_dirty_main, closed_regime=None)` (L73-L82).
+- Function `_LiveStageCheckpoints._dirty_absolute(self)` (L84-L85).
+- Function `_LiveStageCheckpoints.closed_regime(self, direction, context, boundary, work)` (L87-L88).
+- Function `_LiveStageCheckpoints.reindex_regime_candles(self, offset, candles, seconds)` (L90-L110).
+- Function `_LiveStageCheckpoints.reindex_regime_candles.reindex(rows, previous, stable)` (L102-L106).
+- Function `_LiveStageCheckpoints.active_regime(self, context, direction)` (L112-L121).
+- Function `_LiveStageCheckpoints.finish_regimes(self)` (L123-L127).
+- Function `_LiveStageCheckpoints.reactions(self, detectors, timings)` (L129-L177).
+- Function `_LiveStageCheckpoints.reactions.continue_direction(direction, detector)` (L150-L165).
+- Function `_LiveStageCheckpoints.internal_reaction_identities(self, results)` (L179-L189).
+- Function `_LiveStageCheckpoints._update_order_dependencies(self, results)` (L191-L211).
+- Function `_LiveStageCheckpoints.order_geometry(self, detector, direction, gate, limit, event)` (L213-L226).
+- Function `_LiveStageCheckpoints.primary_structures(self, direction, chronology, groups, orders, detector, ledger_inputs)` (L228-L264).
+- Function `_LiveStageCheckpoints.primary_structures.dependency(point)` (L240-L244).
+- Function `_LiveStageCheckpoints.primary_structures.register(point)` (L248-L250).
+- Function `_LiveStageCheckpoints.blue_lines(self, direction, result)` (L266-L285).
+- Function `_LiveStageCheckpoints.a_zones(self, direction, reactions, blue_lines)` (L287-L295).
+- Function `_LiveStageCheckpoints.s_zones(self, direction, detector)` (L297-L301).
+- Function `_LiveStageCheckpoints.stopall_finder(self, scope)` (L303-L313).
+- Function `_LiveStageCheckpoints.stopall_finder.find(direction, s_zones, e_zones, chronology)` (L304-L312).
+- Function `_LiveStageCheckpoints.order_b_finder(self, scope)` (L315-L326).
+- Function `_LiveStageCheckpoints.order_b_finder.find(direction, chronology, trend, resets, opposite, stops, formations, *, behavior_anchors)` (L316-L325).
+- Class `LivePipelineContinuation` (L329-L382).
+- Function `LivePipelineContinuation.__init__(self, args, engines)` (L332-L341).
+- Function `LivePipelineContinuation.append(self, rows: list[dict], *, consume_rows: bool=False)` (L343-L382).
+- Function `LivePipelineContinuation.append.report_stage(label)` (L361-L365).
+- Class `LiveRawChanged` (L385-L386).
+- Class `LiveRawDeltaMismatch` (L389-L390).
+- Function `_decode_raw(data)` (L393-L397).
+- Class `LiveRawSource` (L400-L468).
+- Function `LiveRawSource.__init__(self, selected, data, original)` (L403-L410).
+- Function `LiveRawSource._remember_prefix(self, data)` (L412-L418).
+- Function `LiveRawSource._file_digest(prefix_hash, ending)` (L421-L424).
+- Function `LiveRawSource.append_delta(self, data, base_sha256, raw_sha256, pipeline)` (L426-L439).
+- Function `LiveRawSource.append(self, data, pipeline)` (L441-L457).
+- Function `LiveRawSource._append_rows(self, new_rows, pipeline)` (L459-L468).
+- Function `_send_worker_message(kind, **fields)` (L471-L472).
+- Function `_send_worker_progress(event)` (L475-L476).
+- Function `_report_worker_progress(event)` (L479-L481).
+- Function `main()` (L484-L541).
 
 #### `bridge/trading_pipeline.py`
-- Assignment `_ENGINE_ROOT = Path(__file__).resolve().parents[1]` (L33).
-- Assignment `_PIPELINE_DIR = _ENGINE_ROOT / 'pipeline'` (L34).
-- Assignment `_DTFMT = '{:04d}-{:02d}-{:02d} {:02d}:{:02d}:{:02d}'` (L48).
-- Assignment `TRADING_PIPELINE_VERSION = '1.16.0'` (L51).
-- Assignment `TRADING_PIPELINE_IMPLEMENTATION_VERSION = '1.23.3'` (L52).
-- Assignment `TRADING_PIPELINE_LAST_MODIFIED = '2026-12-11T09:01:41+03:30'` (L53).
-- Assignment `MBL_EXTENSION_CANDLES = 400` (L54).
-- Assignment `TEHRAN = ZoneInfo('Asia/Tehran')` (L56).
-- Assignment `_progress_sink = ContextVar('progress_sink', default=None)` (L57).
-- Function `progress_events_to(sink)` (L61-L66).
-- Function `emit_progress(status: str, label: str, duration_ms: float | None=None, **details)` (L69-L78).
-- Function `timed(timings: dict[str, float], label: str, work)` (L81-L90).
-- Function `load_module(name: str, path: Path)` (L93-L100).
-- Function `load_engine(path: Path)` (L103-L104).
-- Assignment `_local_dt_cache: dict[int, datetime] = {}` (L107).
-- Function `local_datetime(epoch: int)` (L110-L116).
-- Assignment `_epoch_cache: dict[datetime, int] = {}` (L119).
-- Function `epoch(local: datetime)` (L122-L128).
-- Assignment `_display_epoch_cache: dict[str, int] = {}` (L131).
-- Function `display_epoch(value: str | datetime)` (L134-L143).
-- Function `_aggregate_candle_buckets(rows: Iterable[dict], timeframe: int, cached_decimal: Callable[[object], Decimal], *, second_tail: dict | None=None, main_tail: dict | None=None, lower_only: bool=False)` (L146-L190).
-- Function `build_candle_buckets(rows: list[dict], timeframe: int, *, lower_only: bool=False)` (L193-L212).
-- Function `build_candle_buckets.cached_decimal(value: object)` (L199-L210).
-- Class `BucketAppend` (L216-L220).
-- Assignment `first_dirty_second: int` (L217).
-- Assignment `first_dirty_main: int` (L218).
-- Assignment `settled_seconds: int` (L219).
-- Assignment `settled_main: int` (L220).
-- Class `LiveMarketBuckets` (L223-L325).
-- Function `LiveMarketBuckets.__init__(self, timeframe: int)` (L226-L233).
-- Function `LiveMarketBuckets.append(self, rows: Sequence[dict])` (L235-L237).
-- Function `LiveMarketBuckets.stage_append(self, rows: Sequence[dict])` (L240-L317).
-- Function `LiveMarketBuckets.stage_append.checked_rows()` (L265-L274).
-- Function `LiveMarketBuckets.stage_append.cached_decimal(value: object)` (L276-L289).
-- Function `LiveMarketBuckets._delta(self, dirty_second: int, dirty_main: int)` (L319-L325).
-- Function `build_candle_objects(engine, buckets: list[dict], *, start_index: int=0)` (L328-L355).
-- Class `LiveMarketViews` (L358-L386).
-- Function `LiveMarketViews.__init__(self)` (L361-L366).
-- Function `LiveMarketViews._update_series(engine, buckets, candles, index, first_dirty)` (L369-L375).
-- Function `LiveMarketViews.update(self, engine, timeframe, second_buckets, main_buckets, delta, timings)` (L377-L386).
-- Function `_index_selected(index: object, start_index: int | None, end_index: int | None)` (L388-L393).
-- Function `select_reaction_serialization_items(result, start_index=None, end_index=None, reaction_transform=None)` (L396-L416).
-- Function `serialize(result, start_index=None, end_index=None, reaction_transform=None, selected_items=None)` (L419-L460).
-- Function `serialize_blue_lines(items, start_index=None, end_index=None)` (L463-L480).
-- Function `serialize_a_zones(items)` (L483-L507).
-- Function `serialize_s_zones(items)` (L510-L572).
-- Function `serialize_e_zones(items)` (L575-L615).
-- Function `serialize_stopalls(items)` (L618-L682).
-- Function `bridge_datetime(value: object | None)` (L685-L696).
-- Function `bridge_direction(direction: str)` (L699-L700).
-- Function `bridge_mode(mode: object)` (L703-L704).
-- Function `bridge_color(value: object | None)` (L707-L710).
-- Function `_bridge_horizon(market: MarketContext)` (L713-L717).
-- Function `_bridge_in_horizon(market: MarketContext, value: datetime | None)` (L720-L721).
-- Function `_bridge_proven_strict_event(market: MarketContext, direction: str, level: object | None, event_time: datetime | None)` (L724-L761).
-- Function `_bridge_stop_view(market: MarketContext, direction: str, price: object | None, stop_time: datetime | None, stop_event_time: datetime | None)` (L764-L781).
-- Function `_bridge_reaction_confirmation(market: MarketContext, direction: str, reaction: object, *, use_intrabar_start: bool=True)` (L784-L805).
-- Function `_bridge_order_identity(item: object)` (L808-L813).
-- Class `BridgeProjection` (L816-L1003).
-- Function `BridgeProjection.__init__(self, *, direction: str, market: MarketContext, prepared_order_audit: list[object], order_direction: str)` (L824-L852).
-- Function `BridgeProjection.physical_order(self, prepared: object | None)` (L854-L897).
-- Function `BridgeProjection.parent_order(self, behavior: object)` (L899-L904).
-- Function `BridgeProjection.current_order(self, behavior: object, parent_type: str, parent_family: str | None, strict_stop_event: datetime | None)` (L906-L944).
-- Function `BridgeProjection.order_audit(self, prepared: object)` (L946-L1003).
-- Function `_bridge_parent_stop(projection: BridgeProjection, detector: object | None, parent_type: str, item: object)` (L1006-L1024).
-- Function `_bridge_a_stop(projection: BridgeProjection, s_detector: object | None, item: object)` (L1027-L1045).
-- Function `_bridge_behavior_stop(projection: BridgeProjection, direction: str, price: object, stop_time: datetime | None, stop_event_time: datetime | None)` (L1048-L1060).
-- Function `_bridge_blue_formation(projection: BridgeProjection, direction: str, line: object, reactions: list[object])` (L1063-L1083).
-- Function `_bridge_project_reaction(projection: BridgeProjection, direction: str, raw: object, public: object)` (L1086-L1126).
-- Function `_bridge_project_reset(projection: BridgeProjection, direction: str, reset: object)` (L1129-L1149).
-- Function `_bridge_project_blue(projection: BridgeProjection, direction: str, line: object, reactions: list[object])` (L1152-L1185).
-- Function `_bridge_full_lines_by_ordinal(lines: list[object])` (L1188-L1197).
-- Function `_bridge_project_a(projection: BridgeProjection, direction: str, item: object, lines_by_ordinal: dict[int, object], reactions: list[object], s_detector: object | None)` (L1200-L1287).
-- Function `_bridge_project_s(projection: BridgeProjection, direction: str, item: object, e_detector: object | None)` (L1290-L1343).
-- Function `_bridge_source_index(item: object)` (L1346-L1351).
-- Function `_bridge_parent_behavior_for_e(projection: BridgeProjection, direction: str, item: object, s_by_source: dict[tuple[int, datetime], object], e_by_source: dict[tuple[int, datetime], object], stopall_by_source: dict[tuple[int, datetime], object])` (L1354-L1395).
-- Function `_bridge_project_e(projection: BridgeProjection, direction: str, item: object, e_detector: object | None, s_by_source: dict[tuple[int, datetime], object], e_by_source: dict[tuple[int, datetime], object], stopall_by_source: dict[tuple[int, datetime], object])` (L1398-L1442).
-- Function `_bridge_project_stopall(projection: BridgeProjection, direction: str, item: object)` (L1445-L1511).
-- Function `_bridge_audit_order_key(prepared: object, detector: object)` (L1514-L1521).
-- Function `build_bridge_output(direction: str, market: MarketContext, state: PipelineState, visibility: DirectionVisibilityState, selected_reactions: list[tuple[object, object]], selected_resets: list[object], selected_blue_lines: list[object], selected_a_zones: list[object], selected_s_zones: list[object], selected_e_zones: list[object], selected_stopalls: list[object], selected_order_audit: list[object])` (L1524-L1626).
-- Function `validate_order_audit_bridge(prepared_items, s_zones, e_zones, stopalls)` (L1629-L1694).
-- Function `serialize_order_audit(prepared_items, detector)` (L1697-L1747).
-- Class `EngineBundle` (L1751-L1758).
-- Assignment `reaction: object` (L1752).
-- Assignment `blue_line: object` (L1753).
-- Assignment `a_zone: object` (L1754).
-- Assignment `s_zone: object` (L1755).
-- Assignment `e_zone: object | None` (L1756).
-- Assignment `lifecycle: object | None` (L1757).
-- Assignment `primary: object | None = None` (L1758).
-- Class `MarketContext` (L1762-L1771).
-- Assignment `seconds: list[object]` (L1763).
-- Assignment `candles: list[object]` (L1764).
-- Assignment `lower_index: object` (L1765).
-- Assignment `chronology: object` (L1766).
-- Assignment `start_index: int` (L1767).
-- Assignment `end_index: int` (L1768).
-- Assignment `index_offset: int = 0` (L1769).
-- Assignment `initial_bullish_trend: bool = False` (L1770).
-- Assignment `initial_bearish_trend: bool = False` (L1771).
-- Class `LiveClosedRegimes` (L1774-L1803).
-- Function `LiveClosedRegimes.__init__(self)` (L1777-L1778).
-- Function `LiveClosedRegimes.stage(self, first_dirty_main)` (L1781-L1803).
-- Function `LiveClosedRegimes.stage.resolve(direction, market, boundary, calculate)` (L1785-L1799).
-- Class `MarketIndexWindow` (L1806-L1841).
-- Function `MarketIndexWindow.__init__(self, index, candles, start, stop)` (L1809-L1816).
-- Function `MarketIndexWindow._first(self, query, left, right, level)` (L1818-L1823).
-- Function `MarketIndexWindow.first_less(self, left, right, level)` (L1825-L1826).
-- Function `MarketIndexWindow.first_greater(self, left, right, level)` (L1828-L1829).
-- Function `MarketIndexWindow._extreme(self, query, left, right)` (L1831-L1835).
-- Function `MarketIndexWindow.range_minimum(self, left, right)` (L1837-L1838).
-- Function `MarketIndexWindow.range_maximum(self, left, right)` (L1840-L1841).
-- Function `market_segment(market, start, stop, *, initial_bullish_trend=None, initial_bearish_trend=None, indexed_reaction=None, reindex_live=None)` (L1844-L1888).
-- Function `market_segment.reindex(rows)` (L1854-L1862).
-- Function `absolute_payload_indexes(value, offset)` (L1891-L1902).
-- Function `serialize_trend_transition(transition, market)` (L1905-L1925).
-- Function `parse_arguments(argv=None)` (L1928-L2002).
-- Function `load_engines(args, timings: dict[str, float])` (L2005-L2040).
-- Function `decode_raw_json(data: bytes)` (L2043-L2046).
-- Function `prepare_market_context(args, engines: EngineBundle, timings: dict[str, float])` (L2049-L2064).
-- Function `_prepare_market_context_from_rows(args, engines: EngineBundle, timings: dict[str, float], source_rows: list[dict])` (L2067-L2089).
-- Function `_prepare_market_context_from_buckets(args, engines: EngineBundle, timings: dict[str, float], second_buckets: list[dict], timeframe_buckets: list[dict], live_views: LiveMarketViews | None=None, bucket_delta: BucketAppend | None=None)` (L2092-L2149).
-- Class `PipelineState` (L2152-L2171).
-- Assignment `directions: tuple[str, ...]` (L2155).
-- Assignment `results: dict[str, object]` (L2156).
-- Assignment `reusable_full_context: bool` (L2157).
-- Assignment `initial_order_geometry: dict[str, object]` (L2158).
-- Assignment `internal_reaction_identities: dict[str, set[tuple[int, int]]]` (L2159).
-- Assignment `full_e_zones: dict[str, list[object]]` (L2160).
-- Assignment `full_stopalls_by_direction: dict[str, list[object]]` (L2161).
-- Assignment `full_e_detectors: dict[str, object]` (L2162).
-- Assignment `full_s_detectors: dict[str, object]` (L2163).
-- Assignment `full_lines_by_direction: dict[str, list[object]]` (L2164).
-- Assignment `full_a_by_direction: dict[str, list[object]]` (L2165).
-- Assignment `invalid_a_identities_by_direction: dict[str, set[tuple[datetime, int]]]` (L2166).
-- Assignment `invalid_s_identities_by_direction: dict[str, set[tuple[datetime, int]]]` (L2167).
-- Assignment `full_s_by_direction: dict[str, list[object]]` (L2168).
-- Assignment `full_s_candidates_by_direction: dict[str, list[object]]` (L2169).
-- Assignment `primary_result: object | None = None` (L2170).
-- Assignment `live_stages: object | None = None` (L2171).
-- Class `FullDirectionState` (L2175-L2188).
-- Assignment `e_zones: list[object]` (L2178).
-- Assignment `e_detector: object` (L2179).
-- Assignment `s_detector: object` (L2180).
-- Assignment `blue_lines: list[object]` (L2181).
-- Assignment `a_zones: list[object]` (L2182).
-- Assignment `invalid_a_identities: set[tuple[datetime, int]]` (L2183).
-- Assignment `invalid_s_identities: set[tuple[datetime, int]]` (L2184).
-- Assignment `s_zones: list[object]` (L2185).
-- Assignment `s_candidates: list[object]` (L2186).
-- Assignment `initial_s_zones: list[object]` (L2187).
-- Assignment `stopalls: list[object] = field(default_factory=list)` (L2188).
-- Function `create_e_detector(direction: str, e_engine, full_results: dict[str, object], s_zones: list[object], chronology, geometry_detectors: dict[str, object], initial_order_audit, lifecycle_engine, *, blocked_order_first_times: set[datetime] | None=None, e_parent_order_first_exceptions: frozenset[tuple[datetime, datetime]]=frozenset(), invalid_s_root_identities: set[tuple[datetime, int]] | None=None, order_b_legs: Sequence[object]=(), live_continuation=None, order_geometry=None, live_scope=(), order_market=None)` (L2191-L2255).
-- Function `create_e_detector.direct_geometry(geometry_direction, geometry_start, geometry_end, gate_event)` (L2214-L2227).
-- Function `calculate_full_direction_state(direction: str, engines: EngineBundle, market: MarketContext, full_results: dict[str, object], geometry_detectors: dict[str, object], initial_order_geometry: dict[str, object], timings: dict[str, float], order_b_legs: Sequence[object]=(), shared_stages: FullDirectionState | None=None, live=None, feedback_index: int=0, order_market=None)` (L2258-L2618).
-- Function `calculate_direction_with_order_b_feedback(direction: str, engines: EngineBundle, market: MarketContext, full_results: dict[str, object], geometry_detectors: dict[str, object], initial_order_geometry: dict[str, object], timings: dict[str, float], *, stopall_enabled: bool, live=None, order_market=None)` (L2621-L2699).
-- Function `prepare_pipeline_state(args, engines: EngineBundle, market: MarketContext, timings: dict[str, float], *, live=None, report_stage=None)` (L2702-L2860).
-- Class `DirectionRangeState` (L2864-L2873).
-- Assignment `blue_lines: list[object]` (L2867).
-- Assignment `a_zones: list[object]` (L2868).
-- Assignment `s_candidates: list[object]` (L2869).
-- Assignment `accepted_s_zones: list[object]` (L2870).
-- Assignment `e_zones: list[object]` (L2871).
-- Assignment `invalid_a_identities: set[tuple[datetime, int]]` (L2872).
-- Assignment `invalid_s_identities: set[tuple[datetime, int]]` (L2873).
-- Class `DirectionVisibilityState` (L2877-L2892).
-- Assignment `blue_lines: list[object]` (L2880).
-- Assignment `a_zones: list[object]` (L2881).
-- Assignment `s_zones: list[object]` (L2882).
-- Assignment `e_zones: list[object]` (L2883).
-- Assignment `stopalls: list[object]` (L2884).
-- Assignment `prepared_order_audit: list[object]` (L2885).
-- Assignment `projection_s_zones: list[object]` (L2889).
-- Assignment `projection_e_zones: list[object]` (L2890).
-- Assignment `projection_stopalls: list[object]` (L2891).
-- Assignment `primary_groups: dict[str, list[object]] = field(default_factory=dict, kw_only=True)` (L2892).
-- Function `calculate_direction_range_state(direction: str, args, engines: EngineBundle, market: MarketContext, state: PipelineState, timings: dict[str, float])` (L2895-L2994).
-- Function `finalize_direction_visibility(direction: str, engines: EngineBundle, market: MarketContext, state: PipelineState, direction_state: DirectionRangeState, timings: dict[str, float], *, stopall_history=None)` (L2997-L3172).
-- Function `serialize_direction_payload(direction: str, args, engines: EngineBundle, market: MarketContext, state: PipelineState, visibility: DirectionVisibilityState, timings: dict[str, float])` (L3175-L3313).
-- Function `serialize_direction_payload.build_legacy_payload()` (L3202-L3225).
-- Function `serialize_direction_payload.serialize_reactions_from_one_selection()` (L3234-L3242).
-- Function `serialize_direction_payload.build_payload()` (L3275-L3309).
-- Function `serialize_primary_order(order, market, owner_direction)` (L3316-L3342).
-- Function `serialize_primary_order.value(item)` (L3319-L3324).
-- Function `serialize_primary_structures(primary, market)` (L3345-L3466).
-- Function `serialize_primary_structures.cycle_identity(value)` (L3357-L3364).
-- Function `serialize_primary_structures.point(item)` (L3365-L3388).
-- Function `serialize_primary_structures.cycle_origin(cycle)` (L3430-L3436).
-- Function `calculate_primary_structures(args, engines, market, state, visibility, timings, direction='bearish')` (L3469-L3526).
-- Function `calculate_primary_structures.commit_high(point)` (L3492-L3500).
-- Function `build_direction_output(direction: str, args, engines: EngineBundle, market: MarketContext, state: PipelineState, timings: dict[str, float], *, omit_replaced=False)` (L3529-L3603).
-- Function `merge_regime_outputs(regimes)` (L3605-L3631).
-- Function `build_reversed_trend_outputs(args, engines, market, transition, timings, *, live=None, closed_regime=None)` (L3634-L3738).
-- Function `build_reversed_trend_outputs.calculate(context, direction, continuation=None, *, omit_replaced=False)` (L3647-L3656).
-- Function `build_reversed_trend_outputs.publish(group, index_offset, first_time, *, stopped=False)` (L3658-L3675).
-- Function `build_reversed_trend_outputs.calculate_closed(current=current, boundary=boundary, current_direction=current_direction)` (L3682-L3698).
-- Function `build_reversed_trend_outputs.empty_lists(item)` (L3708-L3713).
-- Function `build_response_payload(args, engines: EngineBundle, market: MarketContext, state: PipelineState, timings: dict[str, float], pipeline_started: float, *, closed_regime=None)` (L3741-L3860).
-- Function `build_response_payload.stopall_confirmation_closed(row)` (L3806-L3807).
-- Function `_market_calculation_scope(reaction)` (L3864-L3878).
-- Function `calculate_live_from_raw(args, engines: EngineBundle, rows: list[dict], *, report_stage=None)` (L3881-L3885).
-- Function `calculate_live_from_buckets(args, engines: EngineBundle, buckets: LiveMarketBuckets, *, live_views: LiveMarketViews | None=None, bucket_delta: BucketAppend | None=None, report_stage=None, live_stages=None)` (L3888-L3903).
-- Function `_run_live_calculation(args, engines, prepare_market, market_inputs, report_stage, *, closed_regime=None, live_stages=None, dirty=0)` (L3906-L3922).
-- Function `main()` (L3925-L3956).
+- Assignment `_ENGINE_ROOT = Path(__file__).resolve().parents[1]` (L34).
+- Assignment `_PIPELINE_DIR = _ENGINE_ROOT / 'pipeline'` (L35).
+- Assignment `_DTFMT = '{:04d}-{:02d}-{:02d} {:02d}:{:02d}:{:02d}'` (L49).
+- Assignment `TRADING_PIPELINE_VERSION = '1.16.0'` (L52).
+- Assignment `TRADING_PIPELINE_IMPLEMENTATION_VERSION = '1.23.7'` (L53).
+- Assignment `TRADING_PIPELINE_LAST_MODIFIED = '2026-12-17T01:15:43+03:30'` (L54).
+- Assignment `MBL_EXTENSION_CANDLES = 400` (L55).
+- Assignment `_WORKER_GC_THRESHOLD = 48000` (L56).
+- Assignment `TEHRAN = ZoneInfo('Asia/Tehran')` (L58).
+- Assignment `_progress_sink = ContextVar('progress_sink', default=None)` (L59).
+- Function `progress_events_to(sink)` (L63-L68).
+- Function `emit_progress(status: str, label: str, duration_ms: float | None=None, **details)` (L71-L80).
+- Function `timed(timings: dict[str, float], label: str, work)` (L83-L92).
+- Function `load_module(name: str, path: Path)` (L95-L102).
+- Function `load_engine(path: Path)` (L105-L106).
+- Assignment `_local_dt_cache: dict[int, datetime] = {}` (L109).
+- Function `local_datetime(epoch: int)` (L112-L118).
+- Assignment `_epoch_cache: dict[datetime, int] = {}` (L121).
+- Function `epoch(local: datetime)` (L124-L130).
+- Assignment `_display_epoch_cache: dict[str, int] = {}` (L133).
+- Function `display_epoch(value: str | datetime)` (L136-L156).
+- Function `_aggregate_candle_buckets(rows: Iterable[dict], timeframe: int, cached_decimal: Callable[[object], Decimal], *, second_tail: dict | None=None, main_tail: dict | None=None, lower_only: bool=False)` (L159-L203).
+- Function `build_candle_buckets(rows: list[dict], timeframe: int, *, lower_only: bool=False)` (L206-L225).
+- Function `build_candle_buckets.cached_decimal(value: object)` (L212-L223).
+- Class `BucketAppend` (L229-L233).
+- Assignment `first_dirty_second: int` (L230).
+- Assignment `first_dirty_main: int` (L231).
+- Assignment `settled_seconds: int` (L232).
+- Assignment `settled_main: int` (L233).
+- Class `LiveMarketBuckets` (L236-L338).
+- Function `LiveMarketBuckets.__init__(self, timeframe: int)` (L239-L246).
+- Function `LiveMarketBuckets.append(self, rows: Sequence[dict])` (L248-L250).
+- Function `LiveMarketBuckets.stage_append(self, rows: Sequence[dict])` (L253-L330).
+- Function `LiveMarketBuckets.stage_append.checked_rows()` (L278-L287).
+- Function `LiveMarketBuckets.stage_append.cached_decimal(value: object)` (L289-L302).
+- Function `LiveMarketBuckets._delta(self, dirty_second: int, dirty_main: int)` (L332-L338).
+- Function `build_candle_objects(engine, buckets: list[dict], *, start_index: int=0)` (L341-L360).
+- Class `LiveMarketViews` (L363-L391).
+- Function `LiveMarketViews.__init__(self)` (L366-L371).
+- Function `LiveMarketViews._update_series(engine, buckets, candles, index, first_dirty)` (L374-L380).
+- Function `LiveMarketViews.update(self, engine, timeframe, second_buckets, main_buckets, delta, timings)` (L382-L391).
+- Function `_index_selected(index: object, start_index: int | None, end_index: int | None)` (L393-L398).
+- Function `select_reaction_serialization_items(result, start_index=None, end_index=None, reaction_transform=None)` (L401-L421).
+- Function `serialize(result, start_index=None, end_index=None, reaction_transform=None, selected_items=None)` (L424-L465).
+- Function `serialize_blue_lines(items, start_index=None, end_index=None)` (L468-L485).
+- Function `serialize_a_zones(items)` (L488-L512).
+- Function `serialize_s_zones(items)` (L515-L577).
+- Function `serialize_e_zones(items)` (L580-L620).
+- Function `serialize_stopalls(items)` (L623-L687).
+- Function `bridge_datetime(value: object | None)` (L690-L701).
+- Function `bridge_direction(direction: str)` (L704-L705).
+- Function `bridge_mode(mode: object)` (L708-L709).
+- Function `bridge_color(value: object | None)` (L712-L715).
+- Function `_bridge_horizon(market: MarketContext)` (L718-L722).
+- Function `_bridge_in_horizon(market: MarketContext, value: datetime | None)` (L725-L726).
+- Function `_bridge_proven_strict_event(market: MarketContext, direction: str, level: object | None, event_time: datetime | None)` (L729-L766).
+- Function `_bridge_stop_view(market: MarketContext, direction: str, price: object | None, stop_time: datetime | None, stop_event_time: datetime | None)` (L769-L786).
+- Function `_bridge_reaction_confirmation(market: MarketContext, direction: str, reaction: object, *, use_intrabar_start: bool=True)` (L789-L810).
+- Function `_bridge_order_identity(item: object)` (L813-L818).
+- Class `BridgeProjection` (L821-L1008).
+- Function `BridgeProjection.__init__(self, *, direction: str, market: MarketContext, prepared_order_audit: list[object], order_direction: str)` (L829-L857).
+- Function `BridgeProjection.physical_order(self, prepared: object | None)` (L859-L902).
+- Function `BridgeProjection.parent_order(self, behavior: object)` (L904-L909).
+- Function `BridgeProjection.current_order(self, behavior: object, parent_type: str, parent_family: str | None, strict_stop_event: datetime | None)` (L911-L949).
+- Function `BridgeProjection.order_audit(self, prepared: object)` (L951-L1008).
+- Function `_bridge_parent_stop(projection: BridgeProjection, detector: object | None, parent_type: str, item: object)` (L1011-L1029).
+- Function `_bridge_a_stop(projection: BridgeProjection, s_detector: object | None, item: object)` (L1032-L1050).
+- Function `_bridge_behavior_stop(projection: BridgeProjection, direction: str, price: object, stop_time: datetime | None, stop_event_time: datetime | None)` (L1053-L1065).
+- Function `_bridge_blue_formation(projection: BridgeProjection, direction: str, line: object, reactions: list[object])` (L1068-L1088).
+- Function `_bridge_project_reaction(projection: BridgeProjection, direction: str, raw: object, public: object)` (L1091-L1131).
+- Function `_bridge_project_reset(projection: BridgeProjection, direction: str, reset: object)` (L1134-L1154).
+- Function `_bridge_project_blue(projection: BridgeProjection, direction: str, line: object, reactions: list[object])` (L1157-L1190).
+- Function `_bridge_full_lines_by_ordinal(lines: list[object])` (L1193-L1202).
+- Function `_bridge_project_a(projection: BridgeProjection, direction: str, item: object, lines_by_ordinal: dict[int, object], reactions: list[object], s_detector: object | None)` (L1205-L1292).
+- Function `_bridge_project_s(projection: BridgeProjection, direction: str, item: object, e_detector: object | None)` (L1295-L1348).
+- Function `_bridge_source_index(item: object)` (L1351-L1356).
+- Function `_bridge_parent_behavior_for_e(projection: BridgeProjection, direction: str, item: object, s_by_source: dict[tuple[int, datetime], object], e_by_source: dict[tuple[int, datetime], object], stopall_by_source: dict[tuple[int, datetime], object])` (L1359-L1400).
+- Function `_bridge_project_e(projection: BridgeProjection, direction: str, item: object, e_detector: object | None, s_by_source: dict[tuple[int, datetime], object], e_by_source: dict[tuple[int, datetime], object], stopall_by_source: dict[tuple[int, datetime], object])` (L1403-L1447).
+- Function `_bridge_project_stopall(projection: BridgeProjection, direction: str, item: object)` (L1450-L1516).
+- Function `_bridge_audit_order_key(prepared: object, detector: object)` (L1519-L1526).
+- Function `build_bridge_output(direction: str, market: MarketContext, state: PipelineState, visibility: DirectionVisibilityState, selected_reactions: list[tuple[object, object]], selected_resets: list[object], selected_blue_lines: list[object], selected_a_zones: list[object], selected_s_zones: list[object], selected_e_zones: list[object], selected_stopalls: list[object], selected_order_audit: list[object])` (L1529-L1631).
+- Function `validate_order_audit_bridge(prepared_items, s_zones, e_zones, stopalls)` (L1634-L1699).
+- Function `serialize_order_audit(prepared_items, detector)` (L1702-L1752).
+- Class `EngineBundle` (L1756-L1763).
+- Assignment `reaction: object` (L1757).
+- Assignment `blue_line: object` (L1758).
+- Assignment `a_zone: object` (L1759).
+- Assignment `s_zone: object` (L1760).
+- Assignment `e_zone: object | None` (L1761).
+- Assignment `lifecycle: object | None` (L1762).
+- Assignment `primary: object | None = None` (L1763).
+- Class `MarketContext` (L1767-L1776).
+- Assignment `seconds: list[object]` (L1768).
+- Assignment `candles: list[object]` (L1769).
+- Assignment `lower_index: object` (L1770).
+- Assignment `chronology: object` (L1771).
+- Assignment `start_index: int` (L1772).
+- Assignment `end_index: int` (L1773).
+- Assignment `index_offset: int = 0` (L1774).
+- Assignment `initial_bullish_trend: bool = False` (L1775).
+- Assignment `initial_bearish_trend: bool = False` (L1776).
+- Class `LiveClosedRegimes` (L1779-L1808).
+- Function `LiveClosedRegimes.__init__(self)` (L1782-L1783).
+- Function `LiveClosedRegimes.stage(self, first_dirty_main)` (L1786-L1808).
+- Function `LiveClosedRegimes.stage.resolve(direction, market, boundary, calculate)` (L1790-L1804).
+- Class `MarketIndexWindow` (L1811-L1846).
+- Function `MarketIndexWindow.__init__(self, index, candles, start, stop)` (L1814-L1821).
+- Function `MarketIndexWindow._first(self, query, left, right, level)` (L1823-L1828).
+- Function `MarketIndexWindow.first_less(self, left, right, level)` (L1830-L1831).
+- Function `MarketIndexWindow.first_greater(self, left, right, level)` (L1833-L1834).
+- Function `MarketIndexWindow._extreme(self, query, left, right)` (L1836-L1840).
+- Function `MarketIndexWindow.range_minimum(self, left, right)` (L1842-L1843).
+- Function `MarketIndexWindow.range_maximum(self, left, right)` (L1845-L1846).
+- Function `market_segment(market, start, stop, *, initial_bullish_trend=None, initial_bearish_trend=None, indexed_reaction=None, reindex_live=None)` (L1849-L1893).
+- Function `market_segment.reindex(rows)` (L1859-L1867).
+- Function `absolute_payload_indexes(value, offset)` (L1896-L1907).
+- Function `serialize_trend_transition(transition, market)` (L1910-L1930).
+- Function `parse_arguments(argv=None)` (L1933-L2008).
+- Function `load_engines(args, timings: dict[str, float])` (L2011-L2046).
+- Function `decode_raw_json(data: bytes)` (L2049-L2052).
+- Function `prepare_market_context(args, engines: EngineBundle, timings: dict[str, float])` (L2055-L2070).
+- Function `_prepare_market_context_from_rows(args, engines: EngineBundle, timings: dict[str, float], source_rows: list[dict])` (L2073-L2095).
+- Function `_prepare_market_context_from_buckets(args, engines: EngineBundle, timings: dict[str, float], second_buckets: list[dict], timeframe_buckets: list[dict], live_views: LiveMarketViews | None=None, bucket_delta: BucketAppend | None=None)` (L2098-L2155).
+- Class `PipelineState` (L2158-L2177).
+- Assignment `directions: tuple[str, ...]` (L2161).
+- Assignment `results: dict[str, object]` (L2162).
+- Assignment `reusable_full_context: bool` (L2163).
+- Assignment `initial_order_geometry: dict[str, object]` (L2164).
+- Assignment `internal_reaction_identities: dict[str, set[tuple[int, int]]]` (L2165).
+- Assignment `full_e_zones: dict[str, list[object]]` (L2166).
+- Assignment `full_stopalls_by_direction: dict[str, list[object]]` (L2167).
+- Assignment `full_e_detectors: dict[str, object]` (L2168).
+- Assignment `full_s_detectors: dict[str, object]` (L2169).
+- Assignment `full_lines_by_direction: dict[str, list[object]]` (L2170).
+- Assignment `full_a_by_direction: dict[str, list[object]]` (L2171).
+- Assignment `invalid_a_identities_by_direction: dict[str, set[tuple[datetime, int]]]` (L2172).
+- Assignment `invalid_s_identities_by_direction: dict[str, set[tuple[datetime, int]]]` (L2173).
+- Assignment `full_s_by_direction: dict[str, list[object]]` (L2174).
+- Assignment `full_s_candidates_by_direction: dict[str, list[object]]` (L2175).
+- Assignment `primary_result: object | None = None` (L2176).
+- Assignment `live_stages: object | None = None` (L2177).
+- Class `FullDirectionState` (L2181-L2194).
+- Assignment `e_zones: list[object]` (L2184).
+- Assignment `e_detector: object` (L2185).
+- Assignment `s_detector: object` (L2186).
+- Assignment `blue_lines: list[object]` (L2187).
+- Assignment `a_zones: list[object]` (L2188).
+- Assignment `invalid_a_identities: set[tuple[datetime, int]]` (L2189).
+- Assignment `invalid_s_identities: set[tuple[datetime, int]]` (L2190).
+- Assignment `s_zones: list[object]` (L2191).
+- Assignment `s_candidates: list[object]` (L2192).
+- Assignment `initial_s_zones: list[object]` (L2193).
+- Assignment `stopalls: list[object] = field(default_factory=list)` (L2194).
+- Function `create_e_detector(direction: str, e_engine, full_results: dict[str, object], s_zones: list[object], chronology, geometry_detectors: dict[str, object], initial_order_audit, lifecycle_engine, *, blocked_order_first_times: set[datetime] | None=None, e_parent_order_first_exceptions: frozenset[tuple[datetime, datetime]]=frozenset(), invalid_s_root_identities: set[tuple[datetime, int]] | None=None, order_b_legs: Sequence[object]=(), live_continuation=None, order_geometry=None, live_scope=(), order_market=None)` (L2197-L2261).
+- Function `create_e_detector.direct_geometry(geometry_direction, geometry_start, geometry_end, gate_event)` (L2220-L2233).
+- Function `calculate_full_direction_state(direction: str, engines: EngineBundle, market: MarketContext, full_results: dict[str, object], geometry_detectors: dict[str, object], initial_order_geometry: dict[str, object], timings: dict[str, float], order_b_legs: Sequence[object]=(), shared_stages: FullDirectionState | None=None, live=None, feedback_index: int=0, order_market=None)` (L2264-L2625).
+- Function `calculate_direction_with_order_b_feedback(direction: str, engines: EngineBundle, market: MarketContext, full_results: dict[str, object], geometry_detectors: dict[str, object], initial_order_geometry: dict[str, object], timings: dict[str, float], *, stopall_enabled: bool, live=None, order_market=None)` (L2628-L2706).
+- Function `prepare_pipeline_state(args, engines: EngineBundle, market: MarketContext, timings: dict[str, float], *, live=None, report_stage=None)` (L2709-L2867).
+- Class `DirectionRangeState` (L2871-L2880).
+- Assignment `blue_lines: list[object]` (L2874).
+- Assignment `a_zones: list[object]` (L2875).
+- Assignment `s_candidates: list[object]` (L2876).
+- Assignment `accepted_s_zones: list[object]` (L2877).
+- Assignment `e_zones: list[object]` (L2878).
+- Assignment `invalid_a_identities: set[tuple[datetime, int]]` (L2879).
+- Assignment `invalid_s_identities: set[tuple[datetime, int]]` (L2880).
+- Class `DirectionVisibilityState` (L2884-L2899).
+- Assignment `blue_lines: list[object]` (L2887).
+- Assignment `a_zones: list[object]` (L2888).
+- Assignment `s_zones: list[object]` (L2889).
+- Assignment `e_zones: list[object]` (L2890).
+- Assignment `stopalls: list[object]` (L2891).
+- Assignment `prepared_order_audit: list[object]` (L2892).
+- Assignment `projection_s_zones: list[object]` (L2896).
+- Assignment `projection_e_zones: list[object]` (L2897).
+- Assignment `projection_stopalls: list[object]` (L2898).
+- Assignment `primary_groups: dict[str, list[object]] = field(default_factory=dict, kw_only=True)` (L2899).
+- Function `calculate_direction_range_state(direction: str, args, engines: EngineBundle, market: MarketContext, state: PipelineState, timings: dict[str, float])` (L2902-L3001).
+- Function `finalize_direction_visibility(direction: str, engines: EngineBundle, market: MarketContext, state: PipelineState, direction_state: DirectionRangeState, timings: dict[str, float], *, stopall_history=None)` (L3004-L3179).
+- Function `serialize_direction_payload(direction: str, args, engines: EngineBundle, market: MarketContext, state: PipelineState, visibility: DirectionVisibilityState, timings: dict[str, float])` (L3182-L3320).
+- Function `serialize_direction_payload.build_legacy_payload()` (L3209-L3232).
+- Function `serialize_direction_payload.serialize_reactions_from_one_selection()` (L3241-L3249).
+- Function `serialize_direction_payload.build_payload()` (L3282-L3316).
+- Function `serialize_primary_order(order, market, owner_direction)` (L3323-L3349).
+- Function `serialize_primary_order.value(item)` (L3326-L3331).
+- Function `serialize_primary_structures(primary, market)` (L3352-L3473).
+- Function `serialize_primary_structures.cycle_identity(value)` (L3364-L3371).
+- Function `serialize_primary_structures.point(item)` (L3372-L3395).
+- Function `serialize_primary_structures.cycle_origin(cycle)` (L3437-L3443).
+- Function `calculate_primary_structures(args, engines, market, state, visibility, timings, direction='bearish')` (L3476-L3533).
+- Function `calculate_primary_structures.commit_high(point)` (L3499-L3507).
+- Function `build_direction_output(direction: str, args, engines: EngineBundle, market: MarketContext, state: PipelineState, timings: dict[str, float], *, omit_replaced=False)` (L3536-L3610).
+- Function `merge_regime_outputs(regimes)` (L3612-L3638).
+- Function `build_reversed_trend_outputs(args, engines, market, transition, timings, *, live=None, closed_regime=None, project_extended=None)` (L3641-L3746).
+- Function `build_reversed_trend_outputs.calculate(context, direction, continuation=None, *, omit_replaced=False)` (L3654-L3663).
+- Function `build_reversed_trend_outputs.publish(group, index_offset, first_time, *, stopped=False)` (L3665-L3682).
+- Function `build_reversed_trend_outputs.calculate_closed(current=current, boundary=boundary, current_direction=current_direction)` (L3689-L3705).
+- Function `build_reversed_trend_outputs.empty_lists(item)` (L3715-L3720).
+- Function `build_response_payload(args, engines: EngineBundle, market: MarketContext, state: PipelineState, timings: dict[str, float], pipeline_started: float, *, closed_regime=None)` (L3749-L3903).
+- Function `build_response_payload.project_extended(context, candidate, reversal)` (L3802-L3829).
+- Function `build_response_payload.stopall_confirmation_closed(row)` (L3849-L3850).
+- Function `_market_calculation_scope(reaction)` (L3907-L3921).
+- Function `calculate_live_from_raw(args, engines: EngineBundle, rows: list[dict], *, report_stage=None)` (L3924-L3928).
+- Function `calculate_live_from_buckets(args, engines: EngineBundle, buckets: LiveMarketBuckets, *, live_views: LiveMarketViews | None=None, bucket_delta: BucketAppend | None=None, report_stage=None, live_stages=None)` (L3931-L3946).
+- Function `_run_live_calculation(args, engines, prepare_market, market_inputs, report_stage, *, closed_regime=None, live_stages=None, dirty=0)` (L3949-L3965).
+- Function `configure_calculation_worker()` (L3968-L3972).
+- Function `main()` (L3975-L4007).
 
 #### `pipeline/__init__.py`
 - Assignment `_pipeline_dir = str(Path(__file__).resolve().parent)` (L10).
@@ -1242,8 +1245,8 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 
 #### `pipeline/e_zone_detector.py`
 - Assignment `E_ZONE_VERSION = '6.16.2'` (L28).
-- Assignment `E_ZONE_IMPLEMENTATION_VERSION = '6.20.5'` (L29).
-- Assignment `E_ZONE_LAST_MODIFIED = '2026-12-03T22:21:18+03:30'` (L30).
+- Assignment `E_ZONE_IMPLEMENTATION_VERSION = '6.20.7'` (L29).
+- Assignment `E_ZONE_LAST_MODIFIED = '2026-12-17T01:15:43+03:30'` (L30).
 - Assignment `_E_PARENT_STOP_CACHE_LIMIT = 65536` (L32).
 - Assignment `_LIVE_DISCOVERY_MIN_CANDLES = 2048` (L33).
 - Assignment `_NOT_CACHED = object()` (L34).
@@ -1314,79 +1317,79 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 - Assignment `confirmations: tuple` (L134).
 - Assignment `accepted: frozenset` (L135).
 - Assignment `lifecycle_starts: frozenset` (L136).
-- Class `EOrderMarketCache` (L139-L153).
-- Function `EOrderMarketCache.__init__(self, chronology)` (L142-L153).
-- Class `LiveEContinuation` (L156-L526).
-- Function `LiveEContinuation.__init__(self)` (L165-L190).
-- Function `LiveEContinuation.advance(self, chronology: object, *, first_dirty_main: int)` (L192-L220).
-- Function `LiveEContinuation.discovery_geometry(self, finder, direction, gate, limit, event)` (L222-L228).
-- Function `LiveEContinuation._discovery_signature(self, rows)` (L230-L235).
-- Function `LiveEContinuation._validate_discovery_market(self, detector)` (L237-L277).
-- Function `LiveEContinuation._copy_discovery_ledger(ledger)` (L280-L287).
-- Function `LiveEContinuation._order_tail(detector, start)` (L290-L296).
-- Function `LiveEContinuation.detect(self, detector)` (L298-L343).
-- Function `LiveEContinuation._dirty_time(self, detector: EZoneDetector)` (L345-L348).
-- Function `LiveEContinuation.first_stop(self, detector: EZoneDetector, start: datetime, level: Decimal, *, less: bool, search: Callable[[datetime, datetime, Decimal], datetime | None])` (L350-L373).
-- Function `LiveEContinuation.extreme(self, detector: EZoneDetector, start_index: int, end_index: int)` (L375-L397).
-- Function `LiveEContinuation.zone(self, detector: EZoneDetector, family: str, number: int, parent_type: str, parent: object, stop_event: datetime, match: OrderMatch, source: tuple[int, datetime, Decimal])` (L399-L421).
-- Function `LiveEContinuation._zone_repr(self, zone: EZone)` (L423-L435).
-- Function `LiveEContinuation.reconcile(self, detector: EZoneDetector, candidates: list[EZone])` (L437-L526).
-- Class `EZoneDetector` (L529-L1829).
-- Function `EZoneDetector.__init__(self, direction: str, trend_reactions: Sequence[object], opposite_reactions: Sequence[object], s_zones: Sequence[object], opposite_resets: Sequence[object], chronology: object, start_index: int=0, end_index: int | None=None, direct_geometry_finder: Callable[[str, int, int, datetime], object | None] | None=None, blocked_order_first_times: set[datetime] | None=None, e_parent_order_first_exceptions: frozenset[tuple[datetime, datetime]]=frozenset(), initial_order_audit: dict[tuple[int, int], dict[str, object]] | None=None, sequence_resets: dict[datetime, int] | None=None, sequence_priority: Callable[[str, str], int] | None=None, invalid_s_root_identities: set[tuple[datetime, int]] | None=None, order_b_legs: Sequence[OrderBResetLeg]=(), live_continuation: LiveEContinuation | None=None, live_scope: tuple=(), share_direct_orders: bool=False, order_market: EOrderMarketCache | None=None)` (L530-L643).
-- Function `EZoneDetector._initial_order_records(self)` (L645-L659).
-- Function `EZoneDetector._prepare_order_chronology(self)` (L661-L672).
-- Function `EZoneDetector.sequence_resets(self)` (L675-L676).
-- Function `EZoneDetector.sequence_resets(self, resets: dict[datetime, int])` (L679-L692).
-- Function `EZoneDetector._reset_time(self, reset: object)` (L694-L695).
-- Function `EZoneDetector._main_index(self, value: datetime)` (L697-L705).
-- Function `EZoneDetector._first_cross_position(self, left: int, right: int, level: Decimal, *, less: bool)` (L708-L723).
-- Function `EZoneDetector._stop_value(self, item: object)` (L725-L726).
-- Function `EZoneDetector._initialize_main_extremes(self)` (L728-L744).
-- Function `EZoneDetector._build_extreme_sparse(self)` (L746-L773).
-- Function `EZoneDetector._extreme_position(self, left: int, right: int)` (L775-L792).
-- Function `EZoneDetector._first_parent_stop(self, source_time: datetime, level: Decimal)` (L795-L820).
-- Function `EZoneDetector._search_parent_stop(self, start: datetime, end: datetime, level: Decimal)` (L822-L825).
-- Function `EZoneDetector._search_order_stop(self, start: datetime, end: datetime, level: Decimal)` (L827-L830).
-- Function `EZoneDetector._search_strict_cross(self, start: datetime, end: datetime, level: Decimal, *, less: bool)` (L832-L838).
-- Function `EZoneDetector._cross_order(self, start: datetime, level: Decimal)` (L840-L860).
-- Function `EZoneDetector._confirmation_for(self, reaction: object, direction: str)` (L862-L863).
-- Function `EZoneDetector._confirmation(self, reaction: object)` (L865-L866).
-- Function `EZoneDetector._reaction_first_time(self, reaction: object)` (L868-L869).
-- Function `EZoneDetector._parent_stop(self, parent_type: str, parent: object)` (L872-L875).
-- Function `EZoneDetector.parent_stop(self, parent_type: str, parent: object)` (L877-L881).
-- Function `EZoneDetector._extreme_between(self, start: datetime, end: datetime)` (L884-L902).
-- Function `EZoneDetector._find_extreme(self, start_index: int, end_index: int)` (L904-L916).
-- Function `EZoneDetector._zone(self, family: str, number: int, parent_type: str, parent: object, stop_event: datetime, *, e_owned_source_times: set[datetime] | None=None, parent_order_registered: bool=False)` (L918-L976).
-- Function `EZoneDetector._build_zone(self, family: str, number: int, parent_type: str, parent: object, stop_event: datetime, order_match: OrderMatch, prospective_source: tuple[int, datetime, Decimal])` (L978-L1034).
-- Function `EZoneDetector.set_consumed_s_evidence(self, evidence: Sequence[tuple[object, object]])` (L1036-L1046).
-- Function `EZoneDetector._apply_consumed_s_evidence(self, zones: Sequence[EZone])` (L1048-L1064).
-- Function `EZoneDetector.continuation_chain_from_s(self, owner: EZone, s_zone: object, independent_a_order_identities: frozenset[tuple[int, int]]=frozenset())` (L1066-L1127).
-- Function `EZoneDetector.replace_with_earlier_continuation(self, base_zones: Sequence[EZone], owner: EZone, continuation: Sequence[EZone])` (L1129-L1174).
-- Function `EZoneDetector.replace_with_earlier_continuation.descends_from_owner(item: EZone)` (L1138-L1152).
-- Function `EZoneDetector.resolve_same_source_conflicts(self, zones: Sequence[EZone])` (L1176-L1218).
-- Function `EZoneDetector.resolve_same_source_conflicts.outranks(candidate: EZone, current: EZone)` (L1194-L1201).
-- Function `EZoneDetector.restore_independent_s_roots(self, dominant_zones: Sequence[EZone])` (L1220-L1310).
-- Function `EZoneDetector._invalid_s_without_order_cause(self, zone: EZone)` (L1312-L1334).
-- Function `EZoneDetector._discover_candidate_chains(self)` (L1336-L1430).
-- Function `EZoneDetector._reconcile_candidate_chains(self, candidates: list[EZone])` (L1432-L1438).
-- Function `EZoneDetector._compute_reconciliation(self, candidates: list[EZone], *, steps=None, checkpoint=None, previous=None, frontier=0)` (L1440-L1810).
-- Function `EZoneDetector._compute_reconciliation.has_unconsumed_red_s(zone: EZone)` (L1488-L1495).
-- Function `EZoneDetector._compute_reconciliation.index_numbered(item: EZone)` (L1502-L1513).
-- Function `EZoneDetector._compute_reconciliation.index_child(zone: EZone)` (L1520-L1526).
-- Function `EZoneDetector._compute_reconciliation.enqueue(zone: EZone | None, current_source: int)` (L1531-L1545).
-- Function `EZoneDetector._compute_reconciliation.valid_order(zone: EZone)` (L1547-L1554).
-- Function `EZoneDetector._compute_reconciliation.parent_active(zone: EZone, seen: set[tuple[int, datetime]] | None=None)` (L1556-L1612).
-- Function `EZoneDetector._compute_reconciliation.stopped_by(zone: EZone, prior: EZone)` (L1614-L1619).
-- Function `EZoneDetector._compute_reconciliation.ownership_priority(item: EZone)` (L1683-L1688).
-- Function `EZoneDetector._compute_reconciliation.collect_lineage(zone: EZone, seen: set[tuple[int, datetime]])` (L1783-L1795).
-- Function `EZoneDetector.detect(self)` (L1813-L1817).
-- Function `EZoneDetector._detect(self)` (L1819-L1829).
-- Function `detect_e_zones(direction: str, trend_reactions: Sequence[object], opposite_reactions: Sequence[object], s_zones: Sequence[object], opposite_resets: Sequence[object], chronology: object, start_index: int=0, end_index: int | None=None, direct_geometry_finder: Callable[[str, int, int, datetime], object | None] | None=None, blocked_order_first_times: set[datetime] | None=None, initial_order_audit: dict[tuple[int, int], dict[str, object]] | None=None, sequence_priority: Callable[[str, str], int] | None=None, invalid_s_root_identities: set[tuple[datetime, int]] | None=None)` (L1832-L1861).
+- Class `EOrderMarketCache` (L139-L154).
+- Function `EOrderMarketCache.__init__(self, chronology)` (L142-L154).
+- Class `LiveEContinuation` (L157-L527).
+- Function `LiveEContinuation.__init__(self)` (L166-L191).
+- Function `LiveEContinuation.advance(self, chronology: object, *, first_dirty_main: int)` (L193-L221).
+- Function `LiveEContinuation.discovery_geometry(self, finder, direction, gate, limit, event)` (L223-L229).
+- Function `LiveEContinuation._discovery_signature(self, rows)` (L231-L236).
+- Function `LiveEContinuation._validate_discovery_market(self, detector)` (L238-L278).
+- Function `LiveEContinuation._copy_discovery_ledger(ledger)` (L281-L288).
+- Function `LiveEContinuation._order_tail(detector, start)` (L291-L297).
+- Function `LiveEContinuation.detect(self, detector)` (L299-L344).
+- Function `LiveEContinuation._dirty_time(self, detector: EZoneDetector)` (L346-L349).
+- Function `LiveEContinuation.first_stop(self, detector: EZoneDetector, start: datetime, level: Decimal, *, less: bool, search: Callable[[datetime, datetime, Decimal], datetime | None])` (L351-L374).
+- Function `LiveEContinuation.extreme(self, detector: EZoneDetector, start_index: int, end_index: int)` (L376-L398).
+- Function `LiveEContinuation.zone(self, detector: EZoneDetector, family: str, number: int, parent_type: str, parent: object, stop_event: datetime, match: OrderMatch, source: tuple[int, datetime, Decimal])` (L400-L422).
+- Function `LiveEContinuation._zone_repr(self, zone: EZone)` (L424-L436).
+- Function `LiveEContinuation.reconcile(self, detector: EZoneDetector, candidates: list[EZone])` (L438-L527).
+- Class `EZoneDetector` (L530-L1852).
+- Function `EZoneDetector.__init__(self, direction: str, trend_reactions: Sequence[object], opposite_reactions: Sequence[object], s_zones: Sequence[object], opposite_resets: Sequence[object], chronology: object, start_index: int=0, end_index: int | None=None, direct_geometry_finder: Callable[[str, int, int, datetime], object | None] | None=None, blocked_order_first_times: set[datetime] | None=None, e_parent_order_first_exceptions: frozenset[tuple[datetime, datetime]]=frozenset(), initial_order_audit: dict[tuple[int, int], dict[str, object]] | None=None, sequence_resets: dict[datetime, int] | None=None, sequence_priority: Callable[[str, str], int] | None=None, invalid_s_root_identities: set[tuple[datetime, int]] | None=None, order_b_legs: Sequence[OrderBResetLeg]=(), live_continuation: LiveEContinuation | None=None, live_scope: tuple=(), share_direct_orders: bool=False, order_market: EOrderMarketCache | None=None)` (L531-L644).
+- Function `EZoneDetector._initial_order_records(self)` (L646-L660).
+- Function `EZoneDetector._prepare_order_chronology(self)` (L662-L673).
+- Function `EZoneDetector.sequence_resets(self)` (L676-L677).
+- Function `EZoneDetector.sequence_resets(self, resets: dict[datetime, int])` (L680-L693).
+- Function `EZoneDetector._reset_time(self, reset: object)` (L695-L696).
+- Function `EZoneDetector._main_index(self, value: datetime)` (L698-L706).
+- Function `EZoneDetector._first_cross_position(self, left: int, right: int, level: Decimal, *, less: bool)` (L709-L724).
+- Function `EZoneDetector._stop_value(self, item: object)` (L726-L727).
+- Function `EZoneDetector._initialize_main_extremes(self)` (L729-L745).
+- Function `EZoneDetector._build_extreme_sparse(self)` (L747-L774).
+- Function `EZoneDetector._extreme_position(self, left: int, right: int)` (L776-L793).
+- Function `EZoneDetector._first_parent_stop(self, source_time: datetime, level: Decimal)` (L796-L834).
+- Function `EZoneDetector._search_parent_stop(self, start: datetime, end: datetime, level: Decimal)` (L836-L839).
+- Function `EZoneDetector._search_order_stop(self, start: datetime, end: datetime, level: Decimal)` (L841-L844).
+- Function `EZoneDetector._search_strict_cross(self, start: datetime, end: datetime, level: Decimal, *, less: bool)` (L846-L852).
+- Function `EZoneDetector._cross_order(self, start: datetime, level: Decimal)` (L854-L874).
+- Function `EZoneDetector._confirmation_for(self, reaction: object, direction: str)` (L876-L877).
+- Function `EZoneDetector._confirmation(self, reaction: object)` (L879-L880).
+- Function `EZoneDetector._reaction_first_time(self, reaction: object)` (L882-L883).
+- Function `EZoneDetector._parent_stop(self, parent_type: str, parent: object)` (L886-L889).
+- Function `EZoneDetector.parent_stop(self, parent_type: str, parent: object)` (L891-L895).
+- Function `EZoneDetector._extreme_between(self, start: datetime, end: datetime)` (L898-L916).
+- Function `EZoneDetector._find_extreme(self, start_index: int, end_index: int)` (L918-L930).
+- Function `EZoneDetector._zone(self, family: str, number: int, parent_type: str, parent: object, stop_event: datetime, *, e_owned_source_times: set[datetime] | None=None, parent_order_registered: bool=False)` (L932-L990).
+- Function `EZoneDetector._build_zone(self, family: str, number: int, parent_type: str, parent: object, stop_event: datetime, order_match: OrderMatch, prospective_source: tuple[int, datetime, Decimal])` (L992-L1048).
+- Function `EZoneDetector.set_consumed_s_evidence(self, evidence: Sequence[tuple[object, object]])` (L1050-L1060).
+- Function `EZoneDetector._apply_consumed_s_evidence(self, zones: Sequence[EZone])` (L1062-L1078).
+- Function `EZoneDetector.continuation_chain_from_s(self, owner: EZone, s_zone: object, independent_a_order_identities: frozenset[tuple[int, int]]=frozenset())` (L1080-L1141).
+- Function `EZoneDetector.replace_with_earlier_continuation(self, base_zones: Sequence[EZone], owner: EZone, continuation: Sequence[EZone])` (L1143-L1188).
+- Function `EZoneDetector.replace_with_earlier_continuation.descends_from_owner(item: EZone)` (L1152-L1166).
+- Function `EZoneDetector.resolve_same_source_conflicts(self, zones: Sequence[EZone])` (L1190-L1232).
+- Function `EZoneDetector.resolve_same_source_conflicts.outranks(candidate: EZone, current: EZone)` (L1208-L1215).
+- Function `EZoneDetector.restore_independent_s_roots(self, dominant_zones: Sequence[EZone])` (L1234-L1324).
+- Function `EZoneDetector._invalid_s_without_order_cause(self, zone: EZone)` (L1326-L1348).
+- Function `EZoneDetector._discover_candidate_chains(self)` (L1350-L1453).
+- Function `EZoneDetector._reconcile_candidate_chains(self, candidates: list[EZone])` (L1455-L1461).
+- Function `EZoneDetector._compute_reconciliation(self, candidates: list[EZone], *, steps=None, checkpoint=None, previous=None, frontier=0)` (L1463-L1833).
+- Function `EZoneDetector._compute_reconciliation.has_unconsumed_red_s(zone: EZone)` (L1511-L1518).
+- Function `EZoneDetector._compute_reconciliation.index_numbered(item: EZone)` (L1525-L1536).
+- Function `EZoneDetector._compute_reconciliation.index_child(zone: EZone)` (L1543-L1549).
+- Function `EZoneDetector._compute_reconciliation.enqueue(zone: EZone | None, current_source: int)` (L1554-L1568).
+- Function `EZoneDetector._compute_reconciliation.valid_order(zone: EZone)` (L1570-L1577).
+- Function `EZoneDetector._compute_reconciliation.parent_active(zone: EZone, seen: set[tuple[int, datetime]] | None=None)` (L1579-L1635).
+- Function `EZoneDetector._compute_reconciliation.stopped_by(zone: EZone, prior: EZone)` (L1637-L1642).
+- Function `EZoneDetector._compute_reconciliation.ownership_priority(item: EZone)` (L1706-L1711).
+- Function `EZoneDetector._compute_reconciliation.collect_lineage(zone: EZone, seen: set[tuple[int, datetime]])` (L1806-L1818).
+- Function `EZoneDetector.detect(self)` (L1836-L1840).
+- Function `EZoneDetector._detect(self)` (L1842-L1852).
+- Function `detect_e_zones(direction: str, trend_reactions: Sequence[object], opposite_reactions: Sequence[object], s_zones: Sequence[object], opposite_resets: Sequence[object], chronology: object, start_index: int=0, end_index: int | None=None, direct_geometry_finder: Callable[[str, int, int, datetime], object | None] | None=None, blocked_order_first_times: set[datetime] | None=None, initial_order_audit: dict[tuple[int, int], dict[str, object]] | None=None, sequence_priority: Callable[[str, str], int] | None=None, invalid_s_root_identities: set[tuple[datetime, int]] | None=None)` (L1855-L1884).
 
 #### `pipeline/lifecycle_engine.py`
 - Assignment `STOP_ALL_VERSION = '1.18.6'` (L25).
-- Assignment `STOP_ALL_IMPLEMENTATION_VERSION = '1.22.5'` (L26).
-- Assignment `STOP_ALL_LAST_MODIFIED = '2026-12-11T09:01:41+03:30'` (L27).
+- Assignment `STOP_ALL_IMPLEMENTATION_VERSION = '1.22.6'` (L26).
+- Assignment `STOP_ALL_LAST_MODIFIED = '2026-12-17T01:15:43+03:30'` (L27).
 - Assignment `SEQUENCE_PRIORITY = {('s', 'blue'): 1, ('e', 'blue'): 2, ('s', 'red'): 3, ('e', 'red'): 4}` (L30).
 - Function `sequence_priority(kind: str, family: str)` (L38-L40).
 - Class `StopAll` (L44-L94).
@@ -1481,8 +1484,8 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 - Function `strictly_beyond_boundary(price: Decimal, boundary: Decimal, direction: str)` (L796-L799).
 - Function `_module_dominance_key(item: object)` (L801-L807).
 - Function `dominant_module(modules: Sequence[object])` (L810-L811).
-- Function `split_a_zones_by_dominant_stops(a_zones, s_zones, e_zones, stopalls, candles, direction, stop_event_finder=None, trend_reactions=None, confirmation_finder=None, a_stop_event_finder=None, stage_invalid_a_identities=None, *, candle_times=None)` (L814-L1020).
-- Function `split_a_zones_by_dominant_stops.eligible(row)` (L907-L910).
+- Function `split_a_zones_by_dominant_stops(a_zones, s_zones, e_zones, stopalls, candles, direction, stop_event_finder=None, trend_reactions=None, confirmation_finder=None, a_stop_event_finder=None, stage_invalid_a_identities=None, *, candle_times=None, main_range_index=None)` (L814-L1020).
+- Function `split_a_zones_by_dominant_stops.eligible(row)` (L912-L915).
 - Function `blocked_orders_while_invalid_leg_heads_are_live(invalid_a_zones, opposite_reactions, candles, direction, stop_finder)` (L1022-L1051).
 - Function `consumed_s_evidence_after_larger_stop(s_candidates, accepted_s_zones, e_zones, direction, stop_event_finder, candles)` (L1054-L1178).
 - Function `consumed_s_evidence_after_larger_stop.crosses_close(entry)` (L1126-L1131).
@@ -1501,8 +1504,8 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 
 #### `pipeline/order_audit_engine.py`
 - Assignment `ORDER_AUDIT_ENGINE_VERSION = '1.8.3'` (L20).
-- Assignment `ORDER_AUDIT_ENGINE_IMPLEMENTATION_VERSION = '1.9.7'` (L21).
-- Assignment `ORDER_AUDIT_ENGINE_LAST_MODIFIED = '2026-12-11T09:01:41+03:30'` (L22).
+- Assignment `ORDER_AUDIT_ENGINE_IMPLEMENTATION_VERSION = '1.9.9'` (L21).
+- Assignment `ORDER_AUDIT_ENGINE_LAST_MODIFIED = '2026-12-17T01:15:43+03:30'` (L22).
 - Function `relabel_primary_causes(causes, labels)` (L25-L37).
 - Class `PostBehaviorStop` (L40-L44).
 - Assignment `behavior_type: str` (L41).
@@ -1550,7 +1553,7 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 - Function `discover_accepted_order_b_reset_legs(direction: str, chronology: object, trend_reactions: Sequence[object], trend_resets: Sequence[object], opposite_reactions: Sequence[object], a_zones: Sequence[object], invalid_a_identities: set[tuple[datetime, int]], s_zones: Sequence[object], e_zones: Sequence[object], stopalls: Sequence[object], s_detector: object, e_detector: object, priority: Callable[[object], int], *, reset_leg_finder=None)` (L492-L574).
 - Assignment `OrderMatch = tuple[int, object, datetime, Decimal, int, datetime, tuple[int, datetime, datetime] | None, tuple[str, ...], datetime | None]` (L577).
 - Function `order_b_leg_identity(items: Sequence[object])` (L584-L604).
-- Class `OrderAuditEngineMixin` (L608-L2544).
+- Class `OrderAuditEngineMixin` (L608-L2542).
 - Function `OrderAuditEngineMixin._initialize_order_audit(self)` (L611-L673).
 - Function `OrderAuditEngineMixin._prepare_order_chronology(self)` (L675-L718).
 - Function `OrderAuditEngineMixin._order_stop(self, number: int, reaction: object, context_start: datetime | None=None)` (L721-L747).
@@ -1599,397 +1602,405 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 - Function `OrderAuditEngineMixin._carried_orders_for_parent(self, parent: object, parent_stop: datetime)` (L1951-L2024).
 - Function `OrderAuditEngineMixin._post_stop_accepted_orders_for_parent(self, parent: object, parent_stop: datetime)` (L2027-L2106).
 - Function `OrderAuditEngineMixin._post_stop_accepted_orders_for_parent.add_match(match: OrderMatch)` (L2041-L2058).
-- Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders(self, parent, parent_stop, *, newest_first=False)` (L2108-L2273).
+- Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders(self, parent, parent_stop, *, newest_first=False)` (L2108-L2278).
 - Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders.fallback()` (L2125-L2127).
 - Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders.native_time(value)` (L2129-L2130).
 - Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders.native_match(match)` (L2132-L2144).
-- Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders.accepted()` (L2238-L2271).
-- Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders.accepted.remaining(rows, index, stop)` (L2257-L2261).
-- Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders.accepted.after_head(row, rows, index, stop)` (L2263-L2265).
-- Function `OrderAuditEngineMixin._order_created_only_by_disowned_s(self, identity: tuple[int, int], source_times: set[datetime], prospective_source_time: datetime | None=None)` (L2276-L2289).
-- Function `OrderAuditEngineMixin._blocked_by_gate_owned_order(self, zone: EZone)` (L2291-L2299).
-- Function `OrderAuditEngineMixin._rebuild_accepted_order_audit(self, numbered: list[EZone], supplemental_s_zones: Sequence[object]=())` (L2302-L2487).
-- Function `OrderAuditEngineMixin._rebuild_accepted_order_audit.valid_parent_stop_cause(cause: tuple[object, ...])` (L2316-L2328).
-- Function `OrderAuditEngineMixin.rebuild_accepted_order_audit(self, zones: Sequence[EZone], supplemental_s_zones: Sequence[object]=())` (L2490-L2502).
-- Function `OrderAuditEngineMixin.ensure_accepted_order_audit(self, zones: Sequence[EZone], supplemental_s_zones: Sequence[object]=())` (L2505-L2544).
-- Function `_parent_stop_cause_key(cause: dict[str, object])` (L2547-L2553).
-- Function `_collect_s_ledger_entries(s_detector, accepted_a_sources: set[datetime] | None)` (L2556-L2585).
-- Function `_collect_e_ledger_entries(detector, accepted_a_sources: set[datetime] | None=None)` (L2588-L2614).
-- Function `_merge_prepared_identities(combined: list[tuple[dict[str, object], list[dict[str, object]]]], detector, start_index: int, end_index: int, required_identities: set[tuple[int, int]])` (L2617-L2657).
-- Function `_single_owner_parent_stop_causes(output: list[dict[str, object]])` (L2660-L2695).
-- Function `prepare_order_audit(detector, start_index: int, end_index: int, s_detector=None, accepted_a_sources: set[datetime] | None=None, required_identities: set[tuple[int, int]] | None=None)` (L2698-L2715).
-- Function `accepted_audit_entry(entry: dict[str, object], accepted_sources: set)` (L2718-L2748).
-- Function `accepted_audit_entries(order_audit: dict[tuple[int, int], dict[str, object]], accepted_sources: set[datetime])` (L2751-L2761).
-- Function `order_identity_is_internal(item, internal_identities)` (L2764-L2770).
-- Class `SOrderAuditMixin` (L2773-L2968).
-- Function `SOrderAuditMixin._initialize_stopped_a_order_lookup(self)` (L2776-L2800).
-- Function `SOrderAuditMixin._first_order_after(self, a_stop_event_time: datetime)` (L2802-L2854).
-- Function `SOrderAuditMixin._first_canonical_order_after(self, a_stop_event_time: datetime)` (L2857-L2876).
-- Function `SOrderAuditMixin._record_a_order_audit(self, zone: object, a_stop_event_time: datetime, order_match: tuple[int, object, datetime])` (L2878-L2910).
-- Function `SOrderAuditMixin._audit_stopped_a(self, zone: object)` (L2913-L2923).
-- Function `SOrderAuditMixin._order_stop(self, order_number: int, reaction: object)` (L2926-L2935).
-- Function `SOrderAuditMixin._order_stop_crossed(self, candle: object, level: Decimal)` (L2938-L2941).
-- Function `SOrderAuditMixin._shared_order_stop_cross(self, confirmation: datetime, level: Decimal)` (L2944-L2968).
+- Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders.accepted()` (L2243-L2276).
+- Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders.accepted.remaining(rows, index, stop)` (L2262-L2266).
+- Function `OrderAuditEngineMixin._iter_post_stop_accepted_orders.accepted.after_head(row, rows, index, stop)` (L2268-L2270).
+- Function `OrderAuditEngineMixin._order_created_only_by_disowned_s(self, identity: tuple[int, int], source_times: set[datetime], prospective_source_time: datetime | None=None)` (L2281-L2294).
+- Function `OrderAuditEngineMixin._blocked_by_gate_owned_order(self, zone: EZone)` (L2296-L2304).
+- Function `OrderAuditEngineMixin._rebuild_accepted_order_audit(self, numbered: list[EZone], supplemental_s_zones: Sequence[object]=())` (L2307-L2485).
+- Function `OrderAuditEngineMixin._rebuild_accepted_order_audit.valid_parent_stop_cause(cause: tuple[object, ...])` (L2321-L2333).
+- Function `OrderAuditEngineMixin.rebuild_accepted_order_audit(self, zones: Sequence[EZone], supplemental_s_zones: Sequence[object]=())` (L2488-L2500).
+- Function `OrderAuditEngineMixin.ensure_accepted_order_audit(self, zones: Sequence[EZone], supplemental_s_zones: Sequence[object]=())` (L2503-L2542).
+- Function `_parent_stop_cause_key(cause: dict[str, object])` (L2545-L2551).
+- Function `_collect_s_ledger_entries(s_detector, accepted_a_sources: set[datetime] | None)` (L2554-L2583).
+- Function `_collect_e_ledger_entries(detector, accepted_a_sources: set[datetime] | None=None)` (L2586-L2612).
+- Function `_merge_prepared_identities(combined: list[tuple[dict[str, object], list[dict[str, object]]]], detector, start_index: int, end_index: int, required_identities: set[tuple[int, int]])` (L2615-L2655).
+- Function `_single_owner_parent_stop_causes(output: list[dict[str, object]])` (L2658-L2693).
+- Function `prepare_order_audit(detector, start_index: int, end_index: int, s_detector=None, accepted_a_sources: set[datetime] | None=None, required_identities: set[tuple[int, int]] | None=None)` (L2696-L2713).
+- Function `accepted_audit_entry(entry: dict[str, object], accepted_sources: set)` (L2716-L2746).
+- Function `accepted_audit_entries(order_audit: dict[tuple[int, int], dict[str, object]], accepted_sources: set[datetime])` (L2749-L2759).
+- Function `order_identity_is_internal(item, internal_identities)` (L2762-L2768).
+- Class `SOrderAuditMixin` (L2771-L2966).
+- Function `SOrderAuditMixin._initialize_stopped_a_order_lookup(self)` (L2774-L2798).
+- Function `SOrderAuditMixin._first_order_after(self, a_stop_event_time: datetime)` (L2800-L2852).
+- Function `SOrderAuditMixin._first_canonical_order_after(self, a_stop_event_time: datetime)` (L2855-L2874).
+- Function `SOrderAuditMixin._record_a_order_audit(self, zone: object, a_stop_event_time: datetime, order_match: tuple[int, object, datetime])` (L2876-L2908).
+- Function `SOrderAuditMixin._audit_stopped_a(self, zone: object)` (L2911-L2921).
+- Function `SOrderAuditMixin._order_stop(self, order_number: int, reaction: object)` (L2924-L2933).
+- Function `SOrderAuditMixin._order_stop_crossed(self, candle: object, level: Decimal)` (L2936-L2939).
+- Function `SOrderAuditMixin._shared_order_stop_cross(self, confirmation: datetime, level: Decimal)` (L2942-L2966).
 
 #### `pipeline/PL_PH_detector.py`
 - Assignment `PL_PH_VERSION = '1.6.4'` (L22).
-- Assignment `PL_PH_LAST_MODIFIED = '2026-12-11T22:32:47+03:30'` (L23).
-- Class `StructureOrder` (L27-L41).
-- Assignment `direction: str` (L28).
-- Assignment `reaction_number: int` (L29).
-- Assignment `first_index: int` (L30).
-- Assignment `break_index: int` (L31).
-- Assignment `confirmation_event_time: datetime` (L32).
-- Assignment `stop_level: Decimal` (L33).
-- Assignment `stop_source_index: int` (L34).
-- Assignment `stop_index: int` (L35).
-- Assignment `stop_event_time: datetime` (L36).
-- Assignment `causes: tuple[str, ...]` (L37).
-- Assignment `box_top: Decimal | None = None` (L38).
-- Assignment `box_bottom: Decimal | None = None` (L39).
-- Assignment `reaction_mode: str | None = None` (L40).
-- Assignment `audit_causes: tuple[dict[str, object], ...] = ()` (L41).
-- Class `PrimaryPoint` (L45-L58).
-- Assignment `kind: str` (L46).
-- Assignment `number: int` (L47).
-- Assignment `source_index: int` (L48).
-- Assignment `source_time: datetime` (L49).
-- Assignment `price: Decimal` (L50).
-- Assignment `trigger_index: int` (L51).
-- Assignment `trigger_event_time: datetime` (L52).
-- Assignment `decision_index: int` (L53).
-- Assignment `decision_event_time: datetime` (L54).
-- Assignment `order: StructureOrder` (L55).
-- Assignment `cycle_id: str | None = field(default=None, kw_only=True)` (L56).
-- Assignment `identity_source: PrimaryPoint | None = field(default=None, kw_only=True)` (L57).
-- Assignment `continues_final_second: bool = field(default=False, kw_only=True)` (L58).
-- Class `MatchingBehaviorLeg` (L62-L71).
-- Assignment `source_index: int` (L63).
-- Assignment `source_time: datetime` (L64).
-- Assignment `price: Decimal` (L65).
-- Assignment `reference_stopall_index: int` (L66).
-- Assignment `second_behavior_index: int` (L67).
-- Assignment `trigger_index: int` (L68).
-- Assignment `trigger_event_time: datetime` (L69).
-- Assignment `stop_index: int | None` (L70).
-- Assignment `stop_event_time: datetime | None` (L71).
-- Class `TrendTransition` (L75-L86).
-- Assignment `index: int` (L77).
-- Assignment `event_time: datetime` (L78).
-- Assignment `level: Decimal` (L79).
-- Assignment `high: PrimaryPoint` (L80).
-- Assignment `target_direction: str = 'bullish'` (L81).
-- Function `TrendTransition.point(self)` (L84-L86).
-- Class `PrimaryResult` (L90-L101).
-- Assignment `highs: list[PrimaryPoint] = field(default_factory=list)` (L91).
-- Assignment `lows: list[PrimaryPoint] = field(default_factory=list)` (L92).
-- Assignment `mbl: MatchingBehaviorLeg | None = None` (L93).
-- Assignment `status: str = 'waiting-for-matching-behaviors'` (L94).
-- Assignment `post_pl3_orders: list[StructureOrder] = field(default_factory=list)` (L95).
-- Assignment `cycle_id: str | None = None` (L96).
-- Assignment `cycles: list[PrimaryResult] = field(default_factory=list)` (L97).
-- Assignment `qualification_event_time: datetime | None = None` (L98).
-- Assignment `transition: TrendTransition | None = None` (L99).
-- Assignment `direction: str = 'bearish'` (L100).
-- Assignment `reference_ready_event_time: datetime | None = None` (L101).
-- Function `first_bullish_transition(chronology, primary, *, cross=None)` (L104-L107).
-- Function `_first_bullish_transition(chronology, highs, cross)` (L110-L120).
-- Function `first_bearish_transition(chronology, primary)` (L123-L133).
-- Function `resolve_primary_highs(primary, *, through_index)` (L136-L146).
-- Function `resolve_primary_lows(primary, *, through_index)` (L149-L152).
-- Function `_resolve_primary_points(points, cycles, through_index, *, above)` (L155-L183).
-- Function `_resolve_primary_points.role_order(point)` (L168-L171).
-- Function `_resolve_primary_points.final_minimum(point)` (L172-L173).
-- Function `relabel_primary_order(order, highs)` (L186-L189).
-- Function `formed_matching_legs(primary, *, through_index)` (L192-L206).
-- Function `resolve_stopall_ownership(stopalls, primary: PrimaryResult, *, through_index: int)` (L209-L219).
-- Function `order_meets_structure_gate(kind, first_index, confirmation, gate_index, event)` (L222-L230).
-- Function `strict_cross(chronology, event: datetime, level: Decimal, above: bool)` (L233-L236).
-- Function `primary_continuation_stops(chronology, points, *, through_index, cross=strict_cross)` (L239-L247).
-- Function `_cross_from(chronology, left, level, above)` (L250-L258).
-- Function `_extreme(chronology, left: int, right: int, high: bool)` (L261-L267).
-- Function `_matching_seeds(s_zones, e_zones, stopalls)` (L270-L306).
-- Function `detect_bearish(chronology, s_zones: Sequence[object], e_zones: Sequence[object], stopalls: Sequence[object], orders: Callable[[str, int, int, datetime], Sequence[StructureOrder]], *, _run: _PrimaryRun | None=None)` (L309-L475).
-- Function `detect_bearish.primary_progress()` (L369-L375).
-- Function `detect_bearish.eligible_references()` (L383-L388).
-- Class `_CycleCheckpoint` (L479-L485).
-- Assignment `result: PrimaryResult` (L480).
-- Assignment `reference_price: Decimal` (L481).
-- Assignment `gate_index: int` (L482).
-- Assignment `cursor: datetime` (L483).
-- Assignment `phase: str = 'PH'` (L484).
-- Assignment `reset_high: bool = False` (L485).
-- Function `_activation_identity(activation)` (L488-L493).
-- Class `_PrimaryStep` (L497-L502).
-- Assignment `event_time: datetime` (L498).
-- Assignment `activations: int` (L499).
-- Assignment `cycle_index: int | None = None` (L500).
-- Assignment `checkpoint: _CycleCheckpoint | None = None` (L501).
-- Assignment `point: PrimaryPoint | None = None` (L502).
-- Class `_PrimaryRun` (L506-L544).
-- Assignment `previous: _PrimaryRun | None = None` (L507).
-- Assignment `dirty_event: datetime | None = None` (L508).
-- Assignment `schedule: tuple = ()` (L509).
-- Assignment `steps: list[_PrimaryStep] = field(default_factory=list)` (L510).
-- Assignment `crossings: dict[tuple, tuple[int, datetime] | None] = field(default_factory=dict)` (L511).
-- Assignment `projected_points: dict[int, tuple[PrimaryPoint, PrimaryPoint]] = field(default_factory=dict)` (L512).
-- Function `_PrimaryRun.retained_steps(self)` (L514-L529).
-- Function `_PrimaryRun.cross(self, chronology, event, level, above)` (L531-L544).
-- Function `_refresh_cycle_mbl(chronology, checkpoint, cross)` (L547-L556).
-- Function `_activate_cycle(chronology, activation, *, cross=strict_cross)` (L559-L577).
-- Function `_next_point(chronology, checkpoint, orders, *, continuation_sources, before_event=None, cross=strict_cross)` (L580-L716).
-- Class `NativePrimaryOrders` (L719-L839).
-- Function `NativePrimaryOrders.__init__(self, chronology, groups, *, on_high=None, direction='bearish')` (L729-L733).
-- Function `NativePrimaryOrders.confirm_high(self, point)` (L735-L738).
-- Function `NativePrimaryOrders.__call__(self, kind, number, gate_index, event)` (L740-L741).
-- Function `NativePrimaryOrders.first_primary_orders(self, kind, gate_index, event, reference_decision)` (L743-L745).
-- Function `NativePrimaryOrders.orders_by_stop(self, kind, gate_index, event, reference_decision)` (L747-L793).
-- Function `NativePrimaryOrders._select(self, kind, gate_index, event, reference_decision=None)` (L795-L827).
-- Function `NativePrimaryOrders._project(physical_direction, prepared, first, breakout, confirmation, causes)` (L830-L839).
-- Function `_negate_price(value)` (L842-L844).
-- Class `_ReflectedRow` (L848-L857).
-- Assignment `original: object` (L849).
-- Function `_ReflectedRow.high(self)` (L852-L853).
-- Function `_ReflectedRow.low(self)` (L856-L857).
-- Class `_ReflectedRows` (L860-L870).
-- Function `_ReflectedRows.__init__(self, rows: Sequence[object])` (L863-L864).
-- Function `_ReflectedRows.__len__(self)` (L866-L867).
-- Function `_ReflectedRows.__getitem__(self, index: int)` (L869-L870).
-- Class `_ReflectedPriceIndex` (L873-L882).
-- Function `_ReflectedPriceIndex.__init__(self, original)` (L875-L876).
-- Function `_ReflectedPriceIndex.first_greater(self, left, right, level)` (L878-L879).
-- Function `_ReflectedPriceIndex.first_less(self, left, right, level)` (L881-L882).
-- Class `_ReflectedChronology` (L885-L891).
-- Function `_ReflectedChronology.__init__(self, original)` (L886-L891).
-- Function `_reflect_structure_order(order)` (L894-L899).
-- Function `detect_bullish(chronology, s_zones, e_zones, stopalls, orders, *, _run=None)` (L902-L972).
-- Function `detect_bullish.cycle_id(value)` (L911-L912).
-- Function `detect_bullish.point(item)` (L914-L927).
-- Function `detect_bullish.status(value)` (L929-L931).
-- Function `detect_bullish.result(item)` (L933-L943).
-- Class `detect_bullish.ReflectedOrders` (L945-L969).
-- Function `detect_bullish.ReflectedOrders.__init__(self)` (L946-L948).
-- Function `detect_bullish.ReflectedOrders.__call__(self, kind, number, gate, event)` (L950-L952).
-- Function `detect_bullish.ReflectedOrders._orders_by_stop(self, kind, gate, event, reference)` (L954-L957).
-- Function `detect_bullish.ReflectedOrders.first_primary_orders(self, kind, gate_index, event, reference_decision)` (L959-L964).
-- Function `detect_bullish.ReflectedOrders.confirm_high(self, item)` (L966-L969).
-- Class `LivePrimaryContinuation` (L975-L1014).
-- Function `LivePrimaryContinuation.__init__(self, direction, chronology, s_zones, e_zones, stopalls, orders)` (L978-L985).
-- Function `LivePrimaryContinuation.result(self)` (L988-L989).
-- Function `LivePrimaryContinuation.update(self, chronology, s_zones, e_zones, stopalls, orders, *, first_dirty_event: datetime)` (L991-L1014).
+- Assignment `PL_PH_IMPLEMENTATION_VERSION = '1.6.7'` (L23).
+- Assignment `PL_PH_LAST_MODIFIED = '2026-12-17T01:15:43+03:30'` (L24).
+- Class `StructureOrder` (L28-L42).
+- Assignment `direction: str` (L29).
+- Assignment `reaction_number: int` (L30).
+- Assignment `first_index: int` (L31).
+- Assignment `break_index: int` (L32).
+- Assignment `confirmation_event_time: datetime` (L33).
+- Assignment `stop_level: Decimal` (L34).
+- Assignment `stop_source_index: int` (L35).
+- Assignment `stop_index: int` (L36).
+- Assignment `stop_event_time: datetime` (L37).
+- Assignment `causes: tuple[str, ...]` (L38).
+- Assignment `box_top: Decimal | None = None` (L39).
+- Assignment `box_bottom: Decimal | None = None` (L40).
+- Assignment `reaction_mode: str | None = None` (L41).
+- Assignment `audit_causes: tuple[dict[str, object], ...] = ()` (L42).
+- Class `PrimaryPoint` (L46-L59).
+- Assignment `kind: str` (L47).
+- Assignment `number: int` (L48).
+- Assignment `source_index: int` (L49).
+- Assignment `source_time: datetime` (L50).
+- Assignment `price: Decimal` (L51).
+- Assignment `trigger_index: int` (L52).
+- Assignment `trigger_event_time: datetime` (L53).
+- Assignment `decision_index: int` (L54).
+- Assignment `decision_event_time: datetime` (L55).
+- Assignment `order: StructureOrder` (L56).
+- Assignment `cycle_id: str | None = field(default=None, kw_only=True)` (L57).
+- Assignment `identity_source: PrimaryPoint | None = field(default=None, kw_only=True)` (L58).
+- Assignment `continues_final_second: bool = field(default=False, kw_only=True)` (L59).
+- Class `MatchingBehaviorLeg` (L63-L72).
+- Assignment `source_index: int` (L64).
+- Assignment `source_time: datetime` (L65).
+- Assignment `price: Decimal` (L66).
+- Assignment `reference_stopall_index: int` (L67).
+- Assignment `second_behavior_index: int` (L68).
+- Assignment `trigger_index: int` (L69).
+- Assignment `trigger_event_time: datetime` (L70).
+- Assignment `stop_index: int | None` (L71).
+- Assignment `stop_event_time: datetime | None` (L72).
+- Class `TrendTransition` (L76-L87).
+- Assignment `index: int` (L78).
+- Assignment `event_time: datetime` (L79).
+- Assignment `level: Decimal` (L80).
+- Assignment `high: PrimaryPoint` (L81).
+- Assignment `target_direction: str = 'bullish'` (L82).
+- Function `TrendTransition.point(self)` (L85-L87).
+- Class `PrimaryResult` (L91-L102).
+- Assignment `highs: list[PrimaryPoint] = field(default_factory=list)` (L92).
+- Assignment `lows: list[PrimaryPoint] = field(default_factory=list)` (L93).
+- Assignment `mbl: MatchingBehaviorLeg | None = None` (L94).
+- Assignment `status: str = 'waiting-for-matching-behaviors'` (L95).
+- Assignment `post_pl3_orders: list[StructureOrder] = field(default_factory=list)` (L96).
+- Assignment `cycle_id: str | None = None` (L97).
+- Assignment `cycles: list[PrimaryResult] = field(default_factory=list)` (L98).
+- Assignment `qualification_event_time: datetime | None = None` (L99).
+- Assignment `transition: TrendTransition | None = None` (L100).
+- Assignment `direction: str = 'bearish'` (L101).
+- Assignment `reference_ready_event_time: datetime | None = None` (L102).
+- Function `first_bullish_transition(chronology, primary, *, cross=None)` (L105-L108).
+- Function `_first_bullish_transition(chronology, highs, cross)` (L111-L121).
+- Function `first_bearish_transition(chronology, primary)` (L124-L134).
+- Function `resolve_primary_highs(primary, *, through_index)` (L137-L147).
+- Function `resolve_primary_lows(primary, *, through_index)` (L150-L153).
+- Function `_resolve_primary_points(points, cycles, through_index, *, above)` (L156-L184).
+- Function `_resolve_primary_points.role_order(point)` (L169-L172).
+- Function `_resolve_primary_points.final_minimum(point)` (L173-L174).
+- Function `relabel_primary_order(order, highs)` (L187-L190).
+- Function `formed_matching_legs(primary, *, through_index)` (L193-L207).
+- Function `resolve_stopall_ownership(stopalls, primary: PrimaryResult, *, through_index: int)` (L210-L220).
+- Function `order_meets_structure_gate(kind, first_index, confirmation, gate_index, event)` (L223-L231).
+- Function `strict_cross(chronology, event: datetime, level: Decimal, above: bool)` (L234-L237).
+- Function `primary_continuation_stops(chronology, points, *, through_index, cross=strict_cross)` (L240-L248).
+- Function `extended_primary_points(chronology, detector, transition, *, through_index)` (L251-L276).
+- Function `_cross_from(chronology, left, level, above)` (L279-L287).
+- Function `_extreme(chronology, left: int, right: int, high: bool)` (L290-L301).
+- Function `_matching_seeds(s_zones, e_zones, stopalls)` (L304-L340).
+- Function `detect_bearish(chronology, s_zones: Sequence[object], e_zones: Sequence[object], stopalls: Sequence[object], orders: Callable[[str, int, int, datetime], Sequence[StructureOrder]], *, _run: _PrimaryRun | None=None)` (L343-L509).
+- Function `detect_bearish.primary_progress()` (L403-L409).
+- Function `detect_bearish.eligible_references()` (L417-L422).
+- Class `_CycleCheckpoint` (L513-L519).
+- Assignment `result: PrimaryResult` (L514).
+- Assignment `reference_price: Decimal` (L515).
+- Assignment `gate_index: int` (L516).
+- Assignment `cursor: datetime` (L517).
+- Assignment `phase: str = 'PH'` (L518).
+- Assignment `reset_high: bool = False` (L519).
+- Function `_activation_identity(activation)` (L522-L527).
+- Class `_PrimaryStep` (L531-L536).
+- Assignment `event_time: datetime` (L532).
+- Assignment `activations: int` (L533).
+- Assignment `cycle_index: int | None = None` (L534).
+- Assignment `checkpoint: _CycleCheckpoint | None = None` (L535).
+- Assignment `point: PrimaryPoint | None = None` (L536).
+- Class `_PrimaryRun` (L540-L578).
+- Assignment `previous: _PrimaryRun | None = None` (L541).
+- Assignment `dirty_event: datetime | None = None` (L542).
+- Assignment `schedule: tuple = ()` (L543).
+- Assignment `steps: list[_PrimaryStep] = field(default_factory=list)` (L544).
+- Assignment `crossings: dict[tuple, tuple[int, datetime] | None] = field(default_factory=dict)` (L545).
+- Assignment `projected_points: dict[int, tuple[PrimaryPoint, PrimaryPoint]] = field(default_factory=dict)` (L546).
+- Function `_PrimaryRun.retained_steps(self)` (L548-L563).
+- Function `_PrimaryRun.cross(self, chronology, event, level, above)` (L565-L578).
+- Function `_refresh_cycle_mbl(chronology, checkpoint, cross)` (L581-L590).
+- Function `_activate_cycle(chronology, activation, *, cross=strict_cross)` (L593-L611).
+- Function `_next_point(chronology, checkpoint, orders, *, continuation_sources, before_event=None, cross=strict_cross)` (L614-L750).
+- Class `NativePrimaryOrders` (L753-L873).
+- Function `NativePrimaryOrders.__init__(self, chronology, groups, *, on_high=None, direction='bearish')` (L763-L767).
+- Function `NativePrimaryOrders.confirm_high(self, point)` (L769-L772).
+- Function `NativePrimaryOrders.__call__(self, kind, number, gate_index, event)` (L774-L775).
+- Function `NativePrimaryOrders.first_primary_orders(self, kind, gate_index, event, reference_decision)` (L777-L779).
+- Function `NativePrimaryOrders.orders_by_stop(self, kind, gate_index, event, reference_decision)` (L781-L827).
+- Function `NativePrimaryOrders._select(self, kind, gate_index, event, reference_decision=None)` (L829-L861).
+- Function `NativePrimaryOrders._project(physical_direction, prepared, first, breakout, confirmation, causes)` (L864-L873).
+- Function `_negate_price(value)` (L876-L878).
+- Class `_ReflectedRow` (L882-L891).
+- Assignment `original: object` (L883).
+- Function `_ReflectedRow.high(self)` (L886-L887).
+- Function `_ReflectedRow.low(self)` (L890-L891).
+- Class `_ReflectedRows` (L894-L904).
+- Function `_ReflectedRows.__init__(self, rows: Sequence[object])` (L897-L898).
+- Function `_ReflectedRows.__len__(self)` (L900-L901).
+- Function `_ReflectedRows.__getitem__(self, index: int)` (L903-L904).
+- Class `_ReflectedPriceIndex` (L907-L916).
+- Function `_ReflectedPriceIndex.__init__(self, original)` (L909-L910).
+- Function `_ReflectedPriceIndex.first_greater(self, left, right, level)` (L912-L913).
+- Function `_ReflectedPriceIndex.first_less(self, left, right, level)` (L915-L916).
+- Class `_ReflectedChronology` (L919-L925).
+- Function `_ReflectedChronology.__init__(self, original)` (L920-L925).
+- Function `_reflect_structure_order(order)` (L928-L933).
+- Function `detect_bullish(chronology, s_zones, e_zones, stopalls, orders, *, _run=None)` (L936-L1006).
+- Function `detect_bullish.cycle_id(value)` (L945-L946).
+- Function `detect_bullish.point(item)` (L948-L961).
+- Function `detect_bullish.status(value)` (L963-L965).
+- Function `detect_bullish.result(item)` (L967-L977).
+- Class `detect_bullish.ReflectedOrders` (L979-L1003).
+- Function `detect_bullish.ReflectedOrders.__init__(self)` (L980-L982).
+- Function `detect_bullish.ReflectedOrders.__call__(self, kind, number, gate, event)` (L984-L986).
+- Function `detect_bullish.ReflectedOrders._orders_by_stop(self, kind, gate, event, reference)` (L988-L991).
+- Function `detect_bullish.ReflectedOrders.first_primary_orders(self, kind, gate_index, event, reference_decision)` (L993-L998).
+- Function `detect_bullish.ReflectedOrders.confirm_high(self, item)` (L1000-L1003).
+- Class `LivePrimaryContinuation` (L1009-L1048).
+- Function `LivePrimaryContinuation.__init__(self, direction, chronology, s_zones, e_zones, stopalls, orders)` (L1012-L1019).
+- Function `LivePrimaryContinuation.result(self)` (L1022-L1023).
+- Function `LivePrimaryContinuation.update(self, chronology, s_zones, e_zones, stopalls, orders, *, first_dirty_event: datetime)` (L1025-L1048).
 
 #### `pipeline/reaction_engine.py`
 - Assignment `REACTION_ENGINE_VERSION = '9.9.1'` (L25).
-- Assignment `REACTION_ENGINE_IMPLEMENTATION_VERSION = '9.13.4'` (L26).
-- Assignment `REACTION_ENGINE_LAST_MODIFIED = '2026-11-20T22:06:11+03:30'` (L27).
+- Assignment `REACTION_ENGINE_IMPLEMENTATION_VERSION = '9.13.7'` (L26).
+- Assignment `REACTION_ENGINE_LAST_MODIFIED = '2026-12-17T01:15:43+03:30'` (L27).
 - Assignment `_ORDER_GATE_CACHE_MAX_ENTRIES = 32768` (L29).
 - Assignment `_LIVE_CROSSING_CACHE_MAX_ENTRIES = 16384` (L30).
-- Assignment `_SEQUENCE_TIME_INDEXES: dict[int, tuple[Sequence[Candle], list[datetime]]] = {}` (L32).
-- Class `Candle` (L35-L43).
-- Assignment `index: int` (L36).
-- Assignment `timestamp: datetime` (L37).
-- Assignment `display_time: str` (L38).
-- Assignment `tag: str` (L39).
-- Assignment `open: Decimal` (L40).
-- Assignment `high: Decimal` (L41).
-- Assignment `low: Decimal` (L42).
-- Assignment `close: Decimal` (L43).
-- Class `Candidate` (L47-L71).
-- Assignment `first_idx: int` (L48).
-- Assignment `first_time: str` (L49).
-- Assignment `box_top_source_idx: int` (L50).
-- Assignment `box_top_source_time: str` (L51).
-- Assignment `box_top: Decimal` (L52).
-- Assignment `box_bottom_source_idx: int` (L53).
-- Assignment `box_bottom_source_time: str` (L54).
-- Assignment `box_bottom: Decimal` (L55).
-- Assignment `mode: str` (L56).
-- Assignment `anchor_idx: int | None = None` (L57).
-- Assignment `anchor_value: Decimal | None = None` (L58).
-- Assignment `leg_boundary_value: Decimal | None = None` (L59).
-- Assignment `break_idx: int | None = None` (L60).
-- Assignment `break_time: str | None = None` (L61).
-- Assignment `intrabar_start: datetime | None = None` (L62).
-- Assignment `cross_direction_origin: bool = False` (L63).
-- Assignment `cross_direction_chain_owner: bool = False` (L64).
-- Assignment `order_gate_decision: str | None = None` (L65).
-- Assignment `behavior_public_number: int | None = None` (L66).
-- Assignment `behavior_public_box_top: Decimal | None = None` (L67).
-- Assignment `behavior_public_box_bottom: Decimal | None = None` (L68).
-- Assignment `behavior_confirmation_time: datetime | None = None` (L69).
-- Assignment `behavior_first_time: datetime | None = None` (L70).
-- Assignment `behavior_internal: bool = False` (L71).
-- Class `ResetEvent` (L75-L80).
-- Assignment `index: int` (L76).
-- Assignment `display_time: str` (L77).
-- Assignment `second_time: str | None` (L78).
-- Assignment `broken_level: Decimal` (L79).
-- Assignment `from_first_idx: int` (L80).
-- Class `IntrabarAnalysis` (L84-L87).
-- Assignment `event_second: Candle` (L85).
-- Assignment `extreme: Decimal` (L86).
-- Assignment `extreme_source: Candle` (L87).
-- Class `DetectionResult` (L91-L96).
-- Assignment `direction: str` (L92).
-- Assignment `reactions: list[Candidate]` (L93).
-- Assignment `resets: list[ResetEvent]` (L94).
-- Assignment `start_index: int` (L95).
-- Assignment `end_index: int` (L96).
-- Class `_NormalReactionCursor` (L100-L106).
-- Assignment `next_index: int` (L101).
-- Assignment `previous: Candidate` (L102).
-- Assignment `candidate: Candidate | None` (L103).
-- Assignment `running_value: Decimal` (L104).
-- Assignment `running_source: int` (L105).
-- Assignment `pending_reset_index: int | None` (L106).
-- Class `_ReactionCheckpoint` (L110-L113).
-- Assignment `cursor: _NormalReactionCursor` (L111).
-- Assignment `reaction_count: int` (L112).
-- Assignment `reset_count: int` (L113).
-- Class `_InitialLegCursor` (L117-L124).
-- Assignment `next_index: int` (L118).
-- Assignment `state: str` (L119).
-- Assignment `leg_open_low: Decimal | None` (L120).
-- Assignment `leg_just_started: bool` (L121).
-- Assignment `anchor: Candle | None` (L122).
-- Assignment `anchor_origin: str | None` (L123).
-- Assignment `candidate: Candidate | None` (L124).
-- Class `_TrendLegCursor` (L128-L131).
+- Assignment `_ORDER_GATE_SCAN_BUDGET = 64` (L31).
+- Assignment `_ORDER_GATE_INDEX_MIN_REMAINING = 32` (L32).
+- Assignment `_SEQUENCE_TIME_INDEXES: dict[int, tuple[Sequence[Candle], list[datetime]]] = {}` (L34).
+- Class `Candle` (L37-L45).
+- Assignment `index: int` (L38).
+- Assignment `timestamp: datetime` (L39).
+- Assignment `display_time: str` (L40).
+- Assignment `tag: str` (L41).
+- Assignment `open: Decimal` (L42).
+- Assignment `high: Decimal` (L43).
+- Assignment `low: Decimal` (L44).
+- Assignment `close: Decimal` (L45).
+- Class `Candidate` (L49-L73).
+- Assignment `first_idx: int` (L50).
+- Assignment `first_time: str` (L51).
+- Assignment `box_top_source_idx: int` (L52).
+- Assignment `box_top_source_time: str` (L53).
+- Assignment `box_top: Decimal` (L54).
+- Assignment `box_bottom_source_idx: int` (L55).
+- Assignment `box_bottom_source_time: str` (L56).
+- Assignment `box_bottom: Decimal` (L57).
+- Assignment `mode: str` (L58).
+- Assignment `anchor_idx: int | None = None` (L59).
+- Assignment `anchor_value: Decimal | None = None` (L60).
+- Assignment `leg_boundary_value: Decimal | None = None` (L61).
+- Assignment `break_idx: int | None = None` (L62).
+- Assignment `break_time: str | None = None` (L63).
+- Assignment `intrabar_start: datetime | None = None` (L64).
+- Assignment `cross_direction_origin: bool = False` (L65).
+- Assignment `cross_direction_chain_owner: bool = False` (L66).
+- Assignment `order_gate_decision: str | None = None` (L67).
+- Assignment `behavior_public_number: int | None = None` (L68).
+- Assignment `behavior_public_box_top: Decimal | None = None` (L69).
+- Assignment `behavior_public_box_bottom: Decimal | None = None` (L70).
+- Assignment `behavior_confirmation_time: datetime | None = None` (L71).
+- Assignment `behavior_first_time: datetime | None = None` (L72).
+- Assignment `behavior_internal: bool = False` (L73).
+- Assignment `_candidate_fields = attrgetter(*(field.name for field in fields(Candidate)))` (L76).
+- Function `_copy_candidate(candidate: Candidate)` (L79-L82).
+- Class `ResetEvent` (L86-L91).
+- Assignment `index: int` (L87).
+- Assignment `display_time: str` (L88).
+- Assignment `second_time: str | None` (L89).
+- Assignment `broken_level: Decimal` (L90).
+- Assignment `from_first_idx: int` (L91).
+- Class `IntrabarAnalysis` (L95-L98).
+- Assignment `event_second: Candle` (L96).
+- Assignment `extreme: Decimal` (L97).
+- Assignment `extreme_source: Candle` (L98).
+- Class `DetectionResult` (L102-L107).
+- Assignment `direction: str` (L103).
+- Assignment `reactions: list[Candidate]` (L104).
+- Assignment `resets: list[ResetEvent]` (L105).
+- Assignment `start_index: int` (L106).
+- Assignment `end_index: int` (L107).
+- Class `_NormalReactionCursor` (L111-L117).
+- Assignment `next_index: int` (L112).
+- Assignment `previous: Candidate` (L113).
+- Assignment `candidate: Candidate | None` (L114).
+- Assignment `running_value: Decimal` (L115).
+- Assignment `running_source: int` (L116).
+- Assignment `pending_reset_index: int | None` (L117).
+- Class `_ReactionCheckpoint` (L121-L124).
+- Assignment `cursor: _NormalReactionCursor` (L122).
+- Assignment `reaction_count: int` (L123).
+- Assignment `reset_count: int` (L124).
+- Class `_InitialLegCursor` (L128-L135).
 - Assignment `next_index: int` (L129).
-- Assignment `fixed_source: Candle` (L130).
-- Assignment `candidate: Candidate | None` (L131).
-- Class `LiveReactionUnavailable` (L134-L135).
-- Function `classify_candle_color(open_price: Decimal, close_price: Decimal)` (L138-L140).
-- Function `opposite_direction(direction: str)` (L143-L145).
-- Class `DetectorBase` (L148-L232).
-- Function `DetectorBase.__init__(self, candles: Sequence[Candle], one_second_candles: Sequence[Candle], start_index: int, end_index: int)` (L149-L171).
-- Function `DetectorBase._shared_time_index(candles: Sequence[Candle])` (L174-L182).
-- Function `DetectorBase.seconds_between(self, start: datetime, end: datetime)` (L184-L187).
-- Function `DetectorBase.main_source_for_time(self, timestamp: datetime)` (L189-L200).
-- Function `DetectorBase.minimum_low(self, start_index: int, end_index: int)` (L202-L216).
-- Function `DetectorBase.maximum_high(self, start_index: int, end_index: int)` (L218-L232).
-- Class `BullishDetector` (L235-L639).
-- Function `BullishDetector.green_run_peak_before(self, first_red_index: int)` (L236-L244).
-- Function `BullishDetector.breakout_analysis(self, candidate: Candidate, breakout_candle: Candle)` (L246-L270).
-- Function `BullishDetector.mode_a_invalidation_before_breakout(self, candidate: Candidate, candle: Candle)` (L272-L306).
-- Function `BullishDetector.confirmed_reset_before_breakout(self, candidate: Candidate | None, candle: Candle, confirmed_bottom: Decimal)` (L308-L326).
-- Function `BullishDetector.post_breakout_reset(self, analysis: IntrabarAnalysis | None, box_bottom: Decimal, breakout_candle: Candle)` (L328-L341).
-- Function `BullishDetector.detect(self, *, first_only: bool=False)` (L343-L344).
-- Function `BullishDetector._scan(self, *, first_only: bool, initial: _InitialLegCursor | None=None, retain_initial: bool=False)` (L346-L639).
-- Function `mirror_candle(candle: Candle)` (L642-L659).
-- Function `mirror_candidate(candidate: Candidate | None)` (L662-L679).
-- Function `mirror_analysis(analysis: IntrabarAnalysis | None)` (L681-L687).
-- Class `_ReflectedCandles` (L690-L712).
-- Function `_ReflectedCandles.__init__(self, source: Sequence[Candle])` (L698-L700).
-- Function `_ReflectedCandles.__len__(self)` (L702-L703).
-- Function `_ReflectedCandles.__getitem__(self, index)` (L705-L712).
-- Assignment `_REFLECTED_VIEWS: dict[int, tuple[Sequence[Candle], _ReflectedCandles]] = {}` (L715).
-- Function `_reflected_view(source: Sequence[Candle])` (L718-L725).
-- Class `BearishDetector` (L728-L785).
-- Function `BearishDetector.__init__(self, candles, one_second_candles, start_index, end_index)` (L736-L748).
-- Function `BearishDetector.red_run_bottom_before(self, first_green_index)` (L750-L752).
-- Function `BearishDetector.breakdown_analysis(self, candidate, breakdown_candle)` (L754-L757).
-- Function `BearishDetector.invalidation_high_break_before_breakdown(self, candidate, candle)` (L759-L762).
-- Function `BearishDetector.confirmed_reset_before_breakdown(self, candidate, candle, confirmed_top)` (L764-L768).
-- Function `BearishDetector.post_breakdown_reset(self, analysis, box_top, breakdown_candle)` (L770-L775).
-- Function `BearishDetector.detect(self, *, first_only: bool=False)` (L777-L785).
-- Function `published_reaction_candidate(direction: str, candidate: Candidate, chronology: object)` (L788-L883).
-- Class `LowerTimeframeIndex` (L886-L1069).
-- Function `LowerTimeframeIndex.__init__(self, candles: Sequence[Candle], *, retain_crossings: bool=False)` (L893-L907).
-- Function `LowerTimeframeIndex._fill_leaves(self, first: int)` (L909-L916).
-- Function `LowerTimeframeIndex._update_parents(self, last: int, before_first: int)` (L917-L939).
-- Function `LowerTimeframeIndex.refresh_suffix(self, first: int)` (L941-L957).
-- Function `LowerTimeframeIndex.first_less(self, left: int, right: int, level: Decimal)` (L959-L960).
-- Function `LowerTimeframeIndex.first_greater(self, left: int, right: int, level: Decimal)` (L962-L963).
-- Function `LowerTimeframeIndex.range_minimum(self, left: int, right: int)` (L965-L967).
-- Function `LowerTimeframeIndex.range_maximum(self, left: int, right: int)` (L969-L971).
-- Function `LowerTimeframeIndex._range_query(self, left: int, right: int, *, minimum: bool)` (L973-L1009).
-- Function `LowerTimeframeIndex._first(self, left, right, level, values, excludes)` (L1011-L1017).
-- Function `LowerTimeframeIndex._first_with_history(self, left, right, level, values, excludes)` (L1019-L1035).
-- Function `LowerTimeframeIndex._remember_crossing(self, key, evidence)` (L1037-L1040).
-- Function `LowerTimeframeIndex._search_first(self, left, right, level, values, excludes)` (L1042-L1062).
-- Function `LowerTimeframeIndex._descend_first(self, node, values, level, excludes)` (L1064-L1069).
-- Assignment `_LOWER_TIMEFRAME_INDEXES: dict[int, tuple[Sequence[Candle], LowerTimeframeIndex]] = {}` (L1072).
-- Function `shared_lower_timeframe_index(candles: Sequence[Candle], *, prepared: LowerTimeframeIndex | None=None)` (L1077-L1092).
-- Class `ReflectedLowerTimeframeIndex` (L1095-L1116).
-- Assignment `__slots__ = ('base', 'times')` (L1098).
-- Function `ReflectedLowerTimeframeIndex.__init__(self, base: LowerTimeframeIndex)` (L1100-L1102).
-- Function `ReflectedLowerTimeframeIndex.first_less(self, left: int, right: int, level: Decimal)` (L1104-L1105).
-- Function `ReflectedLowerTimeframeIndex.first_greater(self, left: int, right: int, level: Decimal)` (L1107-L1108).
-- Function `ReflectedLowerTimeframeIndex.range_minimum(self, left: int, right: int)` (L1110-L1112).
-- Function `ReflectedLowerTimeframeIndex.range_maximum(self, left: int, right: int)` (L1114-L1116).
-- Function `clear_market_indexes()` (L1119-L1122).
-- Function `release_market_indexes(*sequences: Sequence[Candle])` (L1125-L1129).
-- Class `MarketChronology` (L1132-L1369).
-- Assignment `__slots__ = ('candles', 'seconds', 'times', 'second_times', 'timeframe', 'lower_index', 'main_range_index', '_confirmation_cache', '_reset_time_cache', '_e_main_extremes', '_e_parent_stops')` (L1140).
-- Function `MarketChronology.__init__(self, candles: Sequence[Candle], seconds: Sequence[Candle], timeframe_seconds: int, lower_index: LowerTimeframeIndex | None=None, main_range_index: LowerTimeframeIndex | None=None)` (L1154-L1180).
-- Function `MarketChronology.opposite_direction(direction: str)` (L1183-L1185).
-- Function `MarketChronology.main_index(self, timestamp: datetime, *, clamp: bool=False)` (L1187-L1194).
-- Function `MarketChronology.lower_bounds(self, start: datetime, end: datetime | None=None)` (L1196-L1205).
-- Function `MarketChronology.lower_window(self, start: datetime, end: datetime | None=None)` (L1207-L1211).
-- Function `MarketChronology._reset_cache_key(reset: object)` (L1214-L1223).
-- Function `MarketChronology._reaction_cache_key(reaction: object, direction: str, use_intrabar_start: bool)` (L1226-L1238).
-- Function `MarketChronology.reset_time(self, reset: object)` (L1240-L1257).
-- Function `MarketChronology.reaction_confirmation(self, direction: str, reaction: object, *, use_intrabar_start: bool=True)` (L1259-L1304).
-- Function `MarketChronology.canonical_order_stop(self, order_direction: str, reaction_number: int, reaction: object, opposite_reactions: Sequence[object], *, start_index: int=0)` (L1307-L1369).
-- Class `_BehaviorReactionSpan` (L1373-L1411).
-- Assignment `identity: tuple[int, int]` (L1374).
-- Assignment `first_time: datetime` (L1375).
-- Assignment `confirmed_at: datetime` (L1376).
-- Assignment `top: Decimal` (L1377).
-- Assignment `bottom: Decimal` (L1378).
-- Function `_BehaviorReactionSpan.from_reaction(cls, direction, reaction, chronology)` (L1381-L1391).
-- Function `_BehaviorReactionSpan.may_contain(self, inner: _BehaviorReactionSpan)` (L1393-L1399).
-- Function `_BehaviorReactionSpan.path_extremes(self, chronology: MarketChronology)` (L1401-L1408).
-- Function `_BehaviorReactionSpan.contains_path(self, extremes: tuple[Decimal, Decimal] | None)` (L1410-L1411).
-- Function `_apply_behavior_reaction_views(full_results, chronology, spans, blocked)` (L1414-L1435).
-- Function `build_behavior_reaction_views(full_results: dict[str, object], chronology: MarketChronology)` (L1438-L1483).
-- Class `_LiveBehaviorReactionEntry` (L1487-L1490).
-- Assignment `geometry: tuple` (L1488).
-- Assignment `span: _BehaviorReactionSpan` (L1489).
-- Assignment `extremes: tuple[Decimal, Decimal] | None` (L1490).
-- Class `LiveBehaviorReactionViews` (L1493-L1574).
-- Function `LiveBehaviorReactionViews.__init__(self, full_results: dict[str, object], chronology: MarketChronology)` (L1500-L1503).
-- Function `LiveBehaviorReactionViews.update(self, full_results: dict[str, object], chronology: MarketChronology, *, first_dirty_main: int)` (L1505-L1574).
-- Function `directional_a_stop_order_finder(candles: Sequence[Candle], seconds: Sequence[Candle], direction: str)` (L1577-L1637).
-- Function `directional_a_stop_order_finder.find(gate_index: int, gate_event: datetime, end_index: int)` (L1591-L1635).
-- Class `UnifiedReactionDetector` (L1640-L2804).
-- Function `UnifiedReactionDetector.__init__(self, candles: Sequence[Candle], one_second_candles: Sequence[Candle], start_index: int, end_index: int, output_direction: str, *, initial_bullish_trend: bool=False, initial_bearish_trend: bool=False)` (L1650-L1686).
-- Function `UnifiedReactionDetector.bull(self)` (L1689-L1694).
-- Function `UnifiedReactionDetector.bear(self)` (L1697-L1702).
-- Function `UnifiedReactionDetector._append_reaction(self, direction: str, candidate: Candidate)` (L1704-L1784).
-- Function `UnifiedReactionDetector._append_reset(self, direction: str, candle: Candle, level: Decimal, first_idx: int, second_time: str | None=None)` (L1786-L1802).
-- Function `UnifiedReactionDetector._refine(self, direction: str, candidate: Candidate, candle: Candle)` (L1804-L1823).
-- Function `UnifiedReactionDetector._candidate_from_confirmation_remainder(self, direction: str, confirmed: Candidate, candle: Candle, analysis: IntrabarAnalysis | None)` (L1825-L1874).
-- Function `UnifiedReactionDetector._first_initial(self, direction: str, *, initial_cursor: _InitialLegCursor | _TrendLegCursor | None=None, retain_initial: bool=False)` (L1876-L1908).
-- Function `UnifiedReactionDetector._first_bullish_trend_reaction(self)` (L1910-L1912).
-- Function `UnifiedReactionDetector._first_trend_reaction(self, direction: str, *, initial: _TrendLegCursor | None=None, retain_initial: bool=False)` (L1914-L1967).
-- Function `UnifiedReactionDetector._first_direct_same_direction_after_reset(self, direction: str, reset_index: int)` (L1970-L1981).
-- Function `UnifiedReactionDetector._direct_reset_search(self, direction: str, reset_index: int)` (L1983-L2014).
-- Function `UnifiedReactionDetector._first_geometry_after_reset(self, direction: str, reset_index: int, end_index: int | None=None)` (L2016-L2067).
-- Function `UnifiedReactionDetector.first_geometry_after_reset(self, direction: str, reset_index: int, end_index: int)` (L2069-L2073).
-- Function `UnifiedReactionDetector._reaction_break_indices(self, direction: str)` (L2076-L2089).
-- Function `UnifiedReactionDetector.first_order_reaction_after_gate(self, direction: str, gate_index: int, end_index: int | None=None, gate_event_time: datetime | None=None)` (L2091-L2238).
-- Function `UnifiedReactionDetector.first_order_reaction_after_gate.cache_result(result: Candidate | None)` (L2107-L2116).
-- Function `UnifiedReactionDetector.first_order_reaction_after_gate.confirmed_no_later_than_gate(reaction: Candidate)` (L2118-L2136).
-- Function `UnifiedReactionDetector._earliest_confirmed_geometry(self, direction: str, start_index: int, end_index: int | None=None)` (L2240-L2312).
-- Function `UnifiedReactionDetector._build_direct_candidate(self, direction: str, reset_index: int, first_index: int)` (L2314-L2369).
-- Function `UnifiedReactionDetector._scan_direct_candidate(self, direction: str, candidate: Candidate, stop_index: int)` (L2372-L2400).
-- Function `UnifiedReactionDetector._owner_boundary_before_confirmation(self, direction: str, candidate: Candidate, candle: Candle)` (L2402-L2440).
-- Function `UnifiedReactionDetector._result(self)` (L2443-L2450).
-- Function `UnifiedReactionDetector.detect(self, *, stop_after_first_at_or_after: int | None=None)` (L2452-L2455).
-- Function `UnifiedReactionDetector._detect(self, stop_after_first_at_or_after: int | None, *, retain_cursor: bool, initial_cursor: _InitialLegCursor | _TrendLegCursor | None=None)` (L2457-L2538).
-- Function `UnifiedReactionDetector._scan_normal(self, cursor: _NormalReactionCursor, stop_after_first_at_or_after: int | None, *, retain_cursor: bool)` (L2540-L2804).
-- Class `LiveReactionContinuation` (L2807-L2928).
-- Function `LiveReactionContinuation.__init__(self, candles: Sequence[Candle], lower: Sequence[Candle], direction: str, *, timeframe_seconds: int, initial_bullish_trend: bool=False, initial_bearish_trend: bool=False)` (L2815-L2842).
-- Function `LiveReactionContinuation.result(self)` (L2845-L2846).
-- Function `LiveReactionContinuation._snapshot(result: DetectionResult)` (L2849-L2854).
-- Function `LiveReactionContinuation._detector(self, candles: list[Candle], lower: list[Candle])` (L2856-L2857).
-- Function `LiveReactionContinuation._release_indexes(*sequences: list[Candle])` (L2860-L2861).
-- Function `LiveReactionContinuation._validate_extension(self, candles: Sequence[Candle], lower: Sequence[Candle], previous_main: Candle | None, previous_lower: Candle | None)` (L2863-L2887).
-- Function `LiveReactionContinuation.advance(self, candles: Sequence[Candle], lower: Sequence[Candle])` (L2889-L2890).
-- Function `LiveReactionContinuation.preview(self, candles: Sequence[Candle], lower: Sequence[Candle])` (L2892-L2894).
-- Function `LiveReactionContinuation._extend(self, candles: Sequence[Candle], lower: Sequence[Candle], *, commit: bool)` (L2896-L2928).
+- Assignment `state: str` (L130).
+- Assignment `leg_open_low: Decimal | None` (L131).
+- Assignment `leg_just_started: bool` (L132).
+- Assignment `anchor: Candle | None` (L133).
+- Assignment `anchor_origin: str | None` (L134).
+- Assignment `candidate: Candidate | None` (L135).
+- Class `_TrendLegCursor` (L139-L142).
+- Assignment `next_index: int` (L140).
+- Assignment `fixed_source: Candle` (L141).
+- Assignment `candidate: Candidate | None` (L142).
+- Class `LiveReactionUnavailable` (L145-L146).
+- Function `classify_candle_color(open_price: Decimal, close_price: Decimal)` (L149-L151).
+- Function `opposite_direction(direction: str)` (L154-L156).
+- Class `DetectorBase` (L159-L243).
+- Function `DetectorBase.__init__(self, candles: Sequence[Candle], one_second_candles: Sequence[Candle], start_index: int, end_index: int)` (L160-L182).
+- Function `DetectorBase._shared_time_index(candles: Sequence[Candle])` (L185-L193).
+- Function `DetectorBase.seconds_between(self, start: datetime, end: datetime)` (L195-L198).
+- Function `DetectorBase.main_source_for_time(self, timestamp: datetime)` (L200-L211).
+- Function `DetectorBase.minimum_low(self, start_index: int, end_index: int)` (L213-L227).
+- Function `DetectorBase.maximum_high(self, start_index: int, end_index: int)` (L229-L243).
+- Class `BullishDetector` (L246-L650).
+- Function `BullishDetector.green_run_peak_before(self, first_red_index: int)` (L247-L255).
+- Function `BullishDetector.breakout_analysis(self, candidate: Candidate, breakout_candle: Candle)` (L257-L281).
+- Function `BullishDetector.mode_a_invalidation_before_breakout(self, candidate: Candidate, candle: Candle)` (L283-L317).
+- Function `BullishDetector.confirmed_reset_before_breakout(self, candidate: Candidate | None, candle: Candle, confirmed_bottom: Decimal)` (L319-L337).
+- Function `BullishDetector.post_breakout_reset(self, analysis: IntrabarAnalysis | None, box_bottom: Decimal, breakout_candle: Candle)` (L339-L352).
+- Function `BullishDetector.detect(self, *, first_only: bool=False)` (L354-L355).
+- Function `BullishDetector._scan(self, *, first_only: bool, initial: _InitialLegCursor | None=None, retain_initial: bool=False)` (L357-L650).
+- Function `mirror_candle(candle: Candle)` (L653-L670).
+- Function `mirror_candidate(candidate: Candidate | None)` (L673-L703).
+- Function `mirror_analysis(analysis: IntrabarAnalysis | None)` (L705-L711).
+- Class `_ReflectedCandles` (L714-L736).
+- Function `_ReflectedCandles.__init__(self, source: Sequence[Candle])` (L722-L724).
+- Function `_ReflectedCandles.__len__(self)` (L726-L727).
+- Function `_ReflectedCandles.__getitem__(self, index)` (L729-L736).
+- Assignment `_REFLECTED_VIEWS: dict[int, tuple[Sequence[Candle], _ReflectedCandles]] = {}` (L739).
+- Function `_reflected_view(source: Sequence[Candle])` (L742-L749).
+- Class `BearishDetector` (L752-L809).
+- Function `BearishDetector.__init__(self, candles, one_second_candles, start_index, end_index)` (L760-L772).
+- Function `BearishDetector.red_run_bottom_before(self, first_green_index)` (L774-L776).
+- Function `BearishDetector.breakdown_analysis(self, candidate, breakdown_candle)` (L778-L781).
+- Function `BearishDetector.invalidation_high_break_before_breakdown(self, candidate, candle)` (L783-L786).
+- Function `BearishDetector.confirmed_reset_before_breakdown(self, candidate, candle, confirmed_top)` (L788-L792).
+- Function `BearishDetector.post_breakdown_reset(self, analysis, box_top, breakdown_candle)` (L794-L799).
+- Function `BearishDetector.detect(self, *, first_only: bool=False)` (L801-L809).
+- Function `published_reaction_candidate(direction: str, candidate: Candidate, chronology: object)` (L812-L907).
+- Class `LowerTimeframeIndex` (L910-L1090).
+- Function `LowerTimeframeIndex.__init__(self, candles: Sequence[Candle], *, retain_crossings: bool=False)` (L917-L931).
+- Function `LowerTimeframeIndex._fill_leaves(self, first: int)` (L933-L944).
+- Function `LowerTimeframeIndex._update_parents(self, last: int, before_first: int)` (L946-L960).
+- Function `LowerTimeframeIndex.refresh_suffix(self, first: int)` (L962-L978).
+- Function `LowerTimeframeIndex.first_less(self, left: int, right: int, level: Decimal)` (L980-L981).
+- Function `LowerTimeframeIndex.first_greater(self, left: int, right: int, level: Decimal)` (L983-L984).
+- Function `LowerTimeframeIndex.range_minimum(self, left: int, right: int)` (L986-L988).
+- Function `LowerTimeframeIndex.range_maximum(self, left: int, right: int)` (L990-L992).
+- Function `LowerTimeframeIndex._range_query(self, left: int, right: int, *, minimum: bool)` (L994-L1030).
+- Function `LowerTimeframeIndex._first(self, left, right, level, values, excludes)` (L1032-L1038).
+- Function `LowerTimeframeIndex._first_with_history(self, left, right, level, values, excludes)` (L1040-L1056).
+- Function `LowerTimeframeIndex._remember_crossing(self, key, evidence)` (L1058-L1061).
+- Function `LowerTimeframeIndex._search_first(self, left, right, level, values, excludes)` (L1063-L1083).
+- Function `LowerTimeframeIndex._descend_first(self, node, values, level, excludes)` (L1085-L1090).
+- Assignment `_LOWER_TIMEFRAME_INDEXES: dict[int, tuple[Sequence[Candle], LowerTimeframeIndex]] = {}` (L1093).
+- Function `shared_lower_timeframe_index(candles: Sequence[Candle], *, prepared: LowerTimeframeIndex | None=None)` (L1098-L1113).
+- Class `ReflectedLowerTimeframeIndex` (L1116-L1137).
+- Assignment `__slots__ = ('base', 'times')` (L1119).
+- Function `ReflectedLowerTimeframeIndex.__init__(self, base: LowerTimeframeIndex)` (L1121-L1123).
+- Function `ReflectedLowerTimeframeIndex.first_less(self, left: int, right: int, level: Decimal)` (L1125-L1126).
+- Function `ReflectedLowerTimeframeIndex.first_greater(self, left: int, right: int, level: Decimal)` (L1128-L1129).
+- Function `ReflectedLowerTimeframeIndex.range_minimum(self, left: int, right: int)` (L1131-L1133).
+- Function `ReflectedLowerTimeframeIndex.range_maximum(self, left: int, right: int)` (L1135-L1137).
+- Function `clear_market_indexes()` (L1140-L1143).
+- Function `release_market_indexes(*sequences: Sequence[Candle])` (L1146-L1150).
+- Class `MarketChronology` (L1153-L1407).
+- Assignment `__slots__ = ('candles', 'seconds', 'times', 'second_times', 'timeframe', 'lower_index', 'main_range_index', '_confirmation_cache', '_reset_time_cache', '_e_main_extremes', '_e_parent_stops')` (L1161).
+- Function `MarketChronology.__init__(self, candles: Sequence[Candle], seconds: Sequence[Candle], timeframe_seconds: int, lower_index: LowerTimeframeIndex | None=None, main_range_index: LowerTimeframeIndex | None=None)` (L1175-L1201).
+- Function `MarketChronology.opposite_direction(direction: str)` (L1204-L1206).
+- Function `MarketChronology.main_index(self, timestamp: datetime, *, clamp: bool=False)` (L1208-L1215).
+- Function `MarketChronology.lower_bounds(self, start: datetime, end: datetime | None=None)` (L1217-L1226).
+- Function `MarketChronology.lower_window(self, start: datetime, end: datetime | None=None)` (L1228-L1232).
+- Function `MarketChronology._reset_cache_key(reset: object)` (L1235-L1244).
+- Function `MarketChronology._reaction_cache_key(reaction: object, direction: str, use_intrabar_start: bool)` (L1247-L1259).
+- Function `MarketChronology.reset_time(self, reset: object)` (L1261-L1284).
+- Function `MarketChronology.reaction_confirmation(self, direction: str, reaction: object, *, use_intrabar_start: bool=True)` (L1286-L1333).
+- Function `MarketChronology.canonical_order_stop(self, order_direction: str, reaction_number: int, reaction: object, opposite_reactions: Sequence[object], *, start_index: int=0)` (L1336-L1407).
+- Class `_BehaviorReactionSpan` (L1411-L1449).
+- Assignment `identity: tuple[int, int]` (L1412).
+- Assignment `first_time: datetime` (L1413).
+- Assignment `confirmed_at: datetime` (L1414).
+- Assignment `top: Decimal` (L1415).
+- Assignment `bottom: Decimal` (L1416).
+- Function `_BehaviorReactionSpan.from_reaction(cls, direction, reaction, chronology)` (L1419-L1429).
+- Function `_BehaviorReactionSpan.may_contain(self, inner: _BehaviorReactionSpan)` (L1431-L1437).
+- Function `_BehaviorReactionSpan.path_extremes(self, chronology: MarketChronology)` (L1439-L1446).
+- Function `_BehaviorReactionSpan.contains_path(self, extremes: tuple[Decimal, Decimal] | None)` (L1448-L1449).
+- Function `_apply_behavior_reaction_views(full_results, chronology, spans, blocked)` (L1452-L1473).
+- Function `build_behavior_reaction_views(full_results: dict[str, object], chronology: MarketChronology)` (L1476-L1521).
+- Class `_LiveBehaviorReactionEntry` (L1525-L1528).
+- Assignment `geometry: tuple` (L1526).
+- Assignment `span: _BehaviorReactionSpan` (L1527).
+- Assignment `extremes: tuple[Decimal, Decimal] | None` (L1528).
+- Class `LiveBehaviorReactionViews` (L1531-L1621).
+- Function `LiveBehaviorReactionViews.__init__(self, full_results: dict[str, object], chronology: MarketChronology)` (L1538-L1541).
+- Function `LiveBehaviorReactionViews.update(self, full_results: dict[str, object], chronology: MarketChronology, *, first_dirty_main: int)` (L1543-L1621).
+- Function `directional_a_stop_order_finder(candles: Sequence[Candle], seconds: Sequence[Candle], direction: str)` (L1624-L1684).
+- Function `directional_a_stop_order_finder.find(gate_index: int, gate_event: datetime, end_index: int)` (L1638-L1682).
+- Class `UnifiedReactionDetector` (L1687-L2924).
+- Function `UnifiedReactionDetector.__init__(self, candles: Sequence[Candle], one_second_candles: Sequence[Candle], start_index: int, end_index: int, output_direction: str, *, initial_bullish_trend: bool=False, initial_bearish_trend: bool=False)` (L1697-L1733).
+- Function `UnifiedReactionDetector.bull(self)` (L1736-L1741).
+- Function `UnifiedReactionDetector.bear(self)` (L1744-L1749).
+- Function `UnifiedReactionDetector._append_reaction(self, direction: str, candidate: Candidate)` (L1751-L1831).
+- Function `UnifiedReactionDetector._append_reset(self, direction: str, candle: Candle, level: Decimal, first_idx: int, second_time: str | None=None)` (L1833-L1849).
+- Function `UnifiedReactionDetector._refine(self, direction: str, candidate: Candidate, candle: Candle)` (L1851-L1870).
+- Function `UnifiedReactionDetector._candidate_from_confirmation_remainder(self, direction: str, confirmed: Candidate, candle: Candle, analysis: IntrabarAnalysis | None)` (L1872-L1921).
+- Function `UnifiedReactionDetector._first_initial(self, direction: str, *, initial_cursor: _InitialLegCursor | _TrendLegCursor | None=None, retain_initial: bool=False)` (L1923-L1955).
+- Function `UnifiedReactionDetector._first_bullish_trend_reaction(self)` (L1957-L1959).
+- Function `UnifiedReactionDetector._first_trend_reaction(self, direction: str, *, initial: _TrendLegCursor | None=None, retain_initial: bool=False)` (L1961-L2014).
+- Function `UnifiedReactionDetector._first_direct_same_direction_after_reset(self, direction: str, reset_index: int)` (L2017-L2028).
+- Function `UnifiedReactionDetector._direct_reset_search(self, direction: str, reset_index: int)` (L2030-L2061).
+- Function `UnifiedReactionDetector._first_geometry_after_reset(self, direction: str, reset_index: int, end_index: int | None=None)` (L2063-L2114).
+- Function `UnifiedReactionDetector.first_geometry_after_reset(self, direction: str, reset_index: int, end_index: int)` (L2116-L2120).
+- Function `UnifiedReactionDetector._reaction_break_indices(self, direction: str)` (L2123-L2136).
+- Function `UnifiedReactionDetector.first_order_reaction_after_gate(self, direction: str, gate_index: int, end_index: int | None=None, gate_event_time: datetime | None=None)` (L2138-L2285).
+- Function `UnifiedReactionDetector.first_order_reaction_after_gate.cache_result(result: Candidate | None)` (L2154-L2163).
+- Function `UnifiedReactionDetector.first_order_reaction_after_gate.confirmed_no_later_than_gate(reaction: Candidate)` (L2165-L2183).
+- Function `UnifiedReactionDetector._earliest_confirmed_geometry(self, direction: str, start_index: int, end_index: int | None=None)` (L2287-L2363).
+- Function `UnifiedReactionDetector._indexed_gate_confirmation(self, direction, reset_index, start, end, active)` (L2365-L2432).
+- Function `UnifiedReactionDetector._indexed_gate_confirmation.find_confirmed(candidate, left, right)` (L2374-L2389).
+- Function `UnifiedReactionDetector._build_direct_candidate(self, direction: str, reset_index: int, first_index: int)` (L2434-L2489).
+- Function `UnifiedReactionDetector._scan_direct_candidate(self, direction: str, candidate: Candidate, stop_index: int)` (L2492-L2520).
+- Function `UnifiedReactionDetector._owner_boundary_before_confirmation(self, direction: str, candidate: Candidate, candle: Candle)` (L2522-L2560).
+- Function `UnifiedReactionDetector._result(self)` (L2563-L2570).
+- Function `UnifiedReactionDetector.detect(self, *, stop_after_first_at_or_after: int | None=None)` (L2572-L2575).
+- Function `UnifiedReactionDetector._detect(self, stop_after_first_at_or_after: int | None, *, retain_cursor: bool, initial_cursor: _InitialLegCursor | _TrendLegCursor | None=None)` (L2577-L2658).
+- Function `UnifiedReactionDetector._scan_normal(self, cursor: _NormalReactionCursor, stop_after_first_at_or_after: int | None, *, retain_cursor: bool)` (L2660-L2924).
+- Class `LiveReactionContinuation` (L2927-L3048).
+- Function `LiveReactionContinuation.__init__(self, candles: Sequence[Candle], lower: Sequence[Candle], direction: str, *, timeframe_seconds: int, initial_bullish_trend: bool=False, initial_bearish_trend: bool=False)` (L2935-L2962).
+- Function `LiveReactionContinuation.result(self)` (L2965-L2966).
+- Function `LiveReactionContinuation._snapshot(result: DetectionResult)` (L2969-L2974).
+- Function `LiveReactionContinuation._detector(self, candles: list[Candle], lower: list[Candle])` (L2976-L2977).
+- Function `LiveReactionContinuation._release_indexes(*sequences: list[Candle])` (L2980-L2981).
+- Function `LiveReactionContinuation._validate_extension(self, candles: Sequence[Candle], lower: Sequence[Candle], previous_main: Candle | None, previous_lower: Candle | None)` (L2983-L3007).
+- Function `LiveReactionContinuation.advance(self, candles: Sequence[Candle], lower: Sequence[Candle])` (L3009-L3010).
+- Function `LiveReactionContinuation.preview(self, candles: Sequence[Candle], lower: Sequence[Candle])` (L3012-L3014).
+- Function `LiveReactionContinuation._extend(self, candles: Sequence[Candle], lower: Sequence[Candle], *, commit: bool)` (L3016-L3048).
 
 #### `pipeline/s_zone_detector.py`
 - Assignment `S_ZONE_VERSION = '4.21.0'` (L22).
@@ -2566,9 +2577,9 @@ Every discovered production Python file in the live Engine root, Bridge and Pipe
 
 ### 16.3 `bridge/live_pipeline.py` — Production module
 
-**SHA-256:** `33440a65dc3265565ddb81198b2a45b889dc3055d771ac312e3fb31ed9802dbd`  
-**Bytes:** `24884`  
-**LF count:** `543`
+**SHA-256:** `c3ae1bab0952b651c5efc80614b1f9b363e8ff5d50ecb00ce5386a495450fe9a`  
+**Bytes:** `24975`  
+**LF count:** `545`
 
 <!-- EXACT-SOURCE-BEGIN:bridge/live_pipeline.py -->
 ````python
@@ -2589,12 +2600,13 @@ from weakref import ref
 
 from trading_pipeline import (
     LiveMarketBuckets, LiveMarketViews, MarketIndexWindow, calculate_live_from_buckets,
-    decode_raw_json, emit_progress, load_engines, parse_arguments, progress_events_to, timed,
+    configure_calculation_worker, decode_raw_json, emit_progress, load_engines, parse_arguments,
+    progress_events_to, timed,
 )
 from order_audit_engine import LiveOrderBResetLegs
 
 
-LIVE_PIPELINE_VERSION = "1.3.0"
+LIVE_PIPELINE_VERSION = "1.3.2"
 
 
 def _blue_dependencies(result):
@@ -2729,7 +2741,7 @@ class _LiveStageCheckpoints:
                     initial_bullish_trend=market.initial_bullish_trend and direction == "bullish",
                     initial_bearish_trend=market.initial_bearish_trend and direction == "bearish",
                 )
-            else:
+            elif new_main or new_lower:
                 stage.advance(new_main, new_lower)
             result = stage.preview(preview_main, preview_lower)
             # Native Order_A still reads the complete accepted Reaction context.
@@ -3056,6 +3068,7 @@ def _report_worker_progress(event):
 
 def main():
     """Serve the selected RAW and subsequent appends on the private pipe."""
+    configure_calculation_worker()
     try:
         args = parse_arguments()
         original_path = Path(os.environ["TRADINGBOT_LIVE_RAW_SOURCE"])
@@ -3120,9 +3133,9 @@ if __name__ == "__main__":
 
 ### 16.4 `bridge/trading_pipeline.py` — Final reconciled calculation objects
 
-**SHA-256:** `03167faada5159d7fdd08efd44c253d55b7e54be32f2df6216f748d80cf13bdc`  
-**Bytes:** `160831`  
-**LF count:** `3964`
+**SHA-256:** `27c7f4971cfbe7983e4aa47ecdc462a987668be1c87f8f2750317f89e96370b3`  
+**Bytes:** `164419`  
+**LF count:** `4015`
 
 <!-- EXACT-SOURCE-BEGIN:bridge/trading_pipeline.py -->
 ````python
@@ -3137,6 +3150,7 @@ not reimplement them.
 from __future__ import annotations
 
 import argparse
+import gc
 import importlib.util
 import json
 import sys
@@ -3177,9 +3191,10 @@ _DTFMT = "{:04d}-{:02d}-{:02d} {:02d}:{:02d}:{:02d}"
 
 
 TRADING_PIPELINE_VERSION = "1.16.0"
-TRADING_PIPELINE_IMPLEMENTATION_VERSION = "1.23.3"
-TRADING_PIPELINE_LAST_MODIFIED = "2026-12-11T09:01:41+03:30"
+TRADING_PIPELINE_IMPLEMENTATION_VERSION = "1.23.7"
+TRADING_PIPELINE_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
 MBL_EXTENSION_CANDLES = 400
+_WORKER_GC_THRESHOLD = 48_000
 
 TEHRAN = ZoneInfo("Asia/Tehran")
 _progress_sink = ContextVar("progress_sink", default=None)
@@ -3266,6 +3281,17 @@ def display_epoch(value: str | datetime) -> int:
     cached = _display_epoch_cache.get(value)
     if cached is not None:
         return cached
+    # Native display times use the canonical ISO calendar form. Preserve the
+    # original parser for the other spellings accepted by strptime.
+    if type(value) is str and len(value) == 19 and value[10] == " ":
+        try:
+            stamp = datetime.fromisoformat(value)
+        except ValueError:
+            stamp = None
+        if stamp is not None and stamp.isoformat(" ") == value:
+            result = epoch(stamp)
+            _display_epoch_cache[value] = result
+            return result
     result = epoch(datetime.strptime(value, "%Y-%m-%d %H:%M:%S"))
     _display_epoch_cache[value] = result
     return result
@@ -3460,20 +3486,12 @@ def build_candle_objects(engine, buckets: list[dict], *, start_index: int = 0):
     candle_type = engine.Candle
     classify = engine.classify_candle_color
     local = local_datetime
-    fmt = _DTFMT.format
     for index, item in enumerate(buckets, start=start_index):
         stamp = local(item["time"])
         append(candle_type(
             index=index,
             timestamp=stamp,
-            display_time=fmt(
-                stamp.year,
-                stamp.month,
-                stamp.day,
-                stamp.hour,
-                stamp.minute,
-                stamp.second,
-            ),
+            display_time=stamp.isoformat(" ", timespec="seconds"),
             tag=classify(item["open"], item["close"]),
             open=item["open"],
             high=item["high"],
@@ -5113,6 +5131,7 @@ def parse_arguments(argv=None):
         help="Add the presentation-only Bridge Output projection.",
     )
     parser.add_argument("--pl-ph", choices=("enabled", "disabled"), default="enabled")
+    parser.add_argument("--extended-primary", action="store_true", help="Include independent E +n chart markers.")
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--timeframe", type=int, required=True)
     parser.add_argument("--raw-timeframe", type=int, default=1,
@@ -5552,6 +5571,7 @@ def calculate_full_direction_state(
             ),
         ),
         stage_invalid_a_identities=stage_invalid_a_identities, candle_times=chronology.times,
+        main_range_index=getattr(chronology, "main_range_index", None),
     )
     invalid_a_identities = {
         (getattr(item, "source_time"), int(getattr(item, "source_index")))
@@ -6760,7 +6780,7 @@ def merge_regime_outputs(regimes):
 
 
 def build_reversed_trend_outputs(args, engines, market, transition, timings, *,
-                                 live=None, closed_regime=None):
+                                 live=None, closed_regime=None, project_extended=None):
     """Alternate fresh directional regimes without carrying prior input/state."""
     from copy import copy
     regimes = []
@@ -6850,8 +6870,7 @@ def build_reversed_trend_outputs(args, engines, market, transition, timings, *,
         current_direction = target
         try:
             continuation = live.active_regime(current, current_direction) if live is not None else None
-            group, state = calculate(current, current_direction, continuation,
-                                     omit_replaced=closed_regime is not None)
+            group, state = calculate(current, current_direction, continuation, omit_replaced=True)
         finally:
             if release_indexes is not None:
                 release_indexes(current.candles, current.seconds)
@@ -6863,6 +6882,8 @@ def build_reversed_trend_outputs(args, engines, market, transition, timings, *,
                 current_direction, publish(group, current.index_offset, current.candles[0].timestamp),
             ))
             break
+        if project_extended is not None:
+            project_extended(current, state, transition)
     return merge_regime_outputs(regimes)
 
 
@@ -6910,16 +6931,51 @@ def build_response_payload(
     direction_payloads = payload["directions"]
     assert isinstance(direction_payloads, dict)
     for direction in state.directions:
-        projection = {"omit_replaced": True} if closed_regime is not None else {}
         direction_payloads[direction] = build_direction_output(
-            direction, args, engines, market, state, timings, **projection
+            direction, args, engines, market, state, timings, omit_replaced=True,
         )
     transition = getattr(state.primary_result,"transition",None)
     if transition is not None and transition.index <= market.end_index:
+        project_extended = None
+        if getattr(args, "extended_primary", False):
+            points = []
+
+            def project_extended(context, candidate, reversal):
+                direction = "bearish" if reversal.target_direction == "bullish" else "bullish"
+                detector = candidate.full_e_detectors[direction]
+                rows = engines.primary.extended_primary_points(context.chronology, detector, reversal,
+                                                               through_index=context.end_index)
+                for number, (source, price, decision, event, order) in enumerate(rows, 1):
+                    if source < context.start_index:
+                        continue
+                    time = epoch(context.candles[source].timestamp)
+                    reaction_number, reaction, (stop_level, stop_source, stop_source_time) = order
+                    offset = context.index_offset
+                    points.append({"id": f"{direction}:+{number}:{epoch(reversal.event_time)}:{time}",
+                                   "direction": direction, "number": number, "sourceTime": time,
+                                   "sourceIndex": source + offset, "price": str(price),
+                                   "decisionIndex": decision + offset, "decisionEventTime": epoch(event),
+                                   "order": {
+                                       "direction": detector.order_direction, "reactionNumber": reaction_number,
+                                       "firstIndex": reaction.first_idx + offset,
+                                       "firstTime": epoch(context.candles[reaction.first_idx].timestamp),
+                                       "breakIndex": reaction.break_idx + offset,
+                                       "breakTime": epoch(context.candles[reaction.break_idx].timestamp),
+                                       "boxTop": str(reaction.box_top), "boxBottom": str(reaction.box_bottom),
+                                       "boxTopSourceTime": display_epoch(reaction.box_top_source_time),
+                                       "boxBottomSourceTime": display_epoch(reaction.box_bottom_source_time),
+                                       "stopLevel": str(stop_level), "stopSourceIndex": stop_source + offset,
+                                       "stopSourceTime": epoch(stop_source_time),
+                                       "stopHitIndex": decision + offset, "stopHitEventTime": epoch(event),
+                                   }})
+
+            project_extended(market, state, transition)
         payload["directions"] = build_reversed_trend_outputs(
             args, engines, market, transition, timings,
-            live=state.live_stages, closed_regime=closed_regime,
+            live=state.live_stages, closed_regime=closed_regime, project_extended=project_extended,
         )
+        if project_extended is not None and points:
+            payload["extendedPrimary"] = points
         candidates = [(segment.get("calculationStartIndex", -1), direction)
             for direction, group in payload["directions"].items()
             for segment in group.get("calculationSegments", [group])]
@@ -7050,7 +7106,15 @@ def _run_live_calculation(args, engines, prepare_market, market_inputs, report_s
         return result
 
 
+def configure_calculation_worker() -> None:
+    """Amortize cyclic collection in a dedicated calculation process."""
+    threshold, generation1, generation2 = gc.get_threshold()
+    if 0 < threshold < _WORKER_GC_THRESHOLD:
+        gc.set_threshold(_WORKER_GC_THRESHOLD, generation1, generation2)
+
+
 def main() -> int:
+    configure_calculation_worker()
     pipeline_started = perf_counter()
     timings: dict[str, float] = {}
     validation_started = perf_counter()
@@ -8973,9 +9037,9 @@ BEARISH = DirectionPolicy(
 
 ### 16.10 `pipeline/e_zone_detector.py` — S/E/Order lineage and parent stops
 
-**SHA-256:** `80b30aed6bdd92a6e72d4597cc3a5420817f3b3874ff08ff84977c4d94e66f12`  
-**Bytes:** `86853`  
-**LF count:** `1861`
+**SHA-256:** `6f5424bf623e64dc3cc92b845eca15f17cced399b2444be3c93f2a81dd9cfc31`  
+**Bytes:** `88323`  
+**LF count:** `1884`
 
 <!-- EXACT-SOURCE-BEGIN:pipeline/e_zone_detector.py -->
 ````python
@@ -9007,8 +9071,8 @@ from order_audit_engine import (
 
 
 E_ZONE_VERSION = "6.16.2"
-E_ZONE_IMPLEMENTATION_VERSION = "6.20.5"
-E_ZONE_LAST_MODIFIED = "2026-12-03T22:21:18+03:30"
+E_ZONE_IMPLEMENTATION_VERSION = "6.20.7"
+E_ZONE_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
 
 _E_PARENT_STOP_CACHE_LIMIT = 65536
 _LIVE_DISCOVERY_MIN_CANDLES = 2048
@@ -9132,6 +9196,7 @@ class EOrderMarketCache:
         self.reset_leg_indexes = {}
         self.main_positions: dict[datetime, int] = {}
         self.source_extremes: dict[tuple[str, int, int], tuple[int, datetime, Decimal]] = {}
+        self.parent_stops: dict[tuple, tuple[int, datetime] | None] = {}
 
 
 class LiveEContinuation:
@@ -9778,10 +9843,23 @@ class EZoneDetector(OrderAuditEngineMixin):
     ) -> tuple[int, datetime] | None:
         start = max(source_time, self.range_start)
         if self._live_continuation is not None:
+            # One horizon can visit the same parent during discovery, audit
+            # rebuilding, and Order_B feedback. Record the crossing dependency
+            # on its first lookup and retain the resolved main-candle position
+            # for the other callers at this exact horizon.
+            market = self._live_continuation._order_market
+            cache = market.parent_stops if market is not None and market.chronology is self.chronology else None
+            key = self.direction, start, self.range_end, level
+            found = cache.get(key, _NOT_CACHED) if cache is not None else _NOT_CACHED
+            if found is not _NOT_CACHED:
+                return found
             event = self._live_continuation.first_stop(
                 self, start, level, less=self.direction == "bullish", search=self._search_parent_stop,
             )
-            return (self._main_index(event), event) if event is not None else None
+            found = (self._main_index(event), event) if event is not None else None
+            if cache is not None and len(cache) < _E_PARENT_STOP_CACHE_LIMIT:
+                cache[key] = found
+            return found
 
         # Cold feedback passes share this immutable chronology. Retain the
         # market lookup only, scoped by the strict comparison and exact range.
@@ -10336,6 +10414,7 @@ class EZoneDetector(OrderAuditEngineMixin):
 
         chains: list[tuple[object, list[EZone]]] = []
         candidates: list[EZone] = []
+        registered_e_parents = set()
         for s_zone, stop_event in stopped_parents:
             # Every fully formed S starts an independent provisional E chain.
             # Final lifecycle eligibility is resolved after all candidate
@@ -10350,11 +10429,19 @@ class EZoneDetector(OrderAuditEngineMixin):
             chain: list[EZone] = []
             owned_sources = {source_time for source_time, _index in self._accepted_e_source_identities}
             while True:
+                # Discovery only adds to the audit ledger. A repeated E parent
+                # in another provisional chain already registered the same
+                # physical Order and creation cause at this exact stop.
+                registration = None if parent_type == "S" else (
+                    parent.source_time, parent.family, parent.number, stop_event,
+                )
                 zone = self._zone(
                     family, number, parent_type, parent, stop_event,
                     e_owned_source_times=owned_sources,
-                    parent_order_registered=parent_type == "S",
+                    parent_order_registered=registration is None or registration in registered_e_parents,
                 )
+                if registration is not None:
+                    registered_e_parents.add(registration)
                 if zone is None:
                     break
                 if zone.source_index in chain_sources:
@@ -10845,8 +10932,8 @@ def detect_e_zones(
 
 ### 16.11 `pipeline/lifecycle_engine.py` — Final S/E dominance, accepted strict behavior stops
 
-**SHA-256:** `a669b8f8308be470b29ea048e042dee04f75d2445ad6b4bcc10ff4390ac40114`  
-**Bytes:** `70542`  
+**SHA-256:** `8ea5ee478c1f1aa88eb79452e86deee846e3b5a7530628476734b45b7eff5032`  
+**Bytes:** `70702`  
 **LF count:** `1665`
 
 <!-- EXACT-SOURCE-BEGIN:pipeline/lifecycle_engine.py -->
@@ -10876,8 +10963,8 @@ from direction_policy import policy_for
 
 
 STOP_ALL_VERSION = "1.18.6"
-STOP_ALL_IMPLEMENTATION_VERSION = "1.22.5"
-STOP_ALL_LAST_MODIFIED = "2026-12-11T09:01:41+03:30"
+STOP_ALL_IMPLEMENTATION_VERSION = "1.22.6"
+STOP_ALL_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
 
 
 SEQUENCE_PRIORITY = {
@@ -11667,7 +11754,7 @@ def dominant_module(modules: Sequence[object]) -> object:
 def split_a_zones_by_dominant_stops(
     a_zones, s_zones, e_zones, stopalls, candles, direction,
     stop_event_finder=None, trend_reactions=None, confirmation_finder=None,
-    a_stop_event_finder=None, stage_invalid_a_identities=None, *, candle_times=None,
+    a_stop_event_finder=None, stage_invalid_a_identities=None, *, candle_times=None, main_range_index=None,
 ):
     """Separate visible A labels from A objects allowed into downstream math.
 
@@ -11686,6 +11773,11 @@ def split_a_zones_by_dominant_stops(
         raise ValueError("Direction must be 'bullish' or 'bearish'.")
     if candle_times is None:
         candle_times = [getattr(item, "timestamp") for item in candles]
+    bullish = direction == "bullish"
+    extreme_name = "low" if bullish else "high"
+    extreme_lookup = None
+    if getattr(main_range_index, "candles", None) is candles:
+        extreme_lookup = main_range_index.range_minimum if bullish else main_range_index.range_maximum
     trend_firsts = None
     modules = sorted(
         [*s_zones, *e_zones, *stopalls],
@@ -11814,33 +11906,28 @@ def split_a_zones_by_dominant_stops(
                 candle_times, getattr(a_zone, "reaction_first_time")
             ) - 1
             if 0 <= owner_stop_index <= first_trend_index < len(candles):
-                extreme_name = "low" if direction == "bullish" else "high"
-                head = (
-                    min(
+                if extreme_lookup is None:
+                    chooser = min if bullish else max
+                    head = chooser(
                         candles[owner_stop_index:first_trend_index + 1],
                         key=lambda candle: Decimal(str(getattr(candle, extreme_name))),
                     )
-                    if direction == "bullish"
-                    else max(
-                        candles[owner_stop_index:first_trend_index + 1],
-                        key=lambda candle: Decimal(str(getattr(candle, extreme_name))),
-                    )
-                )
-                head_extreme = Decimal(str(getattr(head, extreme_name)))
+                    head_extreme = Decimal(str(getattr(head, extreme_name)))
+                else:
+                    head_extreme, position = extreme_lookup(owner_stop_index, first_trend_index + 1)
+                    head = candles[position]
+                head_index = int(getattr(head, "index", -1))
                 a_extreme = Decimal(str(getattr(a_zone, "price")))
                 if (
-                    int(getattr(head, "index", -1)) < source_index
-                    and (
-                        head_extreme < a_extreme
-                        if direction == "bullish"
-                        else head_extreme > a_extreme
-                    )
+                    head_index < source_index
+                    and (head_extreme < a_extreme if bullish else head_extreme > a_extreme)
                 ):
+                    head_index = int(getattr(head, "index"))
                     if trend_firsts is None and isinstance(trend_reactions, Sequence):
                         firsts = [int(getattr(reaction, "first_idx")) for reaction in trend_reactions]
                         trend_firsts = firsts if all(a <= b for a, b in zip(firsts, firsts[1:])) else ()
                     if trend_firsts:
-                        left = bisect_left(trend_firsts, int(getattr(head, "index")))
+                        left = bisect_left(trend_firsts, head_index)
                         right = bisect_right(trend_firsts, first_trend_index)
                         interior = any(
                             int(getattr(trend_reactions[index], "break_idx")) < source_index
@@ -11849,7 +11936,7 @@ def split_a_zones_by_dominant_stops(
                         )
                     else:
                         interior = any(
-                            int(getattr(head, "index")) <= int(getattr(reaction, "first_idx")) <= first_trend_index
+                            head_index <= int(getattr(reaction, "first_idx")) <= first_trend_index
                             and int(getattr(reaction, "break_idx")) < source_index
                             and confirmation_finder(reaction, direction) < source_time
                             for reaction in trend_reactions
@@ -12521,9 +12608,9 @@ def visible_a_zones(a_zones: Sequence[object], s_zones: Sequence[object]) -> lis
 
 ### 16.12 `pipeline/order_audit_engine.py` — Physical Order identity and cause ledger
 
-**SHA-256:** `4327eaeef19733c5194e240c307f9f23a5c190e1030b5eeeaf7390663400bc97`  
-**Bytes:** `133528`  
-**LF count:** `2969`
+**SHA-256:** `91274b5fbab780ae454f352ce50b6c155a5faf879e538b2db6077a2ba4dc2836`  
+**Bytes:** `133556`  
+**LF count:** `2967`
 
 <!-- EXACT-SOURCE-BEGIN:pipeline/order_audit_engine.py -->
 ````python
@@ -12547,8 +12634,8 @@ if TYPE_CHECKING:
     from e_zone_detector import EZone
 
 ORDER_AUDIT_ENGINE_VERSION = "1.8.3"
-ORDER_AUDIT_ENGINE_IMPLEMENTATION_VERSION = "1.9.7"
-ORDER_AUDIT_ENGINE_LAST_MODIFIED = "2026-12-11T09:01:41+03:30"
+ORDER_AUDIT_ENGINE_IMPLEMENTATION_VERSION = "1.9.9"
+ORDER_AUDIT_ENGINE_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
 
 
 def relabel_primary_causes(causes, labels):
@@ -14727,10 +14814,15 @@ class OrderAuditEngineMixin:
                         if not native_match(match) or indexed_confirmation != match[2]:
                             raise ValueError("Non-native accepted Order geometry.")
                         if match[6] is None:
-                            cross_key = match[2], level
-                            if cross_key not in self._cross_order_cache or self._cross_order_cache[cross_key] is not None:
-                                raise ValueError("Unresolved accepted Order crossing.")
-                        elif match[6][2] > match[2]:
+                            # A restored Live ledger may predate this
+                            # market's crossing cache. Use the same lookup
+                            # as the complete query before indexing the row.
+                            crossed = self._cross_order(match[2], level)
+                            if crossed is not None:
+                                match = (*match[:6], crossed, *match[7:])
+                                if not native_match(match):
+                                    raise ValueError("Non-native accepted Order crossing.")
+                        if match[6] is not None and match[6][2] > match[2]:
                             previous = initial_geometry.get(reaction_identity(match[1]))
                             if previous is not None and previous != (match[6][2], match[2]):
                                 # The eager identity dictionary keeps initial
@@ -14908,10 +15000,7 @@ class OrderAuditEngineMixin:
 
             causes: set[tuple[object, ...]] = set()
             if prior_entry is not None:
-                causes.update(
-                    cause for cause in prior_entry.get("causes", set())
-                    if cause and cause[0] == "parent-stop"
-                )
+                causes.update(prior_entry["causes"])
 
             initial_entry = self.initial_order_audit.get(identity)
             if initial_entry is not None:
@@ -14992,10 +15081,7 @@ class OrderAuditEngineMixin:
         # has entered the canonical ledger, later lifecycle reconciliation may
         # change who consumes it but must never delete its identity/provenance.
         for identity, prior_entry in prior_order_audit.items():
-            prior_causes = {
-                cause for cause in prior_entry.get("causes", set())
-                if valid_parent_stop_cause(cause)
-            }
+            prior_causes = prior_entry["causes"]
             if not prior_causes:
                 continue
             current = self.order_audit.get(identity)
@@ -15004,10 +15090,9 @@ class OrderAuditEngineMixin:
                 assert isinstance(current_causes, set)
                 current_causes.update(prior_causes)
                 continue
-            restored = {**prior_entry, "causes": set(prior_causes)}
-            self.order_audit[identity] = restored
+            self.order_audit[identity] = prior_entry
             self._index_order_audit_identity(
-                identity, restored["confirmation_time"]
+                identity, prior_entry["confirmation_time"]
             )
 
         return sorted(
@@ -15501,9 +15586,9 @@ class SOrderAuditMixin:
 
 ### 16.13 `pipeline/PL_PH_detector.py` — Primary High / Low / Matching Behavior Leg
 
-**SHA-256:** `4355e40daddb479827d4daa97e8b0078ef3d4964debb38daa67085442e6916c8`  
-**Bytes:** `46936`  
-**LF count:** `1014`
+**SHA-256:** `34779142d84b8732325a0912a7b71ea701bd7a88f54016735a99fc1513d06f8c`  
+**Bytes:** `48799`  
+**LF count:** `1048`
 
 <!-- EXACT-SOURCE-BEGIN:pipeline/PL_PH_detector.py -->
 ````python
@@ -15529,7 +15614,8 @@ from lifecycle_engine import advance_dominant_behavior, reconcile_primary_stopal
 from order_audit_engine import relabel_primary_causes
 
 PL_PH_VERSION = "1.6.4"
-PL_PH_LAST_MODIFIED = "2026-12-11T22:32:47+03:30"
+PL_PH_IMPLEMENTATION_VERSION = "1.6.7"
+PL_PH_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
 
 
 @dataclass(frozen=True, slots=True)
@@ -15756,6 +15842,34 @@ def primary_continuation_stops(chronology, points, *, through_index, cross=stric
     return stops
 
 
+def extended_primary_points(chronology, detector, transition, *, through_index):
+    """Project a separate post-primary3 chain from canonical physical Orders."""
+    above = transition.target_direction == "bullish"
+    gate, event = transition.index, transition.event_time
+    ranked = []
+    for number, reaction in enumerate(detector.opposite_reactions, 1):
+        if reaction.first_idx < gate or reaction.break_idx > through_index:
+            continue
+        confirmation = chronology.reaction_confirmation(detector.order_direction, reaction)
+        if confirmation < event:
+            continue
+        stop = detector.order_stop(number, reaction)
+        level, _, _ = stop
+        stopped = strict_cross(chronology, confirmation, level, not above)
+        if stopped is not None and stopped[0] <= through_index:
+            order = (number, reaction, stop)
+            ranked.append((stopped[1], -reaction.first_idx, reaction.break_idx, stopped[0], confirmation, order))
+    for decision, negative_first, _, decision_index, confirmation, order in sorted(ranked, key=lambda row: row[:5]):
+        if -negative_first < gate or confirmation < event or decision <= event:
+            continue
+        source, price = _extreme(chronology, gate, decision_index, above)
+        yield source, price, decision_index, decision, order
+        stopped = strict_cross(chronology, decision, price, above)
+        if stopped is None or stopped[0] > through_index:
+            return
+        gate, event = stopped
+
+
 def _cross_from(chronology, left, level, above):
     index = chronology.lower_index
     position = (index.first_greater if above else index.first_less)(
@@ -15768,6 +15882,11 @@ def _cross_from(chronology, left, level, above):
 
 
 def _extreme(chronology, left: int, right: int, high: bool):
+    index = getattr(chronology, "main_range_index", None)
+    if getattr(index, "candles", None) is chronology.candles and 0 <= left <= right < len(chronology.candles):
+        query = index.range_maximum if high else index.range_minimum
+        price, source = query(left, right + 1)
+        return source, price
     attribute = "high" if high else "low"
     # Python min/max retain the first index on equality, as specified.
     chooser = max if high else min
@@ -16526,9 +16645,9 @@ class LivePrimaryContinuation:
 
 ### 16.14 `pipeline/reaction_engine.py` — Canonical First candidate, Break, strict Reset, lower-TF chronology
 
-**SHA-256:** `ce6a9665fd41443e36a7927a9ce2b746f982a736d97be511757226b363896d41`  
-**Bytes:** `128301`  
-**LF count:** `2930`
+**SHA-256:** `0bb68874ccb650fe46deb75ab495bdeabb491bd203d02cedaeaa3e090bc03890`  
+**Bytes:** `135011`  
+**LF count:** `3050`
 
 <!-- EXACT-SOURCE-BEGIN:pipeline/reaction_engine.py -->
 ````python
@@ -16546,10 +16665,10 @@ import bisect
 from array import array
 from collections import OrderedDict
 from copy import copy
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
-from operator import ge, le
+from operator import attrgetter, ge, le
 from typing import Iterable, Sequence
 
 from core_utils import ChronologicalContainmentIndex, as_decimal as _decimal_value
@@ -16557,11 +16676,13 @@ from direction_policy import policy_for
 
 
 REACTION_ENGINE_VERSION = "9.9.1"
-REACTION_ENGINE_IMPLEMENTATION_VERSION = "9.13.4"
-REACTION_ENGINE_LAST_MODIFIED = "2026-11-20T22:06:11+03:30"
+REACTION_ENGINE_IMPLEMENTATION_VERSION = "9.13.7"
+REACTION_ENGINE_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
 
 _ORDER_GATE_CACHE_MAX_ENTRIES = 32_768
 _LIVE_CROSSING_CACHE_MAX_ENTRIES = 16_384
+_ORDER_GATE_SCAN_BUDGET = 64
+_ORDER_GATE_INDEX_MIN_REMAINING = 32
 
 _SEQUENCE_TIME_INDEXES: dict[int, tuple[Sequence[Candle], list[datetime]]] = {}
 
@@ -16603,6 +16724,15 @@ class Candidate:
     behavior_confirmation_time: datetime | None = None
     behavior_first_time: datetime | None = None
     behavior_internal: bool = False
+
+
+_candidate_fields = attrgetter(*(field.name for field in fields(Candidate)))
+
+
+def _copy_candidate(candidate: Candidate) -> Candidate:
+    # Native snapshots copy the slots in field order without rebuilding the
+    # dataclass keyword mapping. Non-native candidates keep replace semantics.
+    return Candidate(*_candidate_fields(candidate)) if type(candidate) is Candidate else replace(candidate)
 
 
 @dataclass(frozen=True, slots=True)
@@ -16904,7 +17034,7 @@ class BullishDetector(DetectorBase):
             leg_just_started = initial.leg_just_started
             anchor_red = initial.anchor
             anchor_red_origin = initial.anchor_origin
-            candidate = replace(initial.candidate) if initial.candidate is not None else None
+            candidate = _copy_candidate(initial.candidate) if initial.candidate is not None else None
 
         for index in range(first_index, self.end_index + 1):
             candle = self.candles[index]
@@ -16976,7 +17106,7 @@ class BullishDetector(DetectorBase):
                             analysis.extreme_source.display_time
                         )
 
-                    confirmed = replace(candidate)
+                    confirmed = _copy_candidate(candidate)
                     reactions.append(confirmed)
                     if first_only:
                         return DetectionResult(
@@ -17197,6 +17327,19 @@ def mirror_candidate(candidate: Candidate | None) -> Candidate | None:
     """Mirror geometry while preserving invariant dynamic gate state."""
     if candidate is None:
         return None
+    if type(candidate) is Candidate:
+        mirrored = _copy_candidate(candidate)
+        mirrored.box_top = candidate.box_bottom.copy_negate()
+        mirrored.box_bottom = candidate.box_top.copy_negate()
+        mirrored.box_top_source_idx = candidate.box_bottom_source_idx
+        mirrored.box_top_source_time = candidate.box_bottom_source_time
+        mirrored.box_bottom_source_idx = candidate.box_top_source_idx
+        mirrored.box_bottom_source_time = candidate.box_top_source_time
+        if candidate.anchor_value is not None:
+            mirrored.anchor_value = candidate.anchor_value.copy_negate()
+        if candidate.leg_boundary_value is not None:
+            mirrored.leg_boundary_value = candidate.leg_boundary_value.copy_negate()
+        return mirrored
     mirrored = replace(
         candidate,
         box_top=candidate.box_bottom.copy_negate(),
@@ -17345,7 +17488,7 @@ def published_reaction_candidate(
     """
     candles = chronology.candles
     one_second_candles = chronology.seconds
-    published = replace(candidate)
+    published = _copy_candidate(candidate)
     if candidate.break_idx is None:
         return published
 
@@ -17441,36 +17584,33 @@ class LowerTimeframeIndex:
         self._update_parents(size - 1, 0)
 
     def _fill_leaves(self, first: int) -> None:
+        candles = self.candles
+        size = self.size
+        minimum, maximum = self.minimum, self.maximum
+        minimum_position, maximum_position = self.minimum_position, self.maximum_position
         for position in range(first, self.length):
-            candle = self.candles[position]
-            node = self.size + position
-            self.minimum[node] = _decimal_value(getattr(candle, "low"))
-            self.maximum[node] = _decimal_value(getattr(candle, "high"))
-            self.minimum_position[node] = position
-            self.maximum_position[node] = position
+            candle = candles[position]
+            node = size + position
+            minimum[node] = _decimal_value(candle.low)
+            maximum[node] = _decimal_value(candle.high)
+            minimum_position[node] = position
+            maximum_position[node] = position
+
     def _update_parents(self, last: int, before_first: int) -> None:
+        minimum, maximum = self.minimum, self.maximum
+        minimum_position, maximum_position = self.minimum_position, self.maximum_position
         for node in range(last, before_first, -1):
             left, right = node * 2, node * 2 + 1
-            low_left, low_right = self.minimum[left], self.minimum[right]
-            high_left, high_right = self.maximum[left], self.maximum[right]
-            if low_left is None:
-                self.minimum[node] = low_right
-                self.minimum_position[node] = self.minimum_position[right]
-            elif low_right is None or low_left <= low_right:
-                self.minimum[node] = low_left
-                self.minimum_position[node] = self.minimum_position[left]
-            else:
-                self.minimum[node] = low_right
-                self.minimum_position[node] = self.minimum_position[right]
-            if high_left is None:
-                self.maximum[node] = high_right
-                self.maximum_position[node] = self.maximum_position[right]
-            elif high_right is None or high_left >= high_right:
-                self.maximum[node] = high_left
-                self.maximum_position[node] = self.maximum_position[left]
-            else:
-                self.maximum[node] = high_right
-                self.maximum_position[node] = self.maximum_position[right]
+            low_left, low_right = minimum[left], minimum[right]
+            high_left, high_right = maximum[left], maximum[right]
+            # Keep the original left owner on an equal price. Use the very
+            # same Decimal object from the winning child, including its scale.
+            low_owner = left if low_left is not None and (low_right is None or low_left <= low_right) else right
+            high_owner = left if high_left is not None and (high_right is None or high_left >= high_right) else right
+            minimum[node] = minimum[low_owner]
+            minimum_position[node] = minimum_position[low_owner]
+            maximum[node] = maximum[high_owner]
+            maximum_position[node] = maximum_position[high_owner]
 
     def refresh_suffix(self, first: int) -> None:
         """Refresh an owned tail and its ancestors before exposing the next market view."""
@@ -17707,7 +17847,7 @@ class MarketChronology:
         self.lower_index = lower_index or shared_lower_timeframe_index(seconds)
         self.main_range_index = main_range_index
         self._confirmation_cache: dict[tuple[object, ...], datetime] = {}
-        self._reset_time_cache: dict[tuple[object, ...], datetime] = {}
+        self._reset_time_cache: dict[str | tuple[object, ...], datetime] = {}
         # E feedback detectors share only immutable main-candle geometry.
         # Each batch/regime/append creates its own chronology and cache.
         self._e_main_extremes: dict[str, tuple] = {}
@@ -17773,10 +17913,16 @@ class MarketChronology:
 
     def reset_time(self, reset: object) -> datetime:
         """Return the exact Reset event time, preserving legacy provenance."""
-        cache_key = self._reset_cache_key(reset)
+        stamp = (reset.second_time or reset.display_time) if type(reset) is ResetEvent else None
+        # Native Reset time depends on its timestamp text alone.
+        cache_key = stamp if type(stamp) is str and stamp else self._reset_cache_key(reset)
         cached = self._reset_time_cache.get(cache_key)
         if cached is not None:
             return cached
+        if type(cache_key) is str:
+            result = datetime.strptime(cache_key, "%Y-%m-%d %H:%M:%S")
+            self._reset_time_cache[cache_key] = result
+            return result
         second = getattr(reset, "second_time", None)
         if second:
             result = datetime.strptime(second, "%Y-%m-%d %H:%M:%S")
@@ -17804,32 +17950,34 @@ class MarketChronology:
         S/E and public Reaction chronology use the exact intrabar start when
         present.
         """
-        cache_key = self._reaction_cache_key(
-            reaction, direction, use_intrabar_start
-        )
+        bullish = direction == "bullish"
+        price_field = "box_top" if bullish else "box_bottom"
+        price = getattr(reaction, price_field)
+        intrabar = getattr(reaction, "intrabar_start", None) if use_intrabar_start else None
+        if (type(reaction) is Candidate and type(reaction.first_idx) is int
+                and type(reaction.break_idx) is int and type(price) is Decimal):
+            # Confirmation reads only the Break, crossed box edge and exact
+            # start. Different Firsts and opposite edges can share the scan.
+            cache_key = direction, reaction.break_idx, str(price), intrabar
+        else:
+            cache_key = self._reaction_cache_key(reaction, direction, use_intrabar_start)
         cached = self._confirmation_cache.get(cache_key)
         if cached is not None:
             return cached
         break_index = int(getattr(reaction, "break_idx"))
         break_candle = self.candles[break_index]
         candle_start = getattr(break_candle, "timestamp")
-        start = (
-            getattr(reaction, "intrabar_start", None) or candle_start
-            if use_intrabar_start
-            else candle_start
-        )
+        start = intrabar or candle_start
         candle_end = candle_start + self.timeframe
         if start < candle_start or start >= candle_end:
             start = candle_start
-        level = _decimal_value(
-            getattr(reaction, "box_top" if direction == "bullish" else "box_bottom")
-        )
+        level = _decimal_value(price)
         left, right = self.lower_bounds(start, candle_end)
-        field = "high" if direction == "bullish" else "low"
+        field = "high" if bullish else "low"
         for position in range(left, right):
             item = self.seconds[position]
             value = _decimal_value(getattr(item, field))
-            confirms = value > level if direction == "bullish" else value < level
+            confirms = value > level if bullish else value < level
             if confirms:
                 result = getattr(item, "timestamp")
                 self._confirmation_cache[cache_key] = result
@@ -17870,14 +18018,23 @@ class MarketChronology:
             ):
                 scan_start -= 1
 
-            attribute = "high" if order_direction == "bearish" else "low"
+            bearish = order_direction == "bearish"
+            index = self.main_range_index
+            if (break_index - scan_start >= 16 and 0 <= scan_start <= break_index < len(self.candles)
+                    and getattr(index, "candles", None) is self.candles):
+                extreme = index.range_maximum if bearish else index.range_minimum
+                level, position = extreme(scan_start, break_index + 1)
+                source_index = scan_start if position == scan_start else int(self.candles[position].index)
+                return level, source_index, self.candles[source_index].timestamp
+
+            attribute = "high" if bearish else "low"
             source_index = scan_start
             level = _decimal_value(getattr(self.candles[source_index], attribute))
             for candle in self.candles[scan_start + 1 : break_index + 1]:
                 candidate = _decimal_value(getattr(candle, attribute))
                 better = (
                     candidate > level
-                    if order_direction == "bearish"
+                    if bearish
                     else candidate < level
                 )
                 if better:
@@ -18074,22 +18231,31 @@ class LiveBehaviorReactionViews:
                 i for i, j in previous.items()
                 if i < len(inner_entries) and (j >= len(outer_entries) or j in outer_changed)
             }
-            containment = ChronologicalContainmentIndex(
-                (outer.span.first_time, outer.span.confirmed_at, j)
-                for j, outer in enumerate(outer_entries)
-            ) if full_search and all(
+            index_changes = len(outer_changed) >= 24 and len(inner_entries) >= 128
+            can_index = (bool(full_search) or index_changes) and all(
                 type(instant) is datetime and instant.tzinfo is None
                 for rows in (inner_entries, outer_entries)
                 for entry in rows
                 for instant in (entry.span.first_time, entry.span.confirmed_at)
-            ) else None
+            )
+            containment = ChronologicalContainmentIndex(
+                (outer.span.first_time, outer.span.confirmed_at, j)
+                for j, outer in enumerate(outer_entries)
+            ) if full_search and can_index else None
+            changed_containment = ChronologicalContainmentIndex(
+                (outer_entries[j].span.first_time, outer_entries[j].span.confirmed_at, j)
+                for j in outer_changed
+            ) if index_changes and can_index else None
             current = owners[direction] = {}
             for i, inner in enumerate(inner_entries):
                 if i not in full_search:
                     if i in previous:
                         current[i] = previous[i]
                         continue
-                    possible_owners = outer_changed
+                    possible_owners = (
+                        outer_changed if changed_containment is None
+                        else changed_containment.enclosing(inner.span.first_time, inner.span.confirmed_at)
+                    )
                 elif containment is None:
                     possible_owners = range(len(outer_entries))
                 else:
@@ -18314,7 +18480,7 @@ class UnifiedReactionDetector(DetectorBase):
                         candidate.box_top_source_idx = analysis.extreme_source.index
                         candidate.box_top_source_time = analysis.extreme_source.display_time
 
-        self.all_reactions[direction].append(replace(candidate))
+        self.all_reactions[direction].append(_copy_candidate(candidate))
         return True
 
     def _append_reset(
@@ -18425,7 +18591,7 @@ class UnifiedReactionDetector(DetectorBase):
             if not result.reactions:
                 return None
             candidate = result.reactions[0]
-            return replace(candidate) if direction == "bullish" else mirror_candidate(candidate)
+            return _copy_candidate(candidate) if direction == "bullish" else mirror_candidate(candidate)
         if direction == "bullish" and self.initial_bullish_trend:
             return self._first_bullish_trend_reaction()
         if direction == "bearish" and self.initial_bearish_trend:
@@ -18436,7 +18602,7 @@ class UnifiedReactionDetector(DetectorBase):
             else self.bear.detect(first_only=True)
         )
         return (
-            replace(initial_result.reactions[0])
+            _copy_candidate(initial_result.reactions[0])
             if initial_result.reactions
             else None
         )
@@ -18459,7 +18625,7 @@ class UnifiedReactionDetector(DetectorBase):
             return None
         bullish = direction == "bullish"
         fixed_source = initial.fixed_source if initial is not None else self.candles[self.start_index]
-        candidate = replace(initial.candidate) if initial is not None and initial.candidate is not None else None
+        candidate = _copy_candidate(initial.candidate) if initial is not None and initial.candidate is not None else None
         first_index = initial.next_index if initial is not None else self.start_index
         for index in range(first_index, self.end_index + 1):
             candle = self.candles[index]
@@ -18561,7 +18727,7 @@ class UnifiedReactionDetector(DetectorBase):
         _ck = (direction, reset_index, _lim)
         if _ck in self._geometry_after_reset_cache:
             _cached = self._geometry_after_reset_cache[_ck]
-            return replace(_cached) if _cached is not None else None
+            return _copy_candidate(_cached) if _cached is not None else None
         first_tag = "RED" if direction == "bullish" else "GREEN"
         context_tag = "GREEN" if direction == "bullish" else "RED"
         limit = self.end_index if end_index is None else min(end_index, self.end_index)
@@ -18785,6 +18951,7 @@ class UnifiedReactionDetector(DetectorBase):
         limit = self.end_index if end_index is None else min(end_index, self.end_index)
         active: list[Candidate] = []
         reset_index = max(self.start_index, start_index - 1)
+        visits = 0
         for scan in range(start_index, limit + 1):
             candle = self.candles[scan]
             if (
@@ -18843,7 +19010,79 @@ class UnifiedReactionDetector(DetectorBase):
             active = survivors
             if confirmed:
                 return min(confirmed, key=lambda item: item.first_idx)
+            visits += len(active)
+            if visits >= _ORDER_GATE_SCAN_BUDGET and limit - scan >= _ORDER_GATE_INDEX_MIN_REMAINING:
+                return self._indexed_gate_confirmation(direction, reset_index, scan + 1, limit, active)
         return None
+
+    def _indexed_gate_confirmation(self, direction, reset_index, start, end, active):
+        """Resolve the remaining race by strict crossings in the main index."""
+        index = shared_lower_timeframe_index(self.candles)
+        bullish = direction == "bullish"
+        find_break = index.first_greater if bullish else index.first_less
+        find_invalidation = index.first_less if bullish else index.first_greater
+        first_tag, context_tag = ("RED", "GREEN") if bullish else ("GREEN", "RED")
+        candles = self.candles
+
+        def find_confirmed(candidate, left, right):
+            # The confirmation price and invalidation boundary stay fixed.
+            # Only the opposite edge can move while this candidate is open.
+            price = candidate.box_top if bullish else candidate.box_bottom
+            reached = find_break(left, right, price)
+            if reached is None:
+                return None
+            boundary = candidate.leg_boundary_value
+            if boundary is not None:
+                invalidation = find_invalidation(left, reached + 1, boundary)
+                if invalidation is not None and (
+                    invalidation < reached
+                    or self._owner_boundary_before_confirmation(direction, candidate, candles[reached])
+                ):
+                    return None
+            return reached
+
+        winner = None
+        upper = end + 1
+        # Candidates are visited in First order. Once a Break is found, only
+        # an earlier Break can replace it. A tied Break keeps the earlier First.
+        for candidate in active:
+            reached = find_confirmed(candidate, start, upper)
+            if reached is not None:
+                winner = candidate, start
+                upper = reached
+        for first in range(start, end):
+            if first + 1 >= upper:
+                break
+            if candles[first].tag != first_tag or candles[first - 1].tag != context_tag:
+                continue
+            candidate = self._build_direct_candidate(direction, reset_index, first)
+            if candidate is None:
+                continue
+            reached = find_confirmed(candidate, first + 1, upper)
+            if reached is not None:
+                winner = candidate, first + 1
+                upper = reached
+        if winner is None:
+            return None
+
+        candidate, lower = winner
+        candle = candles[upper]
+        if bullish:
+            _, source = self.minimum_low(lower, upper)
+            if source.low < candidate.box_bottom:
+                candidate.box_bottom = source.low
+                candidate.box_bottom_source_idx = source.index
+                candidate.box_bottom_source_time = source.display_time
+        else:
+            _, source = self.maximum_high(lower, upper)
+            if source.high > candidate.box_top:
+                candidate.box_top = source.high
+                candidate.box_top_source_idx = source.index
+                candidate.box_top_source_time = source.display_time
+        candidate.break_idx = candle.index
+        candidate.break_time = candle.display_time
+        self._refine(direction, candidate, candle)
+        return candidate
 
     def _build_direct_candidate(
         self, direction: str, reset_index: int, first_index: int
@@ -19114,7 +19353,7 @@ class UnifiedReactionDetector(DetectorBase):
                 if retain_cursor and earliest_open is None:
                     before_reset = _ReactionCheckpoint(
                         _NormalReactionCursor(
-                            index, replace(previous), replace(candidate) if candidate is not None else None,
+                            index, _copy_candidate(previous), _copy_candidate(candidate) if candidate is not None else None,
                             running_value, running_source, pending_reset_index,
                         ),
                         len(self.all_reactions[direction]), len(self.all_resets[direction]),
@@ -19236,7 +19475,7 @@ class UnifiedReactionDetector(DetectorBase):
                             and candidate.first_idx >= stop_after_first_at_or_after
                         ):
                             return self._result()
-                        previous = replace(candidate)
+                        previous = _copy_candidate(candidate)
                         running_value = candle.high
                         running_source = candle.index
                         if post_reset_second is not None:
@@ -19274,7 +19513,7 @@ class UnifiedReactionDetector(DetectorBase):
                             and candidate.first_idx >= stop_after_first_at_or_after
                         ):
                             return self._result()
-                        previous = replace(candidate)
+                        previous = _copy_candidate(candidate)
                         running_value = candle.low
                         running_source = candle.index
                         if post_reset_second is not None:
@@ -19383,7 +19622,7 @@ class LiveReactionContinuation:
     def _snapshot(result: DetectionResult) -> DetectionResult:
         return replace(
             result,
-            reactions=[replace(candidate) for candidate in result.reactions],
+            reactions=[_copy_candidate(candidate) for candidate in result.reactions],
             resets=list(result.resets),
         )
 
@@ -19445,8 +19684,8 @@ class LiveReactionContinuation:
                 detector.all_reactions[self._direction] = self._result.reactions[:checkpoint.reaction_count]
                 detector.all_resets[self._direction] = self._result.resets[:checkpoint.reset_count]
                 cursor = replace(
-                    checkpoint.cursor, previous=replace(checkpoint.cursor.previous),
-                    candidate=replace(checkpoint.cursor.candidate) if checkpoint.cursor.candidate is not None else None,
+                    checkpoint.cursor, previous=_copy_candidate(checkpoint.cursor.previous),
+                    candidate=_copy_candidate(checkpoint.cursor.candidate) if checkpoint.cursor.candidate is not None else None,
                 )
                 processed = len(next_main) - cursor.next_index
                 result = detector._scan_normal(cursor, None, retain_cursor=True)

@@ -3,7 +3,7 @@ title: TradingBot
 document_role: reference
 lifecycle: maintained
 owner: project-navigation
-last_modified_at: 2026-12-16T09:45:16+03:30
+last_modified_at: 2026-12-16T23:56:55+03:30
 ---
 
 # TradingBot

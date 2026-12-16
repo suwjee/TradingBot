@@ -23,8 +23,8 @@ from direction_policy import policy_for
 
 
 STOP_ALL_VERSION = "1.18.6"
-STOP_ALL_IMPLEMENTATION_VERSION = "1.22.5"
-STOP_ALL_LAST_MODIFIED = "2026-12-11T09:01:41+03:30"
+STOP_ALL_IMPLEMENTATION_VERSION = "1.22.6"
+STOP_ALL_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
 
 
 SEQUENCE_PRIORITY = {
@@ -814,7 +814,7 @@ def dominant_module(modules: Sequence[object]) -> object:
 def split_a_zones_by_dominant_stops(
     a_zones, s_zones, e_zones, stopalls, candles, direction,
     stop_event_finder=None, trend_reactions=None, confirmation_finder=None,
-    a_stop_event_finder=None, stage_invalid_a_identities=None, *, candle_times=None,
+    a_stop_event_finder=None, stage_invalid_a_identities=None, *, candle_times=None, main_range_index=None,
 ):
     """Separate visible A labels from A objects allowed into downstream math.
 
@@ -833,6 +833,11 @@ def split_a_zones_by_dominant_stops(
         raise ValueError("Direction must be 'bullish' or 'bearish'.")
     if candle_times is None:
         candle_times = [getattr(item, "timestamp") for item in candles]
+    bullish = direction == "bullish"
+    extreme_name = "low" if bullish else "high"
+    extreme_lookup = None
+    if getattr(main_range_index, "candles", None) is candles:
+        extreme_lookup = main_range_index.range_minimum if bullish else main_range_index.range_maximum
     trend_firsts = None
     modules = sorted(
         [*s_zones, *e_zones, *stopalls],
@@ -961,33 +966,28 @@ def split_a_zones_by_dominant_stops(
                 candle_times, getattr(a_zone, "reaction_first_time")
             ) - 1
             if 0 <= owner_stop_index <= first_trend_index < len(candles):
-                extreme_name = "low" if direction == "bullish" else "high"
-                head = (
-                    min(
+                if extreme_lookup is None:
+                    chooser = min if bullish else max
+                    head = chooser(
                         candles[owner_stop_index:first_trend_index + 1],
                         key=lambda candle: Decimal(str(getattr(candle, extreme_name))),
                     )
-                    if direction == "bullish"
-                    else max(
-                        candles[owner_stop_index:first_trend_index + 1],
-                        key=lambda candle: Decimal(str(getattr(candle, extreme_name))),
-                    )
-                )
-                head_extreme = Decimal(str(getattr(head, extreme_name)))
+                    head_extreme = Decimal(str(getattr(head, extreme_name)))
+                else:
+                    head_extreme, position = extreme_lookup(owner_stop_index, first_trend_index + 1)
+                    head = candles[position]
+                head_index = int(getattr(head, "index", -1))
                 a_extreme = Decimal(str(getattr(a_zone, "price")))
                 if (
-                    int(getattr(head, "index", -1)) < source_index
-                    and (
-                        head_extreme < a_extreme
-                        if direction == "bullish"
-                        else head_extreme > a_extreme
-                    )
+                    head_index < source_index
+                    and (head_extreme < a_extreme if bullish else head_extreme > a_extreme)
                 ):
+                    head_index = int(getattr(head, "index"))
                     if trend_firsts is None and isinstance(trend_reactions, Sequence):
                         firsts = [int(getattr(reaction, "first_idx")) for reaction in trend_reactions]
                         trend_firsts = firsts if all(a <= b for a, b in zip(firsts, firsts[1:])) else ()
                     if trend_firsts:
-                        left = bisect_left(trend_firsts, int(getattr(head, "index")))
+                        left = bisect_left(trend_firsts, head_index)
                         right = bisect_right(trend_firsts, first_trend_index)
                         interior = any(
                             int(getattr(trend_reactions[index], "break_idx")) < source_index
@@ -996,7 +996,7 @@ def split_a_zones_by_dominant_stops(
                         )
                     else:
                         interior = any(
-                            int(getattr(head, "index")) <= int(getattr(reaction, "first_idx")) <= first_trend_index
+                            head_index <= int(getattr(reaction, "first_idx")) <= first_trend_index
                             and int(getattr(reaction, "break_idx")) < source_index
                             and confirmation_finder(reaction, direction) < source_time
                             for reaction in trend_reactions

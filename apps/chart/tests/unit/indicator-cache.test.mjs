@@ -50,3 +50,12 @@ test("drawing cache clearing honors the selected chart scope", () => {
   assert.equal(storage.has(first), false);
   assert.equal(storage.has(other), true);
 });
+import { cacheManagerMarkup, cacheSavedAge } from "../../src/features/calculation-cache-manager.js";
+test("project cache formats Saved with elapsed seconds and removes the resume option", () => {
+  const saved = Date.UTC(2026, 11, 1);
+  const elapsed = (12 * 86400 + 10 * 3600 + 23 * 60 + 32) * 1_000;
+  assert.equal(cacheSavedAge(new Date(saved).toISOString(), saved + elapsed), "12d  10h  23m  32s ago");
+  assert.equal(cacheSavedAge(saved / 1_000, saved + 3_900), "3s ago");
+  assert.equal(cacheSavedAge(saved / 1_000, saved - 50), "0s ago");
+  assert.doesNotMatch(cacheManagerMarkup(() => ""), /data-cache-resume|Continue Live after load/);
+});

@@ -218,7 +218,7 @@
 .indicator-cache-empty:empty { display: none; }
 .indicator-cache-footer-content { display: flex; flex: 1; justify-content: space-between; align-items: center; gap: var(--ui-space-2); flex-wrap: wrap; }
 .indicator-cache-footer-group { flex-wrap: wrap; }
-.indicator-cache-resume { display: inline-flex; align-items: center; gap: var(--ui-space-2); min-height: var(--ui-control-md); cursor: pointer; }
+.indicator-cache-age { white-space: pre; }
 .indicator-cache-delete:not(:disabled) { color: var(--ui-danger); }
 .indicator-cache-delete:hover:not(:disabled) { background: var(--ui-danger-soft); }
 .indicator-cache-confirm {
@@ -352,7 +352,7 @@
   .indicator-app-cache-groups { grid-template-columns: minmax(0, 1fr); padding-inline: var(--ui-space-3); }
 }
 @media (pointer: coarse) {
-  .indicator-cache-dialog :is(.btn, .icon-btn, .indicator-cache-name, .indicator-app-cache-option, .indicator-cache-pick-control, .indicator-cache-resume) {
+  .indicator-cache-dialog :is(.btn, .icon-btn, .indicator-cache-name, .indicator-app-cache-option, .indicator-cache-pick-control) {
     min-height: var(--ui-touch-target);
   }
   .indicator-cache-dialog :is(.icon-btn, .indicator-cache-pick-control) { min-width: var(--ui-touch-target); }

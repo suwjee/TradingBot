@@ -350,6 +350,8 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
             const readBody = response.json.bind(response);
             response.json = async () => {
               const status = await readBody();
+              if (window.outageTestUnready) status.ready = false;
+              if (window.outageTestInstance) status.runtimeInstance = window.outageTestInstance;
               // Observe the probe after the browser has applied the health response.
               setTimeout(() => { window.outageTestProbe = { offset, launcherAlive: status.launcherAlive }; }, 0);
               return status;
@@ -371,10 +373,20 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
       }, { offset, launcherAlive }, { polling: 50 });
     }
     for (const tab of tabs) await probeAt(tab, 0, true);
+    await Promise.all([
+      page.waitForRequest(request => new URL(request.url()).pathname === "/api/symbols"),
+      page.evaluate(() => {
+        window.outageTestInstance = crypto.randomUUID();
+        dispatchEvent(new Event("focus"));
+      }),
+    ]);
+    assert(await page.evaluate(() => window.outageTestChart === document.querySelector("#chart canvas")));
     const exited = once(launcher, "exit");
     launcher.kill();
     await exited;
-    assert.equal((await (await fetch(origin + "/api/runtime")).json()).launcherAlive, false);
+    const runtime = await (await fetch(origin + "/api/runtime")).json();
+    assert.equal(runtime.launcherAlive, false);
+    assert.equal(runtime.ready, true);
     const failedHealth = await fetch(origin + "/api/health");
     assert.equal(failedHealth.status, 503);
     assert.equal((await failedHealth.json()).code, "LOCAL_LAUNCHER_STOPPED");
@@ -384,15 +396,12 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
       await probeAt(tab, 0, false);
       await probeAt(tab, 299_999, false);
       await probeAt(tab, 300_000, false);
+      await probeAt(tab, 300_001, false);
       assert.equal(await notice.isVisible(), false);
     }
-    process.env.TRADINGBOT_LAUNCHER_PID = String(process.pid);
-    for (const tab of tabs) await probeAt(tab, 300_000, true);
-    // Let any earlier heartbeat finish while the launcher is still healthy.
-    for (const tab of tabs) await probeAt(tab, 300_001, true);
-    process.env.TRADINGBOT_LAUNCHER_PID = String(launcher.pid);
     for (const tab of tabs) {
       const notice = tab.getByRole("alert").getByText("Launcher disconnected");
+      await tab.evaluate(() => { window.outageTestUnready = true; });
       await probeAt(tab, 300_001, false);
       await probeAt(tab, 600_001, false);
       assert.equal(await notice.isVisible(), false);
@@ -405,6 +414,7 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     assert.equal(seen.filter(([, message]) => message.includes("LAUNCHER_DISCONNECTED")).length, 1);
     process.env.TRADINGBOT_LAUNCHER_PID = String(process.pid);
     for (const tab of tabs) {
+      await tab.evaluate(() => { window.outageTestUnready = false; });
       await probeAt(tab, 601_000, true);
       await tab.getByText("Launcher disconnected", { exact: true }).waitFor({ state: "hidden" });
       assert(await tab.evaluate(() => window.outageTestChart === document.querySelector("#chart canvas")));

@@ -35,6 +35,7 @@ export function mountLauncherHealth({ shell, reportOutage, onRestored, onHealthy
   let outageSince = null;
   let pending;
   let version;
+  let runtimeInstance;
 
   async function probe() {
     const response = await fetch("/api/runtime", { cache: "no-store", signal: AbortSignal.timeout(5_000) });
@@ -67,15 +68,15 @@ export function mountLauncherHealth({ shell, reportOutage, onRestored, onHealthy
       }
       if (!result) return outage(started, `Chart has been unable to reach its local service at ${location.origin} for more than five minutes.`, error);
     }
-    if (result.launcherAlive === false) return outage(started, "The TradingBot launcher process has been stopped for more than five minutes.");
     if (!result.ready) return outage(started, "The local Chart API has been unready for more than five minutes.");
-    const restored = outageSince !== null;
+    const restored = outageSince !== null || (runtimeInstance && result.runtimeInstance !== runtimeInstance);
     outageSince = null;
+    runtimeInstance = result.runtimeInstance;
     if (warning) warning.hidden = true;
     if (Object.hasOwn(result, "launcherUpdate")) showUpdate(result.launcherUpdate);
     if (result.warnings) publishWarnings?.(result.warnings);
+    onHealthy?.(Boolean(restored || result.journalVersion !== version), result.launcherSession);
     if (restored) onRestored?.();
-    onHealthy?.(restored || result.journalVersion !== version);
     version = result.journalVersion;
     return true;
   }
