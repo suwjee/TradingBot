@@ -4926,8 +4926,9 @@ function updateDrawingCrosshair(event) {
   const x = (event.clientX - bounds.left) / interfaceScale();
   const y = (event.clientY - bounds.top) / interfaceScale();
   const { width, height } = chart.paneSize();
+  const capturedByShell = event.target === shell && shell.hasPointerCapture(event.pointerId);
   const overPlot = chartWorkspaceActive() && !chartControl(event.target)
-    && (chartElement.contains(event.target) || event.target === canvas)
+    && (capturedByShell || chartElement.contains(event.target) || event.target === canvas)
     && x >= 0 && y >= 0 && x < width && y < height;
   const drawing = state.tool !== "cursor" || Boolean(state.interaction);
   shell.classList.toggle("is-crosshair-pointer", overPlot && (chartSettings.crosshair || drawing));
