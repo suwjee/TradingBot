@@ -15,10 +15,10 @@ test("chart toolbar leaves RAW updates and whole-file verification to Real-Time"
   assert.match(mainSource, /applyRealtimeCandles\(updatedFile, candles, corrections, gapCandles\)/);
 });
 
-test("FARAZ session checks repair a persisted broker-free chart symbol", () => {
+test("FARAZ session checks normalize stored symbols without dropping bare Binance symbols", () => {
   assert.match(exporterSource, /function farazSymbol\(value\)/);
-  assert.match(exporterSource, /saved\.symbols\.filter\(isQualifiedFarazSymbol\)/);
-  assert.match(exporterSource, /normalizeFarazSymbol\(value, defaultSymbol\)/);
+  assert.match(exporterSource, /saved\.symbols\.map\(value => normalizeFarazSymbol\(value\)\)\.filter\(Boolean\)/);
+  assert.match(exporterSource, /return normalizeFarazSymbol\(value\) \|\| normalizeFarazSymbol\(defaultSymbol\)/);
   assert.match(exporterSource, /symbolName: farazSymbol\(\$id\(view, "candleExportSymbol"\)\.value\.trim\(\)\)/);
 });
 
