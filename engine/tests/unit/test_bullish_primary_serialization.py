@@ -135,7 +135,9 @@ def test_repeated_reversals_rebuild_each_direction_from_its_whole_start_candle(m
                       and len(context.candles) > 2 else None)
         point = NS(number=3, source_time=context.candles[0].timestamp, price=Decimal("10"))
         return NS(primary_result=NS(transition=transition, points=[point]))
-    def build(direction, args, engines, context, state, timings):
+    def build(direction, args, engines, context, state, timings, *, omit_replaced=False):
+        if omit_replaced and state.primary_result.transition is not None:
+            return {}
         return {"reactions": [{"firstIndex": 0}], "resets": [],
                 "primaryCycles": [], "matchingBehaviorLegs": []}
     monkeypatch.setattr(bridge, "prepare_pipeline_state", prepare)

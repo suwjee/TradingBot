@@ -77,7 +77,7 @@ def test_future_transition_does_not_replace_an_earlier_presentation_window(monke
         blue_line=NS(BLUE_LINE_VERSION="test"),a_zone=NS(A_ZONE_VERSION="test"),
         s_zone=NS(S_ZONE_VERSION="test"),e_zone=None,lifecycle=None)
     args = NS(s_zones="enabled",blue_lines="enabled",a_zones="enabled",lifecycle_engine=None,timeframe=30)
-    monkeypatch.setattr(bridge,"build_direction_output",lambda direction,*args:{"direction":direction})
+    monkeypatch.setattr(bridge,"build_direction_output",lambda direction,*args,omit_replaced=False:{"direction":direction})
     monkeypatch.setattr(bridge,"build_reversed_trend_outputs",lambda *args:{"bearish":{"status":"reversed"}})
     result = bridge.build_response_payload(args,engines,context,state,{},0)
     assert result["directions"] == {"bullish":{"direction":"bullish"},"bearish":{"direction":"bearish"}}
