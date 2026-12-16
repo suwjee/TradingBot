@@ -10,7 +10,7 @@ scope:
   - engine
   - runtime-boundaries
   - state-and-transport
-last_modified_at: 2026-12-15T02:25:41+03:30
+last_modified_at: 2026-12-16T09:45:16+03:30
 ---
 
 # TradingBot Technical Architecture
@@ -577,7 +577,7 @@ This roadmap is a Current navigation map of major project ownership boundaries. 
 | [`engineering/verification/`](../../verification/) | Verification evidence | Audits, migration/regression and final verification evidence | Evidence records observed state; it does not become Current authority merely by being newer. |
 | [`engineering/archive/`](../../archive/) | Historical/archive evidence | Superseded, historical and forensic engineering material | Preserve provenance; Historical material must not be promoted to Current guidance. |
 | [`scripts/`](../../../scripts/) | Project tooling/startup | Public startup entry points plus maintained tooling families | Inspect the owning subdirectory/tool before use. |
-| [`scripts/launch.bat`](../../../scripts/launch.bat) and [`scripts/start.ps1`](../../../scripts/start.ps1) | Workstation startup | Check prerequisites and project-local state, start and supervise the Chart service, and display terminal status | The launcher delegates trading behavior to the existing runtime owners. |
+| [`scripts/launcher.bat`](../../../scripts/launcher.bat) and [`scripts/start.ps1`](../../../scripts/start.ps1) | Workstation startup | Check prerequisites and project-local state, start and supervise the Chart service, and display terminal status | The launcher delegates trading behavior to the existing runtime owners. |
 | [`scripts/git/`](../../../scripts/git/) | Git/release subsystem | Main/production classification, validation, publication and recovery mechanics | Release operations own publication; do not invent a parallel release flow. |
 | [`scripts/verification/`](../../../scripts/verification/) | Structural verification | Anti-Drift verifier and deterministic tests | Implements selected objective governance checks; manual semantic review still has separate ownership. |
 

@@ -566,7 +566,7 @@ function New-TemporaryReleaseContext {
 function Get-ProductionArchiveChecksums {
   param($Context, $FileSet, [string] $Tree)
   $checksums = [ordered]@{}
-  $keyPaths = @('.gitattributes', 'scripts/start.ps1', 'scripts/launch.bat', 'apps/chart/package.json',
+  $keyPaths = @('.gitattributes', 'scripts/start.ps1', 'scripts/launcher.bat', 'apps/chart/package.json',
     'apps/chart/package-lock.json', 'apps/chart/vite.config.js', 'apps/chart/src/main.js')
   $archivePath = Join-Path $Context.TemporaryRoot 'runtime-metadata.zip'
   # Match GitHub archives: use LF for implicit text and honor explicit eol attributes.
@@ -624,7 +624,7 @@ function Write-ProductionReleaseMetadata {
     ('| Snapshot prepared | `{0}` |' -f $prepared),
     ('| Chart package | `{0}` |' -f $chartVersion),
     "| Runtime files | $($metadata.runtimeFileCount) |", '',
-    'Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows or [scripts/start.ps1](scripts/start.ps1) with PowerShell.', '',
+    'Start the workstation with [scripts/launcher.bat](scripts/launcher.bat) on Windows or [scripts/start.ps1](scripts/start.ps1) with PowerShell.', '',
     '## Source and verification', '',
     ('- Source main tree `{0}`. The production commit trailer `TradingBot-Main-Source` records the exact source commit.' -f $MainTree),
     ('- Previous production commit [`{0}`](https://github.com/suwjee/TradingBot/commit/{0}) created at `{1}`.' -f $BaseCommit, $BaseCommittedAt),

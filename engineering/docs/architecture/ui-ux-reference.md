@@ -11,7 +11,7 @@ scope:
   - manual-review
   - faraz-ui
   - responsive-accessibility
-last_modified_at: 2026-12-15T22:14:50+03:30
+last_modified_at: 2026-12-16T10:19:18+03:30
 ---
 
 # TradingBot UI/UX Reference
@@ -134,7 +134,7 @@ Changing chart timeframe rebuilds the displayed chart context and invalidates an
 
 ### 6.3 Pan, zoom, navigation, and time targeting
 
-The user can pan and zoom the chart using the chart interaction model. Chart redraw and display-density work follow visible-range changes.
+The user can pan and zoom the chart using the chart interaction model. Chart redraw and display-density work follow visible-range changes. A chart tab opens with the latest candle positioned at 75% of the plot width by default. A reload retains the tab's horizontal zoom for that chart and timeframe. Display settings can change the opening right-side space.
 
 Additional navigation includes:
 
@@ -170,7 +170,7 @@ The open chart evaluates newly received RAW candle closes. Automatic monitoring 
 
 ### 6.6 Forex news
 
-Click the news status control or open `?panel=news` for the current symbol. The popup uses the local calendar cache and shows upcoming and recent events with impact and time status. Time-confirmed events can appear on the Chart timeline and trigger the five-minute pre-event warning. Medium-impact news uses a light yellow-orange palette on chart markers and time-axis dots, the status icon, event details, filter swatches, and the calendar. Dark amber text keeps the impact badges and countdown readable on their light backgrounds.
+Hover or focus the news status control to open the glass preview and marker filters. Click the control or open `?panel=news` for the full calendar. News settings control how long lines and markers remain after the scheduled release. The default is 60 minutes. The popup uses the local calendar cache and shows upcoming and recent events with impact and time status. Time-confirmed events can appear on the Chart timeline and trigger the five-minute pre-event warning. Medium-impact news uses a light yellow-orange palette on chart markers and time-axis dots, the status icon, event details, filter swatches, and the calendar. Dark amber text keeps the impact badges and countdown readable on their light backgrounds.
 
 ## 7. Full Chart vs Selected Range UX
 
@@ -185,6 +185,8 @@ The UI distinguishes several different concepts:
 | Presentation range | The range of finalized result information exposed for the requested calculation context. |
 
 ### 7.1 Range selection
+
+In Indicator settings, click a From/To caption or displayed date/time to copy the selected Tehran timestamp. The adjacent calendar button opens the date/time picker.
 
 Indicator range endpoints are anchored to actual chart candles. Users can set them from the date/time controls or move the on-chart handles.
 
@@ -281,7 +283,9 @@ Users can control presentation properties such as visibility, line/fill appearan
 
 Configure groups are expanded by default. Foundation contains Reaction, Blue Line, A, S, E, E stop lines, Order reactions and Order stops. Secondary contains StopAll. PH-PL contains PH, PL, MBL and Change market line. Configure links PH and PL markers with their labels, and the MBL line with its label. The Change market line switch controls the vertical line and timestamp together. Its label shows the line's source candle time to the second in Asia/Tehran.
 
-Each group has its own T/F visibility, color and font size controls. Foundation provides separate visibility switches for `*` and `X`. Secondary provides a separate switch for `N/A`. These auxiliary marks default to `#808080`. They sit below T/F in bullish results and above T/F in bearish results. Changes repaint the finalized result and participate in saved preferences and templates.
+Appearance groups and their controls open expanded. The groups cover Foundation, Secondary, PH-PL, Positions and Liquidity. Controls include line and fill properties, independent marker and label colors, type size and weight, and marker spacing where applicable. Buy/Sell position boxes share an appearance style and retain individual object overrides. Liquidity has independent styles for active, collected and repeated F lines. Fresh preferences and Restore defaults enable Active liquidity alone.
+
+Each group has its own T/F visibility, colors, font size, weight and spacing. Foundation also provides separate appearance and visibility controls for `*` and `X`. Secondary provides a separate switch and type settings for `N/A`. These auxiliary marks default to `#808080`. They sit below T/F in bullish results and above T/F in bearish results. Changes repaint the finalized result and participate in saved preferences and templates.
 
 Presentation objects may support UI-only customization such as:
 
@@ -309,7 +313,9 @@ Configure includes a Liquidity section with visibility switches for active, coll
 
 ### 10.1 Creation
 
-Chart provides line, shape, text, freehand, measurement and manual position tools for user annotations. Measure shows the start and end in Tehran time to the second, with two spaces between each date and time and an arrow between timestamps. The count on the right includes Chart candle openings after the start through the end. The prices below the timestamps share the same columns and have their own arrow. The bottom row shows full elapsed time in days, hours, minutes and seconds, including market breaks, weekends and holidays. It also shows the signed pip movement and the percentage relative to the starting price.
+Chart provides line, shape, text, freehand, measurement and manual position tools for user annotations. A drawing tool shows the moving crosshair with a time label on the bottom axis and a formatted price on the right axis. A vertical drawing's timestamp stays centered below its line and leaves the plot with it when panned out of view.
+
+Measure displays the Tehran timestamp range and prices at the configured Chart price precision. The count on the right includes Chart candle openings after the start through the end. The bottom row includes full elapsed time across market breaks, weekends and holidays, with signed pips and percentage shown to one decimal place. Click the top row to copy `From: YYYY-MM-DD HH:mm:ss  ->  To: YYYY-MM-DD HH:mm:ss`. Double-click the second row to copy the price endpoints in the same format, using the Chart precision and grouped digits.
 
 The label sits below an upward or flat range and above a downward range, subject to the available space in the plot. Click the label or the range to select the drawing. In Cursor mode, hold Shift and left-click the plot to start a measurement. Complete the range with a second click or drag to the right of the starting candle. The tool leaves the range collapsed when the pointer moves left of the first anchor. Editing a line handle or an unlocked indicator liquidity line retains its Shift constraint. The Chart convention uses 0.01 for [configured gold, silver and oil symbols](../../../apps/chart/src/ui/symbol-format.js) and JPY-quoted forex pairs. Other recognized forex pairs use 0.0001. Symbols without a defined pip size display the signed price delta.
 
@@ -317,7 +323,7 @@ Manual Long and Short drawings start at a width of 200 candles and show the targ
 
 Drawing points are stored in canonical chart time/price coordinates so presentation-density changes do not redefine their market position.
 
-Most completed drawing tools return to cursor mode after creation. Freehand brush interaction remains armed for repeated strokes until the user changes or cancels the tool. The crosshair remains available when a drawing tool is selected and during pointer-captured drawing gestures, subject to the chart's Crosshair preference.
+Most completed drawing tools return to cursor mode after creation. Freehand brush interaction remains armed for repeated strokes until the user changes or cancels the tool. The crosshair remains available when a drawing tool is selected and during pointer-captured drawing gestures, with the time and price labels visible. The small plus cursor appears only over the candle plot when crosshair is enabled or a drawing tool is active.
 
 ### 10.2 Selection and editing
 
@@ -361,7 +367,7 @@ Persistence location details belong to [Local State](../operations/local-state.m
 
 ### 11.1 Entry
 
-Manual Review opens in a separate browser tab. When opened from a current chart calculation, it follows the latest published result for that chart and display timeframe. New results refresh the timeline and export while preserving the reader's filters. Opening a live report also saves the initial snapshot for its fixed report link.
+Calculation Report opens in a separate browser tab. A report opened from Chart follows the result published by its originating Chart tab. Live continuations update the current cache. Completing Apply or loading another saved calculation in that tab moves the report to the selected result. Publications update timeline records, Bridge Output and export data in place while preserving the reader's filters. Opening a live report also saves the initial snapshot for its fixed report link.
 
 If no valid report identity exists, or the persisted report cannot be found/loaded, the review page shows an inline failure state rather than fabricating a report.
 
@@ -377,8 +383,8 @@ The review surface provides:
 - one-click copying of a timestamp, event direction, and behavior label;
 - expandable finalized Bridge detail;
 - copyable Bridge detail;
-- a text report of the currently visible events;
-- copy/download of the filtered text report and a ZIP export of the full calculation.
+- a run log with recorded execution stages, statuses, and measured durations;
+- a ZIP export of the full calculation.
 
 Bridge detail is a display-only view of finalized supplied data. It does not infer a new behavior or Order identity from row position.
 
@@ -393,11 +399,7 @@ Reaction filter text follows its direction: green for bullish calculation,
 red for bearish calculation; a combined-direction family uses a neutral header
 and keeps directional child colors.
 
-The Live review report includes every event visible under the current category
-and date filters. Each exported row contains its timestamp and native event
-label; there is no verdict column or verdict-based output mode. Copy and
-download use that same filtered text. Report typography uses local styles,
-wider reading columns and responsive stacking.
+Calculation logs and timing shows the original Apply's Indicator Activity messages and Live summaries in one independently scrollable panel. Each completed Live revision contributes one row with its completion time and total elapsed calculation time from the server request through publication preparation. The calculation cache retains up to 1,000 Live summaries. Chart publications update the timeline and Live timing rows as soon as the new result is available. The report also checks the saved cache for missed publications. It retains its filters and reading position. Older Live rows show a dash when a total was never recorded.
 
 Export opens a dialog that selects which files to include in the ZIP. The
 choices are HTML, CSV, JSON and NDJSON. The offline HTML at `html/index.html`
@@ -408,7 +410,7 @@ always includes the expandable Bridge details. Legacy calculations retain
 missing timestamps and timings as unavailable.
 
 The data files start with metadata for source identity, timeframes, directions,
-ranges, timestamps, Engine timings and collection counts. Indented JSON holds
+ranges, timestamps, Engine timings, the recorded execution trace, and collection counts. Indented JSON holds
 the published result under `payload` and the chronological event index under
 `events`. For CSV and NDJSON, `section` identifies metadata, event or payload
 records. Payload paths are JSON Pointers. Empty containers precede their child
@@ -422,19 +424,19 @@ Primary structures use the names MBL, PH and PL. Their labels and filter colors
 share the Chart primary presentation defaults and honor supplied appearance
 snapshot settings/overrides. PH and PL retain their finalized numbered labels;
 MBL is an unnumbered leg label. Primary-cycle metadata is not rendered as a
-reviewable behavior, filter family or record collection. Omitting that metadata
+reviewable behavior or filter family. Omitting that metadata
 from this page does not remove it from the authoritative calculation payload.
 
 
 ### 11.3 Report identity and local state
 
-A fixed report link opens its immutable calculation snapshot. Category and date filters affect the current view, the filtered text report and the initial view of the offline HTML. Manual Review displays Engine-supplied verdicts and leaves their assessment with the Engine. Existing report payloads remain readable as saved evidence.
+A fixed report link opens its immutable calculation snapshot. Category and date filters affect the current view and the initial view of the offline HTML. Manual Review displays Engine-supplied verdicts and leaves their assessment with the Engine. Existing report payloads remain readable as saved evidence.
 
 Opening an available Live report saves its snapshot. The latest result for each chart and timeframe can also be opened after a server restart. If an older result was never opened and is no longer available, the report page prompts the user to update the indicator in the Chart tab.
 
 ### 11.4 Review navigation
 
-Manual Review is intentionally independent of Chart interaction. Users return to the workstation by switching/closing browser tabs rather than by mutating the originating Chart calculation from the report.
+Calculation Report is a read-only view of the originating Chart's published results. Switch to its Chart tab to change the calculation.
 
 ## 12. FARAZ user experience
 
@@ -490,11 +492,11 @@ While polling runs, Verify All repeats every ten minutes independently of the ca
 
 Verify All compares the complete closed RAW history and fills historical gaps with confirmed FARAZ candles. New closed candles are confirmed with a separate fresh FARAZ read before publishing. The server validates the local RAW snapshot while that confirmation runs. Once the new candles are visible, a separate check starts at the preceding candle and includes up to 1,000 earlier stored candles. One request covers overlapping windows for a batch, and short files start at their first candle. The recent check reads the required tail rows and yields if it would overrun the next scheduled candle poll. Checks use the RAW timeframe independently of the display timeframe.
 
-The popover groups candle polling, full verification and indicator calculation in separate sections. An open popover stays visible while the chart finishes restoring its RAW data and saved calculation, and its controls reflect the restored chart. Candle polling shows its own countdown and active check progress. Full verification shows the time until the next scheduled Verify All beside its progress percentage. Candles verified is a separate coverage metric for the stored RAW. Automatic checks update the panel quietly. Manual Verify All remains available when Real-time Chart is disabled and reports the number of candles compared, corrected, and restored from gaps on completion. When FARAZ is unavailable, the panel marks verification Offline and shows the known coverage. Corrections refresh displayed candles and recalculate affected indicator results using the current tab's applied selection.
+The popover groups candle polling, full verification and indicator calculation in separate sections. An open popover stays visible while the chart finishes restoring its RAW data and saved calculation, and its controls reflect the restored chart. Candle polling shows its own countdown and active check progress. Full verification shows the time until the next scheduled Verify All beside its progress percentage. Candles verified shows the stored RAW coverage and the persisted count of full verification runs that completed at 100%. The Live calculation heading is informational. Use the switch to enable or disable continuation. Automatic checks update the panel quietly. Manual Verify All remains available when Real-time Chart is disabled and reports the number of candles compared, corrected, and restored from gaps on completion. When FARAZ is unavailable, the panel marks verification Offline and shows the known coverage. Corrections refresh displayed candles and recalculate affected indicator results using the current tab's applied selection.
 
 A temporary interruption between the browser and the local candle service triggers one retry with the same RAW identity. If the retry also fails, verification reports unavailable and the diagnostic identifies the check phase and where the transport failed.
 
-An open chart keeps its candles, drawings, and viewport while RAW changes are synchronized in the background. After more than one minute of continuous local service failure, a Launcher disconnected notice appears over the chart. The chart and news stay available from their last loaded data. The notice clears when the local service responds, and the same page resumes polling.
+An open chart keeps its candles, drawings, and viewport while RAW changes are synchronized in the background. After more than one minute of continuous local service failure, a Launcher disconnected notice appears over the chart. The chart and news stay available from their last loaded data. The notice clears when the local service responds, and the same page resumes polling. An available project release shows a red notice with the current and published versions. Dismissing it lasts for that page load and release. A reload shows the notice again while the update is available.
 
 Indicator Calculation starts with the result displayed in the current browser tab. Enabling it or selecting Continue Live after load starts a catch-up of the displayed calculation through the latest committed RAW candle, including during market Standby. The To handle moves to the newest chart candle as soon as Live is enabled. Later results advance the handle as new candles are processed. Ordinary polling continues on its configured market schedule. The panel shows the active calculation's reported percentage and stage while candle polling continues. The calculation reaches 100% when the chart accepts the updated result. Opening or refreshing a chart restores the latest saved result for that chart and display timeframe. Apply is required when that timeframe has no saved result. Indicator Calculation and polling preferences persist across reloads and apply to every chart. Temporary failures keep the last result visible and retry. Stored candles can be processed while the market-data source is unavailable.
 
@@ -532,9 +534,9 @@ Users should expect the following current restoration behavior:
 - chart/indicator presentation preferences can restore where the current UI explicitly persists them;
 - indicator input form/range can restore, but a prior active calculation is not treated as live merely because its form values return;
 - FARAZ exporter preferences and a still-valid acquisition job identity can restore;
-- Fixed Manual Review links reopen the saved calculation snapshot. A report opened in follow mode resumes following its calculation cache ID after refresh.
+- Fixed report links reopen the saved calculation snapshot. A report opened in follow mode reconnects to its originating Chart tab after refresh. A follow link opened independently resumes following the calculation cache ID in the link.
 
-The Project cache dialog has All charts, Current chart, and App cache tabs. All charts groups results by broker and includes brokers from the local inventory and the FARAZ symbol picker. Default names count upward per chart from unknown-1. Click a cache name to edit it inline. Names support Persian and save after a short pause or when focus leaves the field. Repeated names on a chart receive a numeric suffix. Each cache shows its analysis timeframe, direction, saved calculation range in From and To, save time, and size on disk. Dates use the workstation's Tehran time convention and show seconds. The displayed calculation is highlighted and marked Loaded beside its name. The Analysis column places a compact direction tag above the muted timeframe label. Narrow layouts keep all values visible in labeled cards. Hover or focus a calculation name to preview its identity, chart and RAW timeframes, latest drawing count, and Real-time Chart setting. Load opens the linked chart with its current saved drawings, saved polling setting, and the selected finalized result. Continue Live after load opts that tab into updating the selected cache ID. Checkboxes select calculations or app cache items for deletion, and the footer shows confirmation for the selection. App cache starts with every item unselected and reports results per item.
+The Project cache dialog has All charts, Current chart, and App cache tabs. All charts groups results by broker and includes brokers from the local inventory and the FARAZ symbol picker. Default names count upward per chart from unknown-1. Click a cache name to edit it inline. Names support Persian and save after a short pause or when focus leaves the field. Repeated names on a chart receive a numeric suffix. Each cache shows its analysis timeframe, direction, saved calculation range in From and To, save time, and size on disk. Dates use the workstation's Tehran time convention and show seconds. The displayed calculation is highlighted and marked Loaded beside its name. The Analysis column places a compact direction tag above the muted timeframe label. Narrow layouts keep all values visible in labeled cards. Hover or focus a calculation name to preview its identity, chart and RAW timeframes, latest drawing count, and Real-time Chart setting. Load opens the linked chart with its current saved drawings, saved polling setting, and the selected finalized result. Continue Live after load opts that tab into updating the selected cache ID. Checkboxes select calculations or app cache items for deletion, and the footer shows confirmation for the selection. App cache starts with every item unselected and reports results per item. Select Applied settings and confirm to restore the project's Chart, indicator, drawing tool, calendar and live preferences to their defaults. Saved drawings, templates, alert rules and calculation files remain available.
 
 Operational directory details are intentionally delegated to [Local State](../operations/local-state.md).
 
@@ -667,7 +669,7 @@ No LOD or rendering optimization may silently redefine Engine trading semantics.
 
 ## 23. Visual design and theming
 
-The current application is intentionally **light-mode** at the global shell level. Chart settings provide user control over chart/presentation properties such as canvas/axis colors, candle colors, time format, scale borders, and crosshair visibility; these are not a global dark/system-theme switch.
+The workstation uses a light shell. Chart settings group preferences under Display, Canvas, Crosshair, News, Notifications, and Log levels. Display controls workstation scale in 10% steps, price decimals, time and label formats, axis appearance and the opening right-side space. Canvas controls grid, surface and candle colors. Crosshair controls guide appearance and snapping in Cursor mode. Notifications control workstation messages and the in-app, desktop and sound channels for trading alerts. The Log levels tab saves preview preferences for minimum severity, sources, collection interval and retention. Its values are reserved for future general logging. Chart settings and the per-chart zoom level are workstation preferences and are restored across reloads and project restarts.
 
 Stable visual principles include:
 

@@ -208,12 +208,15 @@ test("a background Chart receives 5S candles and publishes Live during Full veri
   await fs.mkdir(directory, { recursive: true });
   const stateRoot = await fs.mkdtemp(path.join(directory, "live-background-test-"));
   const cutoff = Math.floor(Date.now() / 5_000) * 5 - 5;
-  const rows = Array.from({ length: 49 }, (_, index) => {
+  const initialCandleCount = 130;
+  const rows = Array.from({ length: initialCandleCount + 24 }, (_, index) => {
     const price = 100 + (index * 13 % 41);
-    return { time: cutoff + (index - 24) * 5, open: price, high: price + 2, low: price - 2, close: price + 1 };
+    return { time: cutoff + (index + 1 - initialCandleCount) * 5, open: price, high: price + 2, low: price - 2,
+      close: price + (index % 2 ? 1 : -1) };
   });
   const store = createRawResourceStore({ rootDir: path.join(stateRoot, "data", "raw") });
-  const raw = store.get(store.write({ broker: "TEST", symbol: "BACKGROUND", timeframe: "5S", candles: rows.slice(0, 25) }).id);
+  const raw = store.get(store.write({ broker: "TEST", symbol: "BACKGROUND", timeframe: "5S",
+    candles: rows.slice(0, initialCandleCount) }).id);
   const marketFixture = path.join(stateRoot, "market.json");
   const secrets = path.join(stateRoot, "secret");
   let server, browser, releaseVerification;
@@ -266,10 +269,49 @@ test("a background Chart receives 5S candles and publishes Live during Full veri
     await page.goto(`${server.origin}/chart?chartId=${raw.chartId}&tf=5`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector('#indicatorStatusFooter[data-state="active"]', { timeout: 10_000 });
     assert.equal(await page.locator("#liveCalculationStatusFooter").getAttribute("data-state"), "inactive");
+    await page.locator("#indicatorBtn").click();
+    await page.locator('[data-direction="bullish"]').click();
+    const [applied] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === "/api/reactions"),
+      page.locator("#applyIndicator").click(),
+    ]);
+    assert.equal(applied.status(), 200);
+    await page.locator("#indicatorLoading").waitFor({ state: "hidden" });
+    await page.locator("#indicatorBtn").click();
+    await page.locator('[data-indicator-tab="info"]').click();
+    const activity = await page.locator(".indicator-activity li > span").allTextContents();
+    assert.ok(activity.some(message => message.startsWith("Calculation started")));
+    await page.locator("#cancelIndicator").click();
+    const reportId = applied.headers()["x-qg-calculation-id"];
+    await context.addInitScript(() => {
+      if (!location.pathname.startsWith("/info/")) return;
+      // Force this report to rely on publications from its originating window.
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      Object.defineProperty(window, "BroadcastChannel", { configurable: true, value: undefined });
+    });
+    const [foreground] = await Promise.all([page.waitForEvent("popup"), page.locator("#reportBtn").click()]);
+    await foreground.setViewportSize({ width: 1000, height: 390 });
+    await foreground.getByRole("heading", { name: "Calculation logs and timing" }).waitFor();
+    const reported = await foreground.locator("#execution-full li > span").allTextContents();
+    assert.equal(reported.length, activity.length);
+    reported.forEach((message, index) => assert.ok(activity[index].startsWith(message), activity[index]));
+    await foreground.mouse.move(600, 350);
+    await foreground.mouse.wheel(0, 120);
+    await foreground.waitForFunction(() => window.scrollY > 0);
+    await foreground.evaluate(() => {
+      window.originalReportHeader = document.querySelector(".report-heading");
+      window.originalExecutionLog = document.querySelector("#execution-full");
+      window.originalReportScroll = window.scrollY;
+      document.querySelector("#record-search").value = "Reaction";
+    });
+    assert.equal(await foreground.getByRole("heading", { name: /Live review report|record collections/i }).count(), 0);
+    await page.bringToFront();
     await page.locator("#realtimeChartBtn").click();
-    await page.locator('label[for="realtimeChartIndicator"]').click();
+    const liveSwitch = page.getByRole("switch", { name: "Live calculation" });
+    await page.getByRole("heading", { name: "Live calculation", exact: true }).click();
+    assert.equal(await liveSwitch.isChecked(), false);
+    await liveSwitch.click();
     await page.waitForSelector('#liveCalculationStatusFooter[data-state="active"]', { timeout: 5_000 });
-    const foreground = await context.newPage();
     await foreground.bringToFront();
     const deadline = Date.now() + 16_000;
     while (new Set(pollCursors.filter(cursor => cursor > cutoff)).size < 2) {
@@ -302,7 +344,7 @@ test("a background Chart receives 5S candles and publishes Live during Full veri
       latest = next;
     }
     const cacheQuery = new URLSearchParams({ chartId: raw.chartId, chartTimeframe: 5,
-      tabId: "background-proof-tab", cacheId: seeded.headers.get("X-QG-Cache-Id") });
+      tabId: "background-proof-tab", cacheId: applied.headers()["x-qg-cache-id"] });
     const readCache = async () => (await fetch(`${server.origin}/api/reactions/cached?${cacheQuery}`)).json();
     const publicationDeadline = Date.now() + 10_000;
     for (let cache = await readCache(); (cache.snapshot?.calculation.to ?? 0) < first; cache = await readCache()) {
@@ -310,10 +352,66 @@ test("a background Chart receives 5S candles and publishes Live during Full veri
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     assert.equal(await page.locator("#liveCalculationStatusFooter").getAttribute("data-state"), "active");
+    await foreground.waitForFunction(initial => [...document.querySelectorAll("[data-live-revision]")]
+      .some(run => run.dataset.liveRevision.startsWith("live/") && run.dataset.liveRevision !== initial), reportId);
+    assert.equal(await foreground.locator("#execution-full ol").getAttribute("data-execution-id"), reportId);
+    const newest = foreground.locator("[data-live-revision]").first();
+    assert.equal(await newest.locator("span").textContent(), "Live calculation completed");
+    const elapsed = await newest.getByTitle("Total elapsed time").textContent();
+    assert.match(elapsed, /^\d+\.\d+ (ms|s)$/);
+    const revisions = await foreground.locator("[data-live-revision]").evaluateAll(rows => rows.map(row => row.dataset.liveRevision));
+    assert.equal(new Set(revisions).size, revisions.length);
+    const latestRevision = revisions[0];
+    const reportIds = () => foreground.locator(".event").evaluateAll(rows => rows.map(row => row.dataset.id).sort());
+    const liveRecords = await reportIds();
+    const latestReport = await (await server.getReport(latestRevision)).json();
+    assert.deepEqual(revisions, latestReport.snapshot.reportTiming.live.map(run => run.id).reverse());
+    assert.deepEqual(liveRecords, reviewRecords(latestReport.payload).map(row => row.id).sort());
+    assert.equal(await foreground.locator("#record-search").inputValue(), "Reaction");
+    assert.ok(await foreground.evaluate(() => window.originalReportHeader === document.querySelector(".report-heading") &&
+      window.originalExecutionLog === document.querySelector("#execution-full")));
+    assert.ok(await foreground.evaluate(() => window.scrollY > 0 &&
+      Math.abs(window.originalReportScroll - window.scrollY) <= 1));
+    const log = foreground.getByRole("region", { name: "Activity, warnings & errors" });
+    await log.scrollIntoViewIfNeeded();
+    assert.ok(await log.evaluate(panel => panel.scrollHeight > panel.clientHeight));
+    await log.hover();
+    await foreground.mouse.wheel(0, 100);
+    await foreground.waitForFunction(() => document.getElementById("execution-scroll").scrollTop > 0);
     const verification = page.waitForResponse(response => response.url().endsWith("/api/candle-files/realtime")
       && response.request().postDataJSON().verifyAll);
     releaseVerification();
     assert.equal((await verification).status(), 200);
+
+    await page.bringToFront();
+    await page.keyboard.press("Escape");
+    await page.locator("#realtimeChartBtn").click();
+    await liveSwitch.uncheck();
+    await page.keyboard.press("Escape");
+    await page.locator("#indicatorBtn").click();
+    await page.locator('[data-indicator-tab="inputs"]').click();
+    await page.locator('[data-direction="bearish"]').click();
+    const [reapplied] = await Promise.all([
+      page.waitForResponse(response => new URL(response.url()).pathname === "/api/reactions"),
+      page.locator("#applyIndicator").click(),
+    ]);
+    assert.equal(reapplied.status(), 200);
+    assert.notEqual(reapplied.headers()["x-qg-cache-id"], applied.headers()["x-qg-cache-id"]);
+    const newId = reapplied.headers()["x-qg-calculation-id"];
+    await foreground.waitForFunction(id => document.querySelector("#execution-full ol")?.dataset.executionId === id, newId);
+    await foreground.waitForURL(address => address.pathname === `/info/${newId}`);
+    const newPayload = await reapplied.json();
+    const actualRecords = await reportIds();
+    assert.match(await foreground.locator(".calculation-meta").innerText(), /Direction\s+Bearish/i);
+    assert.deepEqual(actualRecords, reviewRecords(newPayload).map(row => row.id).sort());
+    assert.equal(await foreground.locator("#record-search").inputValue(), "Reaction");
+    assert.ok(await foreground.evaluate(() => window.originalReportHeader === document.querySelector(".report-heading")));
+
+    await page.locator("#realtimeChartBtn").click();
+    await liveSwitch.check();
+    await foreground.bringToFront();
+    await foreground.waitForFunction(cacheId => [...document.querySelectorAll("[data-live-revision]")]
+      .some(row => row.dataset.liveRevision.includes(`/${cacheId}/`)), reapplied.headers()["x-qg-cache-id"], { timeout: 10_000 });
   } finally {
     releaseVerification?.();
     if (browser) await browser.close();
@@ -934,7 +1032,7 @@ test("enabling Live moves To immediately and calculates from the partial cache t
         }
         await page.locator("#realtimeChartBtn").click();
         leftBefore = await handle.evaluate(node => parseFloat(node.style.left));
-        await page.locator('label[for="realtimeChartIndicator"]').click();
+        await page.getByRole("switch", { name: "Live calculation" }).check();
       }
       assert.equal(await page.locator("#cacheStatusFooter").getAttribute("data-state"), "cache");
       assert.equal(await page.locator("#indicatorTo").inputValue(), inputTime(tail));
@@ -1261,17 +1359,14 @@ test("latest applied and live results survive server restart and are isolated by
 
       await settingsTab.locator('[data-indicator-tab="style"]').click();
       const appearance = settingsTab.locator('[data-indicator-page="style"]');
-      assert.deepEqual(await appearance.locator(".style-group-header strong").allTextContents(), sectionNames);
-      await appearance.locator('[data-style-group="secondary"] .style-group-header').click();
-      await appearance.locator('[data-appearance-open="secondary-verdict"]').click();
+      assert.deepEqual(await appearance.locator(".style-group-header strong").allTextContents(), [...sectionNames, "Positions", "Liquidity"]);
+      assert.equal(await appearance.locator('[aria-expanded="false"]').count(), 0);
       await settingsTab.locator("#secondaryTfSize").selectOption("14");
-      await settingsTab.locator('#appearance-secondary-verdict button[aria-label="Close appearance settings"]').click();
       await settingsTab.reload();
       await settingsTab.waitForSelector('#indicatorStatusFooter[data-state="active"]');
       await settingsTab.locator("#indicatorStatusFooter").click();
       await settingsTab.locator('[data-indicator-tab="style"]').click();
-      await appearance.locator('[data-style-group="secondary"] .style-group-header').click();
-      await appearance.locator('[data-appearance-open="secondary-verdict"]').click();
+      assert.equal(await appearance.locator('[aria-expanded="false"]').count(), 0);
       assert.equal(await settingsTab.locator("#secondaryTfSize").inputValue(), "14");
       await settingsTab.close();
     } finally {
@@ -1676,6 +1771,10 @@ test("a confirmed realtime append continues in the same worker and matches a fre
     const review = await report.json();
     assert.equal(report.status, 200);
     assert.equal(review.snapshot.calculation.calculationId, reportId);
+    const [liveTiming] = review.snapshot.reportTiming.live;
+    assert.equal(liveTiming.id, reportId);
+    assert.ok(liveTiming.elapsedMs >= liveTiming.durationMs);
+    assert.equal(continued.headers.get("X-QG-Live-Elapsed-Ms"), liveTiming.elapsedMs.toFixed(2));
     const { timings, ...reviewed } = review.payload;
     assert.deepEqual(reviewed, actual);
 

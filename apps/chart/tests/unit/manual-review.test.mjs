@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
-import { calculationInfoPath } from "../../src/features/manual-review/tab.js";
+import { calculationInfoPath, openManualReviewTab } from "../../src/features/manual-review/tab.js";
 
 import {
   buildReviewBody,
@@ -18,6 +18,7 @@ test("the chart opens a durable live report in follow mode and keeps legacy link
   const legacy = "live/00112233445566778899aabbccddeeff";
   assert.equal(calculationInfoPath({ calculationId: current }), `/info/${current}?follow=1`);
   assert.equal(calculationInfoPath({ calculationId: legacy }), `/info/${legacy}`);
+  assert.equal(openManualReviewTab({ calculationId: legacy }, { open: path => path }), `/info/${legacy}?follow=1`);
   assert.throws(() => calculationInfoPath({ calculationId: current.replace("XAU.USD", "..") }));
 });
 
@@ -132,8 +133,9 @@ test("Reaction filter family color follows the calculation direction", async () 
 test("report keeps event data and export actions without verdict controls", async () => {
   const { body } = await buildReviewBody({ directions: { bearish: { eZones: [{ sourceTime: 100, number: 3, family: "red" }] } } });
   assert.match(body, /class="chip"[^>]*>E3<\/span>/);
-  assert.match(body, /id="copy"/);
-  assert.match(body, /id="download"/);
+  assert.match(body, /id="export-zip"/);
+  assert.match(body, /Calculation logs and timing/);
+  assert.doesNotMatch(body, /Live review report|Record collections|id="report-text"/);
   assert.doesNotMatch(body, /Review status|state-control|type="radio"|Mark True|Mark False|data-time-group-status|id="mode"|True only|False only|All selected/);
 });
 
@@ -196,36 +198,32 @@ test("clipboard labels omit ordinal counters while preserving behavior identifie
   assert.match(body, /data-copy-label="StopAll-1"/);
 });
 
-test("serialized live report exports clipboard labels as tab-separated fields", () => {
-  for (const [label, expected] of [
-    ["bearish | PH-1", "PH-1"], ["bullish | PL-2", "PL-2"],
-    ["bearish | StopAll-9", "StopAll-9"], ["E-3", "E-3"],
-    ["bearish | E-3 | detail", "E-3 | detail"],
-    ["bearish | Bearish Reaction-202", "Bearish Reaction"],
-    ["bearish | A-25", "A"],
-  ]) {
-    const output = { value: "" };
-    const event = {
-      dataset: { id: "point", time: "2026-01-01 10:00:00", label, copyLabel: expected, filter: "primary" },
-      querySelector: selector => selector === ".copy-line" ? {} : null,
-      querySelectorAll: () => [],
-    };
-    const document = {
-      body: { dataset: {} }, addEventListener() {},
-      querySelector: selector => ({ "#report-text": output, "#mode": { value: "visible" } })[selector] || null,
-      querySelectorAll: selector => ({ ".event": [event], ".category-filter": [{ checked: true, value: "primary" }] })[selector] || [],
-    };
-    let storageAccesses = 0;
-    const localStorage = new Proxy({}, { get() {
-      storageAccesses++;
-      throw new Error("Report must not access removed verdict storage");
-    } });
-    vm.runInNewContext(`(${reviewRuntime.toString()})()`, { document, localStorage });
-    assert.equal(storageAccesses, 0);
-    assert.equal(output.value.split("\n").at(-1), `2026-01-01 10:00:00\t${expected}`);
-    assert.match(output.value, /Visible events in current view: 1/);
-    assert.doesNotMatch(output.value, /UNSELECTED|TRUE|FALSE|Reviewed events/);
-  }
+test("the calculation log shows Indicator Activity and one elapsed-time row per Live run", async () => {
+  const time = Date.parse("2026-12-16T05:30:00.123Z");
+  const { body } = await buildReviewBody({
+    timings: { bridgeTotalMs: 42, phasesMs: { "Evaluate T/F": 13.25 } }, directions: {},
+  }, {
+    chartExecution: { activity: [
+      { time, level: "INFO", message: "Calculation started" },
+      { time: time + 1, level: "WARNING", message: "Progress <stream> disconnected" },
+      { time: time + 3, level: "SUCCESS", message: "Indicator calculation completed", durationMs: 42 },
+    ] },
+    reportTiming: {
+      full: { id: "original-revision", execution: { events: [{ label: "Verify RAW input" }] } },
+      live: [
+        { id: "legacy", at: new Date(time + 1000).toISOString(), durationMs: 42 },
+        { id: "live", at: new Date(time + 2000).toISOString(), durationMs: 42, elapsedMs: 1234 },
+      ],
+    },
+  });
+  assert.match(body, /id="execution-scroll"[^>]+tabindex="0"/);
+  assert.match(body, /data-execution-id="original-revision"/);
+  assert.match(body, /09:00:00\.123<\/time>/);
+  assert.match(body, /data-level="warning"[^>]*>.*\s+<strong>WARNING<\/strong><span>Progress &lt;stream&gt; disconnected/);
+  assert.equal((body.match(/Live calculation completed/g) || []).length, 2);
+  assert.match(body, /data-live-revision="live"[\s\S]*?<b title="Total elapsed time">1\.234 s<\/b>/);
+  assert.match(body, /data-live-revision="legacy"[\s\S]*?<b title="Total elapsed time">—<\/b>/);
+  assert.doesNotMatch(body, /Engine total|Verify RAW input|Evaluate T\/F|Live review report|Record collections/);
 });
 
 test("primary report chips and filters use chart colors and omit primaryCycles", async () => {

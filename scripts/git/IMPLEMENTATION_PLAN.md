@@ -168,7 +168,7 @@ Expected: FAIL because committed-tree closure functions do not exist.
 
 - [ ] **Step 3: Implement committed-tree resolution**
 
-Read paths using git ls-tree and source text using git show <main SHA>:<path>; never use the dirty active worktree. Seed launch.bat, start.ps1, chart manifests/lockfile/Vite/HTML/dev-server, bridge, package markers, and detector files configured by Vite. Follow only relative JavaScript, CSS, and Python imports. Treat unresolved local imports as Errors and runtime-root files not reachable from any seed as Drift.
+Read paths using git ls-tree and source text using git show <main SHA>:<path>; never use the dirty active worktree. Seed launcher.bat, start.ps1, chart manifests/lockfile/Vite/HTML/dev-server, bridge, package markers, and detector files configured by Vite. Follow only relative JavaScript, CSS, and Python imports. Treat unresolved local imports as Errors and runtime-root files not reachable from any seed as Drift.
 
 - [ ] **Step 4: Implement production integrity checks**
 

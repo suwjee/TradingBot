@@ -44,6 +44,8 @@ export function drawLiquidityLines(ctx, levels, { settings, timeToX, priceToY, l
     const visibility = level.collectedTime == null ? "liquidityActiveVisible" : "liquidityCollectedVisible";
     if (settings[visibility] === false) continue;
     if (level.repeatGroupSourceTime != null && settings.liquidityRepeatedVisible === false) continue;
+    const prefix = level.repeatGroupSourceTime != null ? "liquidityRepeated"
+      : level.collectedTime == null ? "liquidityActive" : "liquidityCollected";
 
     const objectId = liquidityObjectId(direction, level.sourceTime);
     const object = objectFor(objectId);
@@ -61,18 +63,21 @@ export function drawLiquidityLines(ctx, levels, { settings, timeToX, priceToY, l
     const top = Math.floor(y1) + 0.5, bottom = Math.floor(y2) + 0.5;
     const middle = (x1 + x2) / 2;
     const middleY = (top + bottom) / 2;
-    const labelSize = style?.size ?? labelSizeAt(level.sourceTime);
+    const automaticSize = settings[`${prefix}LabelSize`] || labelSizeAt(level.sourceTime);
+    const labelSize = style?.size ?? automaticSize;
     const label = style?.text ?? LIQUIDITY_LABEL;
-    ctx.font = `500 ${labelSize}px system-ui, sans-serif`;
-    const metricKey = `${labelSize}:${label}`;
+    const labelWeight = style?.weight ?? settings[`${prefix}LabelWeight`] ?? 500;
+    ctx.font = `${labelWeight} ${labelSize}px system-ui, sans-serif`;
+    const metricKey = `${labelWeight}:${labelSize}:${label}`;
     if (!gapsBySize.has(metricKey)) {
       gapsBySize.set(metricKey, ctx.measureText(label).width / 2 + LABEL_PADDING);
     }
     const labelHalfGap = label ? gapsBySize.get(metricKey) : 0;
     const gapRise = (bottom - top) / (x2 - x1) * labelHalfGap;
-    ctx.strokeStyle = ctx.fillStyle = style?.color ?? LIQUIDITY_COLOR;
-    ctx.lineWidth = style?.width ?? 0.5;
-    ctx.setLineDash(dash(style?.lineStyle ?? "solid"));
+    ctx.strokeStyle = style?.color ?? settings[`${prefix}Color`] ?? LIQUIDITY_COLOR;
+    ctx.fillStyle = style?.color ?? settings[`${prefix}LabelColor`] ?? LIQUIDITY_COLOR;
+    ctx.lineWidth = style?.width ?? settings[`${prefix}Width`] ?? .5;
+    ctx.setLineDash(dash(style?.lineStyle ?? settings[`${prefix}LineStyle`] ?? "solid"));
     ctx.beginPath();
     ctx.moveTo(x1, top);
     if (label && x2 - x1 > 2 * labelHalfGap + 2) {
@@ -83,7 +88,9 @@ export function drawLiquidityLines(ctx, levels, { settings, timeToX, priceToY, l
       }
     }
     ctx.lineTo(x2, bottom);
+    ctx.globalAlpha = style?.opacity ?? (settings[`${prefix}Opacity`] ?? 100) / 100;
     ctx.stroke();
+    ctx.globalAlpha = 1;
     onHit({ objectId, shape: "line", x1, y1: top, x2, y2: bottom, clipRight: width,
       handles: [{ x: ax, y: ay, level: "a" }, { x: bx, y: by, level: "b" }] });
   }

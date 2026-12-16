@@ -7,16 +7,33 @@ import test from "node:test";
 import { createWorkspacePreferencesApi } from "../../server/workspace-preferences.js";
 import { orderSymbolFiles } from "../../src/features/symbol-inventory.js";
 import { createWorkspacePreferences } from "../../src/features/workspace-preferences.js";
+import { clearAppliedBrowserSettings } from "../../src/features/applied-settings.js";
 
 const chartId = "11111111-1111-4111-8111-111111111111";
 const bookmarkKey = `bookmark:${chartId}`;
+
+test("clearing browser settings removes indicator overrides and viewport state while keeping saved drawings", () => {
+  const drawingKey = `market-canvas:${chartId}:drawings`;
+  const data = new Map([
+    [`market-canvas:${chartId}:indicator-runtime:v1`, "{}"],
+    [`market-canvas:${chartId}:indicator-overrides:v1`, "{}"],
+    [`chart-visible-bars:${chartId}:30`, "400"],
+    [drawingKey, "[]"],
+  ]);
+  clearAppliedBrowserSettings({
+    get length() { return data.size; },
+    key: index => [...data.keys()][index],
+    removeItem: key => data.delete(key),
+  });
+  assert.deepEqual([...data.keys()], [drawingKey]);
+});
 
 test("workspace preferences merge independently and reopen from disk", async (t) => {
   const cache = await fs.mkdtemp(path.join(os.tmpdir(), "tradingbot-preferences-"));
   const serve = () => createWorkspacePreferencesApi(cache);
   let handle = serve();
   const server = http.createServer((req, res) => {
-    req.url = "/";
+    req.url = new URL(req.url, "http://localhost").search || "/";
     return handle(req, res, () => res.writeHead(404).end());
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -25,10 +42,10 @@ test("workspace preferences merge independently and reopen from disk", async (t)
     await fs.rm(cache, { recursive: true, force: true });
   });
   const endpoint = `http://127.0.0.1:${server.address().port}/api/workspace-preferences`;
-  const patch = (key, value) => fetch(endpoint, {
+  const patch = (key, value, settingsResetId) => fetch(endpoint, {
     method: "PATCH",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ key, value }),
+    body: JSON.stringify({ key, value, settingsResetId }),
   });
   const realtime = { enabled: false, intervalMs: 120_000, indicatorCalculation: true };
   const key = `realtime:${chartId}`;
@@ -39,6 +56,22 @@ test("workspace preferences merge independently and reopen from disk", async (t)
   handle = serve();
   const { preferences } = await (await fetch(endpoint)).json();
   assert.deepEqual(preferences, { [bookmarkKey]: true, [key]: realtime, "drawing-order": ["cursor", "line"] });
+  const viewport = `viewport:${chartId}:30`;
+  assert.equal((await patch("chart-settings", { zoom: 120, priceDecimals: 3 })).status, 200);
+  assert.equal((await patch(viewport, 3600.5)).status, 200);
+  handle = serve();
+  const reopened = await (await fetch(endpoint)).json();
+  assert.deepEqual(reopened.preferences["chart-settings"], { zoom: 120, priceDecimals: 3 });
+  assert.equal(reopened.preferences[viewport], 3600.5);
+  const reset = await (await fetch(endpoint + "?scope=settings", { method: "DELETE" })).json();
+  assert.ok(reset.settingsResetId);
+  handle = serve();
+  assert.deepEqual(await (await fetch(endpoint)).json(), {
+    preferences: { [bookmarkKey]: true, "indicator-enabled": false }, settingsResetId: reset.settingsResetId,
+  });
+  assert.equal((await patch("chart-settings", { zoom: 120 })).status, 409);
+  assert.equal((await patch("chart-settings", { zoom: 130 }, reset.settingsResetId)).status, 200);
+  assert.equal((await patch(bookmarkKey, false)).status, 200);
 });
 
 test("an unsynced browser preference replays after restarting against a stale server value", async () => {

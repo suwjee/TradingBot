@@ -27,7 +27,7 @@ ROADMAP_FILE_ANCHORS = {
     ".editorconfig", ".gitattributes", ".gitignore", "AGENTS.md", ".github/README.md",
     "apps/chart/package.json", "apps/chart/package-lock.json",
     "apps/chart/server/faraz-candle-api.js", "apps/chart/vite.config.js",
-    "scripts/launch.bat", "scripts/start.ps1",
+    "scripts/launcher.bat", "scripts/start.ps1",
 }
 
 

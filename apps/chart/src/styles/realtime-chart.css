@@ -262,6 +262,11 @@
 }
 
 .realtime-chart-coverage [data-verification-value] { margin-inline-start: auto; }
+.realtime-chart-coverage .verification-count {
+  display: inline-grid; place-items: center; min-width: 17px; height: 17px;
+  padding-inline: 4px; border-radius: 999px; background: var(--ui-positive-soft);
+  color: var(--ui-positive); font: 650 10px/1 var(--ui-font-numeric); font-variant-numeric: tabular-nums;
+}
 .realtime-chart-coverage[data-state="verified"] i { background: var(--ui-positive); }
 .realtime-chart-coverage[data-state="pending"] i { background: var(--ui-warning); }
 .realtime-chart-coverage[data-state="unavailable"] i { background: var(--ui-danger); }

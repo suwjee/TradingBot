@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
   [switch]$Console,
   [switch]$SkipUpdateCheck,
@@ -306,7 +306,18 @@ function Get-LauncherDetailsLines([int]$Width, [string[]]$Addresses) {
 
 function Get-LauncherActivityLines([object[]]$Events, [int]$Width, [string]$Mode, [string[]]$Addresses) {
   if ($Mode -eq 'Health') {
-    foreach ($entry in $script:health) {
+    $productionState = if ($script:runner.UpdateNotice) { 'Update' }
+      elseif ($script:runner.Latest -in @('Checking', 'Skipped')) { 'Pending' }
+      elseif ($script:runner.Latest -eq 'Unavailable') { 'Failed' } else { 'Ready' }
+    $healthRows = @($script:health) + @(@{ Name = 'GitHub production'; Category = 'Project'; Status = $productionState
+      Detail = "$($script:runner.Latest) | $($script:runner.Update)" })
+    $category = ''
+    foreach ($entry in @($healthRows | Where-Object Category -ne 'Project') + @($healthRows | Where-Object Category -eq 'Project')) {
+      $group = if ($entry.Category -eq 'Project') { 'Project checks' } else { 'Dependencies' }
+      if ($group -ne $category) {
+        @{ Cells = @('Accent', $group) }
+        $category = $group
+      }
       $tone, $mark = switch ($entry.Status) {
         'Ready' { 'LogOk'; [string][char]0x2713 }
         'Update' { 'Caution'; [string][char]0x2191 }
@@ -869,9 +880,9 @@ function Copy-LauncherLocalUrl {
   }
 }
 
-function Get-LauncherHttpHealth {
+function Get-LauncherHttpHealth([string]$Path = "") {
   if (-not $script:runner.LocalUrl) { return @{ Status = 'Failed'; Detail = 'Local URL pending' } }
-  $url = $script:runner.LocalUrl -replace '^http://localhost:', 'http://127.0.0.1:'
+  $url = ($script:runner.LocalUrl -replace '^http://localhost:', 'http://127.0.0.1:') + $Path
   $timer = [Diagnostics.Stopwatch]::StartNew()
   try {
     $response = Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 2 -MaximumRedirection 0 -ErrorAction Stop
@@ -995,6 +1006,67 @@ function Write-LauncherEvent([string]$Kind, [string]$Value, [string]$Color = 'Gr
 
   if ($script:screenActive) { Show-LauncherFrame; return }
   Write-LauncherConsoleEvent $Kind $Value $Color
+}
+
+function Send-LauncherReleaseStatus {
+  if (!$script:launcherDiagnosticInput) { return }
+  try {
+    $script:launcherDiagnosticInput.WriteLine((@{
+      event = 'PRODUCTION_RELEASE_STATUS'
+      update = $script:availableProductionRelease
+    } | ConvertTo-Json -Compress))
+  } catch [IO.IOException] { }
+}
+
+function Restore-LauncherReleaseStatus {
+  if (!$LocalStateRoot -or $SkipUpdateCheck) { return }
+  $path = Join-Path $LocalStateRoot 'cache/launcher-release-status.json'
+  try {
+    $saved = Get-Content -LiteralPath $path -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json
+    if ($saved.currentVersion -ceq $script:runner.Version -and (Test-LauncherNewerVersion $saved.currentVersion $saved.latestVersion) -and
+        $saved.revision -cmatch '^[a-f0-9]{40,64}$') {
+      $script:availableProductionRelease = @{ currentVersion = $saved.currentVersion; latestVersion = $saved.latestVersion; revision = $saved.revision }
+      if (!$script:ignoredProduction -and !$script:runner.UpdateNotice) {
+        $script:runner.ProductionCommit = $saved.revision
+        Write-LauncherEvent 'Latest' $saved.latestVersion
+        Write-LauncherEvent 'UpdateNotice' 'UPDATE AVAILABLE' Yellow
+      }
+    }
+  } catch { }
+}
+
+function Test-LauncherNewerVersion([string]$Installed, [string]$Latest) {
+  if ($Installed -notmatch '^v?(\d+\.\d+\.\d+)(?:[-+][\w.-]+)?$') { return $false }
+  $current = [version]$Matches[1]
+  if ($Latest -notmatch '^v?(\d+\.\d+\.\d+)(?:[-+][\w.-]+)?$') { return $false }
+  $candidate = [version]$Matches[1]
+  return ($candidate -gt $current -or ($candidate -eq $current -and $Installed.Contains('-') -and !$Latest.Contains('-')))
+}
+
+function Set-LauncherReleaseStatus([string]$Installed, [string]$Latest, [string]$Commit) {
+  if ($Latest -notmatch '^v?\d+\.\d+\.\d+(?:[-+][\w.-]+)?$' -or
+      $Commit -notmatch '^[a-f0-9]{40,64}$') { return }
+  $previous = $script:availableProductionRelease
+  $script:availableProductionRelease = if (Test-LauncherNewerVersion $Installed $Latest) {
+    @{ currentVersion = $Installed; latestVersion = $Latest; revision = $Commit }
+  } else { $null }
+  if ($LocalStateRoot -and ($previous.revision -ne $script:availableProductionRelease.revision)) {
+    $path = Join-Path $LocalStateRoot 'cache/launcher-release-status.json'
+    $staging = "$path.$PID.tmp"
+    $backup = "$path.$PID.bak"
+    try {
+      if ($script:availableProductionRelease) {
+        [IO.File]::WriteAllText($staging, ($script:availableProductionRelease | ConvertTo-Json -Compress))
+        if ([IO.File]::Exists($path)) { [IO.File]::Replace($staging, $path, $backup) }
+        else { [IO.File]::Move($staging, $path) }
+      } elseif ([IO.File]::Exists($path)) { [IO.File]::Delete($path) }
+    } catch { }
+    finally {
+      try { [IO.File]::Delete($staging) } catch { }
+      try { [IO.File]::Delete($backup) } catch { }
+    }
+  }
+  Send-LauncherReleaseStatus
 }
 
 function Write-Step([string]$Text, [ConsoleColor]$Color = 'Gray', [switch]$ChildOutput) {
@@ -1482,25 +1554,42 @@ function Get-LauncherWingetCandidates([string]$Output) {
   }
 }
 
-function Set-LauncherHealth([switch]$Online) {
+function Set-LauncherHealth([switch]$Online, [switch]$ProbeConnection) {
   $entries = [ordered]@{}
   $upgrades = [Collections.Generic.List[object]]::new()
+  $show = {
+    param([string]$Name)
+    if ($null -ne $script:healthProgress) {
+      $entry = $entries[$Name]
+      $script:healthProgress.Enqueue(@{ Name = $Name; Status = $entry.Status; Detail = [string]$entry.Detail; Category = $entry.Category })
+    }
+  }
   $winget = if ($script:OnWindows) { Find-Command @('winget.exe') }
-  $node = Find-SupportedNode
-  $python = $script:runner.PythonPath
-  $pythonVersion = Invoke-LauncherToolProbe $python @('--version')
-  $wingetVersion = Invoke-LauncherToolProbe $winget @('--version')
-  $pipVersion = Invoke-LauncherToolProbe $python @('-m', 'pip', '--version')
+  $wingetVersion = Invoke-LauncherToolProbe $winget @('--version') 4
   if ($script:OnWindows) {
     $entries['WinGet'] = @{ Status = $(if ($wingetVersion.Ok) { 'Ready' } else { 'Failed' }); Detail = $(if ($wingetVersion.Text) { $wingetVersion.Text } else { 'App Installer unavailable' }) }
+    & $show 'WinGet'
   }
-  $entries['Node.js'] = @{ Status = $(if ($node) { 'Ready' } else { 'Failed' }); Detail = $(if ($node) { $node.NodeVersion } else { 'Compatible Node.js and npm required' }) }
+  if ($ProbeConnection) {
+    try { $Online = Test-LauncherConnection }
+    catch { $Online = $false }
+  }
+  $node = Find-SupportedNode
+  $entries['Node.js'] = @{ Status = $(if ($node) { 'Ready' } else { 'Failed' }); Detail = $(if ($node) { $node.NodeVersion } else { 'Compatible Node.js required' }) }
+  & $show 'Node.js'
   $entries['npm'] = @{ Status = $(if ($node) { 'Ready' } else { 'Failed' }); Detail = $(if ($node) { $node.NpmVersion } else { 'npm unavailable' }) }
+  & $show 'npm'
+  $python = $script:runner.PythonPath
+  $pythonVersion = Invoke-LauncherToolProbe $python @('--version') 4
   $entries['Python'] = @{ Status = $(if ($pythonVersion.Ok) { 'Ready' } else { 'Failed' }); Detail = $(if ($pythonVersion.Text) { $pythonVersion.Text } else { 'Python unavailable' }) }
+  & $show 'Python'
+  $pipVersion = Invoke-LauncherToolProbe $python @('-m', 'pip', '--version') 4
   $entries['pip'] = @{ Status = $(if ($pipVersion.Ok) { 'Ready' } else { 'Failed' }); Detail = $(if ($pipVersion.Text -match '^pip (\S+)') { $Matches[1] } else { 'pip unavailable' }) }
+  & $show 'pip'
   foreach ($package in $PythonPackages) {
-    $check = Invoke-LauncherToolProbe $python @('-B', '-c', 'import importlib, importlib.metadata, sys; importlib.import_module(sys.argv[1]); print(importlib.metadata.version(sys.argv[1]))', $package)
+    $check = Invoke-LauncherToolProbe $python @('-B', '-c', 'import importlib, importlib.metadata, sys; importlib.import_module(sys.argv[1]); print(importlib.metadata.version(sys.argv[1]))', $package) 4
     $entries[$package] = @{ Status = $(if ($check.Ok) { 'Ready' } else { 'Failed' }); Detail = $(if ($check.Ok) { $check.Text } else { 'Missing or could not be imported' }) }
+    & $show $package
   }
   if ($node) {
     $packageProbe = @'
@@ -1524,16 +1613,19 @@ console.log(JSON.stringify(result));
           elseif ($Online -and $package.version -and $package.expected) { 'Update' } else { 'Failed' }
         $detail = if ($status -eq 'Ready') { $package.version } elseif ($package.expected) { "Required by lockfile: $($package.expected)" } else { 'Missing from lockfile' }
         $entries[$package.name] = @{ Status = $status; Detail = $detail }
+        & $show $package.name
         if ($Online -and $status -ne 'Ready' -and $package.expected -and -not ($upgrades | Where-Object Kind -eq 'npm')) {
           $upgrades.Add(@{ Kind = 'npm'; Name = 'Chart packages' })
         }
       }
-    } else { $entries['Chart packages'] = @{ Status = 'Failed'; Detail = 'Unable to verify the npm lockfile' } }
+    } else {
+      $entries['Chart packages'] = @{ Status = 'Failed'; Detail = 'Unable to verify the npm lockfile' }
+      & $show 'Chart packages'
+    }
+  } else {
+    $entries['Chart packages'] = @{ Status = 'Failed'; Detail = 'Node.js is required to verify the npm lockfile' }
+    & $show 'Chart packages'
   }
-  foreach ($name in @('Project', 'Local state')) {
-    $entries[$name] = @{ Status = $(if ($script:runner[$name] -like 'Ready*') { 'Ready' } else { 'Failed' }); Detail = $script:runner[$name] }
-  }
-  $entries['Chart HTTP'] = Get-LauncherHttpHealth
   if ($node) {
     $browserCode = "import { pathToFileURL } from 'node:url'; const { browserExecutable } = await import(pathToFileURL(process.argv[1])); process.stdout.write(browserExecutable());"
     $browser = Invoke-LauncherToolProbe $node.Node @('--input-type=module', '-e', $browserCode, (Join-Path $ChartRoot 'server/faraz-candle-api.js'))
@@ -1542,6 +1634,36 @@ console.log(JSON.stringify(result));
       elseif ($browser.Error -match 'browserExecutable is not a function') { @{ Status = 'Pending'; Detail = 'Browser check requires the current Chart release' } }
       else { @{ Status = 'Failed'; Detail = 'Compatible Chromium browser required for FARAZ' } }
   }
+  if (!$entries['FARAZ browser']) {
+    $entries['FARAZ browser'] = @{ Status = 'Pending'; Detail = 'Node.js is required to discover the browser' }
+  }
+  & $show 'FARAZ browser'
+  $missing = @($ChartFiles + $EngineEntryPoints + $PythonPackageFiles | Where-Object {
+    -not (Test-Path -LiteralPath (Join-Path $Root $_) -PathType Leaf)
+  })
+  $projectDetail = if ($missing.Count) { "Missing: $($missing -join ', ')" } else { 'Chart and Engine entry points found' }
+  $entries['Project files'] = @{ Category = 'Project'; Status = $(if ($missing.Count) { 'Failed' } else { 'Ready' }); Detail = $projectDetail }
+  & $show 'Project files'
+  $entries['Local state'] = @{ Category = 'Project'; Status = $(if ($script:runner['Local state'] -like 'Ready*') { 'Ready' } else { 'Failed' }); Detail = $script:runner['Local state'] }
+  & $show 'Local state'
+  $entries['Chart HTTP'] = Get-LauncherHttpHealth
+  $entries['Chart HTTP'].Category = 'Project'
+  & $show 'Chart HTTP'
+  $localChecks = [ordered]@{ 'Runtime API' = 'api/health'; 'Candle inventory' = 'api/symbols'
+    'Workspace settings' = 'api/workspace-preferences'; 'Calculation report' = 'review.html' }
+  foreach ($name in $localChecks.Keys) {
+    $probe = Get-LauncherHttpHealth $localChecks[$name]
+    $probe.Category = 'Project'
+    $entries[$name] = $probe
+    & $show $name
+  }
+  $engine = Invoke-LauncherToolProbe $python @('-B', '-c', 'import orjson, tzdata; from engine.bridge import trading_pipeline, live_pipeline; print("Apply and Live entry points import successfully")') 6
+  $entries['Indicator Engine'] = @{ Category = 'Project'; Status = $(if ($engine.Ok) { 'Ready' } else { 'Failed' })
+    Detail = $(if ($engine.Ok) { $engine.Text } else { 'Could not load the indicator entry points' }) }
+  & $show 'Indicator Engine'
+  $entries['Internet'] = @{ Category = 'Project'; Status = $(if ($Online) { 'Ready' } else { 'Failed' })
+    Detail = $(if ($Online) { 'Connected' } else { 'Offline. Local checks completed.' }) }
+  & $show 'Internet'
   if ($Online) {
     if ($wingetVersion.Ok) {
       $available = Invoke-LauncherToolProbe $winget @('list', '--upgrade-available', '--source', 'winget', '--accept-source-agreements', '--disable-interactivity') 20
@@ -1558,9 +1680,14 @@ console.log(JSON.stringify(result));
           $entries[$name].Status = 'Update'
           $entries[$name].Detail = "$($entries[$name].Detail) -> $($candidate.Version)"
           $upgrades.Add(@{ Kind = 'WinGet'; Name = $name; Id = $candidate.Id })
+          & $show $name
         }
       }
-      if (-not $available.Ok -and $available.Text -notmatch '(?i)no (available upgrade|installed package)') {
+      $verified = $available.Ok -or $available.Text -match '(?i)no (available upgrade|installed package)'
+      $entries['WinGet updates'] = @{ Status = $(if ($verified) { 'Ready' } else { 'Failed' })
+        Detail = $(if ($verified) { 'Checked' } else { 'Catalog unavailable' }) }
+      & $show 'WinGet updates'
+      if (!$verified) {
         Write-Step "WinGet update check unavailable. $($available.Error)" Yellow
       }
     }
@@ -1574,12 +1701,17 @@ console.log(JSON.stringify(result));
           $entries[$name].Status = 'Update'
           $entries[$name].Detail = "$($entries[$name].Detail) -> $($candidate.metadata.version)"
           $upgrades.Add(@{ Kind = 'pip'; Name = $name })
+          & $show $name
         }
       } else { Write-Step "Python package update check unavailable. $($available.Error)" Yellow }
+      $entries['Python updates'] = @{ Status = $(if ($available.Ok) { 'Ready' } else { 'Failed' })
+        Detail = $(if ($available.Ok) { 'Checked' } else { 'Package index unavailable' }) }
+      & $show 'Python updates'
+
     }
   }
   $script:health = @(foreach ($name in $entries.Keys) {
-    @{ Name = $name; Status = $entries[$name].Status; Detail = [string]$entries[$name].Detail }
+    @{ Name = $name; Status = $entries[$name].Status; Detail = [string]$entries[$name].Detail; Category = $entries[$name].Category }
   })
   $script:healthUpgrades = $upgrades.ToArray()
 }
@@ -1620,6 +1752,55 @@ function Install-LauncherHealthUpdates {
   Write-UpdateProgress $(if ($failures) { "Dependency updates finished with $failures errors" } else { 'Dependency updates complete' }) 100
 }
 
+function Start-LauncherHealthCheck {
+  $worker = [PowerShell]::Create()
+  $progress = [Collections.Concurrent.ConcurrentQueue[object]]::new()
+  try {
+    $runtime = @{}
+    foreach ($entry in $script:runner.GetEnumerator()) { $runtime[$entry.Key] = $entry.Value }
+    $functions = @('Set-LauncherHealth', 'Get-LauncherHttpHealth', 'Find-Command', 'Find-SupportedNode',
+      'Test-NodeVersion', 'Invoke-LauncherToolProbe', 'Get-LauncherWingetCandidates',
+      'New-LauncherProcessInfo', 'ConvertTo-LauncherProcessArguments', 'Stop-LauncherProcess',
+      'Test-LauncherConnection', 'Start-LauncherInternetProbe', 'Complete-LauncherInternetProbe') |
+      ForEach-Object { "function $_ {`n$((Get-Command $_ -CommandType Function).ScriptBlock)`n}" }
+    [void]$worker.AddScript(($functions -join "`n"))
+    [void]$worker.AddScript({
+      param($Root, $ChartRoot, $PythonPackages, $ChartFiles, $EngineEntryPoints, $PythonPackageFiles, $runner, $OnWindows, $Progress)
+      $script:runner = $runner
+      $script:OnWindows = $OnWindows
+      $script:healthProgress = $Progress
+      function Write-Step {}
+      try {
+        Set-LauncherHealth -ProbeConnection
+        @{ Entries = @($script:health); Upgrades = @($script:healthUpgrades) }
+      } finally {
+        if ($script:internetClient) { $script:internetClient.Dispose() }
+      }
+    }.ToString()).AddArgument($Root).AddArgument($ChartRoot).AddArgument($PythonPackages).AddArgument($ChartFiles).
+      AddArgument($EngineEntryPoints).AddArgument($PythonPackageFiles).AddArgument($runtime).
+      AddArgument($script:OnWindows).AddArgument($progress)
+    return @{ Worker = $worker; Task = $worker.BeginInvoke(); Progress = $progress }
+  } catch {
+    $worker.Dispose()
+    throw
+  }
+}
+
+function Receive-LauncherHealthProgress($Check, [Collections.Specialized.OrderedDictionary]$Entries) {
+  $updated = $false
+  $entry = $null
+  while ($Check.Progress.TryDequeue([ref]$entry)) {
+    $Entries[$entry.Name] = $entry
+    $updated = $true
+    if (!$script:screenActive) {
+      $color = switch ($entry.Status) { 'Ready' { 'Green' } 'Failed' { 'Red' } 'Update' { 'Yellow' } default { 'Gray' } }
+      Write-LauncherText "$($entry.Name)  $($entry.Status)  $($entry.Detail)" $color
+    }
+  }
+  if ($updated) { $script:health = @($Entries.Values) }
+  return $updated
+}
+
 function Start-DevServer([string]$Node, [string]$Python) {
   $env:TRADINGBOT_PYTHON = $Python
   $env:TRADINGBOT_PROJECT_ROOT = $Root
@@ -1646,6 +1827,8 @@ function Start-DevServer([string]$Node, [string]$Python) {
   $productionClock = [Diagnostics.Stopwatch]::StartNew()
   $nextProductionCheck = [TimeSpan]::Zero
   $productionCheck = $null
+  $diagnosticCheck = $null
+  $diagnosticEntries = [ordered]@{}
   $discardProductionResult = $false
   $healthClient = $null
   $healthTask = $null
@@ -1687,6 +1870,8 @@ function Start-DevServer([string]$Node, [string]$Python) {
             $nextHealthProbe = $script:lastServerReadyAt.AddSeconds(5)
             $nextAddressRefresh = [DateTime]::UtcNow.AddSeconds(5)
             Write-LauncherEvent 'Ready' ([string]$port) Green
+            Restore-LauncherReleaseStatus
+            Send-LauncherReleaseStatus
             Write-Step 'TradingBot responded over HTTP.' Green
             if ($script:OnWindows -and $script:openedBrowserUrl -ne $script:runner.LocalUrl) {
               try {
@@ -1723,21 +1908,21 @@ function Start-DevServer([string]$Node, [string]$Python) {
       if ($key -eq 'H') {
         Set-LauncherViewKey $key
         if ($script:screenView.Mode -eq 'Health') {
-          $script:health = @(@{ Name = 'Checking'; Status = 'Pending'; Detail = 'Verifying dependencies' })
-          $script:healthUpgrades = @()
-          if ($script:screenActive) { Show-LauncherFrame }
-          try { Set-LauncherHealth -Online:(Test-LauncherConnection) }
-          catch { Write-Step "Health check failed: $($_.Exception.Message)" Red }
-          if (-not $script:screenActive) {
-            foreach ($entry in $script:health) {
-              $marker, $color = switch ($entry.Status) {
-                'Ready' { '[OK]'; 'Green' }
-                'Failed' { '[X]'; 'Red' }
-                'Update' { '[^]'; 'Yellow' }
-                default { '[ ]'; 'Gray' }
-              }
-              Write-LauncherText "$marker $($entry.Name)  $($entry.Detail)" $color
+          if (!$diagnosticCheck) {
+            $diagnosticEntries.Clear()
+            $dependencyNames = @(if ($script:OnWindows) { 'WinGet' }) + @('Node.js', 'npm', 'Python', 'pip') + @($PythonPackages) + @('FARAZ browser')
+            foreach ($name in $dependencyNames) {
+              if (!$name) { continue }
+              $diagnosticEntries[$name] = @{ Name = $name; Status = 'Pending'; Detail = 'Waiting' }
             }
+            foreach ($name in @('Project files', 'Local state', 'Chart HTTP', 'Runtime API', 'Candle inventory', 'Workspace settings', 'Calculation report', 'Indicator Engine', 'Internet')) {
+              $diagnosticEntries[$name] = @{ Name = $name; Status = 'Pending'; Detail = 'Waiting'; Category = 'Project' }
+            }
+            $script:health = @($diagnosticEntries.Values)
+            $script:healthUpgrades = @()
+            if (!$productionCheck) { $nextProductionCheck = [TimeSpan]::Zero }
+            try { $diagnosticCheck = Start-LauncherHealthCheck }
+            catch { Write-Step "Health check failed: $($_.Exception.Message)" Red }
           }
         }
         if ($script:screenActive) { Show-LauncherFrame }
@@ -1770,6 +1955,7 @@ function Start-DevServer([string]$Node, [string]$Python) {
           $script:ignoredProduction = $null
           Write-Step 'Checking GitHub production...' Cyan
           Invoke-LauncherUpdate -Manual
+          Set-LauncherReleaseStatus $script:runner.Version $script:runner.Latest $script:runner.ProductionCommit
           $nextProductionCheck = $productionClock.Elapsed + $script:productionCheckInterval
         }
         if (-not $healthUpdate -and $script:pendingUpdate) {
@@ -1784,6 +1970,20 @@ function Start-DevServer([string]$Node, [string]$Python) {
       if ($key -in @('Q', 'Ctrl+C')) { return 'Stopped' }
       $now = [DateTime]::UtcNow
       $connectionChanged = $false
+      $diagnosticsUpdated = $false
+      if ($diagnosticCheck) {
+        $diagnosticsUpdated = Receive-LauncherHealthProgress $diagnosticCheck $diagnosticEntries
+        if ($diagnosticCheck.Task.IsCompleted) {
+          try {
+            $result = $diagnosticCheck.Worker.EndInvoke($diagnosticCheck.Task) | Select-Object -Last 1
+            if (!$result) { throw 'No health results returned.' }
+            $script:health = @($result.Entries)
+            $script:healthUpgrades = @($result.Upgrades)
+            $diagnosticsUpdated = $true
+          } catch { Write-Step "Health check failed: $($_.Exception.Message)" Red }
+          finally { $diagnosticCheck.Worker.Dispose(); $diagnosticCheck = $null }
+        }
+      }
       if ($ready) {
         if ($healthTask -and $healthTask.IsCompleted) {
           $healthy = $false
@@ -1855,10 +2055,6 @@ function Start-DevServer([string]$Node, [string]$Python) {
         }
       }
       if ($script:screenActive) {
-        if ($connectionChanged -and $script:screenView.Mode -eq 'Health') {
-          try { Set-LauncherHealth -Online:($script:runner.Internet -eq 'Online') }
-          catch { Write-Step "Health check failed: $($_.Exception.Message)" Red }
-        }
         $resourceUpdated = $false
         if ($ready) {
           if ($resourceTask -and $resourceTask.IsCompleted) {
@@ -1894,7 +2090,7 @@ function Start-DevServer([string]$Node, [string]$Python) {
         $size = "$([Console]::WindowWidth)x$([Console]::WindowHeight)"
         if ($key) { Set-LauncherViewKey $key }
         $repaintDue = $script:screenView.RepaintAt -and $now -ge $script:screenView.RepaintAt
-        if ($key -or $connectionChanged -or $resourceUpdated -or $repaintDue -or $size -ne $script:screenView.Size -or $tick -ne $previousTick) {
+        if ($key -or $connectionChanged -or $resourceUpdated -or $diagnosticsUpdated -or $repaintDue -or $size -ne $script:screenView.Size -or $tick -ne $previousTick) {
           $previousTick = $tick
           if ($ready -and -not $Loopback -and $now -ge $nextAddressRefresh) {
             $script:addresses = @(Get-LauncherAddresses $port)
@@ -1910,6 +2106,10 @@ function Start-DevServer([string]$Node, [string]$Python) {
     return 'Exited'
   } finally {
     $script:launcherDiagnosticInput = $null
+    if ($diagnosticCheck) {
+      try { [void]$diagnosticCheck.Worker.BeginStop($null, $null) } catch {}
+      $diagnosticCheck.Worker.Dispose()
+    }
     if ($script:connectionTone) {
       $script:connectionTone.Stream.Dispose()
       $script:connectionTone.Dispose()
@@ -2243,6 +2443,11 @@ function Confirm-LauncherReplacement([string]$CheckoutId) {
 function Get-LauncherBundleVersion([string]$Directory) {
   $version = (Read-LauncherReleaseMetadata $Directory).ReleaseTag
   if ($version) { return $version }
+  if ((Test-Path -LiteralPath (Join-Path $Directory '.git')) -and (Get-Command git -ErrorAction SilentlyContinue)) {
+    $tag = & git -C $Directory tag --list 'v[0-9]*' --sort=-version:refname 2>$null |
+      Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } | Select-Object -First 1
+    if ($tag) { return [string]$tag }
+  }
   # Older GitHub source archives did not carry release metadata.
   $leaf = Split-Path -Leaf $Directory
   if ($leaf -match '^TradingBot-(v?\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?)$') {
@@ -2530,6 +2735,9 @@ function Invoke-LauncherUpdate([switch]$Manual, [switch]$ConnectionVerified) {
   }
   Write-LauncherEvent 'Latest' $candidate.Version
   if (Test-Path -LiteralPath (Join-Path $Root '.git')) {
+    if (Test-LauncherNewerVersion $script:runner.Version $candidate.Version) {
+      Write-LauncherEvent 'UpdateNotice' 'UPDATE AVAILABLE' Yellow
+    }
     Write-LauncherEvent 'Update' 'Development checkout'
     if ($Manual) { Write-Step 'Use the extracted production ZIP to install updates from the launcher.' Yellow }
     return
@@ -2543,9 +2751,9 @@ function Invoke-LauncherUpdate([switch]$Manual, [switch]$ConnectionVerified) {
     Write-LauncherEvent 'Update' 'Check deferred'
     return
   }
-  if ($installed.releaseTag -ceq $candidate.Version) {
+  if (!(Test-LauncherNewerVersion $installed.releaseTag $candidate.Version)) {
     Write-LauncherEvent 'Update' 'Up to date'
-    if ($Manual) { Write-Step "Production $($candidate.Version) is already installed." Green }
+    if ($Manual) { Write-Step "Installed production $($installed.releaseTag) is up to date." Green }
     return
   }
   if ($Manual) {
@@ -2562,7 +2770,7 @@ function Start-LauncherProductionCheck {
       'ConvertFrom-LauncherReleaseReadme', 'Read-LauncherReleaseMetadata', 'Get-LauncherBundleVersion',
       'Get-PublishedReleaseMetadata', 'Invoke-LauncherGitHubApi', 'Get-GitHubProductionTagCommit',
       'Get-GitHubProductionApi', 'Test-GitHubProductionAncestor', 'Set-LauncherInstalledRelease',
-      'Invoke-LauncherUpdate'
+      'Invoke-LauncherUpdate', 'Test-LauncherNewerVersion'
     ) | ForEach-Object { "function $_ {`n$((Get-Command $_ -CommandType Function).ScriptBlock)`n}" }
     [void]$worker.AddScript(($functions -join "`n"))
     [void]$worker.AddScript({
@@ -2617,6 +2825,7 @@ function Complete-LauncherProductionCheck($Check) {
     elseif ($notice) { Write-Step "Published production version differs: $($script:runner.Latest)." Yellow }
   }
   if ($status -ne $script:runner.Update) { Write-LauncherEvent 'Update' $status }
+  Set-LauncherReleaseStatus $result.Status.Version $result.Status.Latest $result.Status.ProductionCommit
 }
 
 function Prepare-LauncherPendingUpdate {

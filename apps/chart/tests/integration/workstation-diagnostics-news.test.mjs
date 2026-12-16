@@ -126,6 +126,7 @@ test("news, cache sizes, diagnostics and launcher recovery work in the browser",
     await page.locator(".forex-trigger").hover();
     const quickNews = page.getByRole("region", { name: "Forex news", exact: true });
     await quickNews.locator("[data-next-countdown]").waitFor();
+    assert.match(await style(quickNews, "backdrop-filter"), /blur\(/);
     const captures = process.env.TRADINGBOT_NEWS_QA;
     if (captures) await quickNews.screenshot({ path: path.join(captures, "forex-news.png") });
     const red = quickNews.getByLabel("High impact");

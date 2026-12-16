@@ -142,10 +142,6 @@ export function reviewLabelColor(record, chartColor) {
   return ["reactions", "orderReactions", "orderAudit"].includes(record.group)
     ? "#111827" : chartColor;
 }
-export function manualReviewFilename(date = new Date(), extension = "txt") {
-  const two = (value) => String(value).padStart(2, "0");
-  return `info-${date.getFullYear()}_${two(date.getMonth() + 1)}_${two(date.getDate())} ${two(date.getHours())}_${two(date.getMinutes())}_${two(date.getSeconds())}.${extension}`;
-}
 export function reviewRecords(payload) {
   if (Array.isArray(payload?.report)) {
     return payload.report.flatMap((item, index) => {
@@ -568,7 +564,7 @@ function reportFilterMarkup(families) {
   }).join("");
 }
 
-export function reviewRuntime(initialBridgeData = null, { signal, escapeHtml, copyIcon, manualReviewFilename } = {}) {
+export function reviewRuntime(initialBridgeData = null, { signal, escapeHtml, copyIcon } = {}) {
   const q = (selector) => document.querySelector(selector);
   const bridgeData = initialBridgeData || {};
   const bridgeObject = (value) => value && typeof value === "object" && !Array.isArray(value);
@@ -617,19 +613,6 @@ export function reviewRuntime(initialBridgeData = null, { signal, escapeHtml, co
   const allFilters = q("#all-filters");
   const filterTreeToggle = q(".filter-all-toggle");
   const filterGroups = q("#filter-groups");
-  const metadata = [...document.querySelectorAll(".calculation-meta > div")].map((item) => [item.querySelector("dt")?.textContent || "", item.querySelector("dd")?.textContent || ""]);
-  const refreshReport = () => {
-    const visible = events.filter((event) => !event.hidden);
-    const lines = [
-      "CALCULATION REPORT - MANUAL REVIEW",
-      ...metadata.map(([label, value]) => `${label}: ${value}`),
-      `Visible events in current view: ${visible.length}`,
-      "",
-      ...visible.map((event) => `${event.dataset.time}\t${event.dataset.copyLabel}`),
-    ];
-    const output = q("#report-text");
-    if (output) output.value = lines.join("\n");
-  };
   const updateParents = () => {
     parents.forEach((parent) => {
       const children = filters.filter((input) => input.dataset.filterFamily === parent.dataset.filterParent);
@@ -709,7 +692,6 @@ export function reviewRuntime(initialBridgeData = null, { signal, escapeHtml, co
     const visibleCount = events.filter((event) => !event.hidden).length;
     if (q("#empty")) q("#empty").hidden = visibleCount !== 0;
     if (q("#filter-note")) q("#filter-note").textContent = `${visibleCount.toLocaleString()} / ${events.length.toLocaleString()} events`;
-    refreshReport();
     updateParents();
   }
   async function copy(text) {
@@ -783,22 +765,19 @@ export function reviewRuntime(initialBridgeData = null, { signal, escapeHtml, co
   });
   q("#clear-filters") && (q("#clear-filters").onclick = () => { filters.forEach((input) => { input.checked = false; }); update(); });
   q("#reset") && (q("#reset").onclick = () => { q("#from").value = ""; q("#to").value = ""; update(); });
-  q("#copy") && (q("#copy").onclick = () => copy(q("#report-text").value));
-  q("#download") && (q("#download").onclick = () => { const url = URL.createObjectURL(new Blob([q("#report-text").value], { type: "text/plain;charset=utf-8" })); const a = document.createElement("a"); a.href = url; a.download = manualReviewFilename(new Date(), "txt"); a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); });
   document.querySelectorAll("[data-bridge-id][open]").forEach(renderBridgeOutput);
   if (q("#filter-search")?.value) applySearch();
   findRecord();
 }
 
 export function mountReview(bridgeData, options) {
-  reviewRuntime(bridgeData, { ...options, escapeHtml, copyIcon, manualReviewFilename });
+  reviewRuntime(bridgeData, { ...options, escapeHtml, copyIcon });
 }
 
 export function reviewRuntimeSource() {
   return `const mountReview = (bridgeData) => (${reviewRuntime.toString()})(bridgeData, {
     escapeHtml: (${escapeHtml.toString()}),
-    copyIcon: ${JSON.stringify(copyIcon)},
-    manualReviewFilename: (${manualReviewFilename.toString()})
+    copyIcon: ${JSON.stringify(copyIcon)}
   });`;
 }
 
@@ -834,12 +813,54 @@ function exportDialogMarkup() {
 </dialog>`;
 }
 
+function measuredDuration(ms) {
+  return typeof ms !== "number" || !Number.isFinite(ms) ? "—"
+    : ms < 1000 ? `${ms.toFixed(2)} ms` : `${(ms / 1000).toFixed(3)} s`;
+}
+
+function executionTime(at) {
+  if (!Number.isFinite(at)) return "";
+  return `${reviewTime(at / 1000)}.${String(new Date(at).getUTCMilliseconds()).padStart(3, "0")}`;
+}
+
+function activityRow({ time, level, message, durationMs }, revision) {
+  const date = executionTime(time);
+  const datetime = date ? ` datetime="${new Date(time).toISOString()}" title="${date} Tehran"` : "";
+  const identity = revision ? ` data-live-revision="${escapeHtml(revision)}"` : "";
+  const durationTitle = revision ? "Total elapsed time" : "Duration";
+  return `<li data-level="${escapeHtml(level.toLowerCase())}"${identity}><time${datetime}>${date.slice(11) || "—"}</time>
+    <strong>${escapeHtml(level)}</strong><span>${escapeHtml(message)}</span>${(revision || Number.isFinite(durationMs))
+      ? `<b title="${durationTitle}">${measuredDuration(durationMs)}</b>` : ""}</li>`;
+}
+
+function indicatorActivity(snapshot, engineMs) {
+  const calculation = snapshot.calculation || {};
+  const full = snapshot.reportTiming?.full;
+  const recorded = snapshot.chartExecution?.activity;
+  const original = full || (!snapshot.reportTiming && snapshot.execution?.mode !== "live" && calculation.calculationId);
+  const applyRows = original && (recorded?.length ? recorded.slice().reverse() : [{
+    time: Date.parse(full?.at || calculation.calculatedAt), level: "SUCCESS", message: "Indicator calculation completed",
+    durationMs: full ? full.durationMs : engineMs,
+  }]);
+  const previousLive = snapshot.execution?.mode === "live" && calculation.calculationId
+    ? [{ id: calculation.calculationId, at: calculation.calculatedAt, elapsedMs: snapshot.execution.durationMs }] : [];
+  const liveRows = (snapshot.reportTiming?.live ?? previousLive).slice().reverse().map(timing => activityRow({
+    time: Date.parse(timing.at), level: "SUCCESS", message: "Live calculation completed", durationMs: timing.elapsedMs,
+  }, timing.id)).join("");
+  return `<div id="execution-scroll" class="execution-scroll" role="region" aria-labelledby="execution-activity-title" tabindex="0">
+    <ol id="execution-live-list" class="execution-rows" aria-label="Live calculation activity"${liveRows ? "" : " hidden"}>${liveRows}</ol>
+    <div id="execution-full">${applyRows ? `<ol class="execution-rows" aria-label="Original indicator activity"
+      data-execution-id="${escapeHtml(full?.id || calculation.calculationId)}">${applyRows.map(entry => activityRow(entry)).join("")}</ol>` : ""}</div>
+    <p id="execution-empty" class="execution-empty"${liveRows || applyRows ? " hidden" : ""}>No calculation activity recorded.</p>
+  </div>`;
+}
+
 export async function buildReviewBody(payload, snapshot = {}, cryptoApi = globalThis.crypto) {
   if (!payload || !payload.directions || typeof payload.directions !== "object") throw new Error("Invalid indicator payload");
   const raw = JSON.stringify(payload);
   const digest = await cryptoApi.subtle.digest("SHA-256", new TextEncoder().encode(raw));
   const hash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  const records = reviewRecords(payload), days = new Map(), families = new Map(), groups = new Map();
+  const records = reviewRecords(payload), days = new Map(), families = new Map();
   const bridgeData = Object.create(null);
   const objects = new Map((snapshot.indicatorObjects || []).map((item) => [item.id, item]));
   for (const record of records) {
@@ -855,9 +876,6 @@ export async function buildReviewBody(payload, snapshot = {}, cryptoApi = global
     record.timeGroup = day;
     if (!days.has(day)) days.set(day, []);
     days.get(day).push(record);
-    const collection = category.family || record.group;
-    if (!groups.has(collection)) groups.set(collection, 0);
-    groups.set(collection, groups.get(collection) + 1);
   }
   const calculation = snapshot.calculation || {};
   const duration = engineCalculationDuration(payload);
@@ -873,11 +891,15 @@ export async function buildReviewBody(payload, snapshot = {}, cryptoApi = global
     ["Indicator duration", durationLabel],
   ];
   const timeline = [...days].map(([day, rows]) => `<details class="day" data-time-group="${escapeHtml(day)}"><summary class="day-head"><h2>${escapeHtml(day)}</h2><span class="day-count">${rows.length.toLocaleString()}</span></summary><div class="events">${rows.map(reportEventCard).join("")}</div></details>`).join("");
-  const featureDetails = [...groups].map(([group, count]) => `<details class="feature"><summary><strong>${escapeHtml(group)}</strong><span>${count.toLocaleString()}</span></summary></details>`).join("");
-  const body = `<a class="skip-link" href="#timeline">Skip to timeline</a><header><div class="report-heading"><div><span class="eyebrow">CALCULATION REPORT</span><h1>Indicator information</h1></div><div class="archive-controls"><button id="export-zip" class="archive-primary" type="button" aria-haspopup="dialog" aria-controls="export-dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>Export</button><span id="export-status" role="status"></span></div></div><dl class="calculation-meta" aria-label="Calculation details">${reportMeta.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}</dl><span id="copy-status" class="sr-only" role="status"></span></header>
-<main class="report-shell"><aside class="filter-sidebar" aria-label="Behavior filters"><div class="filter-sidebar-head"><h2 class="filter-sidebar-title"><svg class="filter-heading-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.5v5.5l-3 2v-7.5L4 5Z"></path></svg>Behavior filters</h2><span class="filter-total-count">${records.length.toLocaleString()}</span><div class="filter-actions"><button id="clear-filters" class="quiet-action" type="button">Clear all</button></div></div><label class="filter-search"><span class="sr-only">Search filters</span><input id="filter-search" type="search" placeholder="Search filters…" autocomplete="off"></label><div class="filter-dates"><label>From<input id="from" type="datetime-local" step="1" aria-describedby="range-error"></label><label>To<input id="to" type="datetime-local" step="1" aria-describedby="range-error"></label><button id="reset" class="quiet-action" type="button">Reset dates</button></div><p class="error" id="range-error" role="alert" hidden>From must not be later than To.</p><div class="filter-tree"><div class="filter-all-row"><button class="filter-all-toggle" type="button" aria-controls="filter-groups" aria-expanded="true" aria-label="Collapse all filters"></button><label class="filter-all-label"><input id="all-filters" type="checkbox" checked><strong>All</strong><span class="filter-all-count">${records.length.toLocaleString()}</span></label></div><div class="filter-groups" id="filter-groups">${reportFilterMarkup(families)}</div></div><footer class="filter-footer"><span id="filter-note" role="status" aria-live="polite"></span></footer></aside><section class="report-content" id="timeline" aria-labelledby="timeline-title"><div class="section-head"><h2 id="timeline-title">Chronological timeline</h2><form class="record-search" id="record-search-form" role="search"><label class="sr-only" for="record-search">Find an event or position</label><input id="record-search" type="search" placeholder="Time | direction | behavior" autocomplete="off"><button type="submit">Find</button><small id="record-search-status" role="status"></small></form><span id="empty" class="empty" hidden>No matching events.</span></div>${timeline || "<p class=\"empty\">No events.</p>"}</section></main>
-<section class="report-export" id="review-report" aria-labelledby="report-title"><div class="report-export-head"><h2 id="report-title">Live review report</h2><div class="report-controls"><button id="copy" type="button">Copy</button><button id="download" type="button">Download</button></div></div><textarea id="report-text" readonly aria-label="Review report"></textarea></section>
-<section class="collections" aria-labelledby="collections-title"><h2 id="collections-title">Record collections</h2>${featureDetails}</section>
+  const body = `<a class="skip-link" href="#timeline">Skip to timeline</a><header><div class="report-heading"><div><span class="eyebrow">CALCULATION REPORT</span><h1>Indicator information</h1><a class="execution-jump" href="#execution-title">Calculation logs and timing</a></div><div class="archive-controls"><button id="export-zip" class="archive-primary" type="button" aria-haspopup="dialog" aria-controls="export-dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg>Export</button><span id="export-status" role="status"></span></div></div><dl class="calculation-meta" aria-label="Calculation details">${reportMeta.map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join("")}</dl><span id="copy-status" class="sr-only" role="status"></span></header>
+<main class="report-shell"><aside class="filter-sidebar" aria-label="Behavior filters"><div class="filter-sidebar-head"><h2 class="filter-sidebar-title"><svg class="filter-heading-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6.5 7.5v5.5l-3 2v-7.5L4 5Z"></path></svg>Behavior filters</h2><span class="filter-total-count">${records.length.toLocaleString()}</span><div class="filter-actions"><button id="clear-filters" class="quiet-action" type="button">Clear all</button></div></div><label class="filter-search"><span class="sr-only">Search filters</span><input id="filter-search" type="search" placeholder="Search filters…" autocomplete="off"></label><div class="filter-dates"><label>From<input id="from" type="datetime-local" step="1" aria-describedby="range-error"></label><label>To<input id="to" type="datetime-local" step="1" aria-describedby="range-error"></label><button id="reset" class="quiet-action" type="button">Reset dates</button></div><p class="error" id="range-error" role="alert" hidden>From must not be later than To.</p><div class="filter-tree"><div class="filter-all-row"><button class="filter-all-toggle" type="button" aria-controls="filter-groups" aria-expanded="true" aria-label="Collapse all filters"></button><label class="filter-all-label"><input id="all-filters" type="checkbox" checked><strong>All</strong><span class="filter-all-count">${records.length.toLocaleString()}</span></label></div><div class="filter-groups" id="filter-groups">${reportFilterMarkup(families)}</div></div><footer class="filter-footer"><span id="filter-note" role="status" aria-live="polite"></span></footer></aside><section class="report-content" id="timeline" aria-labelledby="timeline-title"><div class="section-head"><h2 id="timeline-title">Chronological timeline</h2><form class="record-search" id="record-search-form" role="search"><label class="sr-only" for="record-search">Find an event or position</label><input id="record-search" type="search" placeholder="Time | direction | behavior" autocomplete="off"><button type="submit">Find</button><small id="record-search-status" role="status"></small></form><span id="empty" class="empty" hidden>No matching events.</span></div><div id="review-days">${timeline || "<p class=\"empty\">No events.</p>"}</div></section></main>
+<section class="calculation-execution" aria-labelledby="execution-title">
+  <div class="execution-heading"><h2 id="execution-title">Calculation logs and timing</h2><span id="execution-status" role="status"></span></div>
+  <div class="execution-card">
+    <h3 id="execution-activity-title">Activity, warnings &amp; errors</h3>
+    ${indicatorActivity(snapshot, duration)}
+  </div>
+</section>
 ${exportDialogMarkup()}`;
   return { hash, reviewId: snapshot.exportedAt || "standalone", body, bridgeData, records };
 }

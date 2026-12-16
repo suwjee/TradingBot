@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { isAppliedWorkspacePreference } from "../src/features/applied-settings.js";
 
 export function storedFileUsage(target, include = () => true) {
   const stat = fs.lstatSync(target, { throwIfNoEntry: false });
@@ -20,11 +21,22 @@ export function storedFileUsage(target, include = () => true) {
 
 export function projectCacheUsage({ cache, tmp, secret }) {
   const exports = path.join(tmp, "faraz-candle-exports");
+  const preferences = path.join(cache, "workspace-preferences.json");
+  let appliedSettings = { files: 0, bytes: 0, unit: "entry" };
+  try {
+    const stored = JSON.parse(fs.readFileSync(preferences, "utf8"));
+    const settings = Object.entries(stored.preferences).filter(([key]) => isAppliedWorkspacePreference(key));
+    if (settings.length) appliedSettings = { ...appliedSettings, files: settings.length,
+      bytes: Buffer.byteLength(JSON.stringify(Object.fromEntries(settings))) };
+  } catch (error) {
+    if (error.code !== "ENOENT") appliedSettings.partial = true;
+  }
   return {
     calculations: storedFileUsage(path.join(cache, "indicator-calculations")),
     drawings: storedFileUsage(path.join(cache, "drawings")),
     templates: storedFileUsage(path.join(cache, "indicator-templates", "templates.json")),
-    preferences: storedFileUsage(path.join(cache, "workspace-preferences.json")),
+    preferences: storedFileUsage(preferences),
+    "applied-settings": appliedSettings,
     "error-journal": storedFileUsage(path.join(cache, "error-journal.jsonl")),
     "forex-calendar": storedFileUsage(path.join(cache, "forex-calendar.json")),
     temporary: storedFileUsage(exports, name => /\.json\.tmp$/i.test(name)),

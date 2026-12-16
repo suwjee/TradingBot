@@ -244,7 +244,7 @@ test("indicator positions draw mirrored 4R and mark their type beyond the stop",
   const rectangles = [], labels = [], clips = [], entryLines = [];
   const ctx = {
     save() {}, restore() {}, beginPath() {}, clip() {}, setLineDash() {},
-    fillRect(...rect) { if (this.fillStyle !== "rgba(255, 255, 255, 0.96)") rectangles.push(rect); },
+    fillRect(...rect) { if (this.globalAlpha !== .96) rectangles.push(rect); },
     measureText(text) { return { width: text.length * 5 }; },
     strokeRect() {},
     rect(...rect) { clips.push(rect); },

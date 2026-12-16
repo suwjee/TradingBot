@@ -56,10 +56,10 @@ test("manual drawings support Ctrl-drag, Measure labels, and saved edits", {
           if (label === "EP" || label === "SL") {
             window.riskRewardStyles[label] = { width: this.lineWidth, font: this.font };
           }
-          if (/^\d{4}-\d{2}-\d{2}  |^→$|^[\d,]+\.\d{2,7}$| bar$| pip  ·  |^(?:\d+[dhms] ?)+$/.test(label)) {
+          if (/^\d{4}-\d{2}-\d{2} |^→$|^[\d,]+\.\d{2}$| bars?$| pips  ·  |^(?:\d+[dhms] ?)+$/.test(label)) {
             const matrix = this.getTransform();
             const textWidth = this.measureText(label).width;
-            const left = this.textAlign === "right" ? x - textWidth : x;
+            const left = this.textAlign === "right" ? x - textWidth : this.textAlign === "center" ? x - textWidth / 2 : x;
             window.measureLabels.push({ label, x: matrix.e + left * matrix.a, y: matrix.f + y * matrix.d,
               right: matrix.e + (left + textWidth) * matrix.a, font: this.font });
           }
@@ -185,11 +185,11 @@ test("manual drawings support Ctrl-drag, Measure labels, and saved edits", {
     assert.ok(await page.locator("#toast").isHidden());
 
     await measure.click();
-    const measureRight = { x: bounds.x + bounds.width * 0.73, y: bounds.y + bounds.height * 0.55 };
+    const measureRight = { x: bounds.x + bounds.width * 0.67, y: bounds.y + bounds.height * 0.55 };
     const measureLeft = { x: bounds.x + bounds.width * 0.26, y: bounds.y + bounds.height * 0.18 };
     await page.mouse.click(measureRight.x, measureRight.y);
     await page.mouse.move(measureLeft.x, measureLeft.y);
-    assert.ok((await page.evaluate(() => window.measureLabels)).some(entry => entry.label === "0 bar"));
+    await page.waitForFunction(() => window.measureLabels.some(entry => entry.label === "0 bars"));
     await page.mouse.click(measureLeft.x, measureLeft.y);
     assert.ok((await readDrawings()).every(item => item.type !== "measure"));
     await page.keyboard.press("Escape");
@@ -208,31 +208,37 @@ test("manual drawings support Ctrl-drag, Measure labels, and saved edits", {
     assert.ok(measured.b.time > measured.a.time);
     const count = candles.filter(candle => measured.a.time < candle.time && candle.time <= measured.b.time).length;
     assert.equal(measured.b.time - measured.a.time, 3600 + count * 5, "The selection crosses the daily close.");
-    const dateTime = time => new Date((time + 12_600) * 1000).toISOString().slice(0, 19).replace("T", "  ");
+    const dateTime = time => new Date((time + 12_600) * 1000).toISOString().slice(0, 19).replace("T", " ");
     const startDate = dateTime(measured.a.time), endDate = dateTime(measured.b.time);
     await page.waitForFunction(time => window.measureLabels.some(entry => entry.label === time), endDate);
     const [startTime, endTime, topArrow, priceArrow, bar, startPrice, endPrice, duration, change] = await page.evaluate(() => window.measureLabels);
     assert.equal(startTime.label, startDate);
     assert.equal(endTime.label, endDate);
-    assert.match(startTime.font, /\b9\.5px\b/);
-    assert.equal(bar.label, `${count.toLocaleString("en-US")} bar`);
+    assert.match(startTime.font, /\b11px\b/);
+    assert.equal(bar.label, `${count.toLocaleString("en-US")} ${count === 1 ? "bar" : "bars"}`);
     assert.ok(endTime.y === bar.y && bar.x - endTime.right >= 17);
     assert.equal(topArrow.x, priceArrow.x);
     assert.ok(topArrow.x > startTime.right && topArrow.right < endTime.x);
     assert.equal(startTime.x, startPrice.x);
     assert.equal(endTime.x, endPrice.x);
-    assert.ok(Math.abs(Number(startPrice.label.replaceAll(",", "")) - measured.a.price) < 0.0000051);
-    assert.ok(Math.abs(Number(endPrice.label.replaceAll(",", "")) - measured.b.price) < 0.0000051);
+    const quotes = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    assert.equal(startPrice.label, quotes.format(measured.a.price));
+    assert.equal(endPrice.label, quotes.format(measured.b.price));
     const minutes = Math.floor(count * 5 / 60), seconds = count * 5 % 60;
     assert.equal(duration.label, ["1h", minutes && `${minutes}m`, seconds && `${seconds}s`].filter(Boolean).join(" "));
     assert.equal(duration.y, change.y);
     assert.ok(duration.y > priceArrow.y && priceArrow.y > topArrow.y);
     assert.ok(change.y < measureLeft.y - bounds.y - 7, "The negative Measure label sits above the selection.");
-    assert.match(change.label, /^-\d{1,3},\d{3}(?:\.\d+)? pip  ·  -\d+\.\d+%$/);
+    assert.match(change.label, /^-[\d,]+\.\d pips  ·  -\d+\.\d%$/);
     const [pip, percentage] = change.label.replaceAll(",", "").split("  ·  ");
     const delta = measured.b.price - measured.a.price;
-    assert.ok(Math.abs(parseFloat(pip) - delta / 0.01) < 0.00051);
-    assert.ok(Math.abs(parseFloat(percentage) - delta / measured.a.price * 100) < 0.000051);
+    assert.ok(Math.abs(parseFloat(pip) - delta / 0.01) <= 0.050001);
+    assert.ok(Math.abs(parseFloat(percentage) - delta / measured.a.price * 100) <= 0.050001);
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+    await page.mouse.click(bounds.x + startTime.x + 2, bounds.y + startTime.y);
+    await page.waitForFunction(async text => (await navigator.clipboard.readText()) === text, `From: ${startDate}  ->  To: ${endDate}`);
+    await page.mouse.dblclick(bounds.x + startPrice.x + 2, bounds.y + startPrice.y);
+    await page.waitForFunction(async text => (await navigator.clipboard.readText()) === text, `From: ${startPrice.label}  ->  To: ${endPrice.label}`);
     const toolbar = page.locator("#drawingToolbar");
     await page.mouse.click(bounds.x + bounds.width * 0.90, bounds.y + bounds.height * 0.80);
     await toolbar.waitFor({ state: "hidden" });
@@ -252,7 +258,7 @@ test("manual drawings support Ctrl-drag, Measure labels, and saved edits", {
     await page.keyboard.up("Shift");
     const rising = (await readDrawings()).find(item => item.type === "measure");
     assert.ok(rising.b.time > rising.a.time && rising.b.price > rising.a.price);
-    const risingLabel = await page.evaluate(() => window.measureLabels.find(entry => entry.label.includes(" pip ")));
+    const risingLabel = await page.evaluate(() => window.measureLabels.find(entry => entry.label.includes(" pips ")));
     assert.match(risingLabel.label, /^\+/);
     assert.ok(risingLabel.y > risingStart.y - bounds.y + 7, "The positive Measure label sits below the selection.");
     await Promise.all([waitForSave(), page.locator("#undoBtn").click()]);
@@ -480,9 +486,10 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
     const closeIndicator = () => page.locator("#closeIndicator").click();
     const openPositions = async () => {
       await page.locator('[data-indicator-tab="inputs"]').click();
-      const header = page.locator('[data-style-group="positions"] .style-group-header');
+      const header = page.locator('[data-indicator-page="inputs"] [data-style-group="positions"] .style-group-header');
       if (await header.getAttribute("aria-expanded") !== "true") await header.click();
     };
+    await page.addInitScript(chartId => sessionStorage.setItem(`chart-visible-bars:${chartId}:5`, "340"), raw.chartId);
     await page.goto(`${origin}/?chartId=${raw.chartId}&tf=5`, { waitUntil: "domcontentloaded" });
     await page.locator("#cacheStatusFooter[data-state='cache']").waitFor();
     await waitForLabel(false);
@@ -490,7 +497,7 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
       window.positionPaint.liquidity.length === expected
       && window.positionPaint.liquidity.every(({ color, font, width }) =>
         color === "#b8b8b8" && font.includes("10px") && width === 0.5), count);
-    await waitForLiquidity(2);
+    await waitForLiquidity(1);
     await openIndicator();
     await page.locator('[data-indicator-tab="inputs"]').click();
     await openPositions();
@@ -499,6 +506,13 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
     await positionToggle.click();
     await waitForLabel(true);
     const collectedLiquidity = page.locator("label:has(#liquidityCollectedVisible)");
+    const repeatedLiquidity = page.locator("label:has(#liquidityRepeatedVisible)");
+    assert.equal(await collectedLiquidity.locator("input").isChecked(), false);
+    assert.equal(await repeatedLiquidity.locator("input").isChecked(), false);
+    await collectedLiquidity.click();
+    await waitForLiquidity(1);
+    await repeatedLiquidity.click();
+    await waitForLiquidity(2);
     await collectedLiquidity.click();
     await waitForLiquidity(1);
     await collectedLiquidity.click();
@@ -735,7 +749,7 @@ test("indicator position edits survive Apply, Live, undo, visibility changes, an
     if (!(await realtime.locator("#realtimeChartIndicator").isEnabled())) {
       await realtime.locator("[data-enable]").click();
     }
-    await realtime.locator('label[for="realtimeChartIndicator"]').click();
+    await realtime.getByRole("switch", { name: "Live calculation" }).check();
     await page.keyboard.press("Escape");
     await page.locator("#objectTreeBtn").click();
     await page.locator('[data-indicator-object="indicator:bullish:position:another"]').waitFor({ timeout: 18_000 });

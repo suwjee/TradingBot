@@ -57,7 +57,7 @@ ROADMAP_REQUIRED_ANCHORS = (
     "engineering/verification",
     "scripts",
     "scripts/git",
-    "scripts/launch.bat",
+    "scripts/launcher.bat",
     "scripts/start.ps1",
     "scripts/verification",
 )

@@ -1,12 +1,37 @@
+import "../styles/launcher-health.css";
+
 const HEARTBEAT_MS = 3_000;
 const RETRY_MS = 450;
 const OUTAGE_NOTICE_MS = 5 * 60_000;
 
-export function mountLauncherHealth({ shell, reportOutage, onRestored, onHealthy, publishWarnings }) {
-  shell.insertAdjacentHTML("beforeend", `<section class="launcher-disconnected" role="alert" hidden>
+export function mountLauncherHealth({ shell, reportOutage, onRestored, onHealthy, publishWarnings } = {}) {
+  shell?.insertAdjacentHTML("beforeend", `<section class="launcher-disconnected" role="alert" hidden>
     <strong>Launcher disconnected</strong><p>Showing the last loaded data. Reconnecting automatically.</p>
   </section>`);
-  const warning = shell.querySelector(".launcher-disconnected");
+  const warning = shell?.querySelector(".launcher-disconnected");
+  document.body.insertAdjacentHTML("beforeend", `<section class="launcher-release-notice" aria-label="Software update" hidden>
+    <span class="launcher-release-icon" aria-hidden="true">↑</span>
+    <div role="status"><strong>Update is available</strong><p>Current <b data-installed-version></b><span aria-hidden="true"> → </span>New <b data-available-version></b></p></div>
+    <button type="button" aria-label="Dismiss update notice">×</button>
+  </section>`);
+  const releaseNotice = document.querySelector(".launcher-release-notice");
+  let releaseRevision, dismissedRevision;
+  releaseNotice.querySelector("button").onclick = () => {
+    dismissedRevision = releaseRevision;
+    releaseNotice.hidden = true;
+  };
+  function showUpdate(update) {
+    if (!update?.revision) {
+      releaseNotice.hidden = true;
+      return;
+    }
+    if (update.revision !== releaseRevision) {
+      releaseRevision = update.revision;
+      releaseNotice.querySelector("[data-installed-version]").textContent = update.currentVersion;
+      releaseNotice.querySelector("[data-available-version]").textContent = update.latestVersion;
+    }
+    releaseNotice.hidden = dismissedRevision === releaseRevision;
+  }
   let outageSince = null;
   let pending;
   let version;
@@ -22,7 +47,7 @@ export function mountLauncherHealth({ shell, reportOutage, onRestored, onHealthy
   function outage(firstFailure, message, cause) {
     outageSince ??= firstFailure;
     const elapsedMs = performance.now() - outageSince;
-    if (warning.hidden && elapsedMs > OUTAGE_NOTICE_MS) {
+    if (warning?.hidden && elapsedMs > OUTAGE_NOTICE_MS) {
       warning.hidden = false;
       reportOutage?.(new Error(message, { cause }), { elapsedMs, route: "/api/runtime",
         action: "Check that the launcher is running. This chart reconnects automatically." });
@@ -46,7 +71,8 @@ export function mountLauncherHealth({ shell, reportOutage, onRestored, onHealthy
     if (!result.ready) return outage(started, "The local Chart API has been unready for more than five minutes.");
     const restored = outageSince !== null;
     outageSince = null;
-    warning.hidden = true;
+    if (warning) warning.hidden = true;
+    if (Object.hasOwn(result, "launcherUpdate")) showUpdate(result.launcherUpdate);
     if (result.warnings) publishWarnings?.(result.warnings);
     if (restored) onRestored?.();
     onHealthy?.(restored || result.journalVersion !== version);

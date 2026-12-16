@@ -75,7 +75,7 @@ function fixture({ candles = [{ time: 330 }], corrections = [], onContinue, chec
     $: selector => controls[selector], parseTehranInput: Number, inputFromTehran: String,
     setDateTimeValue: (selector, value) => { controls[selector].value = value; },
     scheduleDraw: noop, saveChartIndicatorContext: noop, renderIndicatorInfo: noop, renderObjectTree: noop, updateToolbar: noop,
-    pushIndicatorActivity: noop,
+    pushIndicatorActivity: noop, publishReportRevision: noop,
     indicatorSettings: () => ({}), setIndicatorVisibility: enabled => { state.indicator.enabled = enabled; },
     log: { chart: { info: noop, warn: noop, error: name => failures.push(name) },
       indicator: { info: noop, warn: name => failures.push(name), error: noop } },

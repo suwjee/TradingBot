@@ -31,7 +31,7 @@ function savedNames(exceptId) {
 }
 
 export function mountPriceAlerts({
-  shell, chartElement, statusButton, getPlot, canPlace, redraw, formatDate, parseDate, openPicker, closePicker, setDate, createId, toast,
+  shell, chartElement, statusButton, getPlot, canPlace, redraw, formatDate, parseDate, openPicker, closePicker, setDate, createId, toast, notificationSettings,
   findChart, openChart,
 }) {
   shell.insertAdjacentHTML("beforeend", `
@@ -129,7 +129,7 @@ export function mountPriceAlerts({
   let menuSelection = 0;
   const problems = new Map();
   const lines = createPriceAlertLines({ shell, chartElement, getPlot, redraw, edit: openExisting, duplicate, remove, movePrice });
-  const announcements = createPriceAlertAnnouncements({ shell, sound, reportProblem });
+  const announcements = createPriceAlertAnnouncements({ shell, sound, reportProblem, notificationSettings });
   const menu = createPriceAlertMenu({
     trigger: statusButton, findChart, formatDate, onSelect: openFromMenu,
     onDelete: (owner, id) => remove(id, owner), onCreate: createFromSettings,
@@ -427,7 +427,8 @@ export function mountPriceAlerts({
     if (event.buttons || !chartId || !canPlace() || event.target.closest?.(".price-alert-line, .price-alert-announcements")) { hideTrigger(); return; }
     const box = chartElement.getBoundingClientRect();
     const { width, height } = getPlot();
-    const y = event.clientY - box.top, x = event.clientX - box.left;
+    const zoom = chartElement.currentCSSZoom || 1;
+    const y = (event.clientY - box.top) / zoom, x = (event.clientX - box.left) / zoom;
     if (x >= 0 && x < width && y >= 0 && y < height) place(y);
     else hideTrigger();
   }, { passive: true });

@@ -11,6 +11,7 @@ const appCacheGroups = [
     ["calculations", "Calculation cache", "Saved indicator results and calculation reports"],
     ["drawings", "Saved drawings", "Chart drawings and browser backups"],
     ["templates", "Indicator templates", "Saved indicator presets"],
+    ["applied-settings", "Applied settings", "Restore Chart, indicator, drawing tool, news, notification and Real-time defaults"],
     ["preferences", "Workstation preferences", "Synced settings and dataset bookmarks"],
     ["error-journal", "Error log", "Recorded errors and queued diagnostics"],
     ["temporary", "Temporary FARAZ exports", "Scratch files from inactive export and update jobs"],

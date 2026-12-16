@@ -142,7 +142,7 @@
     GeneratedMetadataPath = 'readme.md'
     MandatoryPaths = @(
       '.gitattributes',
-      'scripts/launch.bat',
+      'scripts/launcher.bat',
       'scripts/start.ps1',
       'apps/chart/package.json',
       'apps/chart/package-lock.json',

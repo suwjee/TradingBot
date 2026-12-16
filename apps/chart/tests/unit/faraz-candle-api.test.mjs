@@ -366,6 +366,7 @@ test("live verification repairs history, confirms newly appended OHLC with a sec
   const result = await first.json();
   assert.equal(result.verification.status, "verified");
   assert.equal(result.verification.verifiedCount, 3);
+  assert.equal(result.verification.successfulFullChecks, undefined);
   assert.deepEqual(result.corrections, [{ ...realtimeCandle(100), close: 1.5 }]);
   assert.equal(result.candles[0].close, 1.5);
   assert.deepEqual(requests, [105, 105, 95]);
@@ -380,10 +381,15 @@ test("live verification repairs history, confirms newly appended OHLC with a sec
   const manual = await post({ ...current, verifyAll: true });
   assert.equal(manual.status, 200);
   const checked = await manual.json();
+  assert.equal(checked.verification.successfulFullChecks, 1);
+  assert.equal(checked.file.metadata.candleVerification.successfulFullChecks, 1);
   assert.equal(checked.file.id, result.file.id);
   assert.equal(checked.corrections[0].close, 1.75);
   assert.equal(rawStore.read(checked.file.id)[1].close, 1.75);
   assert.deepEqual(requests, [105, 105, 95, 95]);
+  const repeated = await post({ file: checked.file, baseSha256: checked.file.metadata.dataSha256, verifyAll: true });
+  assert.equal(repeated.status, 200);
+  assert.equal((await repeated.json()).verification.successfulFullChecks, 2);
 });
 
 test("an unavailable source leaves RAW intact and returns verification status instead of an HTTP error", async (t) => {

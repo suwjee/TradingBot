@@ -466,6 +466,7 @@ function Test-LauncherHealthUpdateShortcut([string]$Node) {
     [void]$checksSeen.Add($Online.IsPresent)
     if ($Online) { $script:healthUpgrades = @(@{ Kind = 'pip'; Name = 'orjson' }) }
   }
+  function Start-LauncherHealthCheck { Set-LauncherHealth -Online:(Test-LauncherConnection) }
   function Invoke-LauncherUpdate { throw 'Health U must not initiate a source update.' }
   foreach ($online in @($true, $false)) {
     $checksSeen = [Collections.Generic.List[bool]]::new()
@@ -494,6 +495,48 @@ function Test-LauncherHealthPackages {
   Set-LauncherHealth
   $detected = @($script:health | Where-Object { $_.Name -in @('fflate','vite') -and $_.Status -eq 'Ready' })
   Assert-Launcher ($detected.Count -eq 2 -and !$script:healthUpgrades) 'Health must list each locked npm dependency as a separate healthy item.'
+}
+
+function Test-LauncherHealthWorker {
+  function Write-LauncherText {}
+  function Find-Command { 'winget.exe' }
+  function Find-SupportedNode {}
+  function Test-NodeVersion {}
+  function Test-LauncherConnection { $false }
+  function Get-LauncherHttpHealth { @{ Status = 'Ready'; Detail = 'HTTP 200' } }
+  function Invoke-LauncherToolProbe([string]$Executable, [string[]]$Arguments) {
+    if ($Executable -eq 'winget.exe') { return @{ Ok = $true; Text = 'v1.13.0' } }
+    return @{ Ok = $false; Text = '' }
+  }
+  $previous = $script:OnWindows
+  $script:OnWindows = $true
+  $worker = $null
+  try {
+    $worker = Start-LauncherHealthCheck
+    Assert-Launcher ($worker.Task.AsyncWaitHandle.WaitOne(8000)) 'Isolated Health worker must complete without blocking Chart.'
+    $result = @($worker.Worker.EndInvoke($worker.Task))
+    Assert-Launcher (!$worker.Worker.HadErrors -and $result.Count -eq 1) "Health worker errors: $($worker.Worker.Streams.Error -join '; ')"
+    $entries = [ordered]@{}
+    Assert-Launcher (Receive-LauncherHealthProgress $worker $entries) 'Health worker must emit progress.'
+    Assert-Launcher ($entries[0].Name -eq 'WinGet' -and $entries['WinGet'].Status -eq 'Ready') 'WinGet must be the first completed Health row.'
+    Assert-Launcher ($entries['Runtime API'].Category -eq 'Project' -and $entries['Internet'].Status -eq 'Failed') 'Health must publish grouped local checks and the offline result.'
+  } finally {
+    if ($worker) { $worker.Worker.Dispose() }
+    $script:OnWindows = $previous
+  }
+}
+
+function Test-LauncherSavedReleaseStatus {
+  $LocalStateRoot = Join-Path $fixture 'update-notice'
+  [void][IO.Directory]::CreateDirectory((Join-Path $LocalStateRoot 'cache'))
+  Set-LauncherReleaseStatus 'v1.0.0' 'v1.1.0' ('b' * 40)
+  Set-LauncherReleaseStatus 'v1.0.0' 'v1.2.0' ('c' * 40)
+  $script:availableProductionRelease = $null
+  $script:runner.Version = 'v1.0.0'
+  Restore-LauncherReleaseStatus
+  Assert-Launcher ($script:availableProductionRelease.latestVersion -eq 'v1.2.0') 'Restart must restore the latest known available release.'
+  Set-LauncherReleaseStatus 'v1.2.0' 'v1.2.0' ('c' * 40)
+  Assert-Launcher (!(Test-Path -LiteralPath (Join-Path $LocalStateRoot 'cache/launcher-release-status.json'))) 'Installing the available release must clear its stored notice.'
 }
 
 function Test-LauncherWindowPolicy {
@@ -555,7 +598,9 @@ foreach ($name in @('Get-LauncherLayout', 'Get-LauncherShortcutRows', 'Format-La
     'Read-ProductionArchive', 'Assert-LauncherArchiveFile', 'Clear-LauncherArchiveStaging', 'Get-ProductionArchiveUpdatePlan',
     'Install-ProductionArchiveUpdate', 'Prepare-LauncherPendingUpdate', 'Install-LauncherPendingUpdate',
     'Set-LauncherInstalledRelease', 'Invoke-LauncherUpdate',
-    'Start-LauncherProductionCheck', 'Complete-LauncherProductionCheck', 'Initialize-LauncherDependencies', 'Invoke-LauncherStartup')) {
+    'Start-LauncherProductionCheck', 'Complete-LauncherProductionCheck', 'Test-LauncherNewerVersion',
+    'Send-LauncherReleaseStatus', 'Set-LauncherReleaseStatus', 'Restore-LauncherReleaseStatus',
+    'Start-LauncherHealthCheck', 'Receive-LauncherHealthProgress', 'Initialize-LauncherDependencies', 'Invoke-LauncherStartup')) {
   $functionDefinition = $ast.Find({
     param($node)
     $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name
@@ -752,12 +797,13 @@ try {
     @{ Name = 'lightweight-charts'; Status = 'Ready'; Detail = '5.2.1' }
   )
   Set-LauncherViewKey 'H'
-  $healthRows = @(Get-LauncherLayout 24 $addresses @() 'Server')
+  $healthRows = @(Get-LauncherLayout 32 $addresses @() 'Server')
   $healthParts = @($healthRows | ForEach-Object { $_.Parts })
   foreach ($test in @(@('Node.js', 'LogOk'), @('Python', 'Caution'), @('orjson', 'LogError'))) {
     Assert-Launcher ([bool]($healthParts | Where-Object { $_.Text -match [regex]::Escape($test[0]) -and $_.Tone -eq $test[1] })) "Health must color the $($test[0]) row by its status."
   }
   Assert-Launcher (($healthRows.Text -match 'HEALTH') -and ($healthRows.Text -match '\[U\] Update dependencies')) 'H must show the health view with its own update action.'
+  Assert-Launcher (($healthRows.Text -match 'Dependencies') -and ($healthRows.Text -match 'Project checks')) 'Health must show both categories.'
   Assert-Launcher ([bool]($healthRows.Text -match 'lightweight-charts\s{2,}5\.2\.1')) 'Long dependency names must leave a gutter before their versions.'
   Set-LauncherViewKey 'Escape'
   Assert-Launcher ($script:screenView.Mode -eq 'Activity') 'Escape takes a Health visitor back to Activity.'
@@ -880,6 +926,8 @@ console.log('TRADINGBOT_VITE_READY 5188');
     Test-LauncherProductionApiTag
     Test-LauncherHealthUpdateShortcut $nodePath
     Test-LauncherHealthPackages
+    Test-LauncherHealthWorker
+    Test-LauncherSavedReleaseStatus
     Test-LauncherWindowPolicy
   } finally {
     $env:TRADINGBOT_PYTHON = $originalPython
@@ -895,14 +943,14 @@ console.log('TRADINGBOT_VITE_READY 5188');
   if ($script:OnWindows) {
     $fixtureScripts = Join-Path $fixture 'scripts'
     [void][IO.Directory]::CreateDirectory($fixtureScripts)
-    Copy-Item -LiteralPath (Join-Path $repoRoot 'scripts/launch.bat') -Destination $fixtureScripts
+    Copy-Item -LiteralPath (Join-Path $repoRoot 'scripts/launcher.bat') -Destination $fixtureScripts
     [IO.File]::WriteAllText((Join-Path $fixtureScripts 'start.ps1'), @'
 param([switch]$Console, [switch]$Loopback)
 if (-not ($Console -and $Loopback)) { exit 15 }
-[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'launch.bat'), "@echo off`r`nexit /b 99`r`n")
+[IO.File]::WriteAllText((Join-Path $PSScriptRoot 'launcher.bat'), "@echo off`r`nexit /b 99`r`n")
 exit 13
 '@)
-    $launchScript = Join-Path $fixtureScripts 'launch.bat'
+    $launchScript = Join-Path $fixtureScripts 'launcher.bat'
     $processInfo = New-LauncherProcessInfo $env:ComSpec ([IO.Path]::GetTempPath()) @()
     $processInfo.Arguments = '/d /s /c ""' + $launchScript + '" -Console -Loopback"'
     $processInfo.EnvironmentVariables['TRADINGBOT_LAUNCH_NO_PAUSE'] = '1'

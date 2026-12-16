@@ -1,4 +1,4 @@
-export function startLiveIndicatorProgress({ operationId, signal, report, connect = url => new EventSource(url) }) {
+export function startLiveIndicatorProgress({ operationId, signal, report, onEvent, connect = url => new EventSource(url) }) {
   let percent = 0;
   let closed = false;
   let source;
@@ -25,6 +25,7 @@ export function startLiveIndicatorProgress({ operationId, signal, report, connec
     let event;
     try { event = JSON.parse(data); } catch { return; }
     if (!event || typeof event.label !== "string") return;
+    onEvent?.(event);
     const { completedStages, totalStages, label, status } = event;
     if (Number.isSafeInteger(completedStages) && completedStages >= 0 && Number.isSafeInteger(totalStages) && totalStages > completedStages) {
       percent = Math.max(percent, Math.min(99, Math.round(100 * completedStages / totalStages)));

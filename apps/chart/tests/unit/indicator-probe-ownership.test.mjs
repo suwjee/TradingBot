@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import * as lifecycle from "../../src/features/indicator-lifecycle.js";
+import { saveCalculationChartTrace } from "../../src/features/manual-review/tab.js";
 
 const main = await readFile(new URL("../../src/main.js", import.meta.url), "utf8");
 const functionStart = main.indexOf("async function calculateIndicator(");
@@ -23,6 +24,7 @@ function harness() {
   const posts = [], replies = [], applied = [], releases = [], candleUpdates = [];
   const noop = () => {};
   const sandbox = { ...lifecycle, state, inputs, controls, posts, performance, AbortController, setTimeout, clearTimeout, clearInterval,
+    saveCalculationChartTrace: (id, trace) => saveCalculationChartTrace(id, trace, sandbox.localStorage),
     liveIndicatorTabId: "manual-apply-tab",
     realtimeChart: { requestCandleUpdate: () => candleUpdates.push(state.file.chartId) },
     $: selector => selector === "[data-direction].active" ? { dataset: { direction: inputs.direction } }
@@ -37,7 +39,7 @@ function harness() {
     rebuildIndicatorObjects: noop, drawAll: noop, syncAlertMonitoring: noop,
     alertLiveReady: false, alertLiveView: { enabled: true, indicatorCalculation: true },
     renderIndicatorInfo: noop, setFooterCacheStatus: noop, window: {},
-    pushIndicatorActivity: noop, createUniqueId: () => "request", formatTehran: String,
+    pushIndicatorActivity: noop, publishReportRevision: noop, createUniqueId: () => "request", formatTehran: String,
     startCalculationProgress: () => ({ events: [], recordEvent: noop, lockCancellation: noop, waitForServer: async () => {}, close: noop }),
     stopCalculationProgress: noop,
     setCalculationProgress: noop,

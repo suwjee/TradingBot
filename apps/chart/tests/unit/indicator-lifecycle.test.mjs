@@ -42,5 +42,6 @@ test("stored legacy marker grey upgrades while custom marker colors are retained
     foundationTfNaColor: "#b8b8b8", secondaryTfNaColor: "#777777", primaryTfNaColor: "#b8b8b8",
   }), {
     foundationTfNaColor: "#808080", secondaryTfNaColor: "#777777", primaryTfNaColor: "#808080",
+    foundationStarColor: "#777777", foundationXColor: "#777777",
   });
 });

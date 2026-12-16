@@ -92,7 +92,7 @@ function eventCard(event, icon) {
   return card;
 }
 
-export function mountForexCalendar({ clock, shell, chart, getInstrument, coordinate, icon, getFilters, saveFilters, report, onDialog, isRuntimeAvailable }) {
+export function mountForexCalendar({ clock, shell, chart, getInstrument, coordinate, icon, getFilters, saveFilters, report, onDialog, isRuntimeAvailable, markerRetentionMs = () => NEWS_GRACE_MS }) {
   clock.insertAdjacentHTML("beforebegin", `<div class="forex-status">
     <button class="forex-trigger" type="button" aria-label="Forex news" aria-haspopup="dialog"
       aria-controls="forexCalendarDialog" aria-expanded="false">${icon("news", 19)}</button>
@@ -256,8 +256,9 @@ export function mountForexCalendar({ clock, shell, chart, getInstrument, coordin
   function renderMarkers(events, now) {
     const { width, height } = chart.paneSize();
     const groups = new Map();
+    const grace = markerRetentionMs();
     for (const event of events) {
-      if (event.at == null || event.at + NEWS_GRACE_MS <= now) continue;
+      if (event.at == null || event.at + grace <= now) continue;
       const x = coordinate(event.at / 1000);
       if (x == null || !Number.isFinite(x) || x < 8 || x > width - 8 || height <= 0) continue;
       let group = groups.get(event.at);

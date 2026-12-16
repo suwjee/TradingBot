@@ -1,4 +1,5 @@
 import { appStorageKeys } from "./indicator-cache.js";
+import { isAppliedWorkspacePreference } from "./applied-settings.js";
 
 export function cacheSize(bytes) {
   if (!Number.isFinite(bytes)) return "Size unavailable";
@@ -63,6 +64,8 @@ export async function collectProjectCacheUsage(serverUsage, onError) {
     const belongsTo = {
       drawings: key => /^market-canvas:.*:drawings(?:$|:invalid:)/.test(key),
       preferences: key => key?.startsWith("qg:workspace-preference:v1:"),
+      "applied-settings": key => key?.startsWith("qg:workspace-preference:v1:") &&
+        isAppliedWorkspacePreference(key.slice("qg:workspace-preference:v1:".length)),
       "error-journal": key => key?.startsWith("tradingbot:error-outbox:"),
     };
     for (const [id, matches] of Object.entries(belongsTo)) {

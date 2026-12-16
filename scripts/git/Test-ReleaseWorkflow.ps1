@@ -124,7 +124,7 @@ function New-FixtureRemote {
 function New-ProductionFixture {
   $fixture = New-RootFixture
   Write-FixtureFile $fixture '.gitattributes' "engine/** -text`n*.bat text eol=crlf`n"
-  Write-FixtureFile $fixture 'scripts/launch.bat'
+  Write-FixtureFile $fixture 'scripts/launcher.bat'
   Write-FixtureFile $fixture 'scripts/start.ps1'
   Write-FixtureFile $fixture 'apps/chart/package-lock.json' '{}'
   Write-FixtureFile $fixture 'apps/chart/vite.config.js' "import './server/api.js';"
@@ -280,7 +280,7 @@ function Invoke-ProductionClosureTests {
     $policy = @{
       Production = @{
         MandatoryPaths = @(
-          'scripts/launch.bat', 'scripts/start.ps1', 'apps/chart/package.json', 'apps/chart/package-lock.json',
+          'scripts/launcher.bat', 'scripts/start.ps1', 'apps/chart/package.json', 'apps/chart/package-lock.json',
           'apps/chart/vite.config.js', 'apps/chart/index.html', 'apps/chart/review.html', 'engine/bridge/trading_pipeline.py', 'engine/pipeline/detector.py'
         )
         RuntimeRoots = @('apps/chart/src/', 'apps/chart/server/', 'engine/bridge/', 'engine/pipeline/')
@@ -301,7 +301,7 @@ function Invoke-ProductionClosureTests {
     $currentPolicy = Import-PowerShellDataFile (Join-Path $PSScriptRoot 'production-policy.psd1')
     $currentSet = Get-ProductionFileSet -Root $fixture.Root -MainSha $fixture.Sha -Policy $currentPolicy
     foreach ($path in @('.gitattributes', 'engine/bridge/__init__.py', 'engine/bridge/live_pipeline.py', 'apps/chart/server/raw-integrity.js',
-        'engine/bridge/cooking_conditions.py', 'engine/bridge/cooking_catalog.json', 'scripts/launch.bat', 'scripts/start.ps1')) {
+        'engine/bridge/cooking_conditions.py', 'engine/bridge/cooking_catalog.json', 'scripts/launcher.bat', 'scripts/start.ps1')) {
       Assert-True ($currentSet.Paths -contains $path) "maintained policy includes runtime-owned package markers and helpers: $path"
     }
     Assert-True ($currentSet.Errors.Count -eq 0) 'maintained policy fixture has no missing runtime dependencies'
@@ -366,7 +366,7 @@ function Invoke-RepositoryCoverageTests {
   $validation = Test-ProductionFileSet -FileSet $runtime -Policy $policy
   Assert-True ($validation.Errors.Count -eq 0) ($validation.Errors -join "`n")
   $mainPaths = Get-GitTreePaths -Root $root -Commitish $draft.MainSha
-  foreach ($path in @('scripts/start.ps1','scripts/launch.bat')) {
+  foreach ($path in @('scripts/start.ps1','scripts/launcher.bat')) {
     Assert-True ($mainPaths -contains $path -and $runtime.Paths -contains $path) "supported launcher entry point enters main and production: $path"
   }
   foreach ($path in @('.github/README.md', 'scripts/git/production-policy.psd1', 'scripts/git/Test-ReleaseWorkflow.ps1',
@@ -399,7 +399,7 @@ function Invoke-SnapshotTests {
     & git -C $fixture.Root config core.autocrlf true
     Assert-True ($LASTEXITCODE -eq 0) 'configure CRLF checkout for the release checksum fixture'
     Write-FixtureFile $fixture.Root 'apps/chart/package.json' "{}`n"
-    Write-FixtureFile $fixture.Root 'scripts/launch.bat' "@echo off`n"
+    Write-FixtureFile $fixture.Root 'scripts/launcher.bat' "@echo off`n"
     $sourceSha = Commit-Fixture $fixture.Root
     $tag = 'snapshot-fixture-tag'
     $preflight = Test-ReleasePreflight -Root $fixture.Root -Tag $tag
@@ -411,7 +411,7 @@ function Invoke-SnapshotTests {
     $policy = @{
       Production = @{
         GeneratedMetadataPath = 'readme.md'
-    MandatoryPaths = @('.gitattributes', 'scripts/launch.bat', 'scripts/start.ps1', 'apps/chart/package.json', 'apps/chart/package-lock.json', 'apps/chart/vite.config.js', 'apps/chart/index.html', 'apps/chart/review.html', 'engine/bridge/trading_pipeline.py', 'engine/pipeline/detector.py')
+    MandatoryPaths = @('.gitattributes', 'scripts/launcher.bat', 'scripts/start.ps1', 'apps/chart/package.json', 'apps/chart/package-lock.json', 'apps/chart/vite.config.js', 'apps/chart/index.html', 'apps/chart/review.html', 'engine/bridge/trading_pipeline.py', 'engine/pipeline/detector.py')
         RuntimeRoots = @('apps/chart/src/', 'apps/chart/server/', 'engine/bridge/', 'engine/pipeline/')
         ExcludedPathPatterns = @('apps/chart/state/**', 'apps/chart/tests/**', 'engine/tests/**', 'engineering/**', 'scripts/git/**')
       }
@@ -433,7 +433,7 @@ function Invoke-SnapshotTests {
       $json.sha256.'engine/bridge/trading_pipeline.py' -match '^[a-f0-9]{64}$') 'production metadata exposes a stable JSON schema, release tag and Engine SHA-256'
     $sha256 = [Security.Cryptography.SHA256]::Create()
     try {
-      foreach ($expected in @(@('apps/chart/package.json', "{}`n"), @('scripts/launch.bat', "@echo off`r`n"))) {
+      foreach ($expected in @(@('apps/chart/package.json', "{}`n"), @('scripts/launcher.bat', "@echo off`r`n"))) {
         $digest = [BitConverter]::ToString($sha256.ComputeHash([Text.Encoding]::UTF8.GetBytes($expected[1]))).Replace('-', '').ToLowerInvariant()
         $actual = $json.sha256.PSObject.Properties[$expected[0]].Value
         Assert-True ($actual -ceq $digest) "checksum uses archive line endings for $($expected[0])"

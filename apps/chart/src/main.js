@@ -22,6 +22,8 @@ import { buildCandleLod, chooseLodStride, lowerBoundTime } from "./chart/lod.js"
 import { aggregateCandles as aggregate, appendCandleBuckets } from "./chart/candle-buckets.js";
 import { mountRealtimeChart, readRealtimeUpdate, requestRealtimeUpdate, waitForRealtimeRetry } from "./features/realtime-chart.js";
 import { mountMarketClock } from "./features/market-clock.js";
+import { applyInterfaceScale, chartSettingsDefaults, chartSettingsMarkup, chartSettingsPreference, CHART_SETTINGS_KEY, normalizeChartSettings, readChartSettings } from "./features/chart-settings.js";
+import { appliedSettingsResetEventKey, clearAppliedBrowserSettings } from "./features/applied-settings.js";
 import { mountForexCalendar } from "./features/forex-calendar.js";
 import { mountLauncherHealth } from "./features/launcher-health.js";
 import { installRuntimeDiagnostics, isLocalTransportFailure } from "./features/runtime-diagnostics.js";
@@ -37,7 +39,8 @@ import { buildIndicatorCalculationRequest } from "./features/indicator-calculati
 import { captureCalculationInputs, calculationInputsMatch, engineCalculationDuration, migrateIndicatorVisibility, restoreIndicatorLifecycle } from "./features/indicator-lifecycle.js";
 import { primaryDetectionSummary } from "./features/primary-detection-summary.js";
 import { applyWorkspaceState } from "./ui/workspace-state.js";
-import { openManualReviewTab } from "./features/manual-review/tab.js";
+import { calculationReportChannel, calculationReportPublication, calculationReportSubscribe, isCalculationReportId,
+  openManualReviewTab, saveCalculationChartTrace } from "./features/manual-review/tab.js";
 import { initCandleExport } from "./features/candle-export.js";
 import {
   mergeChronologicalCandles,
@@ -56,7 +59,7 @@ import { orderSymbolFiles } from "./features/symbol-inventory.js";
 import { parseTehranMetadataTime } from "./features/raw-file-contract.js";
 import { moveIndicatorRange, normalizeIndicatorRange } from "./chart/indicator-range.js";
 import { calculateMeasureStats, positionLevels, initialPositionLevels, editPositionLevel, editPositionTime, positionEndTime, positionRightTime, positionWidthBars, translatePosition } from "./drawings/drawing-math.js";
-import { paintMeasureLabel } from "./drawings/measure-label.js";
+import { measureRangeText, paintMeasureLabel } from "./drawings/measure-label.js";
 import { DEFAULT_RISK_REWARD_LEVELS, riskRewardLevels } from "./drawings/drawing-math.js";
 import { fullChartId, shortChartId } from "./ui/chart-identity.js";
 import "./styles/tokens.css";
@@ -69,9 +72,10 @@ import "./drawings/drawing.css";
 import "./drawings/object-tree.css";
 import "../../../engine/styles/reaction-detector.css";
 import "./styles/qg-modern.css";
+import "./styles/chart-settings.css";
 
 function allowsCheckboxLabelToggle(label) {
-  return Boolean(label?.matches(".master-switch, .module-row, .alert-toggle, .indicator-app-cache-option, .indicator-cache-resume, .forex-filter"));
+  return Boolean(label?.matches(".master-switch, .module-row, .alert-toggle, .indicator-app-cache-option, .indicator-cache-resume, .forex-filter, .chart-pref"));
 }
 
 // Export controls keep their checkbox-only hit target, while the indicator's
@@ -421,15 +425,15 @@ function formatTehran(time, axis = false) {
   const date = new Date(Number(time) * 1000);
   return (axis ? tehranTick : tehranDateTime).format(date).replace(",", "");
 }
-function formatChartAxisTime(time) {
+function formatChartAxisTime(time, format = state.chartTimeFormat) {
   const date = new Date(Number(time) * 1000);
   const parts = tehranDateTime
     .formatToParts(date)
     .reduce((output, part) => ((output[part.type] = part.value), output), {});
   const hhmm = `${parts.hour}:${parts.minute}`;
-  if (state.chartTimeFormat === "time") return `${hhmm}:${parts.second}`;
-  if (state.chartTimeFormat === "numeric") return `${parts.day}/${parts.month} ${hhmm}`;
-  if (state.chartTimeFormat === "full")
+  if (format === "time") return `${hhmm}:${parts.second}`;
+  if (format === "numeric") return `${parts.day}/${parts.month} ${hhmm}`;
+  if (format === "full")
     return `${parts.year}-${parts.month}-${parts.day} ${hhmm}:${parts.second}`;
   return `${parts.day} ${tehranMonth.format(date)} ${hhmm}`;
 }
@@ -488,7 +492,7 @@ document.querySelector("#app").innerHTML = `<main class="app">
  <div id="symbolMenu" class="popover symbol-menu hidden" role="dialog" aria-label="Local symbols"><div id="symbolList" role="list"></div></div>
  ${cacheManagerMarkup(icon)}
  <div id="gotoModal" class="modal-backdrop hidden"><div class="modal goto-dialog" role="dialog" aria-modal="true" aria-labelledby="gotoTitle"><div class="modal-title"><span id="gotoTitle">Go to date and time</span><button class="icon-btn modal-close" aria-label="Close">${icon("close")}</button></div><p>Jump to an exact candle in Tehran time.</p><div class="field"><label>Tehran date & time</label><button class="date-field" id="gotoPickerButton"><b id="gotoInputDisplay">Select date & time</b>${icon("calendar",16)}</button><input type="hidden" id="gotoInput"></div><div class="modal-actions"><button class="btn modal-close">Cancel</button><button class="btn primary" id="gotoApply">Go to candle</button></div></div></div>
- <div id="chartSettings" class="settings-backdrop hidden"><section class="settings-panel modern-chart-settings" role="dialog" aria-modal="true" aria-labelledby="chartSettingsTitle"><header><div class="settings-title-icon">${icon("chartSettings",20)}</div><div><strong id="chartSettingsTitle">Chart settings</strong><small>Display, scales and interaction</small></div><button id="closeSettings" aria-label="Close">${icon("close",18)}</button></header><div class="settings-body"><div class="settings-section"><h3>Canvas</h3><div class="color-grid"><label>Background<input id="backgroundColor" type="color" value="#ffffff"></label><label>Axis text<input id="axisTextColor" type="color" value="#5f636e"></label></div></div><div class="settings-section"><h3>Candles</h3><div class="color-grid"><label>Bullish<input id="upColor" type="color" value="#089981"></label><label>Bearish<input id="downColor" type="color" value="#f23645"></label><label>Wick up<input id="wickUpColor" type="color" value="#089981"></label><label>Wick down<input id="wickDownColor" type="color" value="#f23645"></label></div></div><div class="settings-section"><h3>Time and scales</h3><label class="settings-select"><span><b>Time format</b><small>Applied to the bottom chart axis</small></span><select id="timeFormat"><option value="compact">DD MMM HH:mm</option><option value="numeric">DD/MM HH:mm</option><option value="time">HH:mm:ss</option><option value="full">YYYY-MM-DD HH:mm:ss</option></select></label><label class="settings-toggle"><span><b>Price scale border</b><small>Right axis divider</small></span><input id="priceBorderEnabled" type="checkbox" checked></label><label class="settings-toggle"><span><b>Time scale border</b><small>Bottom axis divider</small></span><input id="timeBorderEnabled" type="checkbox" checked></label></div><div class="settings-section"><h3>Interaction</h3><label class="settings-toggle"><span><b>Crosshair</b><small>Show precise tracking guides</small></span><input id="crosshairEnabled" type="checkbox" checked></label><button id="resetChartSettings" class="settings-reset">Restore defaults</button></div></div></section></div><div id="toast" class="toast hidden" aria-atomic="true"><span id="toastIcon" class="toast-icon" aria-hidden="true"></span><span class="toast-copy"><strong id="toastTitle"></strong><span id="toastMessage"></span></span><button id="toastClose" type="button" aria-label="Close notification">${icon("close", 16)}</button><i class="toast-progress" aria-hidden="true"></i></div><div id="errorLogModal" class="modal-backdrop error-log-backdrop hidden"><section class="modal error-log-dialog" role="dialog" aria-modal="true" aria-labelledby="errorLogTitle"><header class="modal-title"><div><strong id="errorLogTitle">Error log</strong><small id="errorLogSummary">No errors recorded</small></div><button id="closeErrorLog" class="icon-btn" type="button" aria-label="Close error log">${icon("close", 18)}</button></header><div id="errorLogList" class="error-log-list"></div><footer class="modal-actions"><button id="clearErrorLogs" class="icon-btn" type="button" title="Clear all errors" aria-label="Clear all errors"><span class="material-symbols-outlined">delete_sweep</span></button><button id="copyErrorLogs" class="icon-btn" type="button" title="Copy all errors" aria-label="Copy all errors"><span class="material-symbols-outlined">content_copy</span></button></footer></section></div>`;
+ ${chartSettingsMarkup(icon)}<div id="toast" class="toast hidden" aria-atomic="true"><span id="toastIcon" class="toast-icon" aria-hidden="true"></span><span class="toast-copy"><strong id="toastTitle"></strong><span id="toastMessage"></span></span><button id="toastClose" type="button" aria-label="Close notification">${icon("close", 16)}</button><i class="toast-progress" aria-hidden="true"></i></div><div id="errorLogModal" class="modal-backdrop error-log-backdrop hidden"><section class="modal error-log-dialog" role="dialog" aria-modal="true" aria-labelledby="errorLogTitle"><header class="modal-title"><div><strong id="errorLogTitle">Error log</strong><small id="errorLogSummary">No errors recorded</small></div><button id="closeErrorLog" class="icon-btn" type="button" aria-label="Close error log">${icon("close", 18)}</button></header><div id="errorLogList" class="error-log-list"></div><footer class="modal-actions"><button id="clearErrorLogs" class="icon-btn" type="button" title="Clear all errors" aria-label="Clear all errors"><span class="material-symbols-outlined">delete_sweep</span></button><button id="copyErrorLogs" class="icon-btn" type="button" title="Copy all errors" aria-label="Copy all errors"><span class="material-symbols-outlined">content_copy</span></button></footer></section></div>`;
 
 document.querySelector("#app").insertAdjacentHTML("afterend", `<div id="cutCandlesModal" class="modal-backdrop hidden"><section class="modal cut-candles-dialog" role="dialog" aria-modal="true" aria-labelledby="cutCandlesTitle"><header class="modal-title"><strong id="cutCandlesTitle">Cut candle range</strong><button id="closeCutCandles" class="icon-btn modal-close" type="button" aria-label="Close cut options">${icon("close", 18)}</button></header><p id="cutCandlesDescription">Choose how to persist the selected inclusive candle range.</p><div class="cut-candles-options" role="radiogroup" aria-label="Cut destination"><label class="cut-candles-option"><input type="radio" name="cutCandlesMode" value="replace" checked><span><strong>Cut current file</strong><small>Keep this chart ID and its drawings.</small></span></label><label class="cut-candles-option"><input type="radio" name="cutCandlesMode" value="new"><span><strong>Create a new file</strong><small>Use a new chart ID without copying drawings.</small></span></label></div><footer class="modal-actions"><button id="cancelCutCandles" class="btn" type="button">Cancel</button><button id="confirmCutCandles" class="btn primary" type="button">Cut range</button></footer></section></div>`);
 document.querySelector("#app").insertAdjacentHTML("afterend", `<div id="chartTransferModal" class="modal-backdrop hidden"><section class="modal chart-transfer-dialog" role="dialog" aria-modal="true" aria-labelledby="chartTransferTitle" aria-describedby="chartTransferDescription"><header class="modal-title"><div class="transfer-heading"><span class="transfer-heading-icon">${icon("importExport", 20)}</span><strong id="chartTransferTitle">Import / Export</strong></div><button id="closeChartTransfer" class="icon-btn modal-close" type="button" aria-label="Close Import / Export">${icon("close", 18)}</button></header><p id="chartTransferDescription">Move the current chart's RAW data and drawings between computers using one folder.</p><div class="chart-transfer-options"><button id="exportChartTransfer" class="chart-transfer-option" type="button"><span class="chart-transfer-option-icon">${icon("download", 21)}</span><span><strong>Export current chart</strong><small>Save RAW, metadata, and drawings to a new folder.</small></span>${icon("chevron", 17)}</button><button id="importChartTransfer" class="chart-transfer-option" type="button"><span class="chart-transfer-option-icon">${icon("folder", 21)}</span><span><strong>Import chart folder</strong><small>Add an exported chart to this workstation and load its drawings.</small></span>${icon("chevron", 17)}</button></div><p id="chartTransferStatus" class="chart-transfer-status" aria-live="polite"></p><footer class="modal-actions"><button id="cancelChartTransfer" class="btn" type="button">Cancel</button></footer></section></div>`);
@@ -702,42 +706,58 @@ function widthLevelOptions(defaultPx) {
   ).join("");
 }
 function widthRow(id, label, defaultPx) {
-  return `<div class="setting-row style-width-row"><label>${label}</label><select id="${id}">${widthLevelOptions(defaultPx)}</select></div>`;
+  return `<div class="setting-row style-width-row"><label for="${id}">${label}</label><select id="${id}">${widthLevelOptions(defaultPx)}</select></div>`;
 }
 function lineStyleRow(id, defaultValue) {
   return `<div class="setting-row"><label>Line style</label><select id="${id}"><option value="solid"${defaultValue === "solid" ? " selected" : ""}>Solid</option><option value="dash"${defaultValue === "dash" ? " selected" : ""}>Dashed</option><option value="dot"${defaultValue === "dot" ? " selected" : ""}>Dotted</option></select></div>`;
 }
 function fontSizeRow(id, label, defaultPx) {
-  return `<label class="range-label"><span>${label} <b id="${id}Value">${defaultPx}px</b></span><input id="${id}" type="range" min="8" max="28" value="${defaultPx}"></label>`;
+  return `<label class="range-label"><span>${label} <b id="${id}Value">${defaultPx}px</b></span><input id="${id}" type="range" min="8" max="32" value="${defaultPx}"></label>`;
 }
 function rangeRow(id, label, min, max, defaultValue, unit = "") {
   return `<label class="range-label"><span>${label} <b id="${id}Value">${defaultValue}${unit}</b></span><input id="${id}" type="range" min="${min}" max="${max}" value="${defaultValue}"></label>`;
 }
 function swatchRow(entries) {
   return `<div class="style-grid">${entries
-    .map(([id, label, , value]) => `<label>${label}<input id="${id}" type="color" value="${value}"></label>`)
+    .map(([id, label, , value]) => `<label>${label}<input id="${id}" type="color" aria-label="${label}" value="${value}"></label>`)
     .join("")}</div>`;
 }
-function appearancePopup(key, title, summary, rows, resetIds = []) {
-  const conciseTitle = title.replace(/\s+(appearance|color)$/i, "");
-  return `<div class="appearance-control">
-    <button type="button" class="appearance-trigger" data-appearance-open="${key}" aria-expanded="false" aria-controls="appearance-${key}">
-      <span><b>${conciseTitle}</b></span><span class="appearance-preview" data-appearance-preview="${key}"></span>
-    </button>
-    <div id="appearance-${key}" class="appearance-popup-backdrop hidden" data-appearance-popup="${key}">
-      <section class="appearance-popup" role="dialog" aria-modal="true" aria-labelledby="appearance-${key}-title">
-        <header><div><strong id="appearance-${key}-title">${conciseTitle}</strong></div><button type="button" data-appearance-close aria-label="Close appearance settings">${icon("close", 17)}</button></header>
-        <div class="appearance-popup-body">${rows.join("")}</div>
-        <footer><button type="button" class="style-reset-btn" data-style-reset="${resetIds.join(",")}">${icon("refresh", 14)} Reset</button><button type="button" class="primary" data-appearance-close>Done</button></footer>
-      </section>
-    </div>
-  </div>`;
+function styleModule(key, title, rows) {
+  const fields = rows.join("");
+  const ids = [...fields.matchAll(/<(?:input|select) id="([^"]+)"/g)].map(([, id]) => id);
+  const bodyId = `indicator-style-${key}`;
+  return `<section class="style-module" data-style-module="${key}">
+    <header class="style-module-header">
+      <button type="button" class="style-module-toggle" aria-expanded="true" aria-controls="${bodyId}"><strong>${title}</strong>${icon("chevron", 14)}</button>
+      <button type="button" class="style-reset-btn" data-style-reset="${ids.join(",")}" aria-label="Reset ${title}">${icon("refresh", 14)}</button>
+    </header><div class="style-module-body" id="${bodyId}">${fields}</div></section>`;
 }
-function styleModule(key, title, rows, resetIds = []) {
-  const reset = resetIds.length
-    ? `<button type="button" class="style-reset-btn" data-style-reset="${resetIds.join(",")}" title="Reset to defaults">${icon("refresh", 14)}</button>`
-    : "";
-  return `<section class="style-module" data-style-module="${key}"><header class="style-module-header"><strong>${title}</strong><div class="style-module-actions">${reset}<span class="style-chevron">${icon("chevron", 14)}</span></div></header><div class="style-module-body">${rows.join("")}</div></section>`;
+function styleColors(...entries) {
+  return swatchRow(entries.map(([id, label, value = indicatorDisplayDefaults[id]]) => [id, label, "color", value]));
+}
+function styleWeight(id, value = indicatorDisplayDefaults[id]) {
+  const options = [[300, "Light"], [400, "Regular"], [500, "Medium"], [600, "Semibold"], [700, "Bold"]];
+  return `<div class="setting-row"><label for="${id}">Font weight</label><select id="${id}">${options.map(([weight, name]) =>
+    `<option value="${weight}"${weight === value ? " selected" : ""}>${name}</option>`).join("")}</select></div>`;
+}
+function optionalSizeRow(id) {
+  const sizes = Array.from({ length: 27 }, (_, index) => index + 6);
+  return `<div class="setting-row"><label for="${id}">Font size</label><select id="${id}"><option value="0">Auto</option>${sizes.map(value =>
+    `<option value="${value}">${value}px</option>`).join("")}</select></div>`;
+}
+function lineAppearance(prefix, color, width, pattern, opacity = 100) {
+  return [styleColors([`${prefix}Color`, "Line color", color]), widthRow(`${prefix}Width`, "Line width", width),
+    lineStyleRow(`${prefix}LineStyle`, pattern), rangeRow(`${prefix}Opacity`, "Line opacity", 0, 100, opacity, "%")];
+}
+function zoneAppearance(prefix, fill, border) {
+  return [styleColors([`${prefix}Fill`, "Fill", fill], [`${prefix}Border`, "Border", border]),
+    rangeRow(`${prefix}Opacity`, "Fill opacity", 0, 100, 20, "%"),
+    rangeRow(`${prefix}BorderOpacity`, "Border opacity", 0, 100, 100, "%"),
+    widthRow(`${prefix}Width`, "Border width", .25), lineStyleRow(`${prefix}LineStyle`, "solid")];
+}
+function markerAppearance(prefix) {
+  return [fontSizeRow(`${prefix}Size`, "Font size", INDICATOR_MARKER_DEFAULTS[`${prefix}Size`]),
+    styleWeight(`${prefix}Weight`), rangeRow(`${prefix}Gap`, "Distance from candle", 0, 48, 12, "px")];
 }
 const indicatorLayerGroups = [
   { id: "foundation", title: "Foundation", rows: [
@@ -761,8 +781,8 @@ const indicatorLayerGroups = [
   })) },
   { id: "liquidity", title: "Liquidity", rows: [
     ["liquidityActiveVisible", "Active liquidity"],
-    ["liquidityCollectedVisible", "Collected liquidity"],
-    ["liquidityRepeatedVisible", "Repeated F liquidity"],
+    ["liquidityCollectedVisible", "Collected liquidity", false],
+    ["liquidityRepeatedVisible", "Repeated F liquidity", false],
   ] },
 ];
 const indicatorDisplayDefaults = {
@@ -771,40 +791,43 @@ const indicatorDisplayDefaults = {
   ...Object.fromEntries(Object.entries(PRIMARY_VISUAL_DEFAULTS).filter(([id]) => !id.endsWith("Visible"))),
   ...initialVerdictLabels.TRUE_FALSE_VISUAL_DEFAULTS,
   ...TREND_VISUAL_DEFAULTS,
+  bullBorderOpacity: 100, bearBorderOpacity: 100, orderBorderOpacity: 100, stopAllBorderOpacity: 100,
+  eStopOpacity: 100, orderStopOpacity: 100, stopAllLineStyle: "solid", stopAllLabelColor: "#ff9800", stopAllWeight: 600,
+  aWeight: 500, sWeight: 500, eWeight: 600,
+  ...Object.fromEntries(["active", "collected", "repeated"].flatMap(kind => {
+    const prefix = `liquidity${kind[0].toUpperCase()}${kind.slice(1)}`;
+    return [[`${prefix}Color`, "#b8b8b8"], [`${prefix}Width`, .5], [`${prefix}LineStyle`, "solid"],
+      [`${prefix}Opacity`, 100], [`${prefix}LabelSize`, 0], [`${prefix}LabelColor`, "#b8b8b8"], [`${prefix}LabelWeight`, 500]];
+  })),
+  positionEntryColor: "#2962ff", positionTargetColor: "#089981", positionStopColor: "#f23645",
+  positionWidth: .5, positionLineStyle: "dash", positionOpacity: 10, positionLabelColor: "#171a21",
+  positionLabelSize: 10, positionLabelWeight: 500, positionLabelBackground: "#ffffff",
+  positionBreakoutColor: "#6d28d9", positionBreakoutWidth: 1, positionBreakoutLineStyle: "dash", positionBreakoutOpacity: 100,
 };
 function indicatorSettingsGroup(tab, key, body) {
   const group = indicatorLayerGroups.find(({ id }) => id === key);
-  const expanded = tab === "configure" || key === "foundation";
   const bodyId = `indicator-${tab}-${key}`;
-  return `<section class="style-group${expanded ? "" : " collapsed"}" data-style-group="${key}"><button type="button" class="style-group-header" aria-controls="${bodyId}" aria-expanded="${expanded}"><strong>${group.title}</strong><span class="style-group-chevron">${icon("chevron", 16)}</span></button><div id="${bodyId}" class="style-group-body">${body}</div></section>`;
+  return `<section class="style-group" data-style-group="${key}"><button type="button" class="style-group-header" aria-controls="${bodyId}" aria-expanded="true"><strong>${group.title}</strong><span class="style-group-chevron">${icon("chevron", 16)}</span></button><div id="${bodyId}" class="style-group-body">${body}</div></section>`;
 }
 function indicatorLayerRows(rows) {
   return rows.map(([key, title, checked = true, description]) => `<label class="module-row"><span><b>${title}</b>${description ? `<small>${description}</small>` : ""}</span><input id="${key}" class="module-toggle-input" type="checkbox" aria-label="Toggle ${title}"${checked ? " checked" : ""}><span class="module-toggle" aria-hidden="true"></span></label>`).join("");
 }
 function verdictAppearance(prefix, title) {
-  const trueColor = `${prefix}TfTrueColor`, falseColor = `${prefix}TfFalseColor`;
-  const unavailableColor = `${prefix}TfNaColor`, size = `${prefix}TfSize`;
-  const options = Array.from({ length: 21 }, (_, i) => i + 6)
-    .map(value => `<option value="${value}">${value}px</option>`).join("");
   return styleModule(`${prefix}-verdict`, title, [
-    appearancePopup(`${prefix}-verdict`, `${title} appearance`, "", [
-      swatchRow([[trueColor, "T", "color", indicatorDisplayDefaults[trueColor]],
-        [falseColor, "F", "color", indicatorDisplayDefaults[falseColor]],
-        [unavailableColor, "N/A", "color", indicatorDisplayDefaults[unavailableColor]]]),
-      `<div class="setting-row"><label for="${size}">Font size</label><select id="${size}"><option value="0">Auto</option>${options}</select></div>`,
-    ], [trueColor, falseColor, unavailableColor, size]),
+    styleColors([`${prefix}TfTrueColor`, "T"], [`${prefix}TfFalseColor`, "F"], [`${prefix}TfNaColor`, "N/A"]),
+    optionalSizeRow(`${prefix}TfSize`), styleWeight(`${prefix}TfWeight`),
+    rangeRow(`${prefix}TfGap`, "Distance from marker", 0, 16, 3, "px"),
   ]);
 }
-function marketTransitionAppearance() {
-  const style = TREND_VISUAL_DEFAULTS;
-  return styleModule("trend-transition", "Change market line", [
-    appearancePopup("trend-transition", "Change market line appearance", "", [
-      swatchRow([["trendBullColor", "Bullish", "color", style.trendBullColor],
-        ["trendBearColor", "Bearish", "color", style.trendBearColor]]),
-      widthRow("trendLineWidth", "Line width", style.trendLineWidth),
-      lineStyleRow("trendLineStyle", style.trendLineStyle),
-      fontSizeRow("trendLabelSize", "Timestamp font size", style.trendLabelSize),
-    ], ["trendBullColor", "trendBearColor", "trendLineWidth", "trendLineStyle", "trendLabelSize"]),
+function repetitionAppearance(prefix, title) {
+  return styleModule(prefix, title, [styleColors([`${prefix}Color`, "Text color"]),
+    optionalSizeRow(`${prefix}Size`), styleWeight(`${prefix}Weight`)]);
+}
+function liquidityAppearance(kind, title) {
+  const prefix = `liquidity${kind}`;
+  return styleModule(`liquidity-${kind.toLowerCase()}`, title, [
+    ...lineAppearance(prefix, indicatorDisplayDefaults[`${prefix}Color`], .5, "solid"),
+    styleColors([`${prefix}LabelColor`, "Label color"]), optionalSizeRow(`${prefix}LabelSize`), styleWeight(`${prefix}LabelWeight`),
   ]);
 }
 document.body.insertAdjacentHTML(
@@ -874,51 +897,40 @@ const series = chart.addSeries(CandlestickSeries, {
   lastValueVisible: false,
 });
 const lastPriceLabel = series.createPriceLine({ price: 0, lineVisible: false, axisLabelVisible: false });
-const CHART_SETTINGS_KEY = "market-canvas:chart-settings:v1";
-const chartSettingsDefaults = {
-  theme: "light",
-  backgroundColor: "#ffffff",
-  axisTextColor: "#5f636e",
-  upColor: "#089981",
-  downColor: "#f23645",
-  wickUpColor: "#089981",
-  wickDownColor: "#f23645",
-  crosshair: true,
-  priceBorder: true,
-  timeBorder: true,
-  watermark: false,
-  timeFormat: "compact",
-};
-let chartSettings = { ...chartSettingsDefaults };
-try {
-  chartSettings = {
-    ...chartSettingsDefaults,
-    ...JSON.parse(localStorage.getItem(CHART_SETTINGS_KEY) || "{}"),
-  };
-} catch {
-  chartSettings = { ...chartSettingsDefaults };
+let chartSettings = normalizeChartSettings(workspacePreferences.get(chartSettingsPreference, readChartSettings()));
+let resettingAppliedSettings = false;
+const crosshairLineStyles = { solid: 0, dash: 2, dot: 1 };
+
+function nativeCrosshairLine() {
+  return { visible: chartSettings.crosshair, labelVisible: chartSettings.crosshair,
+    color: chartSettings.crosshairColor, labelBackgroundColor: chartSettings.crosshairLabelColor,
+    width: chartSettings.crosshairWidth, style: crosshairLineStyles[chartSettings.crosshairStyle] };
 }
 
 function applyChartSettings(persist = true) {
   state.theme = "light";
-  chartSettings.theme = "light";
+  applyInterfaceScale(chartSettings.zoom);
   document.documentElement.dataset.theme = "light";
   state.chartTimeFormat = chartSettings.timeFormat;
   chart.applyOptions({
     layout: {
       background: { color: chartSettings.backgroundColor },
       textColor: chartSettings.axisTextColor,
-      fontSize: 10,
+      fontSize: chartSettings.axisFontSize,
       fontFamily:
         'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif',
     },
-    crosshair: {
-      mode: chartSettings.crosshair
-        ? CrosshairMode.Normal
-        : CrosshairMode.Hidden,
-      vertLine: { visible: chartSettings.crosshair },
-      horzLine: { visible: chartSettings.crosshair },
+    grid: {
+      vertLines: { visible: chartSettings.gridVisible, color: chartSettings.gridColor },
+      horzLines: { visible: chartSettings.gridVisible, color: chartSettings.gridColor },
     },
+    crosshair: {
+      mode: !chartSettings.crosshair ? CrosshairMode.Hidden
+        : chartSettings.crosshairMode === "magnet" ? CrosshairMode.Magnet : CrosshairMode.Normal,
+      vertLine: nativeCrosshairLine(),
+      horzLine: nativeCrosshairLine(),
+    },
+    localization: { timeFormatter: time => formatChartAxisTime(time, chartSettings.labelTimeFormat) },
     rightPriceScale: {
       borderVisible: chartSettings.priceBorder,
       borderColor: "#e4e7ed",
@@ -937,17 +949,21 @@ function applyChartSettings(persist = true) {
     borderDownColor: chartSettings.downColor,
     wickUpColor: chartSettings.wickUpColor,
     wickDownColor: chartSettings.wickDownColor,
+    priceFormat: { type: "price", precision: chartSettings.priceDecimals, minMove: 10 ** -chartSettings.priceDecimals },
     priceLineVisible: false,
     lastValueVisible: false,
   });
   syncLastPriceLabel();
+  setOHLC(state.data.at(-1));
   const watermark = $("#chartWatermark");
   if (watermark) {
     watermark.textContent = state.file ? parseName(state.file) : "QG";
     watermark.classList.toggle("hidden", !chartSettings.watermark);
   }
-  if (persist)
-    localStorage.setItem(CHART_SETTINGS_KEY, JSON.stringify(chartSettings));
+  if (persist) {
+    workspacePreferences.set(chartSettingsPreference, chartSettings);
+    try { localStorage.setItem(CHART_SETTINGS_KEY, JSON.stringify(chartSettings)); } catch {}
+  }
   requestAnimationFrame(drawAll);
 }
 document.body.insertAdjacentHTML(
@@ -1042,6 +1058,7 @@ for (const event of ["online", "offline"]) {
 const alertController = mountAlerts({
   root: $(".chart-shell"), headerRoot: $(".workspace-header-slot"), toast, createId: createUniqueId,
   preferences: workspacePreferences,
+  notificationSettings: () => chartSettings,
   formatTime: time => formatSystemDateTime(time * 1000),
 });
 const cookingController = mountCooking({
@@ -1067,7 +1084,7 @@ function syncAlertMonitoring() {
   }
   alertController.setLiveStatus(!hasChart ? "Open a RAW chart to monitor alerts."
     : !hasResult ? "Apply the indicator on the current chart."
-      : !ready ? "Enable Indicator Calculation in Real-time Chart."
+      : !ready ? "Enable Live calculation in Real-time Chart."
         : `Monitoring ${formatSymbolWithBroker(state.file)} · ${state.indicator.resultContext.direction}`);
 }
 function selectWorkspaceNavigation(activeId) {
@@ -1316,7 +1333,11 @@ $(".indicator-body").innerHTML = `
       <div class="setting-row timeframe-row"><label>Analysis timeframe</label><select id="indicatorTf"><option value="follow">Follow chart timeframe</option>${TF.map((t) => `<option value="${t.s}">${t.l}</option>`).join("")}</select></div>
     </section>
     <section class="tv-section"><h3>Range</h3>
-      <div class="range-dates"><label><span>From • Asia/Tehran</span><button class="date-field" id="indicatorFromButton"><b id="indicatorFromDisplay">Select start</b>${icon("calendar", 16)}</button><input id="indicatorFrom" type="hidden"></label><label><span>To • Asia/Tehran</span><button class="date-field" id="indicatorToButton"><b id="indicatorToDisplay">Select end</b>${icon("calendar", 16)}</button><input id="indicatorTo" type="hidden"></label></div>
+      <div class="range-dates">${["From", "To"].map(endpoint => `<div class="indicator-range-field">
+        <button type="button" class="range-copy" data-copy-range="${endpoint}" title="Copy date and time">${endpoint} · Asia/Tehran</button>
+        <div class="date-field"><button type="button" class="range-copy-value" id="indicator${endpoint}Display" data-copy-range="${endpoint}">Select ${endpoint === "From" ? "start" : "end"}</button>
+        <button type="button" class="range-calendar" id="indicator${endpoint}Button" aria-label="Choose ${endpoint.toLowerCase()} date and time">${icon("calendar", 16)}</button></div>
+        <input id="indicator${endpoint}" type="hidden"></div>`).join("")}</div>
       <div class="range-shortcuts"><button data-range="all">All available data</button><button data-range="visible">Visible chart</button></div>
     </section>
     ${indicatorLayerGroups.map(({ id, rows, groups }) => indicatorSettingsGroup("configure", id,
@@ -1325,30 +1346,58 @@ $(".indicator-body").innerHTML = `
     )).join("")}
   </div>
   <div class="indicator-tab" data-indicator-page="style">
-    ${indicatorSettingsGroup("style", "foundation", `
-      ${styleModule("reaction", "Bullish reaction", [appearancePopup("reaction-bull", "Bullish reaction appearance", "Fill, opacity and border", [swatchRow([["bullFill", "Fill", "color", "#86efac"], ["bullBorder", "Border", "color", "#22c55e"]]), rangeRow("bullOpacity", "Fill opacity", 0, 100, 20, "%"), widthRow("bullWidth", "Border width", 0.25), lineStyleRow("bullLineStyle", "solid")], ["bullFill", "bullBorder", "bullOpacity", "bullWidth", "bullLineStyle"])])}
-      ${styleModule("reaction-bear", "Bearish reaction", [appearancePopup("reaction-bear", "Bearish reaction appearance", "Fill, opacity and border", [swatchRow([["bearFill", "Fill", "color", "#fca5a5"], ["bearBorder", "Border", "color", "#ef4444"]]), rangeRow("bearOpacity", "Fill opacity", 0, 100, 20, "%"), widthRow("bearWidth", "Border width", 0.25), lineStyleRow("bearLineStyle", "solid")], ["bearFill", "bearBorder", "bearOpacity", "bearWidth", "bearLineStyle"])])}
-      ${styleModule("blue", "Blue Line", [appearancePopup("blue", "Blue Line appearance", "Color, width and line style", [swatchRow([["blueColor", "Line color", "color", "#06b6d4"]]), rangeRow("blueOpacity", "Opacity", 0, 100, 100, "%"), widthRow("blueWidth", "Line width", 3), lineStyleRow("blueLineStyle", "solid")], ["blueColor", "blueOpacity", "blueWidth", "blueLineStyle"])])}
-      ${styleModule("a", "A label", [appearancePopup("a", "A label color", "Label color", [swatchRow([["aColor", "Label color", "color", "#7c3aed"]])], ["aColor"]), fontSizeRow("aSize", "Font size", INDICATOR_MARKER_DEFAULTS.aSize), rangeRow("aGap", "Distance from candle", 4, 32, 12, "px")])}
-      ${styleModule("s", "S labels", [appearancePopup("s", "S label colors", "Bullish and bearish colors", [swatchRow([["sBullColor", "Bullish", "color", "#2563eb"], ["sBearColor", "Bearish", "color", "#f23645"]])], ["sBullColor", "sBearColor"]), fontSizeRow("sSize", "Font size", INDICATOR_MARKER_DEFAULTS.sSize), rangeRow("sGap", "Distance from candle", 4, 32, 12, "px")])}
-      ${styleModule("e", "E labels", [appearancePopup("e", "E label colors", "Blue and red family colors", [swatchRow([["eBlueColor", "Blue family", "color", "#1e3a8a"], ["eRedColor", "Red family", "color", "#7f1d1d"]])], ["eBlueColor", "eRedColor"]), fontSizeRow("eSize", "Font size", INDICATOR_MARKER_DEFAULTS.eSize), rangeRow("eGap", "Distance from candle", 4, 32, 12, "px")])}
-      ${styleModule("e-stop", "E stop lines", [appearancePopup("e-stop", "E stop line appearance", "Color, width and dotted style", [swatchRow([["eStopColor", "Line color", "color", "#111111"]]), widthRow("eStopWidth", "Line width", 1), lineStyleRow("eStopLineStyle", "dot")], ["eStopColor", "eStopWidth", "eStopLineStyle"])])}
-      ${styleModule("order", "Order reaction boxes", [appearancePopup("order", "Order reaction appearance", "Fill, opacity and border", [swatchRow([["orderFill", "Fill", "color", "#d1d3d6"], ["orderColor", "Border", "color", "#8a8f98"]]), rangeRow("orderOpacity", "Fill opacity", 0, 100, 20, "%"), widthRow("orderWidth", "Border width", 0.25), lineStyleRow("orderLineStyle", "solid")], ["orderFill", "orderColor", "orderOpacity", "orderWidth", "orderLineStyle"])])}
-      ${styleModule("order-stop", "Order stop lines", [appearancePopup("order-stop", "Order stop line appearance", "Color, width and dotted style", [swatchRow([["orderStopColor", "Line color", "color", "#ef4444"]]), widthRow("orderStopWidth", "Line width", 1), lineStyleRow("orderStopLineStyle", "dot")], ["orderStopColor", "orderStopWidth", "orderStopLineStyle"]), `<div class="setting-row"><label>Unbroken stop cap</label><input id="orderStopCap" type="number" min="1" max="200" value="200"></div>`])}
-      ${verdictAppearance("foundation", "Foundation T/F label")}
-    `)}
-    ${indicatorSettingsGroup("style", "secondary", `
-      ${styleModule("stopall", "StopAll marker", [appearancePopup("stopall", "StopAll appearance", "Fill, opacity and border", [swatchRow([["stopAllFill", "Fill", "color", "#ff9800"], ["stopAllBorder", "Border", "color", "#ff9800"]]), rangeRow("stopAllOpacity", "Fill opacity", 0, 100, 20, "%"), widthRow("stopAllWidth", "Border width", 0.25)], ["stopAllFill", "stopAllBorder", "stopAllOpacity", "stopAllWidth"]), fontSizeRow("stopAllSize", "Label font size", INDICATOR_MARKER_DEFAULTS.stopAllSize), rangeRow("stopAllRadius", "Circle radius", 4, 16, INDICATOR_MARKER_DEFAULTS.stopAllRadius, "px"), rangeRow("stopAllGap", "Label distance", 4, 32, 16, "px")])}
-      ${verdictAppearance("secondary", "Secondary T/F label")}
-    `)}
-    ${indicatorSettingsGroup("style", "primary", `
-      ${styleModule("primary-arrow", "Primary arrows", [appearancePopup("primary-arrow", "Primary arrow appearance", "PH color and arrow size", [swatchRow([["primaryArrowColor", "PH marker and label color", "color", "#056656"]]), rangeRow("primaryArrowSize", "Arrow size", 4, 32, 12, "px")], ["primaryArrowColor", "primaryArrowSize"])])}
-      ${styleModule("primary-circle", "Primary circles", [appearancePopup("primary-circle", "Primary circle appearance", "PL color, circle opacity and radius", [swatchRow([["primaryCircleColor", "PL marker and label color", "color", "#ec407a"]]), rangeRow("primaryCircleOpacity", "Circle opacity", 0, 100, 100, "%"), rangeRow("primaryCircleRadius", "Circle radius", 4, 28, 4, "px")], ["primaryCircleColor", "primaryCircleOpacity", "primaryCircleRadius"])])}
-      ${styleModule("primary-label", "Primary labels and spacing", [fontSizeRow("primaryLabelSize", "Label font size", 12), rangeRow("primaryGap", "Distance from candle", 0, 48, 12, "px"), rangeRow("primaryLabelGap", "Distance from marker", 0, 48, 10, "px")], ["primaryLabelSize", "primaryGap", "primaryLabelGap"])}
-      ${styleModule("mbl", "Matching behavior leg", [appearancePopup("mbl", "MBL appearance", "Line, label and dotted style", [swatchRow([["mblColor", "Line and label color", "color", "#b22833"]]), widthRow("mblWidth", "Line width", 2), lineStyleRow("mblLineStyle", "dot"), fontSizeRow("mblSize", "Label font size", PRIMARY_VISUAL_DEFAULTS.mblSize)], ["mblColor", "mblWidth", "mblLineStyle", "mblSize"])])}
-      ${verdictAppearance("primary", "Third T/F label")}
-      ${marketTransitionAppearance()}
-    `)}
+    ${indicatorSettingsGroup("style", "foundation", [
+      styleModule("reaction-bull", "Bullish reaction", zoneAppearance("bull", "#86efac", "#22c55e")),
+      styleModule("reaction-bear", "Bearish reaction", zoneAppearance("bear", "#fca5a5", "#ef4444")),
+      styleModule("blue", "Blue Line", lineAppearance("blue", "#06b6d4", 3, "solid")),
+      styleModule("a", "A label", [styleColors(["aColor", "Text color", "#7c3aed"]), ...markerAppearance("a")]),
+      styleModule("s", "S labels", [styleColors(["sBullColor", "Blue S", "#2563eb"], ["sBearColor", "Red S", "#f23645"]), ...markerAppearance("s")]),
+      styleModule("e", "E labels", [styleColors(["eBlueColor", "Blue family", "#1e3a8a"], ["eRedColor", "Red family", "#7f1d1d"]), ...markerAppearance("e")]),
+      styleModule("e-stop", "E stop lines", lineAppearance("eStop", "#111111", 1, "dot")),
+      styleModule("order", "Order reaction boxes", [styleColors(["orderFill", "Fill", "#d1d3d6"], ["orderColor", "Border", "#8a8f98"]),
+        rangeRow("orderOpacity", "Fill opacity", 0, 100, 20, "%"), rangeRow("orderBorderOpacity", "Border opacity", 0, 100, 100, "%"),
+        widthRow("orderWidth", "Border width", .25), lineStyleRow("orderLineStyle", "solid")]),
+      styleModule("order-stop", "Order stop lines", lineAppearance("orderStop", "#ef4444", 1, "dot").concat(
+        '<div class="setting-row"><label for="orderStopCap">Unbroken stop cap</label><input id="orderStopCap" type="number" min="1" max="200" value="200"></div>')),
+      verdictAppearance("foundation", "Foundation T/F labels"),
+      repetitionAppearance("foundationStar", "Repetition stars"),
+      repetitionAppearance("foundationX", "Repetition X"),
+    ].join(""))}
+    ${indicatorSettingsGroup("style", "secondary", [
+      styleModule("stopall", "StopAll marker and number", [...zoneAppearance("stopAll", "#ff9800", "#ff9800"),
+        styleColors(["stopAllLabelColor", "Number color"]), fontSizeRow("stopAllSize", "Font size", INDICATOR_MARKER_DEFAULTS.stopAllSize),
+        styleWeight("stopAllWeight"), rangeRow("stopAllRadius", "Circle radius", 3, 24, INDICATOR_MARKER_DEFAULTS.stopAllRadius, "px"),
+        rangeRow("stopAllGap", "Number distance", 0, 48, 16, "px")]),
+      verdictAppearance("secondary", "Secondary verdicts and N/A"),
+      styleModule("secondary-na", "N/A marker", [optionalSizeRow("secondaryNaSize"), styleWeight("secondaryNaWeight")]),
+    ].join(""))}
+    ${indicatorSettingsGroup("style", "primary", [
+      styleModule("primary-shapes", "PH and PL markers", [styleColors(["primaryArrowColor", "PH marker"], ["primaryCircleColor", "PL marker"]),
+        rangeRow("primaryArrowSize", "Chevron size", 4, 32, 12, "px"), widthRow("primaryArrowWidth", "Chevron stroke", 2),
+        rangeRow("primaryArrowOpacity", "Chevron opacity", 0, 100, 100, "%"), rangeRow("primaryCircleRadius", "Circle radius", 2, 28, 4, "px"),
+        rangeRow("primaryCircleOpacity", "Circle opacity", 0, 100, 100, "%"), rangeRow("primaryGap", "Distance from candle", 0, 48, 12, "px")]),
+      styleModule("primary-label", "PH and PL labels", [styleColors(["phLabelColor", "PH text"], ["plLabelColor", "PL text"]),
+        fontSizeRow("primaryLabelSize", "Font size", 12), styleWeight("primaryLabelWeight"), rangeRow("primaryLabelGap", "Distance from marker", 0, 48, 10, "px")]),
+      styleModule("mbl", "Matching behavior leg", [...lineAppearance("mbl", indicatorDisplayDefaults.mblColor, 2, "dot"),
+        styleColors(["mblLabelColor", "Label color"]), fontSizeRow("mblSize", "Label size", PRIMARY_VISUAL_DEFAULTS.mblSize), styleWeight("mblLabelWeight")]),
+      verdictAppearance("primary", "Primary T/F labels"),
+      styleModule("trend-transition", "Change market line and timestamp", [
+        styleColors(["trendBullColor", "Bullish line"], ["trendBearColor", "Bearish line"], ["trendLabelColor", "Timestamp text"], ["trendLabelBackground", "Timestamp background"]),
+        widthRow("trendLineWidth", "Line width", 1), lineStyleRow("trendLineStyle", "dash"), rangeRow("trendOpacity", "Line opacity", 0, 100, 100, "%"),
+        fontSizeRow("trendLabelSize", "Timestamp font size", TREND_VISUAL_DEFAULTS.trendLabelSize), styleWeight("trendLabelWeight")]),
+    ].join(""))}
+    ${indicatorSettingsGroup("style", "positions", [
+      styleModule("position", "Buy and Sell position boxes", [styleColors(["positionEntryColor", "Entry"], ["positionTargetColor", "Target"],
+        ["positionStopColor", "Stop"], ["positionLabelColor", "Text"], ["positionLabelBackground", "Ratio background"]),
+        widthRow("positionWidth", "Border and entry width", .5), lineStyleRow("positionLineStyle", "dash"),
+        rangeRow("positionOpacity", "Area fill opacity", 0, 100, 10, "%"), fontSizeRow("positionLabelSize", "Label size", 10), styleWeight("positionLabelWeight")]),
+      styleModule("position-breakout", "Position 2.3 breakout", lineAppearance("positionBreakout", "#6d28d9", 1, "dash")),
+    ].join(""))}
+    ${indicatorSettingsGroup("style", "liquidity", [
+      liquidityAppearance("Active", "Active liquidity"),
+      liquidityAppearance("Collected", "Collected liquidity"),
+      liquidityAppearance("Repeated", "Repeated F liquidity"),
+    ].join(""))}
   </div>
   <div class="indicator-tab" data-indicator-page="info">
     <section class="tv-section">
@@ -1356,11 +1405,11 @@ $(".indicator-body").innerHTML = `
       <div id="indicatorInfo" class="indicator-info"><div class="info-empty">Run the pipeline to see Reaction, Blue Line, A, S, E, StopAll, PH, PL, MBL, range and engine details.</div></div>
     </section>
   </div>`;
-$$(".style-module-header").forEach((header) => {
-  header.addEventListener("click", (event) => {
-    if (event.target.closest("[data-style-reset]")) return;
-    header.closest(".style-module").classList.toggle("collapsed");
-  });
+$$(".style-module-toggle").forEach(button => {
+  button.onclick = () => {
+    const collapsed = button.closest(".style-module").classList.toggle("collapsed");
+    button.setAttribute("aria-expanded", String(!collapsed));
+  };
 });
 $$(".style-group-header").forEach((header) => {
   header.addEventListener("click", () => {
@@ -1369,63 +1418,12 @@ $$(".style-group-header").forEach((header) => {
     header.setAttribute("aria-expanded", String(!collapsed));
   });
 });
-function closeAppearancePopup(popup) {
-  if (!popup) return;
-  popup.classList.add("hidden");
-  const key = popup.dataset.appearancePopup;
-  const trigger = $(`[data-appearance-open="${key}"]`);
-  trigger?.setAttribute("aria-expanded", "false");
-  trigger?.focus();
-}
 function refreshAppearancePreviews() {
-  $$("[data-color-input]").forEach((trigger) => {
-    const input = $("#" + trigger.dataset.colorInput);
+  $$("[data-color-input]").forEach(trigger => {
+    const input = document.getElementById(trigger.dataset.colorInput);
     if (input) trigger.style.setProperty("--swatch", input.value);
   });
-  $$("[data-appearance-preview]").forEach((preview) => {
-    const popup = $(`[data-appearance-popup="${preview.dataset.appearancePreview}"]`);
-    const colors = [...popup.querySelectorAll("input[type='color']")].map((input) => input.value);
-    preview.style.background = colors.length > 1
-      ? `linear-gradient(135deg, ${colors.map((color, index) =>
-        `${color} ${100 * index / colors.length}% ${100 * (index + 1) / colors.length}%`).join(", ")})`
-      : colors[0] || "var(--tv-border)";
-  });
 }
-$$("[data-appearance-open]").forEach((trigger) => {
-  trigger.addEventListener("click", () => {
-    const popup = $(`[data-appearance-popup="${trigger.dataset.appearanceOpen}"]`);
-    document.body.append(popup);
-    popup.classList.remove("hidden");
-    trigger.setAttribute("aria-expanded", "true");
-    popup.querySelector("input, select, button")?.focus();
-  });
-});
-$$("[data-appearance-popup]").forEach((popup) => {
-  popup.addEventListener("click", (event) => {
-    if (event.target === popup || event.target.closest("[data-appearance-close]"))
-      closeAppearancePopup(popup);
-  });
-});
-document.addEventListener("keydown", (event) => {
-  const popup = $("[data-appearance-popup]:not(.hidden)");
-  if (!popup) return;
-  if (event.key === "Escape") {
-    event.stopImmediatePropagation();
-    closeAppearancePopup(popup);
-    return;
-  }
-  if (event.key !== "Tab") return;
-  const focusable = [...popup.querySelectorAll("button:not(:disabled), input:not(:disabled), select:not(:disabled)")];
-  if (!focusable.length) return;
-  const first = focusable[0], last = focusable.at(-1);
-  if (event.shiftKey && document.activeElement === first) {
-    event.preventDefault();
-    last.focus();
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault();
-    first.focus();
-  }
-});
 refreshAppearancePreviews();
 const COLOR_PALETTE = [
   "#ffffff", "#f3f4f6", "#d1d5db", "#9ca3af", "#6b7280", "#4b5563", "#374151", "#1f2937", "#111827", "#000000",
@@ -1529,9 +1527,10 @@ function openUniversalColorPicker(target) {
   );
   const picker = $("#qgColorPicker"), rect = (colorControlTrigger(target) || target).getBoundingClientRect();
   picker.classList.remove("hidden");
-  const width = picker.offsetWidth, height = picker.offsetHeight;
-  picker.style.left = `${Math.max(8, Math.min(innerWidth - width - 8, rect.left))}px`;
-  picker.style.top = `${Math.max(8, Math.min(innerHeight - height - 8, rect.bottom + 6))}px`;
+  const { width, height } = picker.getBoundingClientRect();
+  const scale = picker.currentCSSZoom || 1;
+  picker.style.left = `${Math.max(8, Math.min(innerWidth - width - 8, rect.left)) / scale}px`;
+  picker.style.top = `${Math.max(8, Math.min(innerHeight - height - 8, rect.bottom + 6)) / scale}px`;
   colorControlTrigger(target)?.setAttribute("aria-expanded", "true");
   picker.querySelector("[data-qg-color]")?.focus();
 }
@@ -1778,7 +1777,7 @@ function sourceCandleAt(time) {
   return state.data[Math.max(0, Math.min(state.data.length - 1, index - 1))];
 }
 function fmt(v) {
-  return Number.isFinite(v) ? v.toFixed(3) : "—";
+  return Number.isFinite(v) ? series.priceFormatter().format(v) : "—";
 }
 function compactCount(value) {
   return new Intl.NumberFormat("en-US", {
@@ -1796,6 +1795,36 @@ function setOHLC(d) {
   });
 }
 let resetPriceRangeOnFit = false;
+function viewportZoomKey() {
+  return state.file?.chartId ? `viewport:${state.file.chartId}:${state.tf}` : null;
+}
+
+function positionLatestCandle() {
+  const scale = chart.timeScale();
+  const projection = state.chartRender;
+  if (!projection) return;
+  const key = viewportZoomKey();
+  let savedSpan = key ? workspacePreferences.get(key) : null;
+  if (!savedSpan) {
+    try { savedSpan = Number(sessionStorage.getItem(`chart-visible-bars:${state.file?.chartId || state.file?.id}:${state.tf}`)); } catch {}
+  }
+  const defaultSpan = projection.displayCount - 1 + scale.options().rightOffset;
+  const span = savedSpan > 0 ? savedSpan / projection.stride : defaultSpan;
+  const last = projection.displayCount - 1;
+  const rightSpace = chartSettings.rightPadding / 100;
+  const to = last + (span + 1) * rightSpace - .5 - (span + 1) / Math.max(1, scale.width());
+  scale.setVisibleLogicalRange({ from: to - span, to });
+}
+let viewportSaveTimer;
+function saveViewportZoom() {
+  const key = viewportZoomKey();
+  const range = chart.timeScale().getVisibleLogicalRange();
+  if (resettingAppliedSettings || symbolLoadController || !key || !range || !state.chartRender) return;
+  const span = Math.round((range.to - range.from) * state.chartRender.stride * 100) / 100;
+  if (span > 0) workspacePreferences.set(key, span);
+}
+window.addEventListener("pagehide", saveViewportZoom);
+
 function renderTf(fit = true) {
   const started = performance.now();
   const scale = chart.timeScale();
@@ -1827,7 +1856,7 @@ function renderTf(fit = true) {
   if (fit) {
     if (resetPriceRangeOnFit) series.priceScale().setAutoScale(true);
     resetPriceRangeOnFit = false;
-    scale.fitContent();
+    positionLatestCandle();
   }
   drawAll();
   const renderTiming = {
@@ -2222,6 +2251,9 @@ function toast(msg, type = "auto") {
           ? "success"
           : "info")
     : type;
+  const preference = { info: "notifyInfo", success: "notifySuccess", error: "notifyError",
+    alert: "notifyTrading" }[resolvedType];
+  if (preference && !chartSettings[preference]) return;
   const presentation = notificationPresentation(resolvedType);
   $("#toastTitle").textContent = presentation.title;
   $("#toastMessage").textContent = msg;
@@ -2285,6 +2317,7 @@ function selectTimeframe(seconds, label) {
   if (state.tf === seconds) return;
   resetChartIndicatorContext();
   state.tf = seconds;
+  workspacePreferences.set("chart-timeframe", seconds);
   try { localStorage.setItem(CHART_TIMEFRAME_KEY, String(seconds)); }
   catch (error) { log.chart.warn("TIMEFRAME_PERSIST_FAILED", { message: error.message }); }
   persistWorkspaceRefresh();
@@ -2334,6 +2367,7 @@ $(".timeframes").onclick = (event) => {
     if (index >= 0) pinnedTimeframes.splice(index, 1);
     else pinnedTimeframes.push(seconds);
     pinnedTimeframes.sort((left, right) => left - right);
+    workspacePreferences.set("timeframe-pins", pinnedTimeframes);
     localStorage.setItem(TIMEFRAME_PIN_KEY, JSON.stringify(pinnedTimeframes));
     renderTimeframeControls(true);
     return;
@@ -2466,6 +2500,35 @@ document.addEventListener("fullscreenchange", () => {
     ? "Exit full screen"
     : "Full screen";
 });
+const calculationReportTabs = new Set();
+let reportChannel;
+function notifyCalculationReport(tab, revision) {
+  tab.postMessage({ type: calculationReportPublication, revision }, location.origin);
+}
+window.addEventListener("message", ({ origin, source, data }) => {
+  if (origin !== location.origin || !source || data?.type !== calculationReportSubscribe) return;
+  try {
+    if (source.opener !== window || !source.location.pathname.startsWith("/info/")) return;
+    calculationReportTabs.add(source);
+    const revision = state.indicator.resultContext?.calculationId;
+    if (revision) notifyCalculationReport(source, revision);
+  } catch { /* The report may have navigated away. */ }
+});
+function publishReportRevision(revision) {
+  if (!isCalculationReportId(revision)) return;
+  for (const tab of calculationReportTabs) {
+    try {
+      if (tab.closed || !tab.location.pathname.startsWith("/info/")) calculationReportTabs.delete(tab);
+      else notifyCalculationReport(tab, revision);
+    } catch { calculationReportTabs.delete(tab); }
+  }
+  if (typeof BroadcastChannel !== "function") return;
+  try {
+    reportChannel ??= new BroadcastChannel(calculationReportChannel);
+    reportChannel.postMessage({ revision });
+  } catch { /* The report also checks the saved calculation revision. */ }
+}
+
 async function exportChartData() {
   const context = state.indicator.resultContext;
   if (!state.indicator.results || !context?.calculationId) {
@@ -2475,6 +2538,7 @@ async function exportChartData() {
   try {
     const tab = openManualReviewTab(context, window);
     if (!tab) throw new Error("Allow pop-ups for this page and open the report again.");
+    calculationReportTabs.add(tab);
     log.chart.info("CALCULATION_REPORT_OPENED", { calculationId: context.calculationId });
   } catch (error) {
     log.chart.error("CALCULATION_REPORT_OPEN_FAILED", error);
@@ -2581,58 +2645,89 @@ if ($("#shotBtn")) $("#shotBtn").onclick = () => {
   a.href = chart.takeScreenshot().toDataURL();
   a.click();
 };
-$("#settingsNavBtn").onclick = () =>
-  $("#chartSettings").classList.remove("hidden");
-$("#navLogs").onclick = () =>
-  toast("Global application logs are reserved for a future panel", "info");
-$("#closeSettings").onclick = () =>
-  $("#chartSettings").classList.add("hidden");
-$("#chartSettings").onclick = (event) => {
-  if (event.target === $("#chartSettings"))
-    $("#chartSettings").classList.add("hidden");
-};
-function syncChartSettingsForm() {
-  $("#backgroundColor").value = chartSettings.backgroundColor;
-  $("#axisTextColor").value = chartSettings.axisTextColor;
-  $("#upColor").value = chartSettings.upColor;
-  $("#downColor").value = chartSettings.downColor;
-  $("#wickUpColor").value = chartSettings.wickUpColor;
-  $("#wickDownColor").value = chartSettings.wickDownColor;
-  $("#crosshairEnabled").checked = chartSettings.crosshair;
-  $("#priceBorderEnabled").checked = chartSettings.priceBorder;
-  $("#timeBorderEnabled").checked = chartSettings.timeBorder;
-  $("#timeFormat").value = chartSettings.timeFormat;
+const chartSettingsPanel = $("#chartSettings");
+const chartSettingsTabs = [...chartSettingsPanel.querySelectorAll("[data-chart-tab]")];
+const chartSettingControls = [...chartSettingsPanel.querySelectorAll("[data-chart-setting]")];
+let chartSettingsTrigger;
+
+function selectChartSettingsTab(id, focus = false) {
+  chartSettingsTabs.forEach(tab => {
+    const active = tab.dataset.chartTab === id;
+    tab.setAttribute("aria-selected", String(active));
+    tab.tabIndex = active ? 0 : -1;
+    document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
+    if (active && focus) tab.focus();
+  });
+  chartSettingsPanel.querySelector(".chart-pref-body").scrollTop = 0;
 }
-const chartSettingInputs = {
-  backgroundColor: "backgroundColor",
-  axisTextColor: "axisTextColor",
-  upColor: "upColor",
-  downColor: "downColor",
-  wickUpColor: "wickUpColor",
-  wickDownColor: "wickDownColor",
-  crosshairEnabled: "crosshair",
-  priceBorderEnabled: "priceBorder",
-  timeBorderEnabled: "timeBorder",
-  timeFormat: "timeFormat",
-};
-Object.entries(chartSettingInputs).forEach(([id, key]) => {
-  const control = $("#" + id);
-  if (!control) return;
-  control.addEventListener("input", (event) => {
-    chartSettings[key] =
-      event.target.type === "checkbox" ? event.target.checked : event.target.value;
+function openChartSettings(trigger, tab) {
+  chartSettingsTrigger = trigger;
+  chartSettingsPanel.classList.remove("hidden");
+  selectChartSettingsTab(tab || chartSettingsTabs.find(button => button.tabIndex === 0).dataset.chartTab, true);
+}
+function closeChartSettings() {
+  chartSettingsPanel.classList.add("hidden");
+  chartSettingsTrigger?.focus();
+}
+$("#settingsNavBtn").onclick = event => openChartSettings(event.currentTarget);
+$("#navLogs").onclick = event => openChartSettings(event.currentTarget, "logs");
+$("#closeSettings").onclick = $("#doneChartSettings").onclick = closeChartSettings;
+chartSettingsPanel.addEventListener("click", event => {
+  if (event.target === chartSettingsPanel) closeChartSettings();
+});
+chartSettingsPanel.addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    event.stopPropagation();
+    closeChartSettings();
+  }
+  if (event.key !== "Tab") return;
+  const items = [...chartSettingsPanel.querySelectorAll("button, input, select")]
+    .filter(element => element.tabIndex >= 0 && element.getClientRects().length);
+  const target = event.shiftKey ? items.at(-1) : items[0];
+  if (document.activeElement === (event.shiftKey ? items[0] : items.at(-1))) {
+    event.preventDefault();
+    target?.focus();
+  }
+});
+chartSettingsTabs.forEach((tab, index) => {
+  tab.onclick = () => selectChartSettingsTab(tab.dataset.chartTab);
+  tab.onkeydown = event => {
+    const next = { ArrowRight: index + 1, ArrowDown: index + 1, ArrowLeft: index - 1, ArrowUp: index - 1,
+      Home: 0, End: chartSettingsTabs.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    selectChartSettingsTab(chartSettingsTabs[(next + chartSettingsTabs.length) % chartSettingsTabs.length].dataset.chartTab, true);
+  };
+});
+function syncChartSettingsForm() {
+  chartSettingControls.forEach(control => {
+    const value = chartSettings[control.dataset.chartSetting];
+    if (control.type === "checkbox") control.checked = value;
+    else control.value = value;
+  });
+}
+chartSettingControls.forEach(control => {
+  control.addEventListener(control.type === "color" ? "input" : "change", () => {
+    const key = control.dataset.chartSetting;
+    const value = control.type === "checkbox" ? control.checked
+      : typeof chartSettingsDefaults[key] === "number" ? Number(control.value) : control.value;
+    if (control.checkValidity() && control.value !== "") chartSettings[key] = value;
+    syncChartSettingsForm();
     applyChartSettings();
   });
 });
-$("#timeFormat").addEventListener("change", () =>
-  toast("Chart time format updated", "success"),
-);
 $("#resetChartSettings").onclick = () => {
   chartSettings = { ...chartSettingsDefaults };
   syncChartSettingsForm();
   applyChartSettings();
   toast("Chart settings restored");
 };
+window.addEventListener("storage", event => {
+  if (event.key !== CHART_SETTINGS_KEY) return;
+  chartSettings = readChartSettings();
+  syncChartSettingsForm();
+  applyChartSettings(false);
+});
 syncChartSettingsForm();
 applyChartSettings(false);
 
@@ -2656,10 +2751,10 @@ const priceAlerts = mountPriceAlerts({
     height: chartElement.clientHeight - chart.timeScale().height(),
     coordinateAt: price => series.priceToCoordinate(price),
     formatPrice: price => series.priceFormatter().format(price),
-    priceStep: series.options().priceFormat.minMove ?? .01,
+    priceStep: .01,
     priceAt: y => {
       const price = series.coordinateToPrice(y);
-      return price == null ? null : Number(price.toFixed(series.options().priceFormat.precision ?? 2));
+      return price == null ? null : Number(price.toFixed(2));
     },
   }),
   canPlace: () => chartWorkspaceActive() && state.tool === "cursor" && !state.interaction,
@@ -2671,6 +2766,7 @@ const priceAlerts = mountPriceAlerts({
   setDate: setDateTimeValue,
   createId: createUniqueId,
   toast,
+  notificationSettings: () => chartSettings,
 });
 const chartControl = target => target.closest?.(".price-alert-trigger, .price-alert-dialog, .price-alert-line, .price-alert-stop, .price-alert-announcements, .chart-nav-wrap");
 const drawingStyleDefaults = Object.freeze({
@@ -2717,7 +2813,7 @@ function readPersistedIndicatorState(fileId = state.file?.id) {
   }
 }
 function saveChartIndicatorContext() {
-  if (!state.file) return;
+  if (resettingAppliedSettings || !state.file) return;
   const preference = {
     form: captureIndicatorForm(), from: $("#indicatorFrom")?.value || "", to: $("#indicatorTo")?.value || "",
     enabled: $("#indicatorEnabled").checked,
@@ -2787,6 +2883,7 @@ async function restoreCachedIndicator(cacheId) {
     setFooterCacheStatus("file");
     setIndicatorVisibility(enabled, { persist: false });
     indicatorStatus(enabled ? "Cached indicator restored" : "", enabled ? "success" : undefined);
+    publishReportRevision(calculationId);
     return true;
   } catch (error) {
     if (isCurrent()) {
@@ -3036,14 +3133,16 @@ function restoreHistorySnapshot(snapshot) {
   renderObjectTree();
   drawAll();
 }
+const interfaceScale = () => chartSettings.zoom / 100;
 function resize() {
-  const r = chartElement.getBoundingClientRect();
-  chart.resize(r.width, r.height);
-  canvas.width = r.width * devicePixelRatio;
-  canvas.height = r.height * devicePixelRatio;
-  canvas.style.width = r.width + "px";
-  canvas.style.height = r.height + "px";
-  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  const width = chartElement.clientWidth, height = chartElement.clientHeight;
+  const pixels = devicePixelRatio * interfaceScale();
+  chart.resize(width, height);
+  canvas.width = width * pixels;
+  canvas.height = height * pixels;
+  canvas.style.width = width + "px";
+  canvas.style.height = height + "px";
+  ctx.setTransform(pixels, 0, 0, pixels, 0, 0);
   viewAnchorCache.invalidate();
   drawAll();
 }
@@ -3139,8 +3238,8 @@ function point(e, positionCoordinates = false) {
   // The shell may have additional chrome or change its geometry when panels
   // are pinned, while drawings are anchored exclusively to the chart canvas.
   const r = chartElement.getBoundingClientRect(),
-    x = e.clientX - r.left,
-    y = e.clientY - r.top;
+    x = (e.clientX - r.left) / interfaceScale(),
+    y = (e.clientY - r.top) / interfaceScale();
   const result = {
     x,
     y,
@@ -3290,11 +3389,26 @@ function fibLabel(d, level) {
   const price = Number(d.b.price) + (Number(d.a.price) - Number(d.b.price)) * level;
   return `${level} (${fibPriceFormat.format(price)})`;
 }
-const verticalLineLabels = new WeakMap();
 const measureLabelHits = new Map();
 function measureLabelContains(drawing, { x, y }) {
   const bounds = measureLabelHits.get(drawing);
   return bounds && x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom;
+}
+
+function measureRangeAt(point) {
+  const drawing = hitTest(point);
+  if (!measureLabelContains(drawing, point)) return null;
+  const bounds = measureLabelHits.get(drawing);
+  const stats = calculateMeasureStats(drawing.a, drawing.b || drawing.a, state.data, symbolPipSize(state.file?.symbol));
+  return { bounds, ...measureRangeText(stats, chartSettings.priceDecimals) };
+}
+async function copyChartLabel(text, message) {
+  try {
+    await copyTextToClipboard(text);
+    toast(message, "success");
+  } catch {
+    toast("Unable to copy the value", "error");
+  }
 }
 
 function drawOne(d, selected, width, height) {
@@ -3442,7 +3556,8 @@ function drawOne(d, selected, width, height) {
     ctx.stroke();
     const pipSize = symbolPipSize(state.file?.symbol);
     const stats = calculateMeasureStats(d.a, d.b || d.a, state.data, pipSize);
-    const bounds = paintMeasureLabel(ctx, stats, { left: leftAnchor, right: rightAnchor, top, bottom }, width, height, pipSize);
+    const bounds = paintMeasureLabel(ctx, stats, { left: leftAnchor, right: rightAnchor, top, bottom }, width, height, chartSettings.priceDecimals,
+      time => formatChartAxisTime(time, chartSettings.labelTimeFormat));
     if (bounds && d !== state.draft && d !== state.interaction?.preview) measureLabelHits.set(d, bounds);
     ctx.beginPath();
   } else if (d.type === "text") {
@@ -3465,21 +3580,12 @@ function drawOne(d, selected, width, height) {
   }
   ctx.stroke();
   ctx.restore();
-  if (d.type === "vline") {
-    let entry = verticalLineLabels.get(d);
-    if (entry?.time !== d.a.time) {
-      entry = { time: d.a.time, text: formatTehran(d.a.time, false) };
-      verticalLineLabels.set(d, entry);
-    }
-    const label = entry.text, labelY = height - 21;
+  if (d.type === "vline" && a.x >= 0 && a.x <= width) {
+    const label = formatChartAxisTime(d.a.time, chartSettings.labelTimeFormat), labelY = height - 21;
     ctx.save();
-    ctx.font =
-      '500 10px "SF Mono", Consolas, ui-monospace, monospace';
-    const labelWidth = ctx.measureText(label).width + 12,
-      labelX = Math.max(
-        2,
-        Math.min(width - labelWidth - 2, a.x - labelWidth / 2),
-      );
+    ctx.font = '500 10px "SF Mono", Consolas, ui-monospace, monospace';
+    const labelWidth = ctx.measureText(label).width + 12;
+    const labelX = a.x - labelWidth / 2;
     ctx.fillStyle = s.stroke;
     ctx.fillRect(labelX, labelY, labelWidth, 19);
     ctx.fillStyle = "#ffffff";
@@ -3671,7 +3777,7 @@ function offsetIndicatorRect(item, x1, y1, x2, y2) {
 function nearestRangeCandle(clientX) {
   if (!state.data.length) return null;
   const rect = chartElement.getBoundingClientRect();
-  const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
+  const x = Math.max(0, Math.min(chartElement.clientWidth, (clientX - rect.left) / interfaceScale()));
   const target = canonicalTimeAtCoordinate(x);
   if (target == null) return state.data[Math.max(0, Math.min(state.data.length - 1, Math.round((x / Math.max(1, rect.width)) * (state.data.length - 1))))];
   let low = 0, high = state.data.length - 1;
@@ -4024,7 +4130,7 @@ function drawOverlay(width, height, plotWidth, plotHeight) {
     index => rawIndexToCoordinate(index, overlayFrame.anchors), {
       visible: state.drawingsVisible && chartWorkspaceActive(),
       lastPriceY: lastPrice == null ? null : overlayPriceCoordinate(lastPrice),
-      pixelRatio: window.devicePixelRatio || 1,
+      pixelRatio: (window.devicePixelRatio || 1) * interfaceScale(),
     });
   drawLastPrice(plotWidth, plotHeight);
   if (state.selected || state.indicator.selectedObjectId)
@@ -4043,6 +4149,8 @@ function scheduleDraw() {
 chart
   .timeScale()
   .subscribeVisibleLogicalRangeChange(() => {
+    clearTimeout(viewportSaveTimer);
+    viewportSaveTimer = setTimeout(saveViewportZoom, 350);
     viewAnchorCache.invalidate();
     scheduleDraw();
     scheduleChartViewport();
@@ -4226,7 +4334,7 @@ function scheduleDrawingToolbarPosition() {
     const bar = $("#drawingToolbar");
     if (!bar || bar.classList.contains("hidden")) return;
     const chartRect = chartElement.getBoundingClientRect();
-    const width = bar.offsetWidth, height = bar.offsetHeight;
+    const { width, height } = bar.getBoundingClientRect();
     const tree = $("#objectTree:not(.hidden):not(.is-pinned)");
     const treeLeft = tree?.getBoundingClientRect().left;
     const right = treeLeft > chartRect.left + width + 16 ? Math.min(treeLeft, chartRect.right) : chartRect.right;
@@ -4241,8 +4349,8 @@ function scheduleDrawingToolbarPosition() {
     const position = manualToolbarPosition
       ? clampToolbarPosition(manualToolbarPosition.left, manualToolbarPosition.top, visibleChart, width, height)
       : automaticPosition;
-    bar.style.left = `${Math.round(position.left)}px`;
-    bar.style.top = `${Math.round(position.top)}px`;
+    bar.style.left = `${Math.round(position.left / interfaceScale())}px`;
+    bar.style.top = `${Math.round(position.top / interfaceScale())}px`;
   });
 }
 const toolbarGrip = $(".toolbar-grip");
@@ -4262,15 +4370,16 @@ toolbarGrip.addEventListener("pointermove", (event) => {
   if (!toolbarDrag) return;
   const rect = chartElement.getBoundingClientRect();
   const bar = $("#drawingToolbar");
+  const { width, height } = bar.getBoundingClientRect();
   manualToolbarPosition = clampToolbarPosition(
     event.clientX - toolbarDrag.offsetX,
     event.clientY - toolbarDrag.offsetY,
     rect,
-    bar.offsetWidth,
-    bar.offsetHeight,
+    width,
+    height,
   );
-  bar.style.left = `${Math.round(manualToolbarPosition.left)}px`;
-  bar.style.top = `${Math.round(manualToolbarPosition.top)}px`;
+  bar.style.left = `${Math.round(manualToolbarPosition.left / interfaceScale())}px`;
+  bar.style.top = `${Math.round(manualToolbarPosition.top / interfaceScale())}px`;
 });
 function finishToolbarDrag(event) {
   if (!toolbarDrag) return;
@@ -4775,35 +4884,55 @@ const drawingCrosshair = document.createElement("div");
 drawingCrosshair.className = "drawing-crosshair";
 drawingCrosshair.hidden = true;
 drawingCrosshair.setAttribute("aria-hidden", "true");
+const drawingCrosshairTime = document.createElement("time");
+const drawingCrosshairPrice = document.createElement("output");
+drawingCrosshair.append(drawingCrosshairTime, drawingCrosshairPrice);
 shell.append(drawingCrosshair);
 function updateDrawingCrosshair(event) {
-  if (!chartWorkspaceActive() || !chartSettings.crosshair
-      || (state.tool === "cursor" && !state.interaction)) {
+  const bounds = chartElement.getBoundingClientRect();
+  const x = (event.clientX - bounds.left) / interfaceScale();
+  const y = (event.clientY - bounds.top) / interfaceScale();
+  const { width, height } = chart.paneSize();
+  const capturedByShell = event.target === shell && shell.hasPointerCapture(event.pointerId);
+  const overPlot = chartWorkspaceActive() && !chartControl(event.target)
+    && (capturedByShell || chartElement.contains(event.target) || event.target === canvas)
+    && x >= 0 && y >= 0 && x < width && y < height;
+  const drawing = state.tool !== "cursor" || Boolean(state.interaction);
+  shell.classList.toggle("is-crosshair-pointer", overPlot && (chartSettings.crosshair || drawing));
+  if (!overPlot || !drawing) {
     drawingCrosshair.hidden = true;
     return;
   }
-  const bounds = chartElement.getBoundingClientRect();
-  const shellBounds = shell.getBoundingClientRect();
-  const x = event.clientX - bounds.left, y = event.clientY - bounds.top;
-  const width = bounds.width - series.priceScale().width();
-  const height = bounds.height - chart.timeScale().height();
-  if (!(x >= 0 && y >= 0 && x < width && y < height)) {
+  const { time, price } = point(event);
+  if (time == null || price == null) {
     drawingCrosshair.hidden = true;
     return;
   }
   if (drawingCrosshair.hidden) chart.clearCrosshairPosition();
-  drawingCrosshair.style.left = `${bounds.left - shellBounds.left}px`;
-  drawingCrosshair.style.top = `${bounds.top - shellBounds.top}px`;
+  const shellBounds = shell.getBoundingClientRect();
+  drawingCrosshair.style.left = `${(bounds.left - shellBounds.left) / interfaceScale()}px`;
+  drawingCrosshair.style.top = `${(bounds.top - shellBounds.top) / interfaceScale()}px`;
   drawingCrosshair.style.width = `${width}px`;
   drawingCrosshair.style.height = `${height}px`;
   drawingCrosshair.style.setProperty("--crosshair-x", `${x}px`);
   drawingCrosshair.style.setProperty("--crosshair-y", `${y}px`);
+  drawingCrosshair.style.setProperty("--crosshair-stroke", `${chartSettings.crosshairWidth}px ${{solid: "solid", dash: "dashed", dot: "dotted"}[chartSettings.crosshairStyle]} ${chartSettings.crosshairColor}`);
+  drawingCrosshair.style.setProperty("--crosshair-label", chartSettings.crosshairLabelColor);
+  drawingCrosshair.style.setProperty("--crosshair-font-size", `${chartSettings.axisFontSize}px`);
+  const date = formatChartAxisTime(time, chartSettings.labelTimeFormat);
+  if (drawingCrosshairTime.textContent !== date) drawingCrosshairTime.textContent = date;
+  drawingCrosshairPrice.textContent = series.priceFormatter().format(price);
+  const dateHalf = date.length * chartSettings.axisFontSize * 0.3 + 5;
+  drawingCrosshair.style.setProperty("--crosshair-label-x", `${Math.max(dateHalf, Math.min(width - dateHalf, x))}px`);
   drawingCrosshair.hidden = false;
-  const candle = sourceCandleAt(canonicalTimeAtCoordinate(x));
+  const candle = sourceCandleAt(time);
   if (candle) setOHLC(candle);
 }
 shell.addEventListener("pointermove", updateDrawingCrosshair, { capture: true, passive: true });
-function concealDrawingCrosshair() { drawingCrosshair.hidden = true; }
+function concealDrawingCrosshair() {
+  drawingCrosshair.hidden = true;
+  shell.classList.remove("is-crosshair-pointer");
+}
 shell.addEventListener("pointerleave", concealDrawingCrosshair);
 shell.addEventListener("pointercancel", concealDrawingCrosshair);
 
@@ -4906,7 +5035,7 @@ function beginLockedChartGesture(event, select) {
 function applyLockedPricePan(gesture) {
   gesture.frame = 0;
   if (gesture.chartId !== state.file?.chartId || gesture.timeframe !== state.tf) return;
-  const shift = gesture.dy * gesture.pricePerPixel;
+  const shift = gesture.dy / interfaceScale() * gesture.pricePerPixel;
   series.priceScale().setVisibleRange({ from: gesture.priceRange.from + shift, to: gesture.priceRange.to + shift });
   resetPriceRangeOnFit = true;
   scheduleDraw();
@@ -5523,7 +5652,10 @@ function applyPinnedPanelWidth(panel, width, persist = false, notify = true) {
   const handle = panel.querySelector(".panel-resize-handle");
   handle?.setAttribute("aria-valuenow", String(next));
   handle?.setAttribute("aria-valuemax", String(panelWidthLimit()));
-  if (persist) localStorage.setItem(PANEL_WIDTH_KEYS[panel.id], String(next));
+  if (persist) {
+    workspacePreferences.set("panel-widths", panelWidths);
+    localStorage.setItem(PANEL_WIDTH_KEYS[panel.id], String(next));
+  }
   if (notify) requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
 }
 function ensurePanelResizeHandle(panel) {
@@ -6061,12 +6193,13 @@ function startCalculationProgress(requestId, direction) {
     $("#calculationRemaining").textContent = [progressSummary, ...notes].join(" · ");
     $("#calculationElapsed").textContent = `${complete ? "Completed in" : "Elapsed"} ${formatDuration(performance.now() - started)}`;
   };
-  const recordEvent = (event) => {
+  const recordEvent = (event, scope = "chart") => {
     if (stopped || !["started", "completed", "finished", "failed"].includes(event.status)) return;
 
     const key = calculationStageKey(event.label);
     const durationMs = typeof event.durationMs === "number" && Number.isFinite(event.durationMs) ? event.durationMs : null;
-    events.push({ status: event.status, label: event.label || key, durationMs, elapsedMs: performance.now() - started });
+    events.push({ status: event.status, label: event.label || key, durationMs,
+      at: Date.now(), elapsedMs: performance.now() - started, scope });
     const { created } = updateStageAggregate(stageAggregates, key, key, { ...event, durationMs });
     if (created) addRow(key);
     if (event.status === "started") {
@@ -6091,7 +6224,7 @@ function startCalculationProgress(requestId, direction) {
     update();
   };
   source.onmessage = ({ data }) => {
-    try { recordEvent(JSON.parse(data)); } catch { /* Ignore malformed progress events. */ }
+    try { recordEvent(JSON.parse(data), "server"); } catch { /* Ignore malformed progress events. */ }
   };
   source.onerror = () => {
     if (!stopped) {
@@ -6290,12 +6423,14 @@ function renderIndicatorActivity() {
   if ($("#infoBadge")) $("#infoBadge").textContent = String(state.indicator.activity.length);
 }
 function pushIndicatorActivity(level, message, details = {}) {
-  state.indicator.activity.push({
+  const entry = {
     time: Date.now(),
     level: level.toUpperCase(),
     message,
     durationMs: details.durationMs,
-  });
+  };
+  state.indicator.activity.push(entry);
+  indicatorCalculationOwner?.activity?.push(entry);
   if ($("#infoBadge")) $("#infoBadge").textContent = String(state.indicator.activity.length);
   if (!state.indicator.infoDetailsDirty
       && $("#indicatorModal:not(.hidden)") && $('[data-indicator-tab="info"].active'))
@@ -6582,8 +6717,7 @@ function openIndicator() {
       localStorage.removeItem(indicatorStateKey());
     }
     openIndicator.restoredFor = state.file?.id;
-    updateStyleAvailability();
-    refreshAppearancePreviews();
+      refreshAppearancePreviews();
   }
   if (state.raw.length) {
     if (!$("#indicatorFrom").value)
@@ -6682,7 +6816,7 @@ async function calculateIndicator({ retryStaleSource = true } = {}) {
     resultContext: state.indicator.resultContext,
   });
   let capturedInputs = captureCurrentInputs();
-  const owner = { requestAbort: new AbortController(), progress: null };
+  const owner = { requestAbort: new AbortController(), progress: null, activity: [] };
   indicatorCalculationOwner = owner;
   const operationIsCurrent = () => indicatorCalculationOwner === owner
     && calculationInputsMatch(capturedInputs, captureCurrentInputs());
@@ -6855,6 +6989,11 @@ async function calculateIndicator({ retryStaleSource = true } = {}) {
     pushIndicatorActivity("SUCCESS", `Indicator calculation completed • ${positionCount} positions • ${liquidityCount} liquidity levels`, {
       durationMs: state.indicator.lastCalculation.durationMs,
     });
+    saveCalculationChartTrace(state.indicator.resultContext.calculationId, {
+      durationMs: completedTiming.durationMs,
+      events: progressTimer.events.filter(event => event.scope === "chart"),
+      activity: owner.activity,
+    });
     window.__QG_PERF__ = {
       ...(window.__QG_PERF__ || {}),
       indicator: completedTiming,
@@ -6863,6 +7002,7 @@ async function calculateIndicator({ retryStaleSource = true } = {}) {
     $("#indicatorStatusFooter").title = state.indicator.enabled ? "Indicator is active" : "Indicator is inactive";
     $("#indicatorStatusFooter").setAttribute("aria-label", $("#indicatorStatusFooter").title);
     log.indicator.info("CALCULATION_COMPLETED", completedTiming);
+    publishReportRevision(state.indicator.resultContext.calculationId);
   } catch (error) {
     if (!operationIsCurrent()) return;
     synchronizeRaw = retryStaleSource && error.code === "RAW_APPLY_STALE";
@@ -7030,7 +7170,9 @@ async function continueRealtimeIndicator(context, file, signal, operationIsCurre
   }
   let reconnectDeadline = null;
   for (let attempt = 0; isCurrent(); attempt += 1) {
-    const progress = !keepAlive && reportProgress && startLiveIndicatorProgress({ operationId: createUniqueId(), signal, report: reportProgress });
+    const progress = !keepAlive && reportProgress && startLiveIndicatorProgress({
+      operationId: createUniqueId(), signal, report: reportProgress,
+    });
     let outcome = "idle";
     let connectionError;
     try {
@@ -7133,8 +7275,9 @@ async function fetchAndApplyRealtimeIndicator({ context, file, signal, isCurrent
   };
   state.indicator.infoDetailsDirty = true;
   const liquidityCount = Object.values(payload.directions).reduce((count, group) => count + (group.liquidity?.length || 0), 0);
+  const elapsedMs = response.headers.get("X-QG-Live-Elapsed-Ms");
   pushIndicatorActivity("SUCCESS", `Live calculation completed • ${liquidityCount} liquidity levels`, {
-    durationMs: state.indicator.lastCalculation.durationMs,
+    durationMs: elapsedMs === null ? state.indicator.lastCalculation.durationMs : Number(elapsedMs),
   });
   setFooterCacheStatus("bypass");
   syncLiveIndicatorEnd(context, to, activationToInput);
@@ -7148,6 +7291,7 @@ async function fetchAndApplyRealtimeIndicator({ context, file, signal, isCurrent
     if (rebuild || refreshedEngine) alertController.baseline(rawTo);
     else alertController.advance(state.indicator.results, rawTo, formatSymbolWithBroker(file));
   }
+  publishReportRevision(state.indicator.resultContext.calculationId);
   return true;
 }
 
@@ -7529,9 +7673,8 @@ $("#screenshotBtn").onclick = async () => {
       drawFrame = 0;
       drawAll();
     }
-    const drawDpr = window.devicePixelRatio || 1;
     if (canvas.width && canvas.height) {
-      offCtx.drawImage(canvas, 0, 0, canvas.width / drawDpr, canvas.height / drawDpr);
+      offCtx.drawImage(canvas, 0, 0, w, h);
     }
     const { enabled, results, resultContext } = state.indicator;
     drawScreenshotOverlay(offCtx, {
@@ -7672,6 +7815,17 @@ async function cacheMaintenanceRequest(url, method, body) {
   return data;
 }
 
+function reopenWithDefaultSettings() {
+  resettingAppliedSettings = true;
+  clearTimeout(viewportSaveTimer);
+  invalidateIndicatorCalculation();
+  clearAppliedBrowserSettings(localStorage, sessionStorage);
+  const url = new URL(location.href);
+  url.searchParams.delete("tf");
+  url.searchParams.delete("panel");
+  location.replace(url.href);
+}
+
 async function clearAppCacheLayers(layers) {
   async function clearLayer(id) {
     switch (id) {
@@ -7703,6 +7857,12 @@ async function clearAppCacheLayers(layers) {
         templatesLoaded = true;
         renderTemplates();
         return "Cleared";
+      case "applied-settings":
+        await workspacePreferences.clear("settings");
+        resettingAppliedSettings = true;
+        clearAppliedBrowserSettings(localStorage, sessionStorage);
+        try { localStorage.setItem(appliedSettingsResetEventKey, createUniqueId()); } catch {}
+        return "Defaults restored";
       case "preferences":
         await workspacePreferences.clear();
         return "Cleared";
@@ -7746,6 +7906,7 @@ async function clearAppCacheLayers(layers) {
       results.push({ id, ok: false, message: error.message });
     }
   }
+  if (resettingAppliedSettings) reopenWithDefaultSettings();
   return results;
 }
 const cacheManager = mountCalculationCacheManager({
@@ -7835,6 +7996,12 @@ $("#applyIndicator").onclick = async () => {
     closeSidePanel($("#indicatorModal"));
 };
 document.addEventListener("click", (event) => {
+  const rangeCopy = event.target.closest("[data-copy-range]");
+  if (rangeCopy) {
+    const value = $(`#indicator${rangeCopy.dataset.copyRange}`).value;
+    if (value) void copyChartLabel(value.replace("T", " "), "Date and time copied");
+    return;
+  }
   if (event.target.closest("#indicatorFromButton")) openDateTimePicker("#indicatorFrom");
   if (event.target.closest("#indicatorToButton")) openDateTimePicker("#indicatorTo");
 });
@@ -8011,7 +8178,6 @@ function applyIndicatorForm(snapshot) {
   if (direction) $(".trend-segment")?.setAttribute("data-trend", direction);
   else $(".trend-segment")?.removeAttribute("data-trend");
   refreshAppearancePreviews();
-  updateStyleAvailability();
   if (state.indicator.results) applyVisualSettings();
 }
 function readTemplates() {
@@ -8031,21 +8197,6 @@ function renderTemplates() {
         return `<div class="tpl-item${isCurrent ? " is-current" : ""}"><button class="tpl-load" data-template-name="${safe}" role="menuitem"><i aria-hidden="true"></i><span>${safe}</span>${isCurrent ? '<em>Current</em>' : ""}</button><button class="tpl-item-del" data-template-delete="${safe}" title="Delete “${safe}”" aria-label="Delete template ${safe}" type="button"><span class="material-symbols-outlined" aria-hidden="true">more_vert</span></button></div>`;
       }).join("")
     : `<div class="tpl-empty">${templatesLoaded ? (search ? "No matching templates" : "No saved templates") : "Loading templates…"}</div>`;
-}
-function updateStyleAvailability() {
-  const map = [
-    ["reactionVisible", ["bullFill", "bullBorder", "bullOpacity", "bullWidth", "bullLineStyle", "bearFill", "bearBorder", "bearOpacity", "bearWidth", "bearLineStyle"]],
-    ["blueLineEnabled", ["blueColor", "blueWidth", "blueLineStyle"]],
-    ["aVisible", ["aColor", "aSize", "aGap"]],
-    ["sVisible", ["sBullColor", "sBearColor", "sSize", "sGap"]],
-    ["eVisible", ["eBlueColor", "eRedColor", "eSize", "eGap"]],
-    ["stopAllVisible", ["stopAllFill", "stopAllBorder", "stopAllOpacity", "stopAllWidth", "stopAllSize", "stopAllRadius", "stopAllGap"]],
-    ["orderVisible", ["orderFill", "orderColor", "orderOpacity", "orderWidth", "orderLineStyle"]],
-    ["orderStopVisible", ["orderStopColor", "orderStopWidth", "orderStopLineStyle", "orderStopCap"]],
-    ["eStopVisible", ["eStopColor", "eStopWidth", "eStopLineStyle"]],
-  ];
-  for (const [toggle, ids] of map)
-    ids.forEach((id) => $("#" + id).disabled = !$("#" + toggle).checked);
 }
 $("#templateBtn").onclick = (e) => {
   e.stopPropagation();
@@ -8125,9 +8276,6 @@ $("#templateMenu").onclick = async (event) => {
     $("#templateBtn").setAttribute("aria-expanded", "false");
   }
 };
-for (const id of ["reactionVisible", "blueLineEnabled", "aVisible", "sVisible", "eVisible", "stopAllVisible", "orderVisible", "orderStopVisible", "eStopVisible"])
-  $("#" + id).addEventListener("change", updateStyleAvailability);
-updateStyleAvailability();
 $$('[data-range="all"]').forEach(
   (button) =>
     (button.onclick = () => {
@@ -8187,10 +8335,25 @@ function candleAtPlotPoint({ x, y }) {
   const pixelX = Math.floor(x * pixelRatio);
   return pixelX >= left && pixelX < left + width ? candle : null;
 }
+shell.addEventListener("click", event => {
+  if (event.detail !== 1 || state.tool !== "cursor" || !chartWorkspaceActive() || chartControl(event.target)) return;
+  const p = point(event);
+  const range = measureRangeAt(p);
+  if (range && p.y < range.bounds.dateEnd) {
+    void copyChartLabel(`From: ${range.start}  ->  To: ${range.end}`, "Time range copied");
+  }
+});
 shell.addEventListener("dblclick", async (event) => {
   if (state.tool !== "cursor" || !chartWorkspaceActive() || chartControl(event.target)
     || event.target.closest("#drawingToolbar")) return;
   const p = point(event);
+  const range = measureRangeAt(p);
+  if (range && p.y >= range.bounds.dateEnd && p.y < range.bounds.priceEnd) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    await copyChartLabel(`From: ${range.startPrice}  ->  To: ${range.endPrice}`, "Price range copied");
+    return;
+  }
   if (!isDrawingSurface(p) || hitTest(p)) return;
   const item = state.indicator.enabled ? indicatorHitTest(p) : null;
   if (!item && (chartElement.contains(event.target) || event.target === canvas)) {
@@ -8266,6 +8429,7 @@ const forexCalendar = mountForexCalendar({
     if (time < first || time > last) return canonicalCoordinateAtTime(time);
     return rawIndexToCoordinate(drawingRawIndex(time), chartViewAnchors());
   },
+  markerRetentionMs: () => chartSettings.newsMinutes * 60_000,
   getFilters: () => workspacePreferences.get("forex-news-filters", { high: true, medium: true }),
   saveFilters: filters => workspacePreferences.set("forex-news-filters", filters),
   isRuntimeAvailable: () => launcherHealth?.check() ?? true,
@@ -8308,7 +8472,16 @@ realtimeChart = mountRealtimeChart({
 });
 window.addEventListener("pagehide", releaseActiveLiveIndicator);
 window.addEventListener("storage", event => {
+  if (event.key === appliedSettingsResetEventKey && event.newValue) {
+    reopenWithDefaultSettings();
+    return;
+  }
   const key = workspacePreferences.syncStorage(event.key);
+  if (key === chartSettingsPreference) {
+    chartSettings = normalizeChartSettings(workspacePreferences.get(key));
+    syncChartSettingsForm();
+    applyChartSettings(false);
+  }
   if (key === "indicator-default") {
     const shared = workspacePreferences.get(key);
     if (!shared || indicatorCalculationOwner) return;
@@ -8408,6 +8581,19 @@ if (import.meta.hot) {
 }
 async function loadChartWorkspace() {
   await workspacePreferences.load();
+  const savedSettings = workspacePreferences.get(chartSettingsPreference);
+  chartSettings = normalizeChartSettings(savedSettings ?? readChartSettings());
+  syncChartSettingsForm();
+  applyChartSettings(false);
+  if (!savedSettings && localStorage.getItem(CHART_SETTINGS_KEY))
+    workspacePreferences.set(chartSettingsPreference, chartSettings);
+  const savedPins = workspacePreferences.get("timeframe-pins");
+  if (savedPins?.length) pinnedTimeframes.splice(0, pinnedTimeframes.length, ...savedPins);
+  const savedPanels = workspacePreferences.get("panel-widths");
+  if (savedPanels) Object.assign(panelWidths, savedPanels);
+  const savedTimeframe = workspacePreferences.get("chart-timeframe");
+  if (savedTimeframe && !new URLSearchParams(location.search).has("tf")) state.tf = savedTimeframe;
+  renderTimeframeControls();
   alertController.restoreRules();
   const storedOrder = workspacePreferences.get("drawing-order");
   drawingTools.splice(0, drawingTools.length, ...drawingToolOrder(drawingToolDefinitions, storedOrder ?? legacyDrawingToolOrder));

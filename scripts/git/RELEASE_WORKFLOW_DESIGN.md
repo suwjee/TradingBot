@@ -11,7 +11,7 @@
 - The active branch is `main`, and its working tree intentionally contains user changes. The workflow must not reset, clean, stash, discard, or silently unstage that work.
 - `origin` is the existing GitHub remote for `suwjee/TradingBot`. The existing GitHub CLI session is authenticated as `suwjee`; the workflow must reuse it without reading or writing credentials.
 - The remote currently has both `main` and `production`. The current remote heads resolve to the same commit, although no local `production` tracking branch is currently present. This absence is a supported state, not an error.
-- The normal startup path is `scripts/launch.bat` to `scripts/start.ps1`, then the chart Vite server and the Python bridge/pipeline. `apps/chart/state` is initialized at runtime and contains local RAW, cache, and credential state; its existing contents are not production inputs.
+- The normal startup path is `scripts/launcher.bat` to `scripts/start.ps1`, then the chart Vite server and the Python bridge/pipeline. `apps/chart/state` is initialized at runtime and contains local RAW, cache, and credential state; its existing contents are not production inputs.
 - Existing tags use mixed `2.0.0` and `v*` forms. The workflow will require valid, unused Git tag names but will not impose a new naming convention.
 
 ## 2. Goals and non-goals
@@ -50,7 +50,7 @@ Current decisions derived from the audit are:
 
 The production resolver starts from these audited runtime boundaries:
 
-1. `scripts/launch.bat` and `scripts/start.ps1`.
+1. `scripts/launcher.bat` and `scripts/start.ps1`.
 2. `apps/chart/package.json`, lockfile, Vite configuration, HTML module entries, and the chart development-server script.
 3. The local JavaScript and CSS import closure of the HTML/Vite entries, including server modules imported by `vite.config.js`.
 4. `engine/bridge/trading_pipeline.py`, its configured detector paths, and the local Python import closure needed by those detector modules.

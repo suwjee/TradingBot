@@ -27,8 +27,9 @@ export function positionAnchoredPopover({
     ? below
     : Math.max(safeMargin, above);
 
-  menu.style.left = `${Math.round(left)}px`;
-  menu.style.top = `${Math.round(top)}px`;
+  const scale = menu.currentCSSZoom || 1;
+  menu.style.left = `${Math.round(left / scale)}px`;
+  menu.style.top = `${Math.round(top / scale)}px`;
 }
 
 export function setAnchoredPopoverOpen({ menu, trigger, open, ...position }) {

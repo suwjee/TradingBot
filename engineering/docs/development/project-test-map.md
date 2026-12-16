@@ -10,7 +10,7 @@ scope:
   - engine
   - operations
 created_at: 2026-12-13T01:42:36+03:30
-last_modified_at: 2026-12-15T21:32:20+03:30
+last_modified_at: 2026-12-16T09:45:16+03:30
 ---
 
 # TradingBot Project Test Map
@@ -47,7 +47,7 @@ flowchart LR
 | FARAZ, Cooking, Advanced Alert and Manual Review | `src/features`, `review.html`, feature mount calls and workspace routes | Unit tests for local logic, real HTTP integration, keyboard and pointer browser tests |
 | Local API and orchestration | `apps/chart/vite.config.js`, `apps/chart/server`, live `/api` catalog | HTTP contract tests with real Vite, isolated filesystem, controlled provider/worker failures |
 | Trading calculation | `engine/bridge`, `engine/pipeline`, `engine/buy_algorithm.py`, `engine/sell_algorithm.py` and their production imports | Decimal and chronology fixtures, authoritative RAW, both directions, exact differential and serialization checks |
-| Startup, release and governance | `scripts/start.ps1`, `scripts/launch.bat`, `scripts/git`, `.github/workflows`, `scripts/verification`, `GPT_bot` instructions and maintained engineering docs | Windows subprocess tests, disposable Git repositories, build and integrity checks, authorized exact-SHA publication checks |
+| Startup, release and governance | `scripts/start.ps1`, `scripts/launcher.bat`, `scripts/git`, `.github/workflows`, `scripts/verification`, `GPT_bot` instructions and maintained engineering docs | Windows subprocess tests, disposable Git repositories, build and integrity checks, authorized exact-SHA publication checks |
 
 Start discovery at launch scripts, the HTML entry points, route registration, bridge imports, and manifests. Follow their dependencies to include helper modules, shared workers, dictionaries, styles and local-state contracts. Check visible controls against their handlers. The current Dashboard, Trading history and User profile labels have no dedicated implemented workflow in the inspected source. The sidebar Logs button shows a reserved-feature message. Runtime diagnostics and the Error Log are implemented separately. Test these distinctions so an inert or reserved control is never counted as a working workspace. Include `<repo>/GPT_bot` as a portable engineering contract, historical and generated trees as supporting material when relevant, and build/dependency output as reproducible tooling artifacts.
 
@@ -274,7 +274,7 @@ For each registered path use a valid request with independent output assertions,
 | Chart session across a market break | Open the Market hours panel on a broker-specific early close, keep Realtime enabled across both standby boundaries in visible and hidden tabs, verify RAW coverage, and compare the first reopened Chart/Live result to a fresh Apply at the same horizon. Compare the schedule, UI state, scheduler trace and committed candle times independently. |
 | Strategy research | Edit Cooking stages, run against a pinned window with both directions and multiple valid timeframes, independently replay each selected entry/outcome from RAW, and verify hand-calculated totals and 1–10R statistics. |
 | Safe maintenance | Export/import, cut from an isolated fixture, manage one saved calculation and clear the selected cache class. Assert unrelated RAW, drawings, templates, preferences, alert rules and secrets remain intact. |
-| Packaged workstation | Build and test the exact production inventory in a clean environment. Start through `launch.bat`, run representative Chart/Engine/browser/FARAZ smoke and compare package manifest to the verified source tree. |
+| Packaged workstation | Build and test the exact production inventory in a clean environment. Start through `scripts/launcher.bat`, run representative Chart/Engine/browser/FARAZ smoke and compare package manifest to the verified source tree. |
 
 ## Performance and sustained operation
 

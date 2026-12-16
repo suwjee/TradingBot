@@ -70,6 +70,7 @@ const positionSourcePaths = [
 const indicatorRangeInputPath = path.join(chartRoot, 'server', 'indicator-range-input.js');
 const calculationSources = [bridgePath, enginePath, blueEnginePath, aEnginePath, sEnginePath, eEnginePath, stopAllEnginePath, orderEnginePath, directionPolicyPath, coreUtilsPath, primaryEnginePath, trueFalseEnginePath, ...positionSourcePaths, indicatorRangeInputPath];
 const pythonCommand = process.env.TRADINGBOT_PYTHON || 'python';
+let launcherUpdate = null;
 const engineArgs = ['--engine', enginePath, '--blue-engine', blueEnginePath, '--a-engine', aEnginePath,
   '--s-engine', sEnginePath, '--e-engine', eEnginePath, '--stopall-engine', stopAllEnginePath];
 // Limit polling to UI and Engine sources on VMware shared folders. RAW, cache and server
@@ -389,7 +390,7 @@ function sendCurrentCalculationReport(req, res, file) {
   }
 }
 
-function livePublication(item, request, to, payload, sourceFingerprint, workerFingerprint, tabId, cacheId) {
+function livePublication(item, request, to, payload, sourceFingerprint, workerFingerprint, tabId, cacheId, trace) {
   const location = savedCalculationLocation(item, request.chartTimeframe, cacheId);
   const { symbol, timeframe, chartKey } = location;
   const reportId = `live/${symbol}/${timeframe}/${chartKey}/${cacheId}/${randomUUID().replaceAll('-', '')}`;
@@ -404,14 +405,52 @@ function livePublication(item, request, to, payload, sourceFingerprint, workerFi
     rawBytes: item.metadata.dataBytes, rawSha256: item.metadata.dataSha256, resultDigest,
   };
   const calculation = { ...calculationMetadata(item, { ...request, to }, reportId), cacheId, mode: 'live' };
-  const snapshot = JSON.stringify({ timezone: 'Asia/Tehran', calculation });
+  const file = calculationRecordFile(calculationsDir, location);
+  const execution = trace?.snapshot();
+  const reportTiming = nextReportTiming(file, calculation, payload.timings, execution);
+  const snapshot = JSON.stringify({ timezone: 'Asia/Tehran', calculation,
+    execution: execution?.mode === 'apply' ? execution : undefined, reportTiming });
   const report = `{"payload":${output},"snapshot":${snapshot}}`;
   const provenance = JSON.stringify({ sourceFingerprint, proof });
-  writeCalculationRecord(calculationRecordFile(calculationsDir, location), calculation,
+  writeCalculationRecord(file, calculation,
     `{"payload":${output},"snapshot":${snapshot},"provenance":${provenance}}`);
+  reportTimings.set(file, reportTiming);
+  if (reportTimings.size > 32) reportTimings.delete(reportTimings.keys().next().value);
   liveReports.set(reportId, { report, symbol: item.symbol });
   if (liveReports.size > 16) liveReports.delete(liveReports.keys().next().value);
-  return { calculationId: reportId, cacheId, output, proof };
+  return { calculationId: reportId, cacheId, output, proof,
+    elapsedMs: execution?.mode === 'live' ? execution.durationMs : undefined };
+}
+
+const reportTimings = new Map();
+const liveTimingLimit = 1000;
+
+function nextReportTiming(file, calculation, timings, execution) {
+  const timing = { id: calculation.calculationId, at: calculation.calculatedAt, from: calculation.from,
+    to: calculation.to, durationMs: timings?.bridgeTotalMs ?? execution?.durationMs };
+  if (execution?.mode === 'apply') {
+    return { full: { ...timing, phasesMs: timings?.phasesMs, execution }, live: [] };
+  }
+  let previous = reportTimings.get(file);
+  if (!previous && fs.existsSync(file)) {
+    const stored = readCalculationRecord(file);
+    previous = stored?.snapshot.reportTiming;
+    if (!previous && stored?.snapshot.execution?.mode === 'apply') {
+      const { calculation: base, execution } = stored.snapshot;
+      previous = { full: { id: base.calculationId, at: base.calculatedAt, from: base.from, to: base.to,
+        durationMs: stored.payload.timings?.bridgeTotalMs, phasesMs: stored.payload.timings?.phasesMs, execution } };
+    }
+  }
+  return { full: previous?.full, live: [...(previous?.live || []).slice(1 - liveTimingLimit),
+    { ...timing, elapsedMs: execution?.durationMs }] };
+}
+
+function calculationExecution(mode, started = performance.now()) {
+  const events = [];
+  function record({ status, label, durationMs }) {
+    if (mode === 'apply') events.push({ status, label, at: Date.now(), elapsedMs: performance.now() - started, durationMs });
+  }
+  return { record, snapshot: () => ({ mode, durationMs: performance.now() - started, ...(mode === 'apply' && { events }) }) };
 }
 
 function engineCalculationArgs(dataPath, request, bounds, rawTimeframe) {
@@ -615,6 +654,7 @@ function removeChartArtifacts(item) {
 function deleteSavedCalculation({ file, metadata, type, legacyFile }) {
   // Remove the legacy source first so it cannot resurface after deleting the replacement.
   for (const target of [legacyFile, file].filter(Boolean)) {
+    reportTimings.delete(target);
     fs.rmSync(target, { force: true });
     if (type === 'report' || target === legacyFile) {
       fs.rmSync(calculationMetadataPath(target), { force: true });
@@ -746,7 +786,17 @@ function localDataApi() {
         void forex.refresh();
       }
       server.middlewares.use(errorJournal.observe);
-      const reportLauncher = ({ event, level, message } = {}) => {
+      const reportLauncher = ({ event, level, message, update } = {}) => {
+        if (event === 'PRODUCTION_RELEASE_STATUS') {
+          if (update === null) launcherUpdate = null;
+          else if (/^v?[0-9][A-Za-z0-9.+-]{0,78}$/.test(update?.currentVersion) &&
+              /^v?[0-9][A-Za-z0-9.+-]{0,78}$/.test(update?.latestVersion) &&
+              /^[a-f0-9]{40,64}$/.test(update?.revision) && update.currentVersion !== update.latestVersion) {
+            const { currentVersion, latestVersion, revision } = update;
+            launcherUpdate = { currentVersion, latestVersion, revision };
+          }
+          return;
+        }
         if (typeof event !== 'string' || typeof message !== 'string' || !['ERROR', 'WARN'].includes(level)) return;
         errorJournal.report(level, event, message, { component: 'Launcher' });
       };
@@ -776,7 +826,7 @@ function localDataApi() {
           { ...status, code: 'LOCAL_LAUNCHER_STOPPED', error: 'The local launcher is stopped.' });
       });
       useApiRoute(server.middlewares, '/api/runtime', ['GET'], (_req, res) => {
-        return sendApiJson(res, 200, { ...localReadiness(),
+        return sendApiJson(res, 200, { ...localReadiness(), launcherUpdate,
           journalVersion: errorJournal.version(), warnings: errorJournal.warnings() });
       });
       useApiRoute(server.middlewares, '/api/forex-calendar', ['GET'], forex.api);
@@ -950,8 +1000,8 @@ function localDataApi() {
           const metadata = fs.existsSync(metadataFile)
             ? JSON.parse(fs.readFileSync(metadataFile, 'utf8'))
             : { calculationId: route, symbol, sourceFile: 'Legacy cache file', timeframe: Number(timeframe.slice(0, -1)), direction, from: Number(filename.split('--')[0].split('-')[0]), to: Number(filename.split('--')[0].split('-')[1]) };
-          const { recovery: _recovery, ...calculation } = metadata;
-          res.end(JSON.stringify({ payload, snapshot: { timezone: 'Asia/Tehran', calculation } }));
+          const { recovery: _recovery, execution, ...calculation } = metadata;
+          res.end(JSON.stringify({ payload, snapshot: { timezone: 'Asia/Tehran', calculation, execution } }));
         } catch (error) {
           if (res.headersSent) { res.destroy(error); return; }
           errorJournal.capture(res, 'CALCULATION_REPORT_READ_FAILED', error, { route: '/api/info', method: req.method });
@@ -1065,6 +1115,9 @@ function localDataApi() {
         const drawingsCleared = layers.includes('drawings') ? storedFileCount(drawingsTarget) : 0;
         if (layers.includes('calculations')) {
           fs.rmSync(calculationTarget, { recursive: true, force: true });
+          for (const file of reportTimings.keys()) {
+            if (scope === 'all' || file.startsWith(calculationTarget + path.sep)) reportTimings.delete(file);
+          }
           if (scope === 'all') {
             calculationClearRevision += 1;
             symbolClearRevisions.clear();
@@ -1276,7 +1329,8 @@ function localDataApi() {
           if (releaseProgress()) progressChannels.cancel(requestId, { status: 'failed', label: 'Calculation cancelled' });
         };
         res.once('close', disconnect);
-        const report = event => publishProgress(requestId, event);
+        const trace = calculationExecution('live');
+        const report = event => { trace.record(event); publishProgress(requestId, event); };
         let historyRepair;
         try {
           const { id, chartId, tabId = null, sessionId, keepAlive, proof, rawSha256, requestId: progressId } = await readJson(req).catch(error => { throw new LiveEngineError(400, error.message); });
@@ -1342,7 +1396,8 @@ function localDataApi() {
               const to = Math.floor(selected.to / request.chartTimeframe) * request.chartTimeframe;
               assertCacheNotCleared();
               assertSaved();
-              return livePublication(selected, request, to, payload, revision.sourceFingerprint, revision.workerFingerprint, tabId, cacheId);
+              trace.record({ status: 'started', label: 'Publish calculation revision' });
+              return livePublication(selected, request, to, payload, revision.sourceFingerprint, revision.workerFingerprint, tabId, cacheId, trace);
             } });
           }
           let result;
@@ -1385,7 +1440,8 @@ function localDataApi() {
                     liveEngineSessions.keepAlive(sessionFor(token, revision));
                     assertCacheNotCleared();
                     assertSaved();
-                    result = livePublication(selected, fresh.request, fresh.to, fresh.payload, sourceFingerprint, workerFingerprint, tabId, cacheId);
+                    trace.record({ status: 'started', label: 'Publish recovered calculation revision' });
+                    result = livePublication(selected, fresh.request, fresh.to, fresh.payload, sourceFingerprint, workerFingerprint, tabId, cacheId, trace);
                     liveEngineSessions.recordCheckpoint(token, result.proof);
                   } else {
                     result = await advance(token, revision, { reportProgress: publish, ownsCalculationSlot: true, signal });
@@ -1403,6 +1459,7 @@ function localDataApi() {
           res.setHeader('X-QG-Source-Fingerprint', sourceFingerprint);
           res.setHeader('X-QG-Calculation-Id', result.calculationId);
           res.setHeader('X-QG-Cache-Id', result.cacheId);
+          if (Number.isFinite(result.elapsedMs)) res.setHeader('X-QG-Live-Elapsed-Ms', result.elapsedMs.toFixed(2));
           res.setHeader('X-QG-Live-Proof', JSON.stringify(result.proof));
           report({ status: 'finished', label: 'Response ready' });
           res.end(result.output);
@@ -1421,6 +1478,7 @@ function localDataApi() {
       });
       useApiRoute(server.middlewares, '/api/reactions', ['POST'], async (req, res) => {
         const requestStarted = performance.now();
+        const trace = calculationExecution(req.headers['x-qg-realtime-sync'] === '1' ? 'live' : 'apply', requestStarted);
         let requestId = null;
         let pinnedRaw = false;
         let historyRepair;
@@ -1561,7 +1619,10 @@ function localDataApi() {
           }
           const calculated = await calculationCoordinator.run(Symbol(), (publish, signal) =>
             retryChangedCalculationSources(() => calculate(publish, signal), publish), event => {
-            if (!client.signal.aborted) publishProgress(requestId, event);
+            if (!client.signal.aborted) {
+              trace.record(event);
+              publishProgress(requestId, event);
+            }
           }, { signal: client.signal });
           const { payload, detectorMs, liveSessionId, sourceFingerprint, workerFingerprint } = calculated;
           if (client.signal.aborted) {
@@ -1570,6 +1631,7 @@ function localDataApi() {
           }
           let { output } = calculated;
           const cacheSaveStarted = performance.now();
+          trace.record({ status: 'started', label: 'Save calculation result' });
           publishProgress(requestId, { status: 'started', label: 'Save calculation result' });
           if ((pinnedRaw || calculated.completedAfterAppend) && !rawStore.canServeAppendSnapshot(valid)) {
             if (liveSessionId) liveEngineSessions.discard(liveSessionId);
@@ -1583,19 +1645,21 @@ function localDataApi() {
             throw error;
           }
           if (liveRequested) {
-            const live = livePublication(valid, calculationRequest, to, payload ?? JSON.parse(output), sourceFingerprint, workerFingerprint, tabId, cacheId);
+            const live = livePublication(valid, calculationRequest, to, payload ?? JSON.parse(output), sourceFingerprint, workerFingerprint, tabId, cacheId, trace);
             if (liveSessionId) liveEngineSessions.recordCheckpoint(liveSessionId, live.proof);
             output ??= live.output;
             res.setHeader('X-QG-Live-Proof', JSON.stringify(live.proof));
             res.setHeader('X-QG-Calculation-Id', live.calculationId);
             res.setHeader('X-QG-Cache-Id', cacheId);
+            if (Number.isFinite(live.elapsedMs)) res.setHeader('X-QG-Live-Elapsed-Ms', live.elapsedMs.toFixed(2));
           } else {
             const reportFile = calculationPath(valid, calculationRequest, randomUUID());
             const reportId = calculationId(reportFile);
             writeCalculationCache(reportFile, valid.metadata.dataSha256, output);
+            trace.record({ status: 'completed', label: 'Save calculation payload', durationMs: performance.now() - cacheSaveStarted });
             writeAtomicCalculationCache(calculationMetadataPath(reportFile), JSON.stringify({
               ...calculationMetadata(valid, calculationRequest, reportId),
-              mode: 'snapshot', recovery: { sourceFingerprint, proof: {
+              mode: 'snapshot', execution: trace.snapshot(), recovery: { sourceFingerprint, proof: {
                 chartId: valid.chartId, request: calculationRequest, to,
               } },
             }));

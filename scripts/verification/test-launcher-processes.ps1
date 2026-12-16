@@ -111,9 +111,9 @@ try {
   Assert-Launcher ((Request-LauncherStop $fake) -match 'PID reused' -and -not $peers[3].HasExited) 'Reused PID must not be terminated.'
   $batchDir = Join-Path $base 'batch & (space)!\scripts'
   [void][IO.Directory]::CreateDirectory($batchDir)
-  $batch = Join-Path $batchDir 'launch.bat'
+  $batch = Join-Path $batchDir 'launcher.bat'
   $stub = Join-Path $batchDir 'start.ps1'
-  Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\launch.bat') -Destination $batch
+  Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\launcher.bat') -Destination $batch
   $missing = Invoke-TestBatch $batch
   Assert-Launcher ($missing.Code -eq 2 -and $missing.Output -match 'Missing') 'Missing script must report failure.'
   [IO.File]::WriteAllText($stub, 'if (')
