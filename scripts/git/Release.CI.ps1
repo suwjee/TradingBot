@@ -20,7 +20,8 @@ function Get-CandidateCiStatus {
     $result = & $Gh $Root @('run', 'list', '-R', $Repository, '--workflow', $workflow, '--branch', $Branch,
       '--commit', $MainSha, '--event', 'push', '--json', 'databaseId,headSha,headBranch,event,status,conclusion,url')
     Assert-ReleaseCondition ($result.ExitCode -eq 0) "GitHub Actions lookup failed for ${workflow}: $($result.StdErr)"
-    $runs = @($result.StdOut | ConvertFrom-Json | Where-Object { $null -ne $_ })
+    $decodedRuns = ConvertFrom-Json -InputObject $result.StdOut
+    $runs = @($decodedRuns | Where-Object { $null -ne $_ })
     if ($runs.Count -eq 0) { continue }
     Assert-ReleaseCondition ($runs.Count -eq 1) "Multiple GitHub Actions runs matched $workflow on $Branch."
     $run = $runs[0]

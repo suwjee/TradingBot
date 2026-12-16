@@ -623,9 +623,12 @@ function Invoke-CandidateCiTests {
       conclusion='success'; url='https://github.com/example/project/actions/runs/123'
     }
     $jobs = @(@{ name='ci-required'; conclusion='success' }, @{ name='production-candidate'; conclusion='success' })
+    $lookup = @{ Registered=$false }
     $gh = {
       param($root, $options)
-      $response = if ($options[1] -eq 'list') { ConvertTo-Json -InputObject @($run) }
+      $response = if ($options[1] -eq 'list') {
+        if ($lookup.Registered) { ConvertTo-Json -InputObject @($run) } else { '[]' }
+      }
       else { ConvertTo-Json -InputObject @{ jobs=$jobs } -Depth 4 }
       [pscustomobject]@{ ExitCode=0; StdOut=$response; StdErr='' }
     }.GetNewClosure()
@@ -634,6 +637,8 @@ function Invoke-CandidateCiTests {
       RequiredJobs=@{ 'anti-drift.yml'=@('ci-required', 'production-candidate') }; Gh=$gh
     }
     @(
+      @(Get-CandidateCiStatus @args).Count -eq 0
+      $lookup.Registered = $true
       @(Get-CandidateCiStatus @args).Count -eq 1
       $run.status = 'in_progress'
       @(Get-CandidateCiStatus @args).Count -eq 0
@@ -647,7 +652,7 @@ function Invoke-CandidateCiTests {
       try { $null = Get-CandidateCiStatus @args; $false } catch { $_.Exception.Message -like '*a different candidate*' }
     )
   }
-  Assert-True ($cases.Count -eq 5 -and $false -notin $cases) 'CI requires the expected commit and every mandatory job to succeed'
+  Assert-True ($cases.Count -eq 6 -and $false -notin $cases) 'CI requires the expected commit and every mandatory job to succeed'
 }
 
 function Invoke-DocumentationTests {
