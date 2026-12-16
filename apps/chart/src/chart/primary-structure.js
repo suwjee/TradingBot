@@ -12,16 +12,24 @@ export const PRIMARY_VISUAL_DEFAULTS = Object.freeze({
   mblLabelVisible: true,
   primaryArrowColor: "#056656",
   primaryArrowSize: 12,
+  primaryArrowWidth: 2,
+  primaryArrowOpacity: 100,
   primaryCircleColor: "#ec407a",
   primaryCircleRadius: 4,
   primaryCircleOpacity: 100,
   primaryLabelSize: 12,
+  primaryLabelWeight: 600,
+  phLabelColor: "#056656",
+  plLabelColor: "#ec407a",
   primaryGap: 12,
   primaryLabelGap: 10,
   mblColor: "#b22833",
   mblWidth: 2,
   mblSize: 9,
   mblLineStyle: "dot",
+  mblOpacity: 100,
+  mblLabelColor: "#b22833",
+  mblLabelWeight: 500,
 });
 
 const FONT = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
@@ -33,6 +41,10 @@ export const TREND_VISUAL_DEFAULTS = Object.freeze({
   trendLineWidth: 1,
   trendLineStyle: "dash",
   trendLabelSize: 10,
+  trendOpacity: 100,
+  trendLabelColor: "#111827",
+  trendLabelBackground: "#ffffff",
+  trendLabelWeight: 600,
 });
 
 export function clipHistoricalHitBoxes(hits, right) {
@@ -86,7 +98,7 @@ export function trendVisualObjects(group, settings) {
     if (text) {
       output.push({
         id: trendObjectId(transition, "time"), type: "indicator-label", name: `${direction} market timestamp`,
-        text, color: "#111827", size: style.trendLabelSize, weight: 600, time: transition.sourceTime,
+        text, color: style.trendLabelColor, size: style.trendLabelSize, weight: style.trendLabelWeight, time: transition.sourceTime,
         direction: transition.direction, price,
       });
     }
@@ -115,10 +127,11 @@ export function drawTrendTransitions(ctx, group, {
       const text = labelStyle?.text ?? trendTimestamp(transition.sourceTime);
       if (!timestamp?.hidden && text) {
         const layout = trendTimestampLayout(ctx, text, marker.lineX, width, height,
-          labelStyle?.size ?? style.trendLabelSize, labels);
+          labelStyle?.size ?? style.trendLabelSize, labelStyle?.weight ?? style.trendLabelWeight, labels);
         if (layout) {
           const position = offsetPoint(timestamp, layout.left, layout.top);
-          label = { ...layout, left: position.x, top: position.y, color, textColor: labelStyle?.color, objectId: labelId };
+          label = { ...layout, left: position.x, top: position.y, color, textColor: labelStyle?.color ?? style.trendLabelColor,
+            background: style.trendLabelBackground, objectId: labelId };
           labels.push(label);
         }
       }
@@ -132,6 +145,7 @@ export function drawTrendTransitions(ctx, group, {
       const top = Math.max(0, lineStart.y), bottom = Math.min(height, baseline + lineStart.y);
       ctx.save();
       ctx.strokeStyle = lineStyle?.color ?? color;
+      ctx.globalAlpha = lineStyle?.opacity ?? style.trendOpacity / 100;
       ctx.lineWidth = thickness;
       ctx.lineCap = pattern === "dot" ? "round" : "butt";
       ctx.setLineDash(pattern === "dot" ? [0, thickness * 3] : pattern === "dash" ? [6, 5] : []);
@@ -150,9 +164,9 @@ export function drawTrendTransitions(ctx, group, {
   }
 }
 
-function trendTimestampLayout(ctx, text, lineX, width, height, size, labels) {
+function trendTimestampLayout(ctx, text, lineX, width, height, size, weight, labels) {
   if (width < 32 || height < size + 12) return null;
-  const font = `600 ${size}px ${FONT}`;
+  const font = `${weight} ${size}px ${FONT}`;
   const margin = 2;
   const padding = 4;
   ctx.save();
@@ -170,12 +184,14 @@ function trendTimestampLayout(ctx, text, lineX, width, height, size, labels) {
 }
 
 function drawTrendTimestamp(ctx, label) {
-  const { text, font, left, top, width, height, padding, color, textColor = "#111827" } = label;
+  const { text, font, left, top, width, height, padding, color, textColor, background } = label;
   ctx.save();
   ctx.setLineDash([]);
   ctx.lineWidth = 0.75;
-  ctx.fillStyle = "rgba(255,255,255,.96)";
+  ctx.fillStyle = background;
+  ctx.globalAlpha = .96;
   ctx.fillRect(left, top, width, height);
+  ctx.globalAlpha = 1;
   ctx.strokeStyle = color;
   ctx.strokeRect(left, top, width, height);
   ctx.fillStyle = textColor;
@@ -209,7 +225,7 @@ export function primaryMarkerLayout(kind, direction, x, y, settings = {}) {
     labelY: centerY + sign * (radius + style.primaryLabelGap),
     textBaseline: above ? "bottom" : "top",
     color: kind === "PH" ? style.primaryArrowColor : style.primaryCircleColor,
-    opacity: arrow ? 1 : style.primaryCircleOpacity / 100,
+    opacity: (arrow ? style.primaryArrowOpacity : style.primaryCircleOpacity) / 100,
     fontSize: style.primaryLabelSize,
   };
 }
@@ -288,8 +304,7 @@ export function matchingLegEndTime(leg, latest, timeframe) {
   return Math.min(end, cap);
 }
 
-function drawChevrons(ctx, marker) {
-  const stroke = Math.max(1, marker.radius / 3);
+function drawChevrons(ctx, marker, stroke) {
   const left = marker.x - marker.radius + stroke / 2;
   const right = marker.x + marker.radius - stroke / 2;
   const top = marker.top + stroke / 2;
@@ -345,7 +360,7 @@ export function drawPrimaryStructures(ctx, group, {
           ctx.arc(marker.x, marker.y, marker.radius, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          drawChevrons(ctx, marker);
+          drawChevrons(ctx, marker, settings.primaryArrowWidth ?? Math.max(1, marker.radius / 3));
         }
         onHit({ objectId, shape: "point", x: marker.x, y: marker.y, radius: marker.radius + 2 });
       }
@@ -353,7 +368,8 @@ export function drawPrimaryStructures(ctx, group, {
         const size = appearance?.size ?? marker.fontSize;
         const text = object?.text ?? `${kind}-${item.number}`;
         ctx.globalAlpha = 1;
-        ctx.font = `${object?.weight || 600} ${size}px ${FONT}`;
+        ctx.fillStyle = appearance?.color ?? (kind === "PH" ? settings.phLabelColor : settings.plLabelColor) ?? marker.color;
+        ctx.font = `${appearance?.weight ?? style.primaryLabelWeight} ${size}px ${FONT}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "alphabetic";
         const label = primaryLabelLayout({ ...marker, fontSize: size }, ctx.measureText(text));
@@ -398,7 +414,8 @@ export function drawPrimaryStructures(ctx, group, {
     ctx.lineWidth = width;
     ctx.lineCap = lineStyle === "dot" ? "round" : "butt";
     ctx.setLineDash(lineStyle === "dot" ? [0, width * 3] : lineStyle === "dash" ? [6, 4] : []);
-    ctx.font = `500 ${fontSize}px ${FONT}`;
+    ctx.fillStyle = appearance?.color ?? settings.mblLabelColor ?? color;
+    ctx.font = `${appearance?.weight ?? style.mblLabelWeight} ${fontSize}px ${FONT}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     const gap = mblLabelVisible ? ctx.measureText(label).width / 2 + 6 : 0;
@@ -416,7 +433,11 @@ export function drawPrimaryStructures(ctx, group, {
         ctx.lineTo(line.x2, line.y2);
       }
     }
-    if (mblVisible) ctx.stroke();
+    if (mblVisible) {
+      ctx.globalAlpha = appearance?.opacity ?? style.mblOpacity / 100;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
     if (mblLabelVisible) {
       ctx.fillText(label, middle, line.y1);
       onHit({ objectId, shape: "rect", left: middle - gap, right: middle + gap,

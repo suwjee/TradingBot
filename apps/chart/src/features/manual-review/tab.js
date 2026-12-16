@@ -2,6 +2,31 @@ const liveReportId = /^live\/([a-zA-Z0-9._-]{1,72})\/(\d+s)\/([a-f0-9]{16})\/(?:
 const legacyLiveReportId = /^live\/[a-f0-9]{32}$/;
 const archivedReportId = /^(?!\.{1,2}\/)[a-zA-Z0-9._-]{1,72}\/\d+s\/(?:bullish|bearish)\/\d+-\d+--[a-f0-9]{16}\.json$/;
 
+export const calculationReportChannel = "tradingbot-calculation-report";
+export const calculationReportSubscribe = "tradingbot:calculation-report-subscribe";
+export const calculationReportPublication = "tradingbot:calculation-report-publication";
+export const calculationChartTraceKey = "qg:calculation-chart-traces";
+
+export function readCalculationChartTraces(storage = globalThis.localStorage) {
+  try { return JSON.parse(storage.getItem(calculationChartTraceKey) || "{}") ?? {}; }
+  catch { return {}; }
+}
+
+export function saveCalculationChartTrace(calculationId, trace, storage = globalThis.localStorage) {
+  if (!isCalculationReportId(calculationId)) return;
+  try {
+    const saved = readCalculationChartTraces(storage);
+    const recent = Object.entries({ ...saved, [calculationId]: trace }).slice(-25);
+    storage.setItem(calculationChartTraceKey, JSON.stringify(Object.fromEntries(recent)));
+  } catch { /* The saved result still includes its server trace. */ }
+}
+
+export function reportFollowsRevision(identity, revision) {
+  const left = liveReportLocation(identity), right = liveReportLocation(revision);
+  return Boolean(left && right && left.symbol === right.symbol && left.timeframe === right.timeframe
+    && left.chartKey === right.chartKey && left.cacheId === right.cacheId);
+}
+
 export function liveReportLocation(id) {
   const fields = liveReportId.exec(id);
   if (!fields || fields[1] === "." || fields[1] === "..") return null;
@@ -26,5 +51,6 @@ export function calculationInfoPath(context = {}) {
 }
 
 export function openManualReviewTab(context, host = window) {
-  return host.open(calculationInfoPath(context), "_blank");
+  const path = calculationInfoPath(context);
+  return host.open(path.includes("?") ? path : path + "?follow=1", "_blank");
 }

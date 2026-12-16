@@ -1,8 +1,8 @@
 # TradingBot production release
 
 <!--
-Release-Tag: v2.20.3
-Source-Main-Tree: 1f0caa63ee27db5c6a58af0b121f39e3ca88f29c
+Release-Tag: v2.20.4
+Source-Main-Tree: cf85e2d07cbe889984f9dee61cf9a2803d979fd9
 -->
 
 ## Release summary
@@ -10,17 +10,17 @@ Source-Main-Tree: 1f0caa63ee27db5c6a58af0b121f39e3ca88f29c
 | Field | Value |
 | --- | --- |
 | Update branch | `production` |
-| Release tag | [v2.20.3](https://github.com/suwjee/TradingBot/releases/tag/v2.20.3) |
-| Snapshot prepared | `2026-12-15T22:22:51+03:30` |
+| Release tag | [v2.20.4](https://github.com/suwjee/TradingBot/releases/tag/v2.20.4) |
+| Snapshot prepared | `2026-12-16T10:43:03+03:30` |
 | Chart package | `3.4.1` |
-| Runtime files | 142 |
+| Runtime files | 146 |
 
-Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows or [scripts/start.ps1](scripts/start.ps1) with PowerShell.
+Start the workstation with [scripts/launcher.bat](scripts/launcher.bat) on Windows or [scripts/start.ps1](scripts/start.ps1) with PowerShell.
 
 ## Source and verification
 
-- Source main tree `1f0caa63ee27db5c6a58af0b121f39e3ca88f29c`. The production commit trailer `TradingBot-Main-Source` records the exact source commit.
-- Previous production commit [`a5a034b3a37e6cb97908e91a804a1c2409a664aa`](https://github.com/suwjee/TradingBot/commit/a5a034b3a37e6cb97908e91a804a1c2409a664aa) created at `2026-12-15T04:42:41+03:30`.
+- Source main tree `cf85e2d07cbe889984f9dee61cf9a2803d979fd9`. The production commit trailer `TradingBot-Main-Source` records the exact source commit.
+- Previous production commit [`b3a218b435325e37cc0693ed9d9df23ed930248d`](https://github.com/suwjee/TradingBot/commit/b3a218b435325e37cc0693ed9d9df23ed930248d) created at `2026-12-15T22:23:28+03:30`.
 - Run `git rev-parse HEAD` and `git log -1 --format=%cI` to identify this checkout. GitHub records publication time on the release page.
 
 <details>
@@ -30,21 +30,21 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
 {
     "schemaVersion":  1,
     "branch":  "production",
-    "releaseTag":  "v2.20.3",
-    "preparedAt":  "2026-12-15T22:22:51+03:30",
+    "releaseTag":  "v2.20.4",
+    "preparedAt":  "2026-12-16T10:43:03+03:30",
     "chartVersion":  "3.4.1",
-    "sourceMainTree":  "1f0caa63ee27db5c6a58af0b121f39e3ca88f29c",
+    "sourceMainTree":  "cf85e2d07cbe889984f9dee61cf9a2803d979fd9",
     "previousProduction":  {
-                               "commit":  "a5a034b3a37e6cb97908e91a804a1c2409a664aa",
-                               "committedAt":  "2026-12-15T04:42:41+03:30"
+                               "commit":  "b3a218b435325e37cc0693ed9d9df23ed930248d",
+                               "committedAt":  "2026-12-15T22:23:28+03:30"
                            },
-    "runtimeFileCount":  142,
+    "runtimeFileCount":  146,
     "sha256":  {
                    ".gitattributes":  "98e4c7f1e72998765aad6d9c62f42f22c9b3c8ec007638ae363be4e5e6019152",
                    "apps/chart/package.json":  "ccc67bd56221067690f27e5ca441af2f737a2147fe0020ffc9ed0c3f68b0b169",
                    "apps/chart/package-lock.json":  "70b1ee1b6b8155c7e5cce06f24852f463406aead4e657938f92e3b723eaeacaf",
-                   "apps/chart/src/main.js":  "f789b3702c67042de93a17efbc8c7ebf2ff40889aa2ed6c147c7a33c753d0b5d",
-                   "apps/chart/vite.config.js":  "43f1ae873567ce7ee2a5491415d7ae3b5d14ff47024388b713bdca0475b124e3",
+                   "apps/chart/src/main.js":  "258c83f45e28a088ce8a6fbcfa13b3b2432415146ab75b49a9a47f7a430154d6",
+                   "apps/chart/vite.config.js":  "0c8d969e27f5cd2a0cccf1b92cb91377c634a50bd3ffe4a926329d649bd1290f",
                    "engine/__init__.py":  "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                    "engine/bridge/__init__.py":  "2bc59770b9d4313c0e6306287d074487b9e1672dbaf3ada9a8be381e7123f0b8",
                    "engine/bridge/cooking_catalog.json":  "03fca76e1677ffab4b450e872346bd98b939d1a09188a82b11b10e566e702fae",
@@ -68,8 +68,8 @@ Start the workstation with [scripts/launch.bat](scripts/launch.bat) on Windows o
                    "engine/pipeline/true_false.py":  "e4be32f9654d15fed33100c9ee40856ddf6996fa629386eca280eec0fbec9579",
                    "engine/sell_algorithm.py":  "26c7869e5a9cb017d133c9c766944e03977baddba94ff1a1eec38febc466eb6a",
                    "engine/styles/reaction-detector.css":  "e222faa3b2c6313e497951cdd631a0df09983a12e0148186911d38cfbe873a2a",
-                   "scripts/launch.bat":  "fd916309b69c6602f0c92781d27fd48e6c5e67e736b42dc214e12eaaee69b7b6",
-                   "scripts/start.ps1":  "9cdb28e516f85ca72fddc8ea5dfa4605db15e48a90188cfa342d7284b72f4dc7"
+                   "scripts/launcher.bat":  "fd916309b69c6602f0c92781d27fd48e6c5e67e736b42dc214e12eaaee69b7b6",
+                   "scripts/start.ps1":  "d498126d19dc4f682500d8fc982cce167562842da2c43b451e8155c23d58bd1b"
                }
 }
 ```

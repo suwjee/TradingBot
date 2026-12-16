@@ -27,7 +27,7 @@ function readRules(window) {
   }
 }
 
-export function mountAlerts({ root, headerRoot, toast, createId, formatTime, preferences }) {
+export function mountAlerts({ root, headerRoot, toast, createId, formatTime, preferences, notificationSettings = () => ({}) }) {
   const document = root.ownerDocument;
   const window = document.defaultView;
   const monitor = createAlertMonitor();
@@ -411,19 +411,20 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime, pre
     },
     advance(payload, through, symbol, options) {
       const matches = monitor.advance(rules, payload, through, options);
+      const { notifySystem = true, notifySound = true } = notificationSettings();
       for (const { rule, events } of matches) {
         const last = events.at(-1);
         const timestamp = formatTime(last.time);
         lastMatch.set(rule.id, timestamp);
         const details = `${symbol} · ${events.map(alertObservedEventLabel).join(" → ")}`;
-        if (window.Notification?.permission === "granted") {
+        if (notifySystem && window.Notification?.permission === "granted") {
           try { new window.Notification(`TradingBot · ${rule.name}`, { body: details, silent: true }); } catch {}
         }
       }
       if (matches.length) {
         toast(`${matches.map(({ rule }) => rule.name).join(", ")} · ${symbol}`, "alert");
         const duration = Math.max(0, ...matches.filter(({ rule }) => rule.sound).map(({ rule }) => rule.seconds));
-        if (duration) sound.play(duration);
+        if (duration && notifySound) sound.play(duration);
       }
       if (visible) renderRules();
     },

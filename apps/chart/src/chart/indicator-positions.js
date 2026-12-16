@@ -120,17 +120,20 @@ export function positionGeometry(drawing, { candles, timeframe, timeToX, priceTo
   return { left, right, entry, target, stop, levels, handles };
 }
 
-export function paintPositionBoxes(ctx, { left, right, entry, target, stop }, { stroke, width, entryDash = [4, 3] }) {
+export function paintPositionBoxes(ctx, { left, right, entry, target, stop },
+  { stroke, width, entryDash = [4, 3], targetColor = "#089981", stopColor = "#f23645", opacity = .1 }) {
   const reward = [left, Math.min(entry, target), right - left, Math.abs(entry - target)];
   const risk = [left, Math.min(entry, stop), right - left, Math.abs(entry - stop)];
-  ctx.fillStyle = "rgba(8, 153, 129, 0.10)";
+  ctx.globalAlpha = opacity;
+  ctx.fillStyle = targetColor;
   ctx.fillRect(...reward);
-  ctx.fillStyle = "rgba(242, 54, 69, 0.10)";
+  ctx.fillStyle = stopColor;
   ctx.fillRect(...risk);
+  ctx.globalAlpha = 1;
   ctx.lineWidth = width;
-  ctx.strokeStyle = "#089981";
+  ctx.strokeStyle = targetColor;
   ctx.strokeRect(...reward);
-  ctx.strokeStyle = "#f23645";
+  ctx.strokeStyle = stopColor;
   ctx.strokeRect(...risk);
   ctx.strokeStyle = stroke;
   ctx.setLineDash(entryDash);
@@ -140,18 +143,22 @@ export function paintPositionBoxes(ctx, { left, right, entry, target, stop }, { 
   ctx.stroke();
 }
 
-export function paintPositionRatio(ctx, { entry, target, levels }, x, stroke) {
+export function paintPositionRatio(ctx, { entry, target, levels }, x, stroke, {
+  font = POSITION_FONT, color = "#171a21", background = "#ffffff", size = 10,
+} = {}) {
   const label = `R:R ${Number(levels.riskReward.toFixed(2))}`;
-  const y = target < entry ? target - 8 : target + 8;
+  const y = target + (target < entry ? -1 : 1) * (size / 2 + 3);
   ctx.setLineDash([]);
-  ctx.font = POSITION_FONT;
+  ctx.font = font;
   const labelWidth = ctx.measureText(label).width + 4;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
-  ctx.fillRect(x - labelWidth / 2, y - 5, labelWidth, 10);
+  ctx.fillStyle = background;
+  ctx.globalAlpha = .96;
+  ctx.fillRect(x - labelWidth / 2, y - size / 2, labelWidth, size);
+  ctx.globalAlpha = 1;
   ctx.strokeStyle = stroke;
   ctx.lineWidth = 1;
-  ctx.strokeRect(x - labelWidth / 2, y - 5, labelWidth, 10);
-  ctx.fillStyle = "#171a21";
+  ctx.strokeRect(x - labelWidth / 2, y - size / 2, labelWidth, size);
+  ctx.fillStyle = color;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(label, x, y);
@@ -180,14 +187,23 @@ export function drawIndicatorPositions(ctx, rows, {
       clipRight: rightBoundary, handles: handles.filter(handle => handle.x >= 0 && handle.x <= rightBoundary),
     });
     ctx.save();
+    const customized = item.customized ? item : null;
+    const style = customized?.lineStyle ?? settings.positionLineStyle;
+    const stroke = customized?.color ?? settings.positionEntryColor ?? base.color;
+    const labelSize = settings.positionLabelSize ?? 10;
+    const labelFont = `${settings.positionLabelWeight ?? 500} ${labelSize}px Inter, system-ui, sans-serif`;
     paintPositionBoxes(ctx, geometry, {
-      stroke: item.color ?? base.color,
-      width: item.width ?? 0.5,
-      entryDash: item.lineStyle ? dash(item.lineStyle) : undefined,
+      stroke,
+      width: customized?.width ?? settings.positionWidth ?? 0.5,
+      entryDash: style && style !== "dash" ? dash(style) : undefined,
+      targetColor: settings.positionTargetColor, stopColor: settings.positionStopColor,
+      opacity: (settings.positionOpacity ?? 10) / 100,
     });
-    paintPositionRatio(ctx, geometry, labelX, item.color ?? base.color);
-    ctx.fillStyle = "#171a21";
-    ctx.font = POSITION_FONT;
+    paintPositionRatio(ctx, geometry, labelX, stroke, {
+      font: labelFont, color: settings.positionLabelColor, background: settings.positionLabelBackground, size: labelSize,
+    });
+    ctx.fillStyle = settings.positionLabelColor ?? "#171a21";
+    ctx.font = labelFont;
     ctx.textAlign = "center";
     ctx.textBaseline = buy ? "top" : "bottom";
     ctx.fillText(base.positionType, labelX, labelY);
@@ -195,7 +211,7 @@ export function drawIndicatorPositions(ctx, rows, {
   }
 }
 
-export function drawPositionBreakout(ctx, breakout, { timeToX, priceToY, width, height }) {
+export function drawPositionBreakout(ctx, breakout, { timeToX, priceToY, width, height, settings = {}, dash }) {
   const source = timeToX(breakout.sourceTime);
   const end = timeToX(breakout.endTime);
   const y = priceToY(Number(breakout.price));
@@ -203,9 +219,11 @@ export function drawPositionBreakout(ctx, breakout, { timeToX, priceToY, width, 
   const left = Math.max(0, source), right = Math.min(width, end);
   if (right <= left) return;
   ctx.save();
-  ctx.strokeStyle = "#6d28d9";
-  ctx.lineWidth = 1;
-  ctx.setLineDash([6, 5]);
+  ctx.strokeStyle = settings.positionBreakoutColor ?? "#6d28d9";
+  ctx.globalAlpha = (settings.positionBreakoutOpacity ?? 100) / 100;
+  ctx.lineWidth = settings.positionBreakoutWidth ?? 1;
+  const pattern = settings.positionBreakoutLineStyle ?? "dash";
+  ctx.setLineDash(pattern === "dash" ? [6, 5] : dash(pattern));
   ctx.beginPath();
   ctx.moveTo(left, y);
   ctx.lineTo(right, y);

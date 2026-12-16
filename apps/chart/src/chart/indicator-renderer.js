@@ -22,6 +22,10 @@ function behaviorLabelSize(object, settings, key) {
   return (object?.customized ? object.size : undefined) ?? settings[key] ?? INDICATOR_MARKER_DEFAULTS[key];
 }
 
+function lineColor(color, opacity, rgba) {
+  return opacity === 1 ? color : rgba(color, opacity);
+}
+
 function reactionNumbers(group, mode) {
   const boundaries = mode === "reset"
     ? (group.__sortedResets ||= [...(group.resets || [])].sort((a, b) => a.index - b.index))
@@ -154,6 +158,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
     if (breakout) {
       drawPositionBreakout(ctx, breakout, {
         timeToX: positionTimeToCoordinate, priceToY: overlayPriceCoordinate, width: plotWidth, height: plotHeight,
+        settings, dash,
       });
     }
     if (group.positions?.length) {
@@ -210,7 +215,8 @@ export function drawIndicator(canvasWidth, canvasHeight, {
           ctx.save();
           activeReactionAppearance = appearance;
           ctx.fillStyle = rgba(appearance?.fill ?? fill, appearance?.opacity ?? opacity);
-          ctx.strokeStyle = appearance?.color ?? border;
+          ctx.strokeStyle = lineColor(appearance?.color ?? border,
+            (bullish ? settings.bullBorderOpacity ?? 100 : settings.bearBorderOpacity ?? 100) / 100, rgba);
           ctx.lineWidth = strokeWidth;
           ctx.setLineDash(dash(appearance?.lineStyle ?? (bullish ? settings.bullLineStyle : settings.bearLineStyle)));
         }
@@ -265,7 +271,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
       if (x == null || y == null) continue;
       drawIndicatorText(ctx, "A", x, bullish ? y + settings.aGap : y - settings.aGap, {
         ...textObjects, objectId, below: bullish, size: settings.aSize ?? INDICATOR_MARKER_DEFAULTS.aSize,
-        color: settings.aColor || "#7c3aed", weight: 500,
+        color: settings.aColor || "#7c3aed", weight: settings.aWeight ?? 500,
       });
     }
     for (const [zoneIndex, zone] of (group.sZones || []).entries()) {
@@ -291,7 +297,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
         const appearance = orderObject?.customized ? orderObject : null;
         ctx.save();
         ctx.fillStyle = rgba(appearance?.fill ?? settings.orderFill, appearance?.opacity ?? settings.orderOpacity / 100);
-        ctx.strokeStyle = appearance?.color ?? settings.orderColor;
+        ctx.strokeStyle = lineColor(appearance?.color ?? settings.orderColor, (settings.orderBorderOpacity ?? 100) / 100, rgba);
         ctx.lineWidth = appearance?.width ?? settings.orderWidth;
         ctx.setLineDash(dash(appearance?.lineStyle ?? settings.orderLineStyle));
         ctx.beginPath();
@@ -311,7 +317,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
         : settings.sBullColor || "#2563eb";
       const labelSize = behaviorLabelSize(labelObject, settings, "sSize");
       drawIndicatorText(ctx, "S", shiftedLabel.x, shiftedLabel.y, {
-        objectId, objectFor: () => labelObject, onHit, below: bullish, size: labelSize, color: defaultColor, weight: 500,
+        objectId, objectFor: () => labelObject, onHit, below: bullish, size: labelSize, color: defaultColor, weight: settings.sWeight ?? 500,
       });
       drawTrueFalseLabel(ctx, zone.trueFalse, foundationVerdict.visible, labelSize,
         shiftedLabel.x, shiftedLabel.y + (bullish ? labelSize : -labelSize), bullish,
@@ -339,7 +345,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
         const appearance = orderObject?.customized ? orderObject : null;
         ctx.save();
         ctx.fillStyle = rgba(appearance?.fill ?? settings.orderFill, appearance?.opacity ?? settings.orderOpacity / 100);
-        ctx.strokeStyle = appearance?.color ?? settings.orderColor;
+        ctx.strokeStyle = lineColor(appearance?.color ?? settings.orderColor, (settings.orderBorderOpacity ?? 100) / 100, rgba);
         ctx.lineWidth = appearance?.width ?? settings.orderWidth;
         ctx.setLineDash(dash(appearance?.lineStyle ?? settings.orderLineStyle));
         ctx.beginPath();
@@ -358,7 +364,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
         : settings.eBlueColor || "#1e3a8a";
       const labelSize = behaviorLabelSize(labelObject, settings, "eSize");
       drawIndicatorText(ctx, `E${zone.number}`, shiftedLabel.x, shiftedLabel.y, {
-        objectId, objectFor: () => labelObject, onHit, below: bullish, size: labelSize, color: defaultColor, weight: 600,
+        objectId, objectFor: () => labelObject, onHit, below: bullish, size: labelSize, color: defaultColor, weight: settings.eWeight ?? 600,
       });
       drawTrueFalseLabel(ctx, zone.trueFalse, foundationVerdict.visible, labelSize,
         shiftedLabel.x, shiftedLabel.y + (bullish ? labelSize : -labelSize), bullish,
@@ -388,7 +394,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
         const appearance = orderObject?.customized ? orderObject : null;
         ctx.save();
         ctx.fillStyle = rgba(appearance?.fill ?? settings.orderFill, appearance?.opacity ?? settings.orderOpacity / 100);
-        ctx.strokeStyle = appearance?.color ?? settings.orderColor;
+        ctx.strokeStyle = lineColor(appearance?.color ?? settings.orderColor, (settings.orderBorderOpacity ?? 100) / 100, rgba);
         ctx.lineWidth = appearance?.width ?? settings.orderWidth;
         ctx.setLineDash(dash(appearance?.lineStyle ?? settings.orderLineStyle));
         ctx.beginPath();
@@ -405,9 +411,11 @@ export function drawIndicator(canvasWidth, canvasHeight, {
       if (!object?.hidden) {
         onHit({ objectId, shape: "point", x: shifted.x, y: shifted.y, radius: radius + 2 });
         ctx.save();
-        ctx.fillStyle = rgba(settings.stopAllFill, settings.stopAllOpacity / 100);
-        ctx.strokeStyle = color;
+        ctx.fillStyle = rgba(appearance?.fill ?? settings.stopAllFill, appearance?.opacity ?? settings.stopAllOpacity / 100);
+        ctx.strokeStyle = lineColor(color, (settings.stopAllBorderOpacity ?? 100) / 100, rgba);
         ctx.lineWidth = appearance?.width ?? settings.stopAllWidth;
+        const pattern = appearance?.lineStyle ?? settings.stopAllLineStyle ?? "solid";
+        ctx.setLineDash(pattern === "solid" ? [] : dash(pattern));
         ctx.beginPath();
         ctx.arc(shifted.x, shifted.y, radius, 0, Math.PI * 2);
         ctx.fill();
@@ -418,7 +426,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
       const labelY = shifted.y + (bullish ? 1 : -1) * (radius + settings.stopAllGap);
       drawIndicatorText(ctx, String(zone.number), shifted.x, labelY, {
         objectId, objectFor: () => object, onHit, below: bullish,
-        size: labelSize, weight: object?.weight || 600, color,
+        size: labelSize, weight: settings.stopAllWeight ?? 600, color: settings.stopAllLabelColor ?? color,
       });
       drawTrueFalseLabel(ctx, zone.trueFalse, secondaryVerdict.visible, labelSize,
         shifted.x, labelY + (bullish ? labelSize : -labelSize), bullish,
@@ -458,7 +466,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
         state.indicator.hitBoxes.push({ objectId: `indicator:${direction}:stop:${key}`, shape: "line", x1: shifted.x1, y1: shifted.y1, x2: shifted.x2, y2: shifted.y2 });
         const appearance = stopObject?.customized ? stopObject : null;
         ctx.save();
-        ctx.strokeStyle = appearance?.color ?? settings.orderStopColor;
+        ctx.strokeStyle = lineColor(appearance?.color ?? settings.orderStopColor, appearance?.opacity ?? (settings.orderStopOpacity ?? 100) / 100, rgba);
         ctx.lineWidth = appearance?.width ?? settings.orderStopWidth;
         ctx.lineCap = (appearance?.lineStyle ?? settings.orderStopLineStyle) === "dot" ? "round" : "butt";
         ctx.setLineDash(dash(appearance?.lineStyle ?? (settings.orderStopLineStyle || "dot")));
@@ -495,7 +503,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
       const appearance = object?.customized ? object : null;
       ctx.save();
       ctx.fillStyle = rgba(appearance?.fill ?? settings.orderFill, appearance?.opacity ?? settings.orderOpacity / 100);
-      ctx.strokeStyle = appearance?.color ?? settings.orderColor;
+      ctx.strokeStyle = lineColor(appearance?.color ?? settings.orderColor, (settings.orderBorderOpacity ?? 100) / 100, rgba);
       ctx.lineWidth = appearance?.width ?? settings.orderWidth;
       ctx.setLineDash(dash(appearance?.lineStyle ?? settings.orderLineStyle));
       ctx.beginPath();
@@ -533,7 +541,7 @@ export function drawIndicator(canvasWidth, canvasHeight, {
         });
         const appearance = stopObject?.customized ? stopObject : null;
         ctx.save();
-        ctx.strokeStyle = appearance?.color ?? settings.eStopColor;
+        ctx.strokeStyle = lineColor(appearance?.color ?? settings.eStopColor, appearance?.opacity ?? (settings.eStopOpacity ?? 100) / 100, rgba);
         ctx.lineWidth = appearance?.width ?? settings.eStopWidth;
         ctx.lineCap = (appearance?.lineStyle ?? settings.eStopLineStyle) === "dot" ? "round" : "butt";
         ctx.setLineDash(dash(appearance?.lineStyle ?? (settings.eStopLineStyle || "dot")));

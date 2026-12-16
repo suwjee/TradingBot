@@ -4,10 +4,11 @@ export function reviewView(app, state) {
   const filters = [...app.querySelectorAll(".category-filter")];
   const formats = [...app.querySelectorAll('#export-form input[name="format"]')];
   const detailKey = (details) => {
-    const { timeGroup, filterGroup, bridgeId } = details.dataset;
+    const { timeGroup, filterGroup, bridgeId, executionId } = details.dataset;
     if (timeGroup) return `day:${timeGroup}`;
     if (filterGroup) return `filter:${filterGroup}`;
     if (bridgeId) return `bridge:${bridgeId}`;
+    if (executionId) return `execution:${executionId}`;
     return details.querySelector("summary strong")?.textContent;
   };
   if (!state) return {
@@ -23,7 +24,10 @@ export function reviewView(app, state) {
     exportOpen: get("export-dialog")?.open ?? false,
   };
 
-  for (const id of ids) get(id).value = state.values?.[id] ?? "";
+  for (const id of ids) {
+    const input = get(id), value = state.values?.[id] ?? "";
+    if (input.value !== value) input.value = value;
+  }
   get("include-bridge").checked = state.includeBridge ?? true;
   if (state.exportFormats) {
     const selected = new Set(state.exportFormats);

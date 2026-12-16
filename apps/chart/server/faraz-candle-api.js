@@ -2045,6 +2045,12 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           }
           if (status !== "unavailable") reportProgress(95);
           const oldVerification = current.metadata.candleVerification;
+          const previousSuccesses = oldVerification?.successfulFullChecks ?? 0;
+          const completedFullCheck = verifyAll && status === "verified" && verification.status === "verified"
+            && verification.totalCount > 0 && checkedCount > 0;
+          if (previousSuccesses || completedFullCheck) {
+            verification = { ...verification, successfulFullChecks: previousSuccesses + Number(completedFullCheck) };
+          }
           const verificationChanged = (verification.verifiedCount || verification.nextIndex || oldVerification)
             && JSON.stringify(verification) !== JSON.stringify(oldVerification);
           const updated = candles.length || corrections.length || gapCandles.length || verificationChanged
@@ -2060,6 +2066,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
             ...(parallelVerification ? { baseSha256: current.metadata.dataSha256, verificationThrough } : {}),
             verification: { status: parallelVerification && status !== "unavailable" ? verification.status : status,
               verifiedCount: verification.verifiedCount, totalCount: verification.totalCount,
+              ...(verification.successfulFullChecks && { successfulFullChecks: verification.successfulFullChecks }),
               checkedCount, correctedCount, recoveredCount: gapCandles.length } });
         } catch (error) {
           if (signal.reason === rawApplyPaused && !res.destroyed) return sendResult(409, rawApplyPaused);

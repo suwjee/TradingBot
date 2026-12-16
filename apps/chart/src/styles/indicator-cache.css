@@ -1,16 +1,19 @@
 #indicatorCacheManager {
   z-index: calc(var(--ui-z-toast) + 1);
-  padding: clamp(var(--ui-space-2), 3vw, var(--ui-space-6));
+  --cache-inset: clamp(var(--ui-space-2), 3vw, var(--ui-space-6));
+  padding: var(--cache-inset);
 }
 .indicator-cache-dialog {
   --cache-gutter: var(--ui-space-5);
   width: min(912px, 100%);
+  max-height: calc(var(--app-viewport-height, 100dvh) - 2 * var(--cache-inset));
   display: flex;
   flex-direction: column;
   padding: 0;
   overflow: visible;
 }
 .indicator-cache-dialog > .modal-title {
+  flex: 0 0 auto;
   padding: var(--ui-space-4) var(--cache-gutter) var(--ui-space-2);
   font-size: var(--ui-text-lg);
 }
@@ -30,6 +33,7 @@
   gap: var(--ui-space-2);
 }
 .indicator-cache-toolbar, .indicator-cache-footer {
+  flex: 0 0 auto;
   justify-content: space-between;
   flex-wrap: wrap;
   padding-inline: var(--cache-gutter);

@@ -99,6 +99,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
   let indicatorAbort = null;
   let failed = false;
   let verification = null;
+  let successfulFullChecks = 0;
   let progress = null;
   let verifyAllProgress = null;
   let verifyAllOutcome = "idle";
@@ -171,7 +172,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
       hasChart: Boolean(chartId), enabled, standby, intervalMs, intervals, minimumIntervalMs,
       indicatorCalculation, indicatorError, indicatorProgress, liveCalculationError, realtimeError,
       status: failed ? status : [status, indicatorStatus].filter(Boolean).join(" "), failed,
-      verification, verificationPercent: candleCoverage(verification), progress,
+      verification, verificationPercent: candleCoverage(verification), successfulFullChecks, progress,
       busy: polling() && Boolean(currentCheck && !currentCheck.verifyAll && !currentCheck.indicatorOnly),
       verifyingAll: verifyAllWaiting || Boolean(currentVerification || verificationRetry),
       nextPollAt: nextDue,
@@ -337,6 +338,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     const reportVerification = value => {
       if (!stillActive() || signal.aborted || !value) return;
       verification = value;
+      successfulFullChecks = value.successfulFullChecks ?? successfulFullChecks;
       notify();
     };
     function reportIndicatorProgress({ operationId, percent, stage, outcome = "running" }) {
@@ -399,6 +401,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
       }
       if (!signal.aborted && result?.verification) {
         verification = result.verification;
+        successfulFullChecks = verification.successfulFullChecks ?? successfulFullChecks;
         if (!indicatorOnly) {
           const offline = verification.status === "unavailable";
           setCheckProgress(offline ? null : 100);
@@ -502,6 +505,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
       ? savedInterval : Math.max(DEFAULT_INTERVAL_MS, minimumIntervalMs);
     indicatorCalculation = Boolean(preferences?.indicatorCalculation);
     verification = savedVerification;
+    successfulFullChecks = savedVerification?.successfulFullChecks ?? 0;
     stop();
     indicatorActivationPending = resumeIndicator && indicatorCalculation;
     if (preferences?.enabled !== false) enable();
@@ -565,6 +569,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
   function useStoredVerification(nextChartId, value) {
     if (nextChartId !== chartId || !value) return;
     verification = value;
+    successfulFullChecks = value?.successfulFullChecks ?? successfulFullChecks;
     notify();
   }
 
@@ -696,15 +701,16 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
       <div class="realtime-chart-coverage" data-verification role="status">
         <i aria-hidden="true"></i>
         <span>Candles verified</span>
+        <span class="verification-count" data-verification-count title="Full verification runs completed at 100%">0</span>
         <b data-verification-value></b>
       </div>
     </section>
     <section class="realtime-chart-section realtime-chart-indicator" aria-labelledby="realtimeChartIndicatorTitle">
       <div class="realtime-chart-row">
-        <h2 id="realtimeChartIndicatorTitle"><label for="realtimeChartIndicator">Indicator Calculation</label></h2>
-        <span data-indicator-progress role="progressbar" aria-label="Indicator calculation progress" aria-describedby="realtimeChartIndicatorStage" aria-valuemin="0" aria-valuemax="100" hidden></span>
+        <h2 id="realtimeChartIndicatorTitle">Live calculation</h2>
+        <span data-indicator-progress role="progressbar" aria-label="Live calculation progress" aria-describedby="realtimeChartIndicatorStage" aria-valuemin="0" aria-valuemax="100" hidden></span>
         <label class="master-switch">
-          <input type="checkbox" role="switch" id="realtimeChartIndicator" aria-describedby="realtimeChartIndicatorError" disabled>
+          <input type="checkbox" role="switch" id="realtimeChartIndicator" aria-labelledby="realtimeChartIndicatorTitle" aria-describedby="realtimeChartIndicatorError" disabled>
           <span aria-hidden="true"></span>
         </label>
       </div>
@@ -751,6 +757,7 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
   const verifyResult = menu.querySelector("[data-verify-result]");
   const verification = menu.querySelector("[data-verification]");
   const verificationValue = menu.querySelector("[data-verification-value]");
+  const verificationCount = menu.querySelector("[data-verification-count]");
   const previewPoll = preview.querySelector("[data-next-poll]");
   const previewVerification = preview.querySelector("[data-next-verification]");
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -890,6 +897,10 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
       updateText(verifyProgress, verifyMeter.hidden ? "" : `${verifyAllProgress}%`);
       updateText(verifyResult, verifyAllState === "offline" ? "Offline" : verifyAllState === "failed" ? "Failed" : "—");
       const coverage = view.verificationPercent === null ? "—" : `${view.verificationPercent}%`;
+      const completedChecks = view.successfulFullChecks;
+      updateText(verificationCount, completedChecks.toLocaleString("en-US"));
+      const countLabel = `${completedChecks} full verification runs completed at 100%`;
+      if (verificationCount.getAttribute("aria-label") !== countLabel) verificationCount.setAttribute("aria-label", countLabel);
       updateText(verificationValue, offline && view.verificationPercent !== null ? `${coverage} · Offline`
         : offline ? "Offline" : coverage);
 

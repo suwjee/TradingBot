@@ -1,31 +1,38 @@
 import { formatTehranTimestamp } from "../ui/symbol-format.js";
 
 const fontFamily = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-const dateFont = `400 9.5px ${fontFamily}`;
-const valueFont = `500 10px ${fontFamily}`;
+const dateFont = `500 11px ${fontFamily}`;
+const valueFont = `600 11px ${fontFamily}`;
 const barFormat = new Intl.NumberFormat("en-US");
 const priceFormats = new Map();
-const changeFormat = new Intl.NumberFormat("en-US", { signDisplay: "exceptZero", maximumFractionDigits: 3 });
+const changeFormat = new Intl.NumberFormat("en-US", { signDisplay: "exceptZero", minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const percentFormat = new Intl.NumberFormat("en-US", {
-  signDisplay: "exceptZero", style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 4,
+  signDisplay: "exceptZero", style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1,
 });
 
-export function paintMeasureLabel(ctx, stats, { left, right, top, bottom }, plotWidth, plotHeight, pipSize) {
-  const margin = 4, padding = 9, height = 55, gap = 6;
+export function measureRangeText(stats, precision) {
+  if (!priceFormats.has(precision)) {
+    priceFormats.set(precision, new Intl.NumberFormat("en-US", { minimumFractionDigits: precision, maximumFractionDigits: precision }));
+  }
+  const prices = priceFormats.get(precision);
+  return {
+    start: formatTehranTimestamp(stats.startTime),
+    end: formatTehranTimestamp(stats.endTime),
+    startPrice: prices.format(stats.startPrice),
+    endPrice: prices.format(stats.endPrice),
+  };
+}
+
+export function paintMeasureLabel(ctx, stats, { left, right, top, bottom }, plotWidth, plotHeight, precision, formatDate = formatTehranTimestamp) {
+  const margin = 4, padding = 11, height = 67, gap = 8;
+  const dateY = 14, priceY = 33, detailsY = 55;
   if (plotWidth <= margin * 2 || plotHeight < height + margin * 2) return;
 
-  const start = formatTehranTimestamp(stats.startTime, "  ");
-  const end = formatTehranTimestamp(stats.endTime, "  ");
-  const maximumFractionDigits = pipSize ? Math.max(2, 3 - Math.round(Math.log10(pipSize))) : 5;
-  if (!priceFormats.has(maximumFractionDigits)) {
-    priceFormats.set(maximumFractionDigits, new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits }));
-  }
-  const priceFormat = priceFormats.get(maximumFractionDigits);
-  const startPrice = priceFormat.format(stats.startPrice);
-  const endPrice = priceFormat.format(stats.endPrice);
-  const count = `${barFormat.format(stats.bars)} bar`;
+  const { startPrice, endPrice } = measureRangeText(stats, precision);
+  const start = formatDate(stats.startTime), end = formatDate(stats.endTime);
+  const count = `${barFormat.format(stats.bars)} ${stats.bars === 1 ? "bar" : "bars"}`;
   const movement = stats.pips == null ? `Δ ${changeFormat.format(stats.priceDelta)}`
-    : `${changeFormat.format(stats.pips)} pip`;
+    : `${changeFormat.format(stats.pips)} pips`;
   const percentage = stats.percentage == null ? "—" : percentFormat.format(stats.percentage / 100);
   const change = `${movement}  ·  ${percentage}`;
 
@@ -65,8 +72,8 @@ export function paintMeasureLabel(ctx, stats, { left, right, top, bottom }, plot
   ctx.fill();
   ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(padding, 35.5);
-  ctx.lineTo(width - padding, 35.5);
+  ctx.moveTo(padding, 43.5);
+  ctx.lineTo(width - padding, 43.5);
   ctx.strokeStyle = "#e0e9f7";
   ctx.stroke();
 
@@ -77,24 +84,24 @@ export function paintMeasureLabel(ctx, stats, { left, right, top, bottom }, plot
   ctx.font = dateFont;
   ctx.fillStyle = "#334863";
   const endX = padding + column + arrowWidth;
-  ctx.fillText(start, padding, 11);
-  ctx.fillText(end, endX, 11);
+  ctx.fillText(start, padding, dateY);
+  ctx.fillText(end, endX, dateY);
   ctx.textAlign = "center";
   ctx.fillStyle = "#526881";
   const arrowX = padding + column + arrowWidth / 2;
-  ctx.fillText("→", arrowX, 11);
-  ctx.fillText("→", arrowX, 26);
+  ctx.fillText("→", arrowX, dateY);
+  ctx.fillText("→", arrowX, priceY);
   ctx.font = valueFont;
   ctx.textAlign = "right";
-  ctx.fillText(count, naturalWidth - padding, 11);
+  ctx.fillText(count, naturalWidth - padding, dateY);
   ctx.textAlign = "left";
   ctx.fillStyle = "#334863";
-  ctx.fillText(startPrice, padding, 26);
-  ctx.fillText(endPrice, endX, 26);
-  ctx.fillText(stats.durationLabel, padding, 45);
+  ctx.fillText(startPrice, padding, priceY);
+  ctx.fillText(endPrice, endX, priceY);
+  ctx.fillText(stats.durationLabel, padding, detailsY);
   ctx.textAlign = "right";
   ctx.fillStyle = stats.priceDelta > 0 ? "#08745e" : stats.priceDelta < 0 ? "#ad2945" : "#334863";
-  ctx.fillText(change, naturalWidth - padding, 45);
+  ctx.fillText(change, naturalWidth - padding, detailsY);
   ctx.restore();
-  return { left: x, right: x + width, top: y, bottom: y + height };
+  return { left: x, right: x + width, top: y, bottom: y + height, dateEnd: y + 23, priceEnd: y + 43 };
 }

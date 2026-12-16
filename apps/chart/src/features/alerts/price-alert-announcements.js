@@ -1,6 +1,6 @@
 import { icon } from "../../ui/icons.js";
 
-export function createPriceAlertAnnouncements({ shell, sound, reportProblem }) {
+export function createPriceAlertAnnouncements({ shell, sound, reportProblem, notificationSettings = () => ({}) }) {
   const banners = document.createElement("section");
   banners.className = "price-alert-announcements";
   banners.setAttribute("aria-label", "Triggered price alerts");
@@ -29,9 +29,11 @@ export function createPriceAlertAnnouncements({ shell, sound, reportProblem }) {
 
   function trigger(rule, message, symbol, price) {
     dismiss(rule.id);
-    let duration = rule.tone !== "off" && rule.untilStopped ? Infinity : Math.max(1, Number(rule.seconds) || 5);
+    const { notifyTrading = true, notifySystem = true, notifySound = true } = notificationSettings();
+    const audible = notifySound && rule.tone !== "off";
+    let duration = audible && rule.untilStopped ? Infinity : Math.max(1, Number(rule.seconds) || 5);
     const entry = {};
-    if (rule.system !== false) {
+    if (notifySystem && rule.system !== false) {
       try {
         if (window.Notification?.permission !== "granted") {
           reportProblem("system", "System notifications need browser permission.");
@@ -43,13 +45,13 @@ export function createPriceAlertAnnouncements({ shell, sound, reportProblem }) {
         reportProblem("system", "Could not deliver a system notification.");
       }
     }
-    if (rule.tone !== "off") {
+    if (audible) {
       try {
         entry.voice = sound.playVoice(duration, { volume: rule.volume / 100, tone: rule.tone });
       } catch {}
       reportProblem("sound", entry.voice ? "" : "Alert sound is unavailable in this tab.");
     }
-    if (rule.inApp) {
+    if (notifyTrading && rule.inApp) {
       const banner = document.createElement("article");
       banner.className = "price-alert-announcement";
       banner.innerHTML = `

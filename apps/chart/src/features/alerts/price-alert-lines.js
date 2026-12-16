@@ -134,7 +134,8 @@ export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, ed
       const y = coordinateAt(entry.rule.price);
       if (!Number.isFinite(y)) return;
       entry.gesture = { pointerId: event.pointerId, startY: event.clientY,
-        offset: event.clientY - chartElement.getBoundingClientRect().top - y, height, price: entry.rule.price };
+        offset: (event.clientY - chartElement.getBoundingClientRect().top) / (chartElement.currentCSSZoom || 1) - y,
+        height, price: entry.rule.price };
       button.setPointerCapture(event.pointerId);
     };
     toolbar.onpointermove = event => {
@@ -145,7 +146,7 @@ export function createPriceAlertLines({ shell, chartElement, getPlot, redraw, ed
         ignoreClick = true;
         cancelConfirmation();
       }
-      const y = event.clientY - chartElement.getBoundingClientRect().top - gesture.offset;
+      const y = (event.clientY - chartElement.getBoundingClientRect().top) / (chartElement.currentCSSZoom || 1) - gesture.offset;
       const price = getPlot().priceAt(Math.max(0, Math.min(gesture.height - 1, y)));
       if (Number.isFinite(price)) {
         gesture.price = price;

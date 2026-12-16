@@ -1,13 +1,18 @@
 import fs from "node:fs";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { writeAtomicCalculationCache } from "./calculation-cache.js";
 import { readBoundedBody } from "./request-body.js";
 import { normalizeAlertRule } from "../src/features/alerts/rules.js";
+import { validChartSettings } from "../src/features/chart-settings.js";
+import { isAppliedWorkspacePreference } from "../src/features/applied-settings.js";
+import { chartTimeframes } from "../src/features/chart-timeframes.js";
 
 const CHART_KEY = /^(indicator|realtime|bookmark):[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 const COLOR = /^#[a-f0-9]{6}$/i;
 const MAX_REQUEST_BYTES = 1024 * 1024;
 const isRecord = (value) => value != null && typeof value === "object" && !Array.isArray(value);
+const validTimeframe = value => chartTimeframes.some(item => item.s === value);
 
 function validForm(value) {
   return isRecord(value) && isRecord(value.controls)
@@ -20,6 +25,14 @@ function validForm(value) {
 }
 
 function validPreference(key, value) {
+  if (key === "chart-settings") return validChartSettings(value);
+  if (key === "chart-timeframe") return validTimeframe(value);
+  if (key === "timeframe-pins") return Array.isArray(value) && value.length > 0 &&
+    value.every(validTimeframe) && new Set(value).size === value.length;
+  if (key === "panel-widths") return isRecord(value) && Object.keys(value).every(id =>
+    ["objectTree", "indicatorModal"].includes(id) && Number.isSafeInteger(value[id]) && value[id] >= 180 && value[id] <= 1600);
+  if (typeof key === "string" && /^viewport:[a-f0-9-]{36}:\d+$/i.test(key))
+    return Number.isFinite(value) && value > 0 && value <= 100_000_000;
   if (key === "drawing-order") {
     return Array.isArray(value) && value.length <= 32
       && value.every((item) => typeof item === "string" && /^[a-z]{1,24}$/.test(item));
@@ -65,16 +78,16 @@ export function createWorkspacePreferencesApi(cacheRoot) {
   const file = path.join(cacheRoot, "workspace-preferences.json");
   let clearRevision = 0;
 
-  function readPreferences() {
+  function readState() {
     try {
       const stored = JSON.parse(fs.readFileSync(file, "utf8"));
       if (!isRecord(stored) || stored.version !== 1 || !isRecord(stored.preferences)
         || !Object.entries(stored.preferences).every(([key, value]) => validPreference(key, value))) {
         throw new Error("Invalid workspace preferences file.");
       }
-      return stored.preferences;
+      return stored;
     } catch (error) {
-      if (error.code === "ENOENT") return {};
+      if (error.code === "ENOENT") return { version: 1, preferences: {} };
       throw error;
     }
   }
@@ -92,11 +105,23 @@ export function createWorkspacePreferencesApi(cacheRoot) {
       return send(405, { error: "Method not allowed." });
     }
     try {
-      if (req.method === "GET") return send(200, { preferences: readPreferences() });
+      if (req.method === "GET") {
+        const { preferences, settingsResetId } = readState();
+        return send(200, { preferences, settingsResetId });
+      }
       if (req.method === "DELETE") {
-        fs.rmSync(file, { force: true });
+        const scope = new URL(req.url || "/", "http://localhost").searchParams.get("scope");
+        let settingsResetId;
+        if (scope === "settings") {
+          settingsResetId = randomUUID();
+          const otherPreferences = Object.fromEntries(Object.entries(readState().preferences)
+            .filter(([key]) => !isAppliedWorkspacePreference(key)));
+          otherPreferences["indicator-enabled"] = false;
+          writeAtomicCalculationCache(file, JSON.stringify({ version: 1, settingsResetId, preferences: otherPreferences }));
+        } else if (scope === null) fs.rmSync(file, { force: true });
+        else return send(400, { error: "Unknown workspace preference scope." });
         clearRevision += 1;
-        return send(200, { cleared: true });
+        return send(200, { cleared: true, settingsResetId });
       }
       if (req.headers["content-type"]?.split(";")[0].trim() !== "application/json") {
         return send(415, { error: "Workspace preferences require JSON." });
@@ -112,9 +137,11 @@ export function createWorkspacePreferencesApi(cacheRoot) {
         return send(400, { error: "Invalid workspace preference." });
       }
       if (revision !== clearRevision) return send(409, { error: "Workspace preferences were cleared." });
-      const preferences = readPreferences();
-      preferences[update.key] = update.value;
-      writeAtomicCalculationCache(file, JSON.stringify({ version: 1, preferences }));
+      const state = readState();
+      if (state.settingsResetId && isAppliedWorkspacePreference(update.key) && state.settingsResetId !== update.settingsResetId)
+        return send(409, { error: "Applied settings were restored to defaults." });
+      state.preferences[update.key] = update.value;
+      writeAtomicCalculationCache(file, JSON.stringify(state));
       return send(200, { saved: true });
     } catch {
       return send(500, { error: "Workspace preferences are unavailable." });

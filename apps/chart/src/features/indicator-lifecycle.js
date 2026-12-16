@@ -37,6 +37,13 @@ export function migrateIndicatorVisibility(controls) {
     const key = `${prefix}TfNaColor`;
     if (migrated[key] === "#b8b8b8") migrated[key] = "#808080";
   }
+  for (const [label, previous] of [
+    ["phLabelColor", "primaryArrowColor"], ["plLabelColor", "primaryCircleColor"],
+    ["mblLabelColor", "mblColor"], ["stopAllLabelColor", "stopAllBorder"],
+    ["foundationStarColor", "secondaryTfNaColor"], ["foundationXColor", "secondaryTfNaColor"],
+  ]) {
+    if (typeof migrated[previous] === "string" && migrated[label] == null) migrated[label] = migrated[previous];
+  }
   if (typeof trueFalseVisible === "boolean") {
     for (const key of ["foundationTfVisible", "secondaryTfVisible", "primaryTfVisible"]) {
       migrated[key] ??= trueFalseVisible;

@@ -1,12 +1,19 @@
 import { buildReviewBody, mountReview } from "./render.js";
-import { isLiveReportId, liveReportLocation } from "./tab.js";
+import { calculationReportChannel, calculationReportPublication, calculationReportSubscribe,
+  isCalculationReportId, isLiveReportId, liveReportLocation,
+  readCalculationChartTraces, reportFollowsRevision } from "./tab.js";
+import { applyInterfaceScale, chartSettingsPreference, CHART_SETTINGS_KEY, readChartSettings } from "../chart-settings.js";
+import { createWorkspacePreferences } from "../workspace-preferences.js";
+import { appliedSettingsResetEventKey } from "../applied-settings.js";
 import { reviewView } from "./view.js";
 import { createErrorJournalClient } from "../error-journal.js";
 import { errorDetails, scrubDiagnostic } from "../diagnostic-details.js";
 import { installRuntimeDiagnostics, isLocalTransportFailure } from "../runtime-diagnostics.js";
+import { mountLauncherHealth } from "../launcher-health.js";
 
 const loading = document.getElementById("review-loading");
 const app = document.getElementById("app");
+mountLauncherHealth();
 const journal = createErrorJournalClient({ storage: localStorage, changed: entries => diagnostics.publishNewServerDiagnostics(entries) });
 let journalFailed = false;
 const diagnostics = installRuntimeDiagnostics(entry => {
@@ -43,6 +50,99 @@ let renderedId;
 let listeners;
 let archivePending = false;
 let archiveMessage = "";
+let followsLive = false;
+let currentReport;
+let filterMarkup;
+const eventMarkup = new WeakMap();
+applyInterfaceScale(readChartSettings().zoom);
+const workspacePreferences = createWorkspacePreferences({ storage: localStorage });
+async function restoreReportScale() {
+  await workspacePreferences.load();
+  applyInterfaceScale(workspacePreferences.get(chartSettingsPreference, readChartSettings()).zoom ?? 100);
+}
+void restoreReportScale();
+window.addEventListener("storage", event => {
+  if (event.key === appliedSettingsResetEventKey) void restoreReportScale();
+  else if (workspacePreferences.syncStorage(event.key) === chartSettingsPreference || event.key === CHART_SETTINGS_KEY)
+    applyInterfaceScale(workspacePreferences.get(chartSettingsPreference, readChartSettings()).zoom ?? 100);
+});
+
+function templateFragment(body) {
+  const template = document.createElement("template");
+  template.innerHTML = body;
+  return template.content;
+}
+
+function reconcileChildren(parent, wanted, identify, reconcile) {
+  const existing = new Map([...parent.children].map(node => [identify(node), node]));
+  let cursor = parent.firstElementChild;
+  for (const incoming of [...wanted.children]) {
+    const key = identify(incoming);
+    const previous = existing.get(key);
+    const node = reconcile(previous, incoming);
+    existing.delete(key);
+    if (previous && node !== previous) {
+      previous.replaceWith(node);
+      if (previous === cursor) cursor = node;
+    }
+    if (node !== cursor) parent.insertBefore(node, cursor);
+    cursor = node.nextElementSibling;
+  }
+  for (const node of existing.values()) node.remove();
+}
+
+function patchActivity(fragment) {
+  const scroll = app.querySelector("#execution-scroll");
+  const list = scroll.querySelector("#execution-live-list");
+  const original = scroll.querySelector("#execution-full");
+  const incoming = fragment.querySelector("#execution-live-list");
+  const anchor = scroll.scrollTop > 0 ? list.firstElementChild || original.querySelector("li") : null;
+  const before = anchor?.offsetTop;
+  reconcileChildren(list, incoming, row => row.dataset.liveRevision, (row, next) => row || next);
+  list.hidden = incoming.hidden;
+  const nextOriginal = fragment.querySelector("#execution-full");
+  if (original.innerHTML !== nextOriginal.innerHTML) original.replaceChildren(...nextOriginal.children);
+  scroll.querySelector("#execution-empty").hidden = fragment.querySelector("#execution-empty").hidden;
+  if (anchor?.isConnected) scroll.scrollTop += anchor.offsetTop - before;
+}
+
+function patchBehavior(fragment, previousBridge, nextBridge) {
+  const patchText = (selector) => {
+    const previous = [...app.querySelectorAll(selector)];
+    [...fragment.querySelectorAll(selector)].forEach((value, i) => {
+      if (previous[i] && previous[i].textContent !== value.textContent) previous[i].textContent = value.textContent;
+    });
+  };
+  patchText(".calculation-meta dd");
+  patchText(".filter-total-count");
+  patchText(".filter-all-count");
+  const filters = fragment.querySelector("#filter-groups");
+  if (filters.innerHTML !== filterMarkup) {
+    filterMarkup = filters.innerHTML;
+    app.querySelector("#filter-groups").replaceChildren(...filters.children);
+  }
+  reconcileChildren(app.querySelector("#review-days"), fragment.querySelector("#review-days"),
+    day => day.dataset.timeGroup, (day, incoming) => {
+      if (!day || !incoming.dataset.timeGroup) {
+        incoming.querySelectorAll(".event").forEach(event => eventMarkup.set(event, event.outerHTML));
+        return incoming;
+      }
+      reconcileChildren(day.querySelector(".events"), incoming.querySelector(".events"),
+        event => event.dataset.id, (event, replacement) => {
+          const markup = replacement.outerHTML;
+          if (!event || eventMarkup.get(event) !== markup) {
+            eventMarkup.set(replacement, markup);
+            return replacement;
+          }
+          const detail = event.querySelector("[data-bridge-id]");
+          const output = detail?.querySelector(".bridge-placeholder");
+          if (output?.childNodes.length && JSON.stringify(previousBridge[event.dataset.id]) !== JSON.stringify(nextBridge[event.dataset.id]))
+            output.replaceChildren();
+          return event;
+        });
+      return day;
+    });
+}
 
 function updateArchiveControls() {
   app.querySelector("#export-zip").disabled = archivePending;
@@ -54,7 +154,7 @@ function stylesheetText(sheet) {
     ? stylesheetText(rule.styleSheet) : rule.cssText).join("\n");
 }
 
-function wireArchive(payload, snapshot, review, reopen) {
+function wireArchive() {
   const trigger = app.querySelector("#export-zip");
   const dialog = app.querySelector("#export-dialog");
   const form = app.querySelector("#export-form");
@@ -81,7 +181,8 @@ function wireArchive(payload, snapshot, review, reopen) {
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const formats = selectedFormats();
-    if (archivePending || !formats.length) return;
+    if (archivePending || !formats.length || !currentReport) return;
+    const { payload, snapshot, review } = currentReport;
     const exportedAt = new Date();
     dialog.close();
     const view = reviewView(app);
@@ -112,35 +213,49 @@ function wireArchive(payload, snapshot, review, reopen) {
       if (document.activeElement === document.body) app.querySelector("#export-zip").focus({ preventScroll: true });
     }
   });
-  if (reopen && !archivePending) openDialog();
 }
 
-async function renderReview({ payload, snapshot }) {
+async function renderReview({ payload, snapshot }, isCurrent) {
   const calculationId = snapshot?.calculation?.calculationId;
   if (calculationId && calculationId === renderedId) return;
-  const review = await buildReviewBody(payload, snapshot);
-  const { hash, reviewId, body, bridgeData } = review;
-  const view = reviewView(app);
+  const baselineId = snapshot.reportTiming?.full?.id || calculationId;
+  const reportSnapshot = { ...snapshot, chartExecution: readCalculationChartTraces()[baselineId] };
+  const review = await buildReviewBody(payload, reportSnapshot);
+  if (!isCurrent()) return;
+  const fragment = templateFragment(review.body);
+  const previous = currentReport;
+  const view = previous && reviewView(app);
   const active = document.activeElement;
-  const focusId = app.contains(active) && active.id;
-  const { scrollX, scrollY } = window;
-
+  const focusFilter = active?.classList.contains("category-filter") ? active.value : null;
+  const focusParent = active?.dataset.filterParent;
   listeners?.abort();
   listeners = new AbortController();
-  app.innerHTML = body;
-  reviewView(app, view);
-  mountReview(bridgeData, { signal: listeners.signal });
-  wireArchive(payload, snapshot, review, view.exportOpen);
-  if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
-  window.scrollTo(scrollX, scrollY);
-  document.title = `Indicator Info · ${reviewId}`;
-  document.body.dataset.payloadHash = hash;
-  document.body.dataset.reviewId = reviewId;
-  loading.remove();
+  currentReport = { payload, snapshot: reportSnapshot, review };
+  if (previous) {
+    patchActivity(fragment);
+    patchBehavior(fragment, previous.review.bridgeData, review.bridgeData);
+    reviewView(app, view);
+    if (!active?.isConnected && (focusFilter || focusParent)) {
+      [...app.querySelectorAll(".category-filter, [data-filter-parent]")]
+        .find(node => focusFilter ? node.value === focusFilter : node.dataset.filterParent === focusParent)
+        ?.focus({ preventScroll: true });
+    }
+  } else {
+    filterMarkup = fragment.querySelector("#filter-groups").innerHTML;
+    fragment.querySelectorAll(".event").forEach(event => eventMarkup.set(event, event.outerHTML));
+    app.append(fragment);
+    if (followsLive) app.querySelector("#execution-status").textContent = "Following live calculation";
+    wireArchive();
+    document.title = "Calculation Report · TradingBot";
+    loading.remove();
+  }
+  mountReview(review.bridgeData, { signal: listeners.signal });
+  document.body.dataset.payloadHash = review.hash;
+  document.body.dataset.reviewId = review.reviewId;
   renderedId = calculationId;
 }
 
-async function fetchReport(url, options) {
+async function fetchReport(url, options, isCurrent = () => true) {
   const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(12_000), ...options });
   if (response.status === 304) return response;
   const result = await response.json();
@@ -150,51 +265,113 @@ async function fetchReport(url, options) {
     error.waitingForCalculation = result?.code === "NO_SAVED_CALCULATION";
     throw error;
   }
-  await renderReview(result);
+  if (isCurrent()) await renderReview(result, isCurrent);
   return response;
 }
 
 async function loadCalculationReport() {
-  const identity = location.pathname.replace(/^\/info\/?/, "");
-  if (!identity) { fail("This report has no calculation identity."); return; }
-  const url = `/api/info/${identity}`;
-  const follow = liveReportLocation(identity) && new URLSearchParams(location.search).get("follow") === "1";
-  let lastFailure;
-  try {
-    await fetchReport(url, { method: isLiveReportId(identity) ? "POST" : "GET" });
-  } catch (error) {
-    if (!follow) {
+  let identity = location.pathname.replace(/^\/info\/?/, "");
+  if (!isCalculationReportId(identity)) { fail("This report has no calculation identity."); return; }
+  followsLive = new URLSearchParams(location.search).get("follow") === "1";
+  if (!followsLive) {
+    try {
+      await fetchReport(`/api/info/${identity}`, { method: isLiveReportId(identity) ? "POST" : "GET" });
+    } catch (error) {
       recordReportError("REPORT_LOAD_FAILED", error);
       fail(`Could not load this calculation report: ${error.displayMessage ?? error.message}`);
     }
+    return;
   }
-  if (!follow) return;
 
-  let tag;
-  let inFlight = false;
+  let tag, loadedIdentity, lastFailure, notifiedRevision;
+  let inFlight = false, pendingRefresh = false;
   let timer;
-  async function refresh() {
-    if (inFlight) return;
+  function subscribeToChart() {
+    window.opener?.postMessage({ type: calculationReportSubscribe }, location.origin);
+  }
+  function notifyRevision(revision) {
+    if (revision === renderedId || revision === notifiedRevision) return;
+    notifiedRevision = revision;
+    void refresh(true);
+  }
+  async function refresh(force = false) {
+    if (inFlight) {
+      pendingRefresh ||= force === true;
+      return;
+    }
     clearTimeout(timer);
-    if (document.hidden) return;
+    if (document.hidden && force !== true) return;
     inFlight = true;
+    const target = identity;
+    const isCurrent = () => target === identity;
+    const url = `/api/info/${target}`;
     try {
-      const response = await fetchReport(`${url}?latest=1`, {
-        headers: tag ? { "If-None-Match": tag } : undefined,
-      });
-      tag = response.headers.get("ETag") || tag;
+      if (target !== loadedIdentity) {
+        try {
+          await fetchReport(url, { method: isLiveReportId(target) ? "POST" : "GET" }, isCurrent);
+          if (isCurrent()) loadedIdentity = target;
+        } catch (error) {
+          if (!liveReportLocation(target)) throw error;
+          // A past revision can expire while its calculation still has a published head.
+        }
+      }
+      if (!isCurrent()) return;
+      if (liveReportLocation(target)) {
+        const response = await fetchReport(`${url}?latest=1`, {
+          headers: tag ? { "If-None-Match": tag } : undefined,
+        }, isCurrent);
+        if (!isCurrent()) return;
+        tag = response.headers.get("ETag") || tag;
+        loadedIdentity = target;
+      }
+      if (location.pathname !== `/info/${target}`) {
+        const address = new URL(location.href);
+        address.pathname = `/info/${target}`;
+        history.replaceState(null, "", address);
+      }
       lastFailure = undefined;
     } catch (error) {
+      if (!isCurrent()) return;
       if (!error.waitingForCalculation && lastFailure !== error.message) recordReportError("REPORT_REFRESH_FAILED", error);
       lastFailure = error.message;
       if (!renderedId) fail(`Waiting for the chart calculation. ${error.displayMessage ?? error.message}`);
     } finally {
       inFlight = false;
-      if (!document.hidden) timer = setTimeout(refresh, 3_000);
+      if (pendingRefresh) {
+        pendingRefresh = false;
+        void refresh(true);
+      } else if (!document.hidden) timer = setTimeout(() => {
+        subscribeToChart();
+        void refresh();
+      }, 3_000);
     }
   }
-  document.addEventListener("visibilitychange", refresh);
-  void refresh();
+  window.addEventListener("message", ({ origin, source, data }) => {
+    if (origin !== location.origin || !source || source !== window.opener || data?.type !== calculationReportPublication
+      || !isCalculationReportId(data.revision)) return;
+    if (data.revision !== identity && !reportFollowsRevision(identity, data.revision)) {
+      identity = data.revision;
+      tag = undefined;
+      notifiedRevision = undefined;
+    }
+    notifyRevision(data.revision);
+  });
+  if (typeof BroadcastChannel === "function") {
+    const channel = new BroadcastChannel(calculationReportChannel);
+    channel.onmessage = ({ data }) => {
+      if (!isCalculationReportId(data?.revision)) return;
+      if (reportFollowsRevision(identity, data.revision)) notifyRevision(data.revision);
+      else subscribeToChart();
+    };
+  }
+  function reconnect() {
+    subscribeToChart();
+    void refresh();
+  }
+  document.addEventListener("visibilitychange", reconnect);
+  window.addEventListener("online", reconnect);
+  subscribeToChart();
+  void refresh(true);
 }
 
 loadCalculationReport();

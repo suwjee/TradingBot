@@ -1,8 +1,10 @@
 import { isLocalTransportFailure } from "./runtime-diagnostics.js";
+import { clearAppliedBrowserSettings, isAppliedWorkspacePreference } from "./applied-settings.js";
 
 const API = "/api/workspace-preferences";
 const STORAGE_PREFIX = "qg:workspace-preference:v1:";
 const RETRY_DELAY_MS = 3_000;
+const SETTINGS_REVISION_KEY = "qg:workspace-settings-revision";
 
 export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage, now = Date.now, canSync = () => true, onDeferred } = {}) {
   const values = new Map();
@@ -35,7 +37,8 @@ export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage
     try {
       let entry = values.get(key);
       while (entry?.pending) {
-        const body = JSON.stringify({ key, value: entry.value });
+        const settingsResetId = isAppliedWorkspacePreference(key) ? storage?.getItem(SETTINGS_REVISION_KEY) : undefined;
+        const body = JSON.stringify({ key, value: entry.value, ...(settingsResetId && { settingsResetId }) });
         const response = await fetcher(API, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -49,6 +52,10 @@ export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage
           return;
         }
         retryAt.delete(key);
+        if (response.status === 409 && isAppliedWorkspacePreference(key)) {
+          await load();
+          return;
+        }
         if (!response.ok) return;
         if (values.get(key) === entry) {
           entry.pending = false;
@@ -99,8 +106,13 @@ export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage
     try {
       const response = await fetcher(API, { cache: "no-store", signal: AbortSignal.timeout(3_000) });
       if (response.ok) {
-        const { preferences } = await response.json();
+        const { preferences, settingsResetId } = await response.json();
         if (current !== revision) return;
+        if (settingsResetId && storage?.getItem(SETTINGS_REVISION_KEY) !== settingsResetId) {
+          discard(isAppliedWorkspacePreference);
+          clearAppliedBrowserSettings(storage, globalThis.sessionStorage);
+          storage?.setItem(SETTINGS_REVISION_KEY, settingsResetId);
+        }
         for (const [key, value] of Object.entries(preferences || {})) {
           if (values.has(key) || read(key)?.pending) continue;
           const entry = { value, pending: false };
@@ -138,14 +150,23 @@ export function createWorkspacePreferences({ fetcher = globalThis.fetch, storage
     return key;
   }
 
-  async function clear() {
-    const response = await fetcher(API, { method: "DELETE", signal: AbortSignal.timeout(8_000) });
-    if (!response.ok) throw new Error(`Workspace preferences clear HTTP ${response.status}`);
+  function discard(matches) {
     revision += 1;
-    values.clear();
-    retryAt.clear();
+    for (const key of values.keys()) if (matches(key)) values.delete(key);
+    for (const key of retryAt.keys()) if (matches(key)) retryAt.delete(key);
     const keys = Array.from({ length: storage?.length || 0 }, (_, index) => storage.key(index));
-    for (const key of keys) if (key?.startsWith(STORAGE_PREFIX)) storage.removeItem(key);
+    for (const key of keys) if (key?.startsWith(STORAGE_PREFIX) && matches(key.slice(STORAGE_PREFIX.length))) storage.removeItem(key);
+  }
+
+  async function clear(scope) {
+    const applied = scope === "settings";
+    const response = await fetcher(applied ? API + "?scope=settings" : API, { method: "DELETE", signal: AbortSignal.timeout(8_000) });
+    if (!response.ok) throw new Error(`Workspace preferences clear HTTP ${response.status}`);
+    discard(applied ? isAppliedWorkspacePreference : () => true);
+    if (applied) {
+      const { settingsResetId } = await response.json();
+      if (settingsResetId) storage?.setItem(SETTINGS_REVISION_KEY, settingsResetId);
+    }
   }
 
   return { get, set, load, retryPending, syncStorage, clear };
