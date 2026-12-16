@@ -444,7 +444,9 @@ export function buildCandleFilename(symbolName, resolution, firstTime, lastTime)
 }
 
 function marketIdentity(symbolName) {
-  const parts = String(symbolName || "").trim().toUpperCase().replace(/:/g, "_").split("_").filter(Boolean);
+  const value = String(symbolName || "").trim().toUpperCase();
+  if (/^[A-Z0-9][A-Z0-9._-]*$/.test(value)) return { broker: "BINANCE", symbol: value };
+  const parts = value.replace(/:/g, "_").split("_").filter(Boolean);
   if (parts[0] === "FARAZ" && parts.length > 2) parts.shift();
   if (parts.length < 2) throw new Error("The market symbol must include broker and symbol.");
   return { broker: parts.shift(), symbol: parts.join("_") };
@@ -483,7 +485,7 @@ export function normalizeClearTextSession(value) {
 }
 
 export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", ".."), localStateRoot, launchBrowser, fetchImpl = fetchProvider, rawStore: sharedRawStore, now = Date.now,
-  isRealtimeHistoryRepairActive = () => false, rawUpdateGate = createRawUpdateGate(), reportDiagnostic } = {}) {
+  isRealtimeHistoryRepairActive = () => false, rawUpdateGate = createRawUpdateGate(), reportDiagnostic, launcherSession = randomUUID() } = {}) {
   const localState = resolveLocalStatePaths(workspaceRoot, localStateRoot);
   const secretDir = localState.secret;
   const secretPath = path.join(secretDir, "faraz-session.dpapi.json");
@@ -947,7 +949,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
 
   function endpointSymbolName(symbolName) {
     const requested = String(symbolName || "").trim();
-    const normalized = requested.replace(/:/g, "_").toUpperCase();
+    const normalized = requested.replace(/^BINANCE:/i, "").replace(/:/g, "_").toUpperCase();
     if (historyAuth?.symbolName?.replace(/:/g, "_").toUpperCase() === normalized) return historyAuth.symbolName;
     return normalized;
   }
@@ -2045,11 +2047,15 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
           }
           if (status !== "unavailable") reportProgress(95);
           const oldVerification = current.metadata.candleVerification;
-          const previousSuccesses = oldVerification?.successfulFullChecks ?? 0;
+          const previousSuccesses = oldVerification?.launcherSession === launcherSession
+            ? oldVerification.successfulFullChecks ?? 0 : 0;
           const completedFullCheck = verifyAll && status === "verified" && verification.status === "verified"
             && verification.totalCount > 0 && checkedCount > 0;
-          if (previousSuccesses || completedFullCheck) {
-            verification = { ...verification, successfulFullChecks: previousSuccesses + Number(completedFullCheck) };
+          if (completedFullCheck) {
+            verification = { ...verification, successfulFullChecks: previousSuccesses + 1, launcherSession };
+          } else if (oldVerification?.successfulFullChecks) {
+            verification = { ...verification, successfulFullChecks: oldVerification.successfulFullChecks,
+              ...(oldVerification.launcherSession && { launcherSession: oldVerification.launcherSession }) };
           }
           const verificationChanged = (verification.verifiedCount || verification.nextIndex || oldVerification)
             && JSON.stringify(verification) !== JSON.stringify(oldVerification);
@@ -2066,7 +2072,8 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
             ...(parallelVerification ? { baseSha256: current.metadata.dataSha256, verificationThrough } : {}),
             verification: { status: parallelVerification && status !== "unavailable" ? verification.status : status,
               verifiedCount: verification.verifiedCount, totalCount: verification.totalCount,
-              ...(verification.successfulFullChecks && { successfulFullChecks: verification.successfulFullChecks }),
+              ...(verification.launcherSession === launcherSession && { launcherSession,
+                successfulFullChecks: verification.successfulFullChecks }),
               checkedCount, correctedCount, recoveredCount: gapCandles.length } });
         } catch (error) {
           if (signal.reason === rawApplyPaused && !res.destroyed) return sendResult(409, rawApplyPaused);

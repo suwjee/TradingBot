@@ -26,8 +26,8 @@ from order_audit_engine import (
 
 
 E_ZONE_VERSION = "6.16.2"
-E_ZONE_IMPLEMENTATION_VERSION = "6.20.5"
-E_ZONE_LAST_MODIFIED = "2026-12-03T22:21:18+03:30"
+E_ZONE_IMPLEMENTATION_VERSION = "6.20.7"
+E_ZONE_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
 
 _E_PARENT_STOP_CACHE_LIMIT = 65536
 _LIVE_DISCOVERY_MIN_CANDLES = 2048
@@ -151,6 +151,7 @@ class EOrderMarketCache:
         self.reset_leg_indexes = {}
         self.main_positions: dict[datetime, int] = {}
         self.source_extremes: dict[tuple[str, int, int], tuple[int, datetime, Decimal]] = {}
+        self.parent_stops: dict[tuple, tuple[int, datetime] | None] = {}
 
 
 class LiveEContinuation:
@@ -797,10 +798,23 @@ class EZoneDetector(OrderAuditEngineMixin):
     ) -> tuple[int, datetime] | None:
         start = max(source_time, self.range_start)
         if self._live_continuation is not None:
+            # One horizon can visit the same parent during discovery, audit
+            # rebuilding, and Order_B feedback. Record the crossing dependency
+            # on its first lookup and retain the resolved main-candle position
+            # for the other callers at this exact horizon.
+            market = self._live_continuation._order_market
+            cache = market.parent_stops if market is not None and market.chronology is self.chronology else None
+            key = self.direction, start, self.range_end, level
+            found = cache.get(key, _NOT_CACHED) if cache is not None else _NOT_CACHED
+            if found is not _NOT_CACHED:
+                return found
             event = self._live_continuation.first_stop(
                 self, start, level, less=self.direction == "bullish", search=self._search_parent_stop,
             )
-            return (self._main_index(event), event) if event is not None else None
+            found = (self._main_index(event), event) if event is not None else None
+            if cache is not None and len(cache) < _E_PARENT_STOP_CACHE_LIMIT:
+                cache[key] = found
+            return found
 
         # Cold feedback passes share this immutable chronology. Retain the
         # market lookup only, scoped by the strict comparison and exact range.
@@ -1355,6 +1369,7 @@ class EZoneDetector(OrderAuditEngineMixin):
 
         chains: list[tuple[object, list[EZone]]] = []
         candidates: list[EZone] = []
+        registered_e_parents = set()
         for s_zone, stop_event in stopped_parents:
             # Every fully formed S starts an independent provisional E chain.
             # Final lifecycle eligibility is resolved after all candidate
@@ -1369,11 +1384,19 @@ class EZoneDetector(OrderAuditEngineMixin):
             chain: list[EZone] = []
             owned_sources = {source_time for source_time, _index in self._accepted_e_source_identities}
             while True:
+                # Discovery only adds to the audit ledger. A repeated E parent
+                # in another provisional chain already registered the same
+                # physical Order and creation cause at this exact stop.
+                registration = None if parent_type == "S" else (
+                    parent.source_time, parent.family, parent.number, stop_event,
+                )
                 zone = self._zone(
                     family, number, parent_type, parent, stop_event,
                     e_owned_source_times=owned_sources,
-                    parent_order_registered=parent_type == "S",
+                    parent_order_registered=registration is None or registration in registered_e_parents,
                 )
+                if registration is not None:
+                    registered_e_parents.add(registration)
                 if zone is None:
                     break
                 if zone.source_index in chain_sources:

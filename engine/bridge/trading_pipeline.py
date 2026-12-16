@@ -9,6 +9,7 @@ not reimplement them.
 from __future__ import annotations
 
 import argparse
+import gc
 import importlib.util
 import json
 import sys
@@ -49,9 +50,10 @@ _DTFMT = "{:04d}-{:02d}-{:02d} {:02d}:{:02d}:{:02d}"
 
 
 TRADING_PIPELINE_VERSION = "1.16.0"
-TRADING_PIPELINE_IMPLEMENTATION_VERSION = "1.23.3"
-TRADING_PIPELINE_LAST_MODIFIED = "2026-12-11T09:01:41+03:30"
+TRADING_PIPELINE_IMPLEMENTATION_VERSION = "1.23.7"
+TRADING_PIPELINE_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
 MBL_EXTENSION_CANDLES = 400
+_WORKER_GC_THRESHOLD = 48_000
 
 TEHRAN = ZoneInfo("Asia/Tehran")
 _progress_sink = ContextVar("progress_sink", default=None)
@@ -138,6 +140,17 @@ def display_epoch(value: str | datetime) -> int:
     cached = _display_epoch_cache.get(value)
     if cached is not None:
         return cached
+    # Native display times use the canonical ISO calendar form. Preserve the
+    # original parser for the other spellings accepted by strptime.
+    if type(value) is str and len(value) == 19 and value[10] == " ":
+        try:
+            stamp = datetime.fromisoformat(value)
+        except ValueError:
+            stamp = None
+        if stamp is not None and stamp.isoformat(" ") == value:
+            result = epoch(stamp)
+            _display_epoch_cache[value] = result
+            return result
     result = epoch(datetime.strptime(value, "%Y-%m-%d %H:%M:%S"))
     _display_epoch_cache[value] = result
     return result
@@ -332,20 +345,12 @@ def build_candle_objects(engine, buckets: list[dict], *, start_index: int = 0):
     candle_type = engine.Candle
     classify = engine.classify_candle_color
     local = local_datetime
-    fmt = _DTFMT.format
     for index, item in enumerate(buckets, start=start_index):
         stamp = local(item["time"])
         append(candle_type(
             index=index,
             timestamp=stamp,
-            display_time=fmt(
-                stamp.year,
-                stamp.month,
-                stamp.day,
-                stamp.hour,
-                stamp.minute,
-                stamp.second,
-            ),
+            display_time=stamp.isoformat(" ", timespec="seconds"),
             tag=classify(item["open"], item["close"]),
             open=item["open"],
             high=item["high"],
@@ -1985,6 +1990,7 @@ def parse_arguments(argv=None):
         help="Add the presentation-only Bridge Output projection.",
     )
     parser.add_argument("--pl-ph", choices=("enabled", "disabled"), default="enabled")
+    parser.add_argument("--extended-primary", action="store_true", help="Include independent E +n chart markers.")
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--timeframe", type=int, required=True)
     parser.add_argument("--raw-timeframe", type=int, default=1,
@@ -2424,6 +2430,7 @@ def calculate_full_direction_state(
             ),
         ),
         stage_invalid_a_identities=stage_invalid_a_identities, candle_times=chronology.times,
+        main_range_index=getattr(chronology, "main_range_index", None),
     )
     invalid_a_identities = {
         (getattr(item, "source_time"), int(getattr(item, "source_index")))
@@ -3632,7 +3639,7 @@ def merge_regime_outputs(regimes):
 
 
 def build_reversed_trend_outputs(args, engines, market, transition, timings, *,
-                                 live=None, closed_regime=None):
+                                 live=None, closed_regime=None, project_extended=None):
     """Alternate fresh directional regimes without carrying prior input/state."""
     from copy import copy
     regimes = []
@@ -3722,8 +3729,7 @@ def build_reversed_trend_outputs(args, engines, market, transition, timings, *,
         current_direction = target
         try:
             continuation = live.active_regime(current, current_direction) if live is not None else None
-            group, state = calculate(current, current_direction, continuation,
-                                     omit_replaced=closed_regime is not None)
+            group, state = calculate(current, current_direction, continuation, omit_replaced=True)
         finally:
             if release_indexes is not None:
                 release_indexes(current.candles, current.seconds)
@@ -3735,6 +3741,8 @@ def build_reversed_trend_outputs(args, engines, market, transition, timings, *,
                 current_direction, publish(group, current.index_offset, current.candles[0].timestamp),
             ))
             break
+        if project_extended is not None:
+            project_extended(current, state, transition)
     return merge_regime_outputs(regimes)
 
 
@@ -3782,16 +3790,51 @@ def build_response_payload(
     direction_payloads = payload["directions"]
     assert isinstance(direction_payloads, dict)
     for direction in state.directions:
-        projection = {"omit_replaced": True} if closed_regime is not None else {}
         direction_payloads[direction] = build_direction_output(
-            direction, args, engines, market, state, timings, **projection
+            direction, args, engines, market, state, timings, omit_replaced=True,
         )
     transition = getattr(state.primary_result,"transition",None)
     if transition is not None and transition.index <= market.end_index:
+        project_extended = None
+        if getattr(args, "extended_primary", False):
+            points = []
+
+            def project_extended(context, candidate, reversal):
+                direction = "bearish" if reversal.target_direction == "bullish" else "bullish"
+                detector = candidate.full_e_detectors[direction]
+                rows = engines.primary.extended_primary_points(context.chronology, detector, reversal,
+                                                               through_index=context.end_index)
+                for number, (source, price, decision, event, order) in enumerate(rows, 1):
+                    if source < context.start_index:
+                        continue
+                    time = epoch(context.candles[source].timestamp)
+                    reaction_number, reaction, (stop_level, stop_source, stop_source_time) = order
+                    offset = context.index_offset
+                    points.append({"id": f"{direction}:+{number}:{epoch(reversal.event_time)}:{time}",
+                                   "direction": direction, "number": number, "sourceTime": time,
+                                   "sourceIndex": source + offset, "price": str(price),
+                                   "decisionIndex": decision + offset, "decisionEventTime": epoch(event),
+                                   "order": {
+                                       "direction": detector.order_direction, "reactionNumber": reaction_number,
+                                       "firstIndex": reaction.first_idx + offset,
+                                       "firstTime": epoch(context.candles[reaction.first_idx].timestamp),
+                                       "breakIndex": reaction.break_idx + offset,
+                                       "breakTime": epoch(context.candles[reaction.break_idx].timestamp),
+                                       "boxTop": str(reaction.box_top), "boxBottom": str(reaction.box_bottom),
+                                       "boxTopSourceTime": display_epoch(reaction.box_top_source_time),
+                                       "boxBottomSourceTime": display_epoch(reaction.box_bottom_source_time),
+                                       "stopLevel": str(stop_level), "stopSourceIndex": stop_source + offset,
+                                       "stopSourceTime": epoch(stop_source_time),
+                                       "stopHitIndex": decision + offset, "stopHitEventTime": epoch(event),
+                                   }})
+
+            project_extended(market, state, transition)
         payload["directions"] = build_reversed_trend_outputs(
             args, engines, market, transition, timings,
-            live=state.live_stages, closed_regime=closed_regime,
+            live=state.live_stages, closed_regime=closed_regime, project_extended=project_extended,
         )
+        if project_extended is not None and points:
+            payload["extendedPrimary"] = points
         candidates = [(segment.get("calculationStartIndex", -1), direction)
             for direction, group in payload["directions"].items()
             for segment in group.get("calculationSegments", [group])]
@@ -3922,7 +3965,15 @@ def _run_live_calculation(args, engines, prepare_market, market_inputs, report_s
         return result
 
 
+def configure_calculation_worker() -> None:
+    """Amortize cyclic collection in a dedicated calculation process."""
+    threshold, generation1, generation2 = gc.get_threshold()
+    if 0 < threshold < _WORKER_GC_THRESHOLD:
+        gc.set_threshold(_WORKER_GC_THRESHOLD, generation1, generation2)
+
+
 def main() -> int:
+    configure_calculation_worker()
     pipeline_started = perf_counter()
     timings: dict[str, float] = {}
     validation_started = perf_counter()

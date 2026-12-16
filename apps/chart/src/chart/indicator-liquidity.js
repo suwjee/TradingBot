@@ -60,6 +60,7 @@ export function drawLiquidityLines(ctx, levels, { settings, timeToX, priceToY, l
     const [x1, x2, y1, y2] = ax <= bx ? [ax, bx, ay, by] : [bx, ax, by, ay];
     if (x2 <= x1 || x2 < 0 || x1 > width || Math.max(y1, y2) < 0 || Math.min(y1, y2) > height) continue;
 
+    ctx.captureObject?.(objectId);
     const top = Math.floor(y1) + 0.5, bottom = Math.floor(y2) + 0.5;
     const middle = (x1 + x2) / 2;
     const middleY = (top + bottom) / 2;

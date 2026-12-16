@@ -9,11 +9,11 @@ import {
 import "./platform/browser-compat.js";
 import { icon } from "./ui/icons.js";
 import { drawingArray, normalizeHistorySnapshot, CHART_TIMEFRAME_KEY, restoredTimeframe, indicatorControlId, drawingToolOrder } from "./chart/state.js";
-import { PRIMARY_VISUAL_DEFAULTS, TREND_VISUAL_DEFAULTS, indicatorCalculationSegments, primaryVisualObjects as initialPrimaryVisualObjects, trendVisualObjects } from "./chart/primary-structure.js";
+import { PRIMARY_VISUAL_DEFAULTS, TREND_VISUAL_DEFAULTS, extendedPrimaryOrderObjects, extendedPrimaryVisualObjects, indicatorCalculationSegments, primaryVisualObjects as initialPrimaryVisualObjects, trendVisualObjects } from "./chart/primary-structure.js";
 import { drawIndicator as initialPaintIndicator, indicatorDecorationObjects, INDICATOR_MARKER_DEFAULTS, stopAllReportLabel } from "./chart/indicator-renderer.js";
 import {
   indicatorPositionDrawing, indicatorPositionObjects, isIndicatorPosition, isPositionOverrideId,
-  paintPositionBoxes, paintPositionRatio, positionGeometry as calculatePositionGeometry, POSITION_VISIBILITY_GROUPS,
+  paintPositionBoxes, paintPositionRatio, positionBreakoutObject, positionGeometry as calculatePositionGeometry, POSITION_VISIBILITY_GROUPS,
   positionVisibilityKey, saveIndicatorPositionEdit,
 } from "./chart/indicator-positions.js";
 import { startLiveIndicatorProgress } from "./features/indicator-live-progress.js";
@@ -31,7 +31,7 @@ import { mountAlerts } from "./features/alerts/page.js";
 import { mountCooking } from "./features/cooking/page.js";
 import { chartTimeframes as TF } from "./features/chart-timeframes.js";
 import { mountPriceAlerts } from "./features/alerts/price-alerts.js";
-import { coordinateToRawTime, createViewAnchorCache, rawIndexAtTime, rawIndexToCoordinate, remapCandleLogicalRange, selectDensityMode } from "./chart/view-transform.js";
+import { coordinateToRawTime, createViewAnchorCache, fractionalTimeAtCoordinate, rawIndexAtTime, rawIndexToCoordinate, remapCandleLogicalRange, selectDensityMode } from "./chart/view-transform.js";
 import { calculationStageKey, calculationStageProgress, plannedCalculationStages, updateStageAggregate } from "./chart/progress.js";
 import { clearAppCacheStorage, clearAppDatabases, clearAppStorage, clearDrawingStorage } from "./features/indicator-cache.js";
 import { cacheManagerMarkup, mountCalculationCacheManager } from "./features/calculation-cache-manager.js";
@@ -60,6 +60,7 @@ import { parseTehranMetadataTime } from "./features/raw-file-contract.js";
 import { moveIndicatorRange, normalizeIndicatorRange } from "./chart/indicator-range.js";
 import { calculateMeasureStats, positionLevels, initialPositionLevels, editPositionLevel, editPositionTime, positionEndTime, positionRightTime, positionWidthBars, translatePosition } from "./drawings/drawing-math.js";
 import { measureRangeText, paintMeasureLabel } from "./drawings/measure-label.js";
+import { createIndicatorCopy, drawIndicatorCopy, INDICATOR_COPY, indicatorCopyHits, indicatorCopyIds, isValidIndicatorCopy, recordIndicatorCopy } from "./drawings/indicator-copy.js";
 import { DEFAULT_RISK_REWARD_LEVELS, riskRewardLevels } from "./drawings/drawing-math.js";
 import { fullChartId, shortChartId } from "./ui/chart-identity.js";
 import "./styles/tokens.css";
@@ -75,7 +76,7 @@ import "./styles/qg-modern.css";
 import "./styles/chart-settings.css";
 
 function allowsCheckboxLabelToggle(label) {
-  return Boolean(label?.matches(".master-switch, .module-row, .alert-toggle, .indicator-app-cache-option, .indicator-cache-resume, .forex-filter, .chart-pref"));
+  return Boolean(label?.matches(".master-switch, .module-row, .alert-toggle, .indicator-app-cache-option, .forex-filter, .chart-pref"));
 }
 
 // Export controls keep their checkbox-only hit target, while the indicator's
@@ -773,6 +774,7 @@ const indicatorLayerGroups = [
   ] },
   { id: "primary", title: "PH-PL", rows: [
     ["phGroupVisible", "PH", true, "Marker and label"], ["plGroupVisible", "PL", true, "Marker and label"],
+    ["extendedPrimaryVisible", "E +n", false],
     ["mblGroupVisible", "MBL", true, "Line and label"], ["primaryTfVisible", "Third T/F label"],
     ["trendLineVisible", "Change market line", true, "Line and timestamp"],
   ] },
@@ -836,6 +838,7 @@ document.body.insertAdjacentHTML(
 );
 $("#lockDrawing").insertAdjacentHTML("beforebegin", `<span id="positionLevels" class="position-levels hidden"><label>Target<input id="positionTarget" type="number" step="any" aria-label="Position target price"></label><label>Stop<input id="positionStop" type="number" step="any" aria-label="Position stop price"></label><label>Bars<input id="positionBars" type="number" min="0.001" step="any" aria-label="Position width in candles"></label></span>`);
 $("#lockDrawing").insertAdjacentHTML("beforebegin", `<div id="liquidityLengthControls" class="drawing-step-controls hidden" role="group" aria-label="Liquidity line length"><button id="shortenLiquidity" type="button" title="Shorten liquidity line by 200 candles" aria-label="Shorten liquidity line by 200 candles">−200</button><button id="extendLiquidity" type="button" title="Extend liquidity line by 200 candles" aria-label="Extend liquidity line by 200 candles">+200</button></div>`);
+$("#copyDrawing").insertAdjacentHTML("beforeend", '<span class="duplicate-label">Duplicate</span>');
 const DEFAULT_CANDLE_SPACING = 8;
 const chart = createChart($("#chart"), {
   layout: {
@@ -1113,7 +1116,7 @@ candleExportController = initCandleExport({
   headerRoot: $(".workspace-header-slot"),
   icon,
   toast,
-  getDefaults: () => ({ symbol: formatSymbolWithBroker(state.file || {}), timeframeSeconds: state.tf }),
+  getDefaults: () => ({ symbol: state.file?.broker === "BINANCE" ? state.file.symbol : formatSymbolWithBroker(state.file || {}), timeframeSeconds: state.tf }),
   inputFromTehran,
   parseTehranInput,
   setDateTimeValue,
@@ -2829,7 +2832,7 @@ function resetChartIndicatorContext() {
   setFooterCacheStatus();
   state.indicatorRange = { from: null, to: null, dragging: null, preview: false };
 }
-async function restoreCachedIndicator(cacheId) {
+async function restoreCachedIndicator(cacheId, { replaceCurrent = false, stillRequested = () => true } = {}) {
   const file = state.file;
   if (!file || indicatorCacheClearing) return;
   indicatorRestoreController?.abort();
@@ -2837,8 +2840,10 @@ async function restoreCachedIndicator(cacheId) {
   indicatorRestoreController = controller;
   const { signal } = controller;
   const chartTimeframe = state.tf;
+  const previous = state.indicator.resultContext;
   const isCurrent = () => !signal.aborted && state.tf === chartTimeframe && state.file?.id === file.id
-    && !indicatorCalculationOwner && !state.indicator.resultContext;
+    && stillRequested() && !indicatorCalculationOwner
+    && (replaceCurrent ? state.indicator.resultContext === previous : !state.indicator.resultContext);
   const query = new URLSearchParams({ id: file.id, chartTimeframe, tabId: liveIndicatorTabId });
   if (file.chartId) query.set("chartId", file.chartId);
   if (cacheId) query.set("cacheId", cacheId);
@@ -2851,6 +2856,7 @@ async function restoreCachedIndicator(cacheId) {
     const { payload, snapshot, proof, sourceFingerprint } = await response.json();
     if (!isCurrent()) return;
     const { calculationId, cacheId: savedCacheId, chartId, direction, timeframe, from, to } = snapshot.calculation;
+    if (replaceCurrent && savedCacheId !== cacheId) return false;
     const saved = readPersistedIndicatorState(file.id);
     const restoredTimeframe = $("#indicatorTf").value === "follow" && timeframe === chartTimeframe
       ? "follow" : String(timeframe);
@@ -2860,6 +2866,8 @@ async function restoreCachedIndicator(cacheId) {
     }
     setDateTimeValue("#indicatorFrom", cacheId ? inputFromTehran(from) : saved?.from || inputFromTehran(from));
     setDateTimeValue("#indicatorTo", cacheId ? inputFromTehran(to) : saved?.to || inputFromTehran(to));
+    state.indicatorRange.from = parseTehranInput($("#indicatorFrom").value);
+    state.indicatorRange.to = parseTehranInput($("#indicatorTo").value);
     const enabled = Boolean(cacheId) || workspacePreferences.get("indicator-enabled", saved?.enabled !== false);
     $("#indicatorEnabled").checked = enabled;
     const settings = { ...indicatorSettings(), direction, timeframe: restoredTimeframe };
@@ -2867,11 +2875,11 @@ async function restoreCachedIndicator(cacheId) {
     state.indicator.settings = settings;
     state.indicator.results = removeInvalidIndicatorCalculations(payload);
     state.indicator.calculationKey = key;
-    state.indicator.resultContext = {
+    replaceIndicatorResultContext({
       fileId: file.id, chartId, symbol: file.symbol, source: file,
       chartTimeframe, analysisTimeframe: timeframe, from, to, direction,
       calculationId, cacheId: savedCacheId, calculationKey: key, sourceFingerprint, liveProof: proof,
-    };
+    });
     state.indicator.lastCalculation = {
       status: "Restored from calculation cache", cache: "file", timeframe, direction,
       durationMs: engineCalculationDuration(payload),
@@ -2882,6 +2890,7 @@ async function restoreCachedIndicator(cacheId) {
     if ($("#indicatorModal:not(.hidden)") && $('[data-indicator-tab="info"].active')) renderIndicatorInfo();
     setFooterCacheStatus("file");
     setIndicatorVisibility(enabled, { persist: false });
+    if (replaceCurrent) saveChartIndicatorContext();
     indicatorStatus(enabled ? "Cached indicator restored" : "", enabled ? "success" : undefined);
     publishReportRevision(calculationId);
     return true;
@@ -2998,6 +3007,7 @@ function validStoredDrawing(drawing) {
   if (!drawing || typeof drawing !== "object" || !validDrawingPoint(drawing.a))
     return false;
   if (drawing.b != null && !validDrawingPoint(drawing.b)) return false;
+  if (drawing.type === INDICATOR_COPY) return isValidIndicatorCopy(drawing);
   if (
     ["brush", "path"].includes(drawing.type) &&
     (!Array.isArray(drawing.points) ||
@@ -3059,9 +3069,10 @@ async function loadDrawings() {
   renderObjectTree();
   drawAll();
 }
+let restoringCalculationHistory = false;
 function updateHistoryButtons(active = chartWorkspaceActive()) {
-  $("#undoBtn").disabled = !active || !state.history?.length;
-  $("#redoBtn").disabled = !active || !state.redo?.length;
+  $("#undoBtn").disabled = !active || restoringCalculationHistory || !state.history?.length;
+  $("#redoBtn").disabled = !active || restoringCalculationHistory || !state.redo?.length;
 }
 function checkpoint(snapshot = historySnapshot()) {
   state.history.push(snapshot);
@@ -3412,6 +3423,18 @@ async function copyChartLabel(text, message) {
 }
 
 function drawOne(d, selected, width, height) {
+  if (d.type === INDICATOR_COPY) {
+    drawIndicatorCopy(ctx, d, indicatorCopyCoordinate, height);
+    if (selected) {
+      ctx.save();
+      ctx.strokeStyle = "#3157d5";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      for (const hit of indicatorCopyHits(d, indicatorCopyCoordinate)) drawOverlaySelection(hit);
+      ctx.restore();
+    }
+    return;
+  }
   if (isPosition(d)) {
     drawPosition(d, selected);
     return;
@@ -3732,7 +3755,11 @@ function rebuildIndicatorObjects({ preserveOverrides = false, resetOverrides = f
   for (const { direction, group, objectOffsets } of indicatorCalculationSegments(state.indicator.results)) {
     indicatorDecorationObjects(group, direction, state.indicator.settings, objectOffsets).forEach(add);
     trendVisualObjects(group, state.indicator.settings).forEach(add);
+    if (group.positionBreakout) add(positionBreakoutObject(group.positionBreakout, direction, state.indicator.settings));
   }
+  const extensions = extendedPrimaryVisualObjects(state.indicator.results.extendedPrimary, state.indicator.settings);
+  extensions.forEach(add);
+  extendedPrimaryOrderObjects(extensions, state.indicator.settings).forEach(add);
   state.indicator.objects = output;
   state.indicator.objectMap = new Map(output.map((item) => [item.id, item]));
   const oldSelected = priorObjects.get(state.indicator.selectedObjectId);
@@ -4011,9 +4038,13 @@ function indicatorTimeToCoordinate(time) {
   const timeframe = Math.max(1, Number(state.tf) || 1);
   return anchorX + ((target - Number(anchor.time)) / timeframe) * spacing;
 }
-function drawIndicator(canvasWidth, canvasHeight) {
+function indicatorCopyCoordinate(point) {
+  const x = indicatorTimeToCoordinate(point.time), y = overlayPriceCoordinate(point.price);
+  return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
+}
+function drawIndicator(canvasWidth, canvasHeight, targetCtx = ctx, targetState = state) {
   paintIndicator(canvasWidth, canvasHeight, {
-    ctx, state, indicatorTimeToCoordinate, overlayPriceCoordinate,
+    ctx: targetCtx, state: targetState, indicatorTimeToCoordinate, overlayPriceCoordinate,
     positionTimeToCoordinate: positionCoordinateAtTime,
     plotHeight: canvasHeight - chart.timeScale().height(),
     plotWidth: canvasWidth - series.priceScale().width(),
@@ -4021,6 +4052,18 @@ function drawIndicator(canvasWidth, canvasHeight) {
     indicatorObject, indicatorOffsetPixels, offsetIndicatorPoint, offsetIndicatorRect,
     rgba, dash,
   });
+}
+function drawOverlaySelection(hit) {
+  if (hit.shape === "rect") {
+    ctx.strokeRect(hit.left - 3, hit.top - 3, hit.right - hit.left + 6, hit.bottom - hit.top + 6);
+  } else {
+    ctx.beginPath();
+    if (hit.shape === "line") {
+      ctx.moveTo(hit.x1, hit.y1);
+      ctx.lineTo(hit.x2, hit.y2);
+    } else ctx.arc(hit.x, hit.y, (hit.radius || 12) + 3, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 }
 function drawIndicatorSelection() {
   if (!state.indicator.selectedObjectId) return;
@@ -4037,20 +4080,8 @@ function drawIndicatorSelection() {
   ctx.strokeStyle = "#3157d5";
   ctx.lineWidth = 1;
   ctx.setLineDash([3, 3]);
-  if (hit.shape === "rect") {
-    ctx.strokeRect(hit.left - 3, hit.top - 3, hit.right - hit.left + 6, hit.bottom - hit.top + 6);
-    if (!selectedIndicatorObject()?.locked) hit.handles?.forEach(handle);
-  } else if (hit.shape === "line") {
-    ctx.beginPath();
-    ctx.moveTo(hit.x1, hit.y1);
-    ctx.lineTo(hit.x2, hit.y2);
-    ctx.stroke();
-    if (!selectedIndicatorObject()?.locked) hit.handles?.forEach(handle);
-  } else {
-    ctx.beginPath();
-    ctx.arc(hit.x, hit.y, (hit.radius || 12) + 3, 0, Math.PI * 2);
-    ctx.stroke();
-  }
+  drawOverlaySelection(hit);
+  if (!selectedIndicatorObject()?.locked) hit.handles?.forEach(handle);
   ctx.restore();
 }
 function drawAll() {
@@ -4194,6 +4225,10 @@ function hitTest(p) {
   for (let i = state.drawings.length - 1; i >= 0; i--) {
     const d = state.drawings[i];
     if (d.hidden) continue;
+    if (d.type === INDICATOR_COPY) {
+      if (indicatorCopyHits(d, indicatorCopyCoordinate).some(hit => overlayHitContains(hit, p))) return d;
+      continue;
+    }
     if (isPosition(d)) {
       const g = positionGeometry(d);
       if (g && p.x >= g.left - 9 && p.x <= g.right + 9 &&
@@ -4280,29 +4315,23 @@ function selectedLiquidityHandle(p) {
     && hit.viewRevision === state.chartViewRevision)?.handles?.find(handle =>
       Math.hypot(handle.x - p.x, handle.y - p.y) <= 10);
 }
+function overlayHitContains(hit, p) {
+  if (hit.clipRight != null && p.x > hit.clipRight) return false;
+  if (hit.shape === "point") return Math.hypot(p.x - hit.x, p.y - hit.y) <= (hit.radius || 12);
+  if (hit.shape === "line") return distSeg(p, { x: hit.x1, y: hit.y1 }, { x: hit.x2, y: hit.y2 }) <= 7;
+  const padding = hit.padding ?? 7;
+  const withinX = p.x >= hit.left - padding && p.x <= hit.right + padding,
+    withinY = p.y >= hit.top - padding && p.y <= hit.bottom + padding,
+    onBorder = Math.abs(p.x - hit.left) <= padding || Math.abs(p.x - hit.right) <= padding ||
+      Math.abs(p.y - hit.top) <= padding || Math.abs(p.y - hit.bottom) <= padding;
+  return hit.shape === "rect" && withinX && withinY && (onBorder || hit.area);
+}
 function indicatorHitTest(p) {
   for (let index = state.indicator.hitBoxes.length - 1; index >= 0; index--) {
     const hit = state.indicator.hitBoxes[index],
       item = indicatorObject(hit.objectId);
     if (hit.viewRevision !== state.chartViewRevision) continue;
-    if (hit.clipRight != null && p.x > hit.clipRight) continue;
-    if (!item || item.hidden) continue;
-    if (hit.shape === "point" && Math.hypot(p.x - hit.x, p.y - hit.y) <= (hit.radius || 12))
-      return item;
-    if (
-      hit.shape === "line" &&
-      distSeg(p, { x: hit.x1, y: hit.y1 }, { x: hit.x2, y: hit.y2 }) <= 7
-    )
-      return item;
-    if (hit.shape === "rect") {
-      const padding = hit.padding ?? 7;
-      const withinX = p.x >= hit.left - padding && p.x <= hit.right + padding,
-        withinY = p.y >= hit.top - padding && p.y <= hit.bottom + padding,
-        onBorder =
-          Math.abs(p.x - hit.left) <= padding || Math.abs(p.x - hit.right) <= padding ||
-          Math.abs(p.y - hit.top) <= padding || Math.abs(p.y - hit.bottom) <= padding;
-      if (withinX && withinY && (onBorder || hit.area)) return item;
-    }
+    if (item && !item.hidden && overlayHitContains(hit, p)) return item;
   }
   return null;
 }
@@ -4444,12 +4473,13 @@ function updateToolbar() {
     sizeControl.dataset.options = String(sizeOptions);
   }
   sizeControl.value = currentSize;
-  $("#copyDrawing").classList.toggle("hidden", Boolean(indicatorItem));
+  const copiedAppearance = d?.type === INDICATOR_COPY;
+  $("#copyDrawing").classList.toggle("with-label", !d && Boolean(indicatorItem));
   $("#fillColor").classList.toggle("hidden", indicatorItem ? !isBox : !drawingHasFill);
   $("#fillOpacity").closest(".opacity-control").classList.add("hidden");
-  $("#strokeColor").classList.toggle("hidden", riskReward);
-  $("#lineWidth").classList.toggle("hidden", isLabel || isIcon || drawingText || riskReward);
-  $("#lineStyle").classList.toggle("hidden", isLabel || isIcon || drawingText || riskReward);
+  $("#strokeColor").classList.toggle("hidden", riskReward || copiedAppearance);
+  $("#lineWidth").classList.toggle("hidden", isLabel || isIcon || drawingText || riskReward || copiedAppearance);
+  $("#lineStyle").classList.toggle("hidden", isLabel || isIcon || drawingText || riskReward || copiedAppearance);
   for (const id of ["strokeColor", "fillColor", "lineWidth", "lineStyle", "fillOpacity", "objectText", "objectSize"])
     $("#" + id).disabled = Boolean(indicatorItem?.locked);
   $("#lockDrawing").classList.toggle("active", !!target.locked);
@@ -4477,6 +4507,7 @@ function renderObjectTree() {
     long: "Long Position",
     short: "Short Position",
     rr: "R:R",
+    [INDICATOR_COPY]: "Indicator copy",
   };
   const total = state.drawings.length + state.indicator.objects.length;
   $("#objectCount").textContent = `${total} object${total === 1 ? "" : "s"}`;
@@ -4490,15 +4521,17 @@ function renderObjectTree() {
   const folderHeader = (id, label, count, locked = false, nested = false, removable = false) =>
     `<div class="tree-folder-heading"><button class="tree-folder-row ${nested ? "nested" : ""}" type="button" data-folder-toggle="${id}" aria-expanded="${!folderCollapsed(id)}"><span class="tree-chevron">${icon("chevron", 14)}</span>${icon("folder", 16)}<strong>${label}</strong><small>${count}</small>${locked ? icon("lock", 13) : ""}</button>${removable ? `<button class="tree-folder-delete" type="button" data-folder-delete="${id}" title="Delete folder" aria-label="Delete folder">${icon("trash", 14)}</button>` : ""}</div>`;
   const rowActions = (item, deleteTitle) => `<button class="object-quick-action" data-action="visibility" title="${item.hidden ? "Show" : "Hide"}" aria-label="${item.hidden ? "Show object" : "Hide object"}">${icon("eye", 15)}</button><button class="object-quick-action" data-action="lock" title="${item.locked ? "Unlock" : "Lock"}" aria-label="${item.locked ? "Unlock object" : "Lock object"}">${icon(item.locked ? "lock" : "unlock", 15)}</button><div class="object-context"><button class="object-more" data-action="menu" title="More actions" aria-label="More object actions" aria-haspopup="menu" aria-expanded="false">${materialIcon("more_vert")}</button><div class="object-context-menu" role="menu"><button data-action="focus" role="menuitem">${icon("target", 15)}<span>Focus on chart</span></button><button class="object-context-mobile" data-action="visibility" role="menuitem">${icon("eye", 15)}<span>${item.hidden ? "Show" : "Hide"}</span></button><button class="object-context-mobile" data-action="lock" role="menuitem">${icon(item.locked ? "lock" : "unlock", 15)}<span>${item.locked ? "Unlock" : "Lock"}</span></button><button data-action="delete" class="danger" role="menuitem">${icon("trash", 15)}<span>${deleteTitle}</span></button></div></div>`;
+  const drawingName = drawing => drawing.type === INDICATOR_COPY && drawing.name
+    ? `${names[INDICATOR_COPY]} — ${drawing.name}` : names[drawing.type] || drawing.type;
   const drawingRow = (drawing, index) =>
-    `<div class="object-row ${treeSelected(drawing.id) ? "selected" : ""} ${drawing.hidden ? "muted" : ""}" draggable="true" data-object="${drawing.id}"><span class="object-color" style="background:${styleOf(drawing).stroke}"></span><div class="object-name"><strong>${names[drawing.type] || drawing.type} ${index + 1}</strong><small>${formatTehran(drawing.a.time, false)} • ${Number(drawing.a.price).toFixed(3)}</small></div>${rowActions(drawing, "Delete")}</div>`;
+    `<div class="object-row ${treeSelected(drawing.id) ? "selected" : ""} ${drawing.hidden ? "muted" : ""}" draggable="true" data-object="${drawing.id}"><span class="object-color" style="background:${styleOf(drawing).stroke}"></span><div class="object-name"><strong>${escapeHtml(drawingName(drawing))} ${index + 1}</strong><small>${formatTehran(drawing.a.time, false)} • ${Number(drawing.a.price).toFixed(3)}</small></div>${rowActions(drawing, "Delete")}</div>`;
   const indicatorRow = (item) =>
     `<div class="object-row indicator-object ${treeSelected(item.id) ? "selected" : ""} ${item.hidden ? "muted" : ""}" data-indicator-object="${item.id}"><span class="object-color" style="background:${item.color}"></span><div class="object-name"><strong>${item.name}</strong><small>Indicator • ${formatTehran(item.time, false)} • ${Number(item.price).toFixed(3)}</small></div>${rowActions(item, "Hide object")}</div>`;
   const manualFolders = [{ id: "manual-unfiled", name: "Drawings" }, ...state.objectFolders];
   const manualTree = manualFolders.map((folder) => {
     const items = state.drawings.filter((drawing) =>
       (drawing.folderId || "manual-unfiled") === folder.id &&
-      (!query || `${names[drawing.type] || drawing.type}`.toLowerCase().includes(query)),
+      (!query || drawingName(drawing).toLowerCase().includes(query)),
     );
     if (!items.length && query) return "";
     return `<section class="tree-folder" data-folder-drop="${folder.id}">${folderHeader(folder.id, folder.name, items.length, false, false, folder.id !== "manual-unfiled")}${folderCollapsed(folder.id) ? "" : `<div class="tree-folder-items">${items.map(drawingRow).join("") || '<div class="folder-empty">Drop drawings here</div>'}</div>`}</section>`;
@@ -5138,7 +5171,7 @@ shell.addEventListener(
     const a = xy(d.a),
       b = xy(d.b || d.a);
     let mode = "move";
-    const isFreeform = ["brush", "path"].includes(d.type);
+    const isFreeform = ["brush", "path", INDICATOR_COPY].includes(d.type);
     let vertexIndex = -1;
     if (d.type === "path") {
       const vertices = (d.points || []).map(xy);
@@ -5423,7 +5456,7 @@ function changeStyle(persist = true) {
     return;
   }
   const targets = state.drawings.filter((drawing) =>
-    state.selectedIds.includes(drawing.id),
+    state.selectedIds.includes(drawing.id) && drawing.type !== INDICATOR_COPY,
   );
   if (!targets.length) return;
   const style = {
@@ -5521,9 +5554,50 @@ function changeLiquidityLength(delta) {
 }
 $("#extendLiquidity").onclick = () => changeLiquidityLength(200);
 $("#shortenLiquidity").onclick = () => changeLiquidityLength(-200);
+function duplicateIndicatorObject(item) {
+  const ids = indicatorCopyIds(item.id);
+  const [rootId] = ids;
+  const original = indicatorObject(rootId) ?? item;
+  const scratch = document.createElement("canvas").getContext("2d");
+  const snapshot = { ...state, indicator: { ...state.indicator, hitBoxes: [] } };
+  const capture = recordIndicatorCopy(scratch, ids, context => {
+    drawIndicator(canvas.clientWidth, canvas.clientHeight, context, snapshot);
+    return snapshot.indicator.hitBoxes;
+  });
+  const anchors = chartViewAnchors(), spacing = rawCandleSpacing();
+  const pixelLayout = ["indicator-label", "indicator-icon"].includes(original.type) && original.primaryKind !== "MBL";
+  const offset = indicatorOffset(original);
+  const markerPoint = { time: Number(original.time) + offset.time, price: Number(original.price) + offset.price };
+  const markerPixel = pixelLayout && !original.id.endsWith(":number") && validDrawingPoint(markerPoint)
+    ? indicatorCopyCoordinate(markerPoint) : null;
+  const copy = createIndicatorCopy(capture, {
+    name: original.name,
+    pixelLayout,
+    origin: markerPixel ? { point: markerPoint, pixel: markerPixel } : null,
+    anchorAt(x, y) {
+      const time = fractionalTimeAtCoordinate(state.data, x, anchors, state.tf, spacing);
+      const price = series.coordinateToPrice(y);
+      return Number.isFinite(time) && time > 0 && Number.isFinite(price) ? { time, price } : null;
+    },
+  });
+  if (!copy) {
+    toast("Show the indicator object on the chart before duplicating it", "info");
+    return;
+  }
+  checkpoint();
+  copy.id = createUniqueId();
+  copy.locked = true;
+  state.drawings.push(copy);
+  selectDrawing(copy.id);
+  saveDrawings();
+}
 $("#copyDrawing").onclick = () => {
   const d = selected();
-  if (!d) return;
+  if (!d) {
+    const item = selectedIndicatorObject();
+    if (item) duplicateIndicatorObject(item);
+    return;
+  }
   checkpoint();
   const copy = clone(d);
   copy.id = createUniqueId();
@@ -5568,13 +5642,34 @@ shell.addEventListener("contextmenu", (event) => {
   if (!isDoubleRightClick || (state.tool === "cursor" && !state.draft)) return;
   cancelDrawingTool("contextmenu", { preservePath: true });
 });
+async function stepCalculationHistory(entry, source, destination) {
+  const context = state.indicator.resultContext;
+  if (restoringCalculationHistory || state.indicator.loading || !context?.cacheId || context.chartId !== entry.chartId) return;
+  restoringCalculationHistory = true;
+  updateHistoryButtons();
+  try {
+    if (!await restoreCachedIndicator(entry.cacheId, { replaceCurrent: true, stillRequested: () =>
+      source.at(-1) === entry && (source === state.history || source === state.redo) })) {
+      toast("The saved indicator calculation could not be restored", "error");
+      return;
+    }
+    if (source.at(-1) !== entry) return;
+    source.pop();
+    destination.push({ chartId: context.chartId, cacheId: context.cacheId });
+  } finally {
+    restoringCalculationHistory = false;
+    updateHistoryButtons();
+  }
+}
 $("#undoBtn").onclick = () => {
+  if (state.history.at(-1)?.cacheId) return stepCalculationHistory(state.history.at(-1), state.history, state.redo);
   const prev = state.history.pop();
   if (!prev) return;
   state.redo.push(historySnapshot(Boolean(prev.indicatorForm)));
   restoreHistorySnapshot(prev);
 };
 $("#redoBtn").onclick = () => {
+  if (state.redo.at(-1)?.cacheId) return stepCalculationHistory(state.redo.at(-1), state.redo, state.history);
   const next = state.redo.pop();
   if (!next) return;
   state.history.push(historySnapshot(Boolean(next.indicatorForm)));
@@ -6736,7 +6831,7 @@ function openIndicator() {
   });
 }
 async function calculateIndicator({ retryStaleSource = true } = {}) {
-  if (state.indicator.loading || indicatorCacheClearing || !state.file || symbolLoadController) return;
+  if (state.indicator.loading || restoringCalculationHistory || indicatorCacheClearing || !state.file || symbolLoadController) return;
   if (realtimeUpdateOwner) {
     const revision = symbolLoadRevision;
     const chartId = state.file.chartId;
@@ -6889,6 +6984,12 @@ async function calculateIndicator({ retryStaleSource = true } = {}) {
     if (!r.ok) throw Object.assign(new Error(payload.error || "Calculation failed"), { code: payload.code });
     if (r.headers.has("X-QG-Server-Ms")) await progressTimer.waitForServer();
     if (!operationIsCurrent()) return;
+    const previousCalculation = state.indicator.resultContext;
+    const nextCacheId = r.headers.get("X-QG-Cache-Id");
+    if (nextCacheId && previousCalculation?.cacheId && previousCalculation.cacheId !== nextCacheId
+      && previousCalculation.chartId === nextContext.chartId) {
+      checkpoint({ chartId: previousCalculation.chartId, cacheId: previousCalculation.cacheId });
+    }
     state.indicator.enabled = $("#indicatorEnabled").checked;
     state.indicator.settings = settings;
     state.indicator.results = removeInvalidIndicatorCalculations(payload);
@@ -6897,7 +6998,7 @@ async function calculateIndicator({ retryStaleSource = true } = {}) {
     replaceIndicatorResultContext({
       ...nextContext, source: calculationSource, calculationKey: nextKey,
       calculationId: r.headers.get("X-QG-Calculation-Id"),
-      cacheId: r.headers.get("X-QG-Cache-Id"),
+      cacheId: nextCacheId,
       sourceFingerprint: r.headers.get("X-QG-Source-Fingerprint"),
       liveSessionId: r.headers.get("X-QG-Live-Session"),
       liveProof, liveContactAt: performance.now(),
@@ -7920,7 +8021,7 @@ const cacheManager = mountCalculationCacheManager({
   getChart: () => state.file,
   getActiveId: () => state.indicator.resultContext?.cacheId,
   getBrokers: () => [...($("#candleExportSymbol")?.options || [])]
-    .map(option => option.value.includes(":") ? option.value.split(":")[0] : null),
+    .map(option => option.value.includes(":") ? option.value.split(":")[0] : "BINANCE"),
   async chartDetails(entry) {
     const active = state.file?.chartId === entry.chartId;
     const preferences = workspacePreferences.get(`realtime:${entry.chartId}`, workspacePreferences.get("realtime-default"));
@@ -7931,7 +8032,7 @@ const cacheManager = mountCalculationCacheManager({
     const drawings = response.ok ? drawingArray(await response.json(), null) : null;
     return { realtime: status, drawings: drawings ? String(drawings.filter(validStoredDrawing).length) : "Unavailable" };
   },
-  async load(entry, resumeLive) {
+  async load(entry) {
     if (state.indicator.loading) throw new Error("Wait for the current calculation in this tab to finish.");
     const inventory = await requestSymbolInventory();
     const item = inventory.find(candidate => entry.chartId ? candidate.chartId === entry.chartId : candidate.id === entry.currentSourceFile);
@@ -7940,7 +8041,7 @@ const cacheManager = mountCalculationCacheManager({
       throw new Error("The saved display timeframe is unavailable for this chart.");
     }
     state.inventory = inventory;
-    await loadFile(item, { cachedCalculation: entry, resumeLive });
+    await loadFile(item, { cachedCalculation: entry, resumeLive: false });
     if (state.indicator.resultContext?.cacheId !== entry.cacheId) throw new Error("The calculation was not loaded.");
   },
   removed(ids) {
@@ -8631,7 +8732,8 @@ launcherHealth = mountLauncherHealth({
   reportOutage(error, details) {
     diagnostics.emit("CHART", "ERROR", "LAUNCHER_DISCONNECTED", { ...details, ...errorDetails(error) }, false);
   },
-  onHealthy(changed) {
+  onHealthy(changed, launcherSession) {
+    realtimeChart?.setVerificationSession(launcherSession);
     if (changed || journalNeedsRetry) void reloadErrorJournal();
     void workspacePreferences.retryPending();
   },

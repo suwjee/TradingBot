@@ -12,10 +12,10 @@ import bisect
 from array import array
 from collections import OrderedDict
 from copy import copy
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from datetime import datetime, timedelta
 from decimal import Decimal
-from operator import ge, le
+from operator import attrgetter, ge, le
 from typing import Iterable, Sequence
 
 from core_utils import ChronologicalContainmentIndex, as_decimal as _decimal_value
@@ -23,11 +23,13 @@ from direction_policy import policy_for
 
 
 REACTION_ENGINE_VERSION = "9.9.1"
-REACTION_ENGINE_IMPLEMENTATION_VERSION = "9.13.4"
-REACTION_ENGINE_LAST_MODIFIED = "2026-11-20T22:06:11+03:30"
+REACTION_ENGINE_IMPLEMENTATION_VERSION = "9.13.7"
+REACTION_ENGINE_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
 
 _ORDER_GATE_CACHE_MAX_ENTRIES = 32_768
 _LIVE_CROSSING_CACHE_MAX_ENTRIES = 16_384
+_ORDER_GATE_SCAN_BUDGET = 64
+_ORDER_GATE_INDEX_MIN_REMAINING = 32
 
 _SEQUENCE_TIME_INDEXES: dict[int, tuple[Sequence[Candle], list[datetime]]] = {}
 
@@ -69,6 +71,15 @@ class Candidate:
     behavior_confirmation_time: datetime | None = None
     behavior_first_time: datetime | None = None
     behavior_internal: bool = False
+
+
+_candidate_fields = attrgetter(*(field.name for field in fields(Candidate)))
+
+
+def _copy_candidate(candidate: Candidate) -> Candidate:
+    # Native snapshots copy the slots in field order without rebuilding the
+    # dataclass keyword mapping. Non-native candidates keep replace semantics.
+    return Candidate(*_candidate_fields(candidate)) if type(candidate) is Candidate else replace(candidate)
 
 
 @dataclass(frozen=True, slots=True)
@@ -370,7 +381,7 @@ class BullishDetector(DetectorBase):
             leg_just_started = initial.leg_just_started
             anchor_red = initial.anchor
             anchor_red_origin = initial.anchor_origin
-            candidate = replace(initial.candidate) if initial.candidate is not None else None
+            candidate = _copy_candidate(initial.candidate) if initial.candidate is not None else None
 
         for index in range(first_index, self.end_index + 1):
             candle = self.candles[index]
@@ -442,7 +453,7 @@ class BullishDetector(DetectorBase):
                             analysis.extreme_source.display_time
                         )
 
-                    confirmed = replace(candidate)
+                    confirmed = _copy_candidate(candidate)
                     reactions.append(confirmed)
                     if first_only:
                         return DetectionResult(
@@ -663,6 +674,19 @@ def mirror_candidate(candidate: Candidate | None) -> Candidate | None:
     """Mirror geometry while preserving invariant dynamic gate state."""
     if candidate is None:
         return None
+    if type(candidate) is Candidate:
+        mirrored = _copy_candidate(candidate)
+        mirrored.box_top = candidate.box_bottom.copy_negate()
+        mirrored.box_bottom = candidate.box_top.copy_negate()
+        mirrored.box_top_source_idx = candidate.box_bottom_source_idx
+        mirrored.box_top_source_time = candidate.box_bottom_source_time
+        mirrored.box_bottom_source_idx = candidate.box_top_source_idx
+        mirrored.box_bottom_source_time = candidate.box_top_source_time
+        if candidate.anchor_value is not None:
+            mirrored.anchor_value = candidate.anchor_value.copy_negate()
+        if candidate.leg_boundary_value is not None:
+            mirrored.leg_boundary_value = candidate.leg_boundary_value.copy_negate()
+        return mirrored
     mirrored = replace(
         candidate,
         box_top=candidate.box_bottom.copy_negate(),
@@ -811,7 +835,7 @@ def published_reaction_candidate(
     """
     candles = chronology.candles
     one_second_candles = chronology.seconds
-    published = replace(candidate)
+    published = _copy_candidate(candidate)
     if candidate.break_idx is None:
         return published
 
@@ -907,36 +931,33 @@ class LowerTimeframeIndex:
         self._update_parents(size - 1, 0)
 
     def _fill_leaves(self, first: int) -> None:
+        candles = self.candles
+        size = self.size
+        minimum, maximum = self.minimum, self.maximum
+        minimum_position, maximum_position = self.minimum_position, self.maximum_position
         for position in range(first, self.length):
-            candle = self.candles[position]
-            node = self.size + position
-            self.minimum[node] = _decimal_value(getattr(candle, "low"))
-            self.maximum[node] = _decimal_value(getattr(candle, "high"))
-            self.minimum_position[node] = position
-            self.maximum_position[node] = position
+            candle = candles[position]
+            node = size + position
+            minimum[node] = _decimal_value(candle.low)
+            maximum[node] = _decimal_value(candle.high)
+            minimum_position[node] = position
+            maximum_position[node] = position
+
     def _update_parents(self, last: int, before_first: int) -> None:
+        minimum, maximum = self.minimum, self.maximum
+        minimum_position, maximum_position = self.minimum_position, self.maximum_position
         for node in range(last, before_first, -1):
             left, right = node * 2, node * 2 + 1
-            low_left, low_right = self.minimum[left], self.minimum[right]
-            high_left, high_right = self.maximum[left], self.maximum[right]
-            if low_left is None:
-                self.minimum[node] = low_right
-                self.minimum_position[node] = self.minimum_position[right]
-            elif low_right is None or low_left <= low_right:
-                self.minimum[node] = low_left
-                self.minimum_position[node] = self.minimum_position[left]
-            else:
-                self.minimum[node] = low_right
-                self.minimum_position[node] = self.minimum_position[right]
-            if high_left is None:
-                self.maximum[node] = high_right
-                self.maximum_position[node] = self.maximum_position[right]
-            elif high_right is None or high_left >= high_right:
-                self.maximum[node] = high_left
-                self.maximum_position[node] = self.maximum_position[left]
-            else:
-                self.maximum[node] = high_right
-                self.maximum_position[node] = self.maximum_position[right]
+            low_left, low_right = minimum[left], minimum[right]
+            high_left, high_right = maximum[left], maximum[right]
+            # Keep the original left owner on an equal price. Use the very
+            # same Decimal object from the winning child, including its scale.
+            low_owner = left if low_left is not None and (low_right is None or low_left <= low_right) else right
+            high_owner = left if high_left is not None and (high_right is None or high_left >= high_right) else right
+            minimum[node] = minimum[low_owner]
+            minimum_position[node] = minimum_position[low_owner]
+            maximum[node] = maximum[high_owner]
+            maximum_position[node] = maximum_position[high_owner]
 
     def refresh_suffix(self, first: int) -> None:
         """Refresh an owned tail and its ancestors before exposing the next market view."""
@@ -1173,7 +1194,7 @@ class MarketChronology:
         self.lower_index = lower_index or shared_lower_timeframe_index(seconds)
         self.main_range_index = main_range_index
         self._confirmation_cache: dict[tuple[object, ...], datetime] = {}
-        self._reset_time_cache: dict[tuple[object, ...], datetime] = {}
+        self._reset_time_cache: dict[str | tuple[object, ...], datetime] = {}
         # E feedback detectors share only immutable main-candle geometry.
         # Each batch/regime/append creates its own chronology and cache.
         self._e_main_extremes: dict[str, tuple] = {}
@@ -1239,10 +1260,16 @@ class MarketChronology:
 
     def reset_time(self, reset: object) -> datetime:
         """Return the exact Reset event time, preserving legacy provenance."""
-        cache_key = self._reset_cache_key(reset)
+        stamp = (reset.second_time or reset.display_time) if type(reset) is ResetEvent else None
+        # Native Reset time depends on its timestamp text alone.
+        cache_key = stamp if type(stamp) is str and stamp else self._reset_cache_key(reset)
         cached = self._reset_time_cache.get(cache_key)
         if cached is not None:
             return cached
+        if type(cache_key) is str:
+            result = datetime.strptime(cache_key, "%Y-%m-%d %H:%M:%S")
+            self._reset_time_cache[cache_key] = result
+            return result
         second = getattr(reset, "second_time", None)
         if second:
             result = datetime.strptime(second, "%Y-%m-%d %H:%M:%S")
@@ -1270,32 +1297,34 @@ class MarketChronology:
         S/E and public Reaction chronology use the exact intrabar start when
         present.
         """
-        cache_key = self._reaction_cache_key(
-            reaction, direction, use_intrabar_start
-        )
+        bullish = direction == "bullish"
+        price_field = "box_top" if bullish else "box_bottom"
+        price = getattr(reaction, price_field)
+        intrabar = getattr(reaction, "intrabar_start", None) if use_intrabar_start else None
+        if (type(reaction) is Candidate and type(reaction.first_idx) is int
+                and type(reaction.break_idx) is int and type(price) is Decimal):
+            # Confirmation reads only the Break, crossed box edge and exact
+            # start. Different Firsts and opposite edges can share the scan.
+            cache_key = direction, reaction.break_idx, str(price), intrabar
+        else:
+            cache_key = self._reaction_cache_key(reaction, direction, use_intrabar_start)
         cached = self._confirmation_cache.get(cache_key)
         if cached is not None:
             return cached
         break_index = int(getattr(reaction, "break_idx"))
         break_candle = self.candles[break_index]
         candle_start = getattr(break_candle, "timestamp")
-        start = (
-            getattr(reaction, "intrabar_start", None) or candle_start
-            if use_intrabar_start
-            else candle_start
-        )
+        start = intrabar or candle_start
         candle_end = candle_start + self.timeframe
         if start < candle_start or start >= candle_end:
             start = candle_start
-        level = _decimal_value(
-            getattr(reaction, "box_top" if direction == "bullish" else "box_bottom")
-        )
+        level = _decimal_value(price)
         left, right = self.lower_bounds(start, candle_end)
-        field = "high" if direction == "bullish" else "low"
+        field = "high" if bullish else "low"
         for position in range(left, right):
             item = self.seconds[position]
             value = _decimal_value(getattr(item, field))
-            confirms = value > level if direction == "bullish" else value < level
+            confirms = value > level if bullish else value < level
             if confirms:
                 result = getattr(item, "timestamp")
                 self._confirmation_cache[cache_key] = result
@@ -1336,14 +1365,23 @@ class MarketChronology:
             ):
                 scan_start -= 1
 
-            attribute = "high" if order_direction == "bearish" else "low"
+            bearish = order_direction == "bearish"
+            index = self.main_range_index
+            if (break_index - scan_start >= 16 and 0 <= scan_start <= break_index < len(self.candles)
+                    and getattr(index, "candles", None) is self.candles):
+                extreme = index.range_maximum if bearish else index.range_minimum
+                level, position = extreme(scan_start, break_index + 1)
+                source_index = scan_start if position == scan_start else int(self.candles[position].index)
+                return level, source_index, self.candles[source_index].timestamp
+
+            attribute = "high" if bearish else "low"
             source_index = scan_start
             level = _decimal_value(getattr(self.candles[source_index], attribute))
             for candle in self.candles[scan_start + 1 : break_index + 1]:
                 candidate = _decimal_value(getattr(candle, attribute))
                 better = (
                     candidate > level
-                    if order_direction == "bearish"
+                    if bearish
                     else candidate < level
                 )
                 if better:
@@ -1540,22 +1578,31 @@ class LiveBehaviorReactionViews:
                 i for i, j in previous.items()
                 if i < len(inner_entries) and (j >= len(outer_entries) or j in outer_changed)
             }
-            containment = ChronologicalContainmentIndex(
-                (outer.span.first_time, outer.span.confirmed_at, j)
-                for j, outer in enumerate(outer_entries)
-            ) if full_search and all(
+            index_changes = len(outer_changed) >= 24 and len(inner_entries) >= 128
+            can_index = (bool(full_search) or index_changes) and all(
                 type(instant) is datetime and instant.tzinfo is None
                 for rows in (inner_entries, outer_entries)
                 for entry in rows
                 for instant in (entry.span.first_time, entry.span.confirmed_at)
-            ) else None
+            )
+            containment = ChronologicalContainmentIndex(
+                (outer.span.first_time, outer.span.confirmed_at, j)
+                for j, outer in enumerate(outer_entries)
+            ) if full_search and can_index else None
+            changed_containment = ChronologicalContainmentIndex(
+                (outer_entries[j].span.first_time, outer_entries[j].span.confirmed_at, j)
+                for j in outer_changed
+            ) if index_changes and can_index else None
             current = owners[direction] = {}
             for i, inner in enumerate(inner_entries):
                 if i not in full_search:
                     if i in previous:
                         current[i] = previous[i]
                         continue
-                    possible_owners = outer_changed
+                    possible_owners = (
+                        outer_changed if changed_containment is None
+                        else changed_containment.enclosing(inner.span.first_time, inner.span.confirmed_at)
+                    )
                 elif containment is None:
                     possible_owners = range(len(outer_entries))
                 else:
@@ -1780,7 +1827,7 @@ class UnifiedReactionDetector(DetectorBase):
                         candidate.box_top_source_idx = analysis.extreme_source.index
                         candidate.box_top_source_time = analysis.extreme_source.display_time
 
-        self.all_reactions[direction].append(replace(candidate))
+        self.all_reactions[direction].append(_copy_candidate(candidate))
         return True
 
     def _append_reset(
@@ -1891,7 +1938,7 @@ class UnifiedReactionDetector(DetectorBase):
             if not result.reactions:
                 return None
             candidate = result.reactions[0]
-            return replace(candidate) if direction == "bullish" else mirror_candidate(candidate)
+            return _copy_candidate(candidate) if direction == "bullish" else mirror_candidate(candidate)
         if direction == "bullish" and self.initial_bullish_trend:
             return self._first_bullish_trend_reaction()
         if direction == "bearish" and self.initial_bearish_trend:
@@ -1902,7 +1949,7 @@ class UnifiedReactionDetector(DetectorBase):
             else self.bear.detect(first_only=True)
         )
         return (
-            replace(initial_result.reactions[0])
+            _copy_candidate(initial_result.reactions[0])
             if initial_result.reactions
             else None
         )
@@ -1925,7 +1972,7 @@ class UnifiedReactionDetector(DetectorBase):
             return None
         bullish = direction == "bullish"
         fixed_source = initial.fixed_source if initial is not None else self.candles[self.start_index]
-        candidate = replace(initial.candidate) if initial is not None and initial.candidate is not None else None
+        candidate = _copy_candidate(initial.candidate) if initial is not None and initial.candidate is not None else None
         first_index = initial.next_index if initial is not None else self.start_index
         for index in range(first_index, self.end_index + 1):
             candle = self.candles[index]
@@ -2027,7 +2074,7 @@ class UnifiedReactionDetector(DetectorBase):
         _ck = (direction, reset_index, _lim)
         if _ck in self._geometry_after_reset_cache:
             _cached = self._geometry_after_reset_cache[_ck]
-            return replace(_cached) if _cached is not None else None
+            return _copy_candidate(_cached) if _cached is not None else None
         first_tag = "RED" if direction == "bullish" else "GREEN"
         context_tag = "GREEN" if direction == "bullish" else "RED"
         limit = self.end_index if end_index is None else min(end_index, self.end_index)
@@ -2251,6 +2298,7 @@ class UnifiedReactionDetector(DetectorBase):
         limit = self.end_index if end_index is None else min(end_index, self.end_index)
         active: list[Candidate] = []
         reset_index = max(self.start_index, start_index - 1)
+        visits = 0
         for scan in range(start_index, limit + 1):
             candle = self.candles[scan]
             if (
@@ -2309,7 +2357,79 @@ class UnifiedReactionDetector(DetectorBase):
             active = survivors
             if confirmed:
                 return min(confirmed, key=lambda item: item.first_idx)
+            visits += len(active)
+            if visits >= _ORDER_GATE_SCAN_BUDGET and limit - scan >= _ORDER_GATE_INDEX_MIN_REMAINING:
+                return self._indexed_gate_confirmation(direction, reset_index, scan + 1, limit, active)
         return None
+
+    def _indexed_gate_confirmation(self, direction, reset_index, start, end, active):
+        """Resolve the remaining race by strict crossings in the main index."""
+        index = shared_lower_timeframe_index(self.candles)
+        bullish = direction == "bullish"
+        find_break = index.first_greater if bullish else index.first_less
+        find_invalidation = index.first_less if bullish else index.first_greater
+        first_tag, context_tag = ("RED", "GREEN") if bullish else ("GREEN", "RED")
+        candles = self.candles
+
+        def find_confirmed(candidate, left, right):
+            # The confirmation price and invalidation boundary stay fixed.
+            # Only the opposite edge can move while this candidate is open.
+            price = candidate.box_top if bullish else candidate.box_bottom
+            reached = find_break(left, right, price)
+            if reached is None:
+                return None
+            boundary = candidate.leg_boundary_value
+            if boundary is not None:
+                invalidation = find_invalidation(left, reached + 1, boundary)
+                if invalidation is not None and (
+                    invalidation < reached
+                    or self._owner_boundary_before_confirmation(direction, candidate, candles[reached])
+                ):
+                    return None
+            return reached
+
+        winner = None
+        upper = end + 1
+        # Candidates are visited in First order. Once a Break is found, only
+        # an earlier Break can replace it. A tied Break keeps the earlier First.
+        for candidate in active:
+            reached = find_confirmed(candidate, start, upper)
+            if reached is not None:
+                winner = candidate, start
+                upper = reached
+        for first in range(start, end):
+            if first + 1 >= upper:
+                break
+            if candles[first].tag != first_tag or candles[first - 1].tag != context_tag:
+                continue
+            candidate = self._build_direct_candidate(direction, reset_index, first)
+            if candidate is None:
+                continue
+            reached = find_confirmed(candidate, first + 1, upper)
+            if reached is not None:
+                winner = candidate, first + 1
+                upper = reached
+        if winner is None:
+            return None
+
+        candidate, lower = winner
+        candle = candles[upper]
+        if bullish:
+            _, source = self.minimum_low(lower, upper)
+            if source.low < candidate.box_bottom:
+                candidate.box_bottom = source.low
+                candidate.box_bottom_source_idx = source.index
+                candidate.box_bottom_source_time = source.display_time
+        else:
+            _, source = self.maximum_high(lower, upper)
+            if source.high > candidate.box_top:
+                candidate.box_top = source.high
+                candidate.box_top_source_idx = source.index
+                candidate.box_top_source_time = source.display_time
+        candidate.break_idx = candle.index
+        candidate.break_time = candle.display_time
+        self._refine(direction, candidate, candle)
+        return candidate
 
     def _build_direct_candidate(
         self, direction: str, reset_index: int, first_index: int
@@ -2580,7 +2700,7 @@ class UnifiedReactionDetector(DetectorBase):
                 if retain_cursor and earliest_open is None:
                     before_reset = _ReactionCheckpoint(
                         _NormalReactionCursor(
-                            index, replace(previous), replace(candidate) if candidate is not None else None,
+                            index, _copy_candidate(previous), _copy_candidate(candidate) if candidate is not None else None,
                             running_value, running_source, pending_reset_index,
                         ),
                         len(self.all_reactions[direction]), len(self.all_resets[direction]),
@@ -2702,7 +2822,7 @@ class UnifiedReactionDetector(DetectorBase):
                             and candidate.first_idx >= stop_after_first_at_or_after
                         ):
                             return self._result()
-                        previous = replace(candidate)
+                        previous = _copy_candidate(candidate)
                         running_value = candle.high
                         running_source = candle.index
                         if post_reset_second is not None:
@@ -2740,7 +2860,7 @@ class UnifiedReactionDetector(DetectorBase):
                             and candidate.first_idx >= stop_after_first_at_or_after
                         ):
                             return self._result()
-                        previous = replace(candidate)
+                        previous = _copy_candidate(candidate)
                         running_value = candle.low
                         running_source = candle.index
                         if post_reset_second is not None:
@@ -2849,7 +2969,7 @@ class LiveReactionContinuation:
     def _snapshot(result: DetectionResult) -> DetectionResult:
         return replace(
             result,
-            reactions=[replace(candidate) for candidate in result.reactions],
+            reactions=[_copy_candidate(candidate) for candidate in result.reactions],
             resets=list(result.resets),
         )
 
@@ -2911,8 +3031,8 @@ class LiveReactionContinuation:
                 detector.all_reactions[self._direction] = self._result.reactions[:checkpoint.reaction_count]
                 detector.all_resets[self._direction] = self._result.resets[:checkpoint.reset_count]
                 cursor = replace(
-                    checkpoint.cursor, previous=replace(checkpoint.cursor.previous),
-                    candidate=replace(checkpoint.cursor.candidate) if checkpoint.cursor.candidate is not None else None,
+                    checkpoint.cursor, previous=_copy_candidate(checkpoint.cursor.previous),
+                    candidate=_copy_candidate(checkpoint.cursor.candidate) if checkpoint.cursor.candidate is not None else None,
                 )
                 processed = len(next_main) - cursor.next_index
                 result = detector._scan_normal(cursor, None, retain_cursor=True)

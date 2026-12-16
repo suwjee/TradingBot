@@ -100,6 +100,15 @@
   color: var(--ui-text-primary);
 }
 
+.drawing-toolbar .duplicate-label { display: none; }
+.drawing-toolbar button.with-label {
+  display: inline-flex;
+  gap: 4px;
+  width: auto;
+  padding: 0 5px;
+}
+.drawing-toolbar button.with-label .duplicate-label { display: inline; }
+
 .drawing-step-controls {
   display: flex;
   flex: 0 0 auto;

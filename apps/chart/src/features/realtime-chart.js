@@ -99,7 +99,8 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
   let indicatorAbort = null;
   let failed = false;
   let verification = null;
-  let successfulFullChecks = 0;
+  let verificationSession;
+  let fullChecks;
   let progress = null;
   let verifyAllProgress = null;
   let verifyAllOutcome = "idle";
@@ -172,7 +173,9 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
       hasChart: Boolean(chartId), enabled, standby, intervalMs, intervals, minimumIntervalMs,
       indicatorCalculation, indicatorError, indicatorProgress, liveCalculationError, realtimeError,
       status: failed ? status : [status, indicatorStatus].filter(Boolean).join(" "), failed,
-      verification, verificationPercent: candleCoverage(verification), successfulFullChecks, progress,
+      verification, verificationPercent: candleCoverage(verification),
+      successfulFullChecks: verificationSession && fullChecks?.session === verificationSession ? fullChecks.count : 0,
+      progress,
       busy: polling() && Boolean(currentCheck && !currentCheck.verifyAll && !currentCheck.indicatorOnly),
       verifyingAll: verifyAllWaiting || Boolean(currentVerification || verificationRetry),
       nextPollAt: nextDue,
@@ -338,7 +341,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
     const reportVerification = value => {
       if (!stillActive() || signal.aborted || !value) return;
       verification = value;
-      successfulFullChecks = value.successfulFullChecks ?? successfulFullChecks;
+      rememberFullChecks(value);
       notify();
     };
     function reportIndicatorProgress({ operationId, percent, stage, outcome = "running" }) {
@@ -401,7 +404,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
       }
       if (!signal.aborted && result?.verification) {
         verification = result.verification;
-        successfulFullChecks = verification.successfulFullChecks ?? successfulFullChecks;
+        rememberFullChecks(verification);
         if (!indicatorOnly) {
           const offline = verification.status === "unavailable";
           setCheckProgress(offline ? null : 100);
@@ -505,7 +508,8 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
       ? savedInterval : Math.max(DEFAULT_INTERVAL_MS, minimumIntervalMs);
     indicatorCalculation = Boolean(preferences?.indicatorCalculation);
     verification = savedVerification;
-    successfulFullChecks = savedVerification?.successfulFullChecks ?? 0;
+    fullChecks = undefined;
+    rememberFullChecks(savedVerification);
     stop();
     indicatorActivationPending = resumeIndicator && indicatorCalculation;
     if (preferences?.enabled !== false) enable();
@@ -569,12 +573,28 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
   function useStoredVerification(nextChartId, value) {
     if (nextChartId !== chartId || !value) return;
     verification = value;
-    successfulFullChecks = value?.successfulFullChecks ?? successfulFullChecks;
+    rememberFullChecks(value);
+    notify();
+  }
+
+  function rememberFullChecks(value) {
+    const session = value?.launcherSession;
+    const count = value?.successfulFullChecks;
+    if (!session || !Number.isSafeInteger(count) || count < 0 ||
+      (verificationSession && session !== verificationSession)) return;
+    if (fullChecks?.session !== session || count > fullChecks.count) fullChecks = { session, count };
+  }
+
+  function setVerificationSession(session) {
+    if (!session || session === verificationSession) return;
+    verificationSession = session;
+    if (fullChecks?.session !== session) fullChecks = undefined;
+    rememberFullChecks(verification);
     notify();
   }
 
   return { enable, stop, contextChanged, setInterval, setIndicatorCalculation, verifyAll, wake, setHidden, getIndicatorSignal,
-    requestCandleUpdate, requestIndicatorUpdate, useStoredVerification };
+    requestCandleUpdate, requestIndicatorUpdate, useStoredVerification, setVerificationSession };
 }
 
 function updateText(element, text) {
@@ -1016,5 +1036,5 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
   contextChanged();
   return { contextChanged, stop: scheduler.stop, getIndicatorSignal: scheduler.getIndicatorSignal,
     requestCandleUpdate: scheduler.requestCandleUpdate, requestIndicatorUpdate: scheduler.requestIndicatorUpdate,
-    useStoredVerification: scheduler.useStoredVerification };
+    useStoredVerification: scheduler.useStoredVerification, setVerificationSession: scheduler.setVerificationSession };
 }

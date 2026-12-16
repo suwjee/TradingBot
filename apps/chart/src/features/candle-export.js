@@ -4,7 +4,7 @@ import { farazActivityNotice, farazExtractionOutcome, farazLoginWaitingDetail } 
 import { mountWorkspaceHeader, restoreWorkspaceHeader } from "../ui/workspace-state.js";
 import { rawInventoryPresentation, sortRawInventory } from "./raw-inventory.js";
 import { parseTehranMetadataTime } from "./raw-file-contract.js";
-import { isQualifiedFarazSymbol, normalizeFarazSymbol } from "./faraz-symbol.js";
+import { DEFAULT_FARAZ_SYMBOLS, normalizeFarazSymbol, parseFarazSymbolInput } from "./faraz-symbol.js";
 import { shortChartId } from "../ui/chart-identity.js";
 import { isLocalTransportFailure } from "./runtime-diagnostics.js";
 
@@ -60,7 +60,7 @@ function markup(icon) {
           <section class="candle-export-card" aria-labelledby="candleSourceTitle">
             <div class="candle-section-title"><span>${icon("candles", 18)}</span><div><h2 id="candleSourceTitle">Data source</h2></div></div>
             <div class="candle-form-grid">
-              <label><span>Symbol</span><span class="candle-select-actions"><select id="candleExportSymbol" aria-label="Symbol"><option value="FOREXCOM:XAUUSD">FOREXCOM:XAUUSD</option><option value="FXCM:USOIL">FXCM:USOIL</option></select><button id="candleSymbolAdd" class="candle-icon-button add" type="button" aria-label="Add a symbol" title="Add a symbol">${icon("plus", 16)}</button><button id="candleSymbolRemove" class="candle-icon-button remove" type="button" aria-label="Remove selected symbol" title="Remove selected symbol">${icon("trash", 16)}</button></span></label>
+              <label><span>Symbol</span><span class="candle-select-actions"><select id="candleExportSymbol" aria-label="Symbol">${DEFAULT_FARAZ_SYMBOLS.map(symbol => `<option>${symbol}</option>`).join("")}</select><button id="candleSymbolAdd" class="candle-icon-button add" type="button" aria-label="Add a symbol" title="Add a symbol">${icon("plus", 16)}</button><button id="candleSymbolRemove" class="candle-icon-button remove" type="button" aria-label="Remove selected symbol" title="Remove selected symbol">${icon("trash", 16)}</button></span></label>
               <label><span>Timeframe</span><select id="candleExportResolution">${[1, 3, 5, 10, 15, 30, 60, 180, 300, 600, 900, 1800, 2700, 3600, 14400, 86400].map((seconds) => `<option value="${timeframeLabel(seconds).toUpperCase()}"${seconds === 30 ? " selected" : ""}>${timeframeLabel(seconds)}</option>`).join("")}</select></label>
               <label><span>History host</span><select id="candleExportHost"><option value="faraz.io">faraz.io</option><option value="ir3.faraz.io">ir3.faraz.io</option><option value="ir4.faraz.io">ir4.faraz.io</option></select></label>
               <label><span>Packet size</span><input id="candleExportPacketSize" type="number" min="1" max="1000" value="1000"></label>
@@ -113,6 +113,11 @@ function markup(icon) {
         <div class="candle-raw-table-wrap" tabindex="0"><table class="candle-raw-table"><thead><tr><th><button type="button" data-raw-sort-key="filename">File name</button></th><th><button type="button" data-raw-sort-key="symbol">Symbol</button></th><th><button type="button" data-raw-sort-key="broker">Broker</button></th><th><button type="button" data-raw-sort-key="timeframe">Timeframe</button></th><th>Chart ID</th><th><button type="button" data-raw-sort-key="from">From</button></th><th><button type="button" data-raw-sort-key="to">To</button></th><th><button type="button" data-raw-sort-key="createdAt">Created</button></th><th><button type="button" data-raw-sort-key="updatedAt">Updated</button></th><th><button type="button" data-raw-sort-key="count">Candles</button></th><th><button type="button" data-raw-sort-key="bytes">Size</button></th><th><span class="sr-only">Actions</span></th></tr></thead><tbody id="candleRawInventoryList" aria-live="polite"></tbody></table></div>
       </section>
     </div>
+    <dialog id="candleSymbolDialog" class="candle-decision-dialog candle-symbol-dialog" aria-labelledby="candleSymbolTitle">
+      <form><header><span>${icon("plus", 18)}</span><h2 id="candleSymbolTitle">Add FARAZ symbol</h2></header>
+      <label for="candleSymbolInput">Dashboard link or symbol</label><div class="candle-select-actions"><input id="candleSymbolInput" required autofocus placeholder="https://faraz.io/dashboard?s=…"><button id="candleSymbolPaste" type="button" class="candle-icon-button" aria-label="Paste" title="Paste from clipboard">${icon("paste", 17)}</button></div>
+      <p id="candleSymbolError" role="status"></p><footer><button id="candleSymbolCancel" class="candle-button" type="button">${icon("close", 16)} Cancel</button><button class="candle-button primary" type="submit">${icon("check", 16)} OK</button></footer></form>
+    </dialog>
     <div id="candleCoverageDecision" class="candle-decision-backdrop hidden">
       <section class="candle-decision-dialog" role="dialog" aria-modal="true" aria-labelledby="candleCoverageDecisionTitle" aria-describedby="candleCoverageDecisionDetail">
         <header><span>${icon("warning", 20)}</span><div><h2 id="candleCoverageDecisionTitle">Source data is unavailable</h2><p>FARAZ could not supply every requested candle.</p></div></header>
@@ -277,15 +282,11 @@ export function initCandleExport({ root, headerRoot, icon, toast, getDefaults, i
     if (!saved || typeof saved !== "object") return;
     if (Array.isArray(saved.symbols)) {
       const select = $id(view, "candleExportSymbol");
-      select.replaceChildren(...saved.symbols.filter(isQualifiedFarazSymbol).map((value) => {
-        const symbol = String(value).trim().toUpperCase();
-        return new Option(symbol, symbol);
-      }));
-      for (const symbol of ["FOREXCOM:XAUUSD", "FXCM:USOIL"])
-        if (![...select.options].some((option) => option.value === symbol)) select.add(new Option(symbol, symbol), 0);
+      const symbols = new Set([...DEFAULT_FARAZ_SYMBOLS, ...saved.symbols.map(value => normalizeFarazSymbol(value)).filter(Boolean)]);
+      select.replaceChildren(...[...symbols].map(symbol => new Option(symbol, symbol)));
     }
     const values = {
-      candleExportSymbol: isQualifiedFarazSymbol(saved.symbol) ? String(saved.symbol).trim().toUpperCase() : undefined,
+      candleExportSymbol: normalizeFarazSymbol(saved.symbol) || undefined,
       candleExportResolution: saved.resolution,
       candleExportHost: saved.host,
       candleExportPacketSize: saved.packetSize,
@@ -306,7 +307,7 @@ export function initCandleExport({ root, headerRoot, icon, toast, getDefaults, i
     // A saved host is only a previous preference.  The current FARAZ history
     // request remains authoritative when this dev-server session reconnects.
     hostInitialized = false;
-    defaultsSet = Boolean(isQualifiedFarazSymbol(saved.symbol) && saved.resolution);
+    defaultsSet = Boolean(normalizeFarazSymbol(saved.symbol) && saved.resolution);
     setMode(saved.mode === "count" ? "count" : "range", false);
     $id(view, "candleCountToRow").classList.toggle("hidden", $id(view, "candleCountToNow").checked);
     $id(view, "candleRangeToRow").classList.toggle("hidden", $id(view, "candleRangeToNow").checked);
@@ -315,7 +316,7 @@ export function initCandleExport({ root, headerRoot, icon, toast, getDefaults, i
   const nowValue = () => inputFromTehran(Date.now() / 1000);
   function farazSymbol(value) {
     const defaultSymbol = String(getDefaults().symbol || "").trim();
-    return normalizeFarazSymbol(value, defaultSymbol) || "FXCM:USOIL";
+    return normalizeFarazSymbol(value) || normalizeFarazSymbol(defaultSymbol) || "FXCM:USOIL";
   }
   const applyDefaults = () => {
     const defaults = getDefaults();
@@ -849,19 +850,35 @@ export function initCandleExport({ root, headerRoot, icon, toast, getDefaults, i
     try { await request(url, { method: "POST" }); toast("Saved RAW file opened", "success"); }
     catch (error) { toast(error.message, "error"); }
   };
+  const symbolDialog = $id(view, "candleSymbolDialog");
+  const symbolInput = $id(view, "candleSymbolInput");
+  const symbolError = $id(view, "candleSymbolError");
   $id(view, "candleSymbolAdd").onclick = () => {
-    const next = window.prompt("Enter a FARAZ symbol, for example FXCM:USOIL");
-    const symbol = String(next || "").trim().toUpperCase();
-    if (!symbol) return;
+    symbolInput.value = "";
+    symbolError.textContent = "";
+    symbolDialog.showModal();
+  };
+  $id(view, "candleSymbolCancel").onclick = () => symbolDialog.close();
+  $id(view, "candleSymbolPaste").onclick = async () => {
+    try { symbolInput.value = await navigator.clipboard.readText(); symbolError.textContent = ""; }
+    catch { symbolError.textContent = "Use Ctrl+V to paste the link."; }
+    symbolInput.focus();
+  };
+  symbolDialog.querySelector("form").onsubmit = event => {
+    event.preventDefault();
+    let symbol;
+    try { symbol = parseFarazSymbolInput(symbolInput.value); }
+    catch (error) { symbolError.textContent = error.message; symbolInput.focus(); return; }
     const select = $id(view, "candleExportSymbol");
     if (![...select.options].some((option) => option.value === symbol)) select.add(new Option(symbol, symbol));
     select.value = symbol;
     persistState();
+    symbolDialog.close();
     notifyActivity("symbol-added", symbol);
   };
   $id(view, "candleSymbolRemove").onclick = () => {
     const select = $id(view, "candleExportSymbol");
-    if (["FOREXCOM:XAUUSD", "FXCM:USOIL"].includes(select.value)) return toast("The two default symbols cannot be removed", "error");
+    if (DEFAULT_FARAZ_SYMBOLS.includes(select.value)) return toast("Default symbols cannot be removed", "error");
     const removed = select.value;
     select.selectedOptions[0]?.remove();
     if (!select.options.length) toast("Add a symbol before starting extraction", "error");

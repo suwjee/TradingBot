@@ -18,8 +18,8 @@ if TYPE_CHECKING:
     from e_zone_detector import EZone
 
 ORDER_AUDIT_ENGINE_VERSION = "1.8.3"
-ORDER_AUDIT_ENGINE_IMPLEMENTATION_VERSION = "1.9.7"
-ORDER_AUDIT_ENGINE_LAST_MODIFIED = "2026-12-11T09:01:41+03:30"
+ORDER_AUDIT_ENGINE_IMPLEMENTATION_VERSION = "1.9.9"
+ORDER_AUDIT_ENGINE_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
 
 
 def relabel_primary_causes(causes, labels):
@@ -2198,10 +2198,15 @@ class OrderAuditEngineMixin:
                         if not native_match(match) or indexed_confirmation != match[2]:
                             raise ValueError("Non-native accepted Order geometry.")
                         if match[6] is None:
-                            cross_key = match[2], level
-                            if cross_key not in self._cross_order_cache or self._cross_order_cache[cross_key] is not None:
-                                raise ValueError("Unresolved accepted Order crossing.")
-                        elif match[6][2] > match[2]:
+                            # A restored Live ledger may predate this
+                            # market's crossing cache. Use the same lookup
+                            # as the complete query before indexing the row.
+                            crossed = self._cross_order(match[2], level)
+                            if crossed is not None:
+                                match = (*match[:6], crossed, *match[7:])
+                                if not native_match(match):
+                                    raise ValueError("Non-native accepted Order crossing.")
+                        if match[6] is not None and match[6][2] > match[2]:
                             previous = initial_geometry.get(reaction_identity(match[1]))
                             if previous is not None and previous != (match[6][2], match[2]):
                                 # The eager identity dictionary keeps initial
@@ -2379,10 +2384,7 @@ class OrderAuditEngineMixin:
 
             causes: set[tuple[object, ...]] = set()
             if prior_entry is not None:
-                causes.update(
-                    cause for cause in prior_entry.get("causes", set())
-                    if cause and cause[0] == "parent-stop"
-                )
+                causes.update(prior_entry["causes"])
 
             initial_entry = self.initial_order_audit.get(identity)
             if initial_entry is not None:
@@ -2463,10 +2465,7 @@ class OrderAuditEngineMixin:
         # has entered the canonical ledger, later lifecycle reconciliation may
         # change who consumes it but must never delete its identity/provenance.
         for identity, prior_entry in prior_order_audit.items():
-            prior_causes = {
-                cause for cause in prior_entry.get("causes", set())
-                if valid_parent_stop_cause(cause)
-            }
+            prior_causes = prior_entry["causes"]
             if not prior_causes:
                 continue
             current = self.order_audit.get(identity)
@@ -2475,10 +2474,9 @@ class OrderAuditEngineMixin:
                 assert isinstance(current_causes, set)
                 current_causes.update(prior_causes)
                 continue
-            restored = {**prior_entry, "causes": set(prior_causes)}
-            self.order_audit[identity] = restored
+            self.order_audit[identity] = prior_entry
             self._index_order_audit_identity(
-                identity, restored["confirmation_time"]
+                identity, prior_entry["confirmation_time"]
             )
 
         return sorted(

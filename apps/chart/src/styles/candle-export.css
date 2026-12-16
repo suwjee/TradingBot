@@ -377,6 +377,11 @@
   color: var(--ui-warning);
 }
 .candle-decision-dialog h2 { margin: 0; font-size: var(--ui-text-lg); }
+.candle-symbol-dialog::backdrop { background: rgb(0 0 0 / .48); }
+.candle-symbol-dialog form > label { display: block; margin: var(--ui-space-4) 0 var(--ui-space-2); }
+.candle-symbol-dialog input { flex: 1; min-width: 0; padding: 8px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-sm); color: inherit; background: var(--ui-bg); }
+.candle-symbol-dialog [role="status"] { color: var(--ui-text-secondary); margin: var(--ui-space-2) 0 0; }
+.candle-symbol-dialog [role="status"]:empty { display: none; }
 .candle-decision-dialog header p,
 .candle-decision-dialog > p { margin: 3px 0 0; color: var(--ui-text-secondary); font-size: var(--ui-text-xs); line-height: var(--ui-leading-normal); }
 .candle-decision-dialog > #candleCoverageDecisionDetail { margin-top: var(--ui-space-4); color: var(--ui-text-primary); }

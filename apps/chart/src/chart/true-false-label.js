@@ -85,6 +85,7 @@ export function drawIndicatorText(ctx, text, x, y, {
   const position = offsetPoint?.(object, x, y) ?? { x, y };
   const fontSize = style?.size ?? size;
   const label = style?.text ?? text;
+  ctx.captureObject?.(objectId);
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = below ? "top" : "bottom";

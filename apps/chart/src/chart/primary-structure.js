@@ -143,6 +143,7 @@ export function drawTrendTransitions(ctx, group, {
       const baseline = label && lineStart.x >= label.left && lineStart.x <= label.left + label.width
         ? label.top : marker.lineBottom;
       const top = Math.max(0, lineStart.y), bottom = Math.min(height, baseline + lineStart.y);
+      ctx.captureObject?.(lineId);
       ctx.save();
       ctx.strokeStyle = lineStyle?.color ?? color;
       ctx.globalAlpha = lineStyle?.opacity ?? style.trendOpacity / 100;
@@ -158,6 +159,7 @@ export function drawTrendTransitions(ctx, group, {
     }
   }
   for (const label of labels) {
+    ctx.captureObject?.(label.objectId);
     drawTrendTimestamp(ctx, label);
     onHit({ objectId: label.objectId, shape: "rect", area: true, left: label.left, top: label.top,
       right: label.left + label.width, bottom: label.top + label.height });
@@ -293,6 +295,32 @@ export function primaryVisualObjects(group, direction, settings = {}) {
   return output;
 }
 
+export function extendedPrimaryVisualObjects(rows, settings) {
+  if (!settings.extendedPrimaryVisible) return [];
+  return (rows || []).map(item => ({
+    ...item, id: `indicator:${item.direction}:extension:${item.id}`, type: "indicator-label",
+    primaryKind: item.direction === "bullish" ? "PL" : "PH", name: `+${item.number}`,
+    text: `+${item.number}`, time: item.sourceTime,
+    color: item.direction === "bullish" ? settings.plLabelColor : settings.phLabelColor,
+  }));
+}
+
+export function extendedPrimaryOrderObjects(points, settings) {
+  const objects = [];
+  for (const { id, name, order } of points) {
+    if (!order) continue;
+    objects.push({
+      id: `${id}:order`, type: "indicator-order", name: `${name} order`, color: settings.orderColor,
+      time: order.direction === "bullish" ? order.boxTopSourceTime : order.boxBottomSourceTime,
+      endTime: order.breakTime, top: order.boxTop, bottom: order.boxBottom, price: order.stopLevel,
+    }, {
+      id: `${id}:stop`, type: "indicator-stop", name: `${name} order stop`, color: settings.orderStopColor,
+      time: order.stopSourceTime, endTime: order.stopHitEventTime, price: order.stopLevel,
+    });
+  }
+  return objects;
+}
+
 export function matchingLegEndTime(leg, latest, timeframe) {
   const cap = leg.capTime != null
     ? Number(leg.capTime)
@@ -328,7 +356,7 @@ export function drawPrimaryStructures(ctx, group, {
   objectFor = () => null,
   offsetPoint = (_object, x, y) => ({ x, y }),
   offsetRect = (_object, x1, y1, x2, y2) => ({ x1, y1, x2, y2 }),
-  onHit = () => {},
+  onHit = () => {}, extended = false,
 }) {
   const style = settingsWithDefaults(settings);
   const verdict = trueFalseAppearance(settings, "primary");
@@ -341,7 +369,7 @@ export function drawPrimaryStructures(ctx, group, {
     if (!visible && !labelVisible) continue;
     for (const item of rows || []) {
       if (item.calculationValid === false) continue;
-      const objectId = primaryObjectId(direction, kind, item);
+      const objectId = extended ? item.id : primaryObjectId(direction, kind, item);
       const object = objectFor(objectId);
       const x = timeToX(item.sourceTime), y = priceToY(Number(item.price));
       if (x == null || y == null || !Number.isFinite(x) || !Number.isFinite(y)) continue;
@@ -349,6 +377,7 @@ export function drawPrimaryStructures(ctx, group, {
       const marker = primaryMarkerLayout(kind, direction, shifted.x, shifted.y, settings);
       const appearance = object?.customized ? object : null;
       const color = appearance?.color ?? marker.color;
+      ctx.captureObject?.(objectId);
       ctx.save();
       ctx.strokeStyle = color;
       ctx.fillStyle = color;
@@ -366,7 +395,7 @@ export function drawPrimaryStructures(ctx, group, {
       }
       if (labelVisible) {
         const size = appearance?.size ?? marker.fontSize;
-        const text = object?.text ?? `${kind}-${item.number}`;
+        const text = object?.text ?? (extended ? `+${item.number}` : `${kind}-${item.number}`);
         ctx.globalAlpha = 1;
         ctx.fillStyle = appearance?.color ?? (kind === "PH" ? settings.phLabelColor : settings.plLabelColor) ?? marker.color;
         ctx.font = `${appearance?.weight ?? style.primaryLabelWeight} ${size}px ${FONT}`;
@@ -379,7 +408,7 @@ export function drawPrimaryStructures(ctx, group, {
           onHit({ objectId, shape: "rect", left: label.left, right: label.right,
             top: label.top, bottom: label.bottom });
         }
-        drawTrueFalseLabel(ctx, item.trueFalse, verdict.visible, size,
+        if (!extended) drawTrueFalseLabel(ctx, item.trueFalse, verdict.visible, size,
           marker.x, below ? label.bottom : label.top, below, TRUE_FALSE_STOPALL_PRIMARY_WEIGHT, false, 2,
           verdict, item, { parentId: objectId, objectFor, offsetPoint, onHit });
       }
@@ -408,6 +437,7 @@ export function drawPrimaryStructures(ctx, group, {
     const fontSize = appearance?.size ?? style.mblSize;
     const label = object?.text ?? "MBL";
     const middle = (line.x1 + line.x2) / 2;
+    ctx.captureObject?.(objectId);
     ctx.save();
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
