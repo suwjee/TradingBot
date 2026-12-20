@@ -901,8 +901,21 @@ test("parallel results from one chart persist independently and continue under t
       const editedRow = rows.filter({ has: page.locator(`[data-cache-load="${ids[2]}"]`) });
       assert.equal(await editedRow.locator(".indicator-cache-chart-id").getAttribute("title"), raw.chartId);
       assert.equal(await editedRow.locator(".indicator-cache-chart-id span").last().textContent(), raw.chartId.slice(0, 8).toUpperCase());
-      await editedRow.locator(".indicator-cache-name").click();
+      const renameButton = editedRow.locator(".indicator-cache-name");
+      // A short viewport forces the focused tooltip to fit in the space above or below the button.
+      await page.setViewportSize({ width: 1280, height: 600 });
+      await renameButton.scrollIntoViewIfNeeded();
+      const buttonBounds = await renameButton.boundingBox();
+      await page.mouse.move(buttonBounds.x + buttonBounds.width / 2, buttonBounds.y + buttonBounds.height / 2);
+      await page.mouse.down();
+      await details.waitFor();
+      const tooltipBounds = await details.boundingBox();
+      assert.ok(tooltipBounds.y >= buttonBounds.y + buttonBounds.height ||
+        tooltipBounds.y + tooltipBounds.height <= buttonBounds.y, "Focused details leave the rename button clickable.");
+      await page.mouse.up();
       const nameInput = editedRow.getByRole("textbox", { name: "Cache name" });
+      await nameInput.waitFor();
+      await page.setViewportSize({ width: 1280, height: 780 });
       await nameInput.fill("تحلیل طلا").catch(async error => {
         const focus = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 180));
         const markup = await editedRow.locator(".indicator-cache-identity-line").innerHTML();

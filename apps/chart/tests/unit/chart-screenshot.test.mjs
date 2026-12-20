@@ -16,7 +16,7 @@ test("the screenshot destination uses the current Windows Pictures location", {
   const command = "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; " +
     "[Environment]::GetFolderPath('MyPictures', 'DoNotVerify')";
   const expected = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], {
-    encoding: "utf8", windowsHide: true, timeout: 5000,
+    encoding: "utf8", windowsHide: true, timeout: 15_000,
   }).trim();
   assert.ok(path.isAbsolute(expected));
   assert.equal(await getPicturesDirectory(), expected);

@@ -193,17 +193,31 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
     if (target.bottom < viewport.top || target.top > viewport.bottom) return closeDetails();
     const dialog = find(".modal").getBoundingClientRect();
     const gap = 8;
-    const maxLeft = innerWidth - detail.offsetWidth - 10;
+    const margin = 10;
+    const scale = detail.currentCSSZoom || 1;
+    detail.style.maxHeight = `${(innerHeight - 2 * margin) / scale}px`;
+    const { width, height } = detail.getBoundingClientRect();
+    const maxLeft = innerWidth - width - margin;
     const onRight = dialog.right + gap;
-    const onLeft = dialog.left - detail.offsetWidth - gap;
-    const maxTop = innerHeight - detail.offsetHeight - 10;
-    const outside = onRight <= maxLeft ? onRight : onLeft >= 10 ? onLeft : null;
-    const left = outside ?? Math.min(target.left, maxLeft);
-    const below = target.bottom + gap;
-    const desiredTop = outside !== null ? target.top : below <= maxTop ? below : target.top - detail.offsetHeight - gap;
-    const top = Math.max(10, Math.min(desiredTop, maxTop));
-    detail.style.left = `${Math.max(10, left)}px`;
-    detail.style.top = `${top}px`;
+    const onLeft = dialog.left - width - gap;
+    const outside = onRight <= maxLeft ? onRight : onLeft >= margin ? onLeft : null;
+    const left = Math.max(margin, outside ?? Math.min(target.left, maxLeft));
+
+    let top;
+    if (outside !== null) {
+      top = Math.max(margin, Math.min(target.top, innerHeight - height - margin));
+    } else {
+      const roomBelow = innerHeight - margin - target.bottom - gap;
+      const roomAbove = target.top - margin - gap;
+      const placeBelow = roomBelow >= height || (roomAbove < height && roomBelow >= roomAbove);
+      // A scrollable tooltip must leave the anchor available through pointer-up.
+      const available = Math.max(0, placeBelow ? roomBelow : roomAbove);
+      detail.style.maxHeight = `${available / scale}px`;
+      const fittedHeight = detail.getBoundingClientRect().height;
+      top = placeBelow ? target.bottom + gap : target.top - gap - fittedHeight;
+    }
+    detail.style.left = `${left / scale}px`;
+    detail.style.top = `${top / scale}px`;
   }
 
   async function showDetails(button, entry) {
