@@ -11,16 +11,19 @@ test("background cache observations persist only new scoped rule matches", { tim
   const tail = Math.floor(Date.now() / 1000) - 30;
   const scope = { chartId, cacheId, timeframe: 1, chartTimeframe: 1, direction: "bullish", chartName: "TEST:ALERT" };
   const rule = { id: "alert", name: "Alert", enabled: true, sound: false, seconds: 3, scope,
+    activatedAt: (tail + 2.5) * 1000,
     tone: "beacon", playback: "unlimited", message: "Check the latest confirmation",
     steps: [{ behavior: "s", action: "verify" }, { behavior: "a", action: "verify" }], operators: ["OR"] };
-  let rules = [rule], raw = { chartId, id: "raw.json", broker: "TEST", symbol: "ALERT", to: tail, metadata: { dataSha256: "old" } };
+  const disabledDuringCalculation = { ...rule, id: "disabled-in-flight" };
+  let rules = [rule, disabledDuringCalculation], raw = { chartId, id: "raw.json", broker: "TEST", symbol: "ALERT", to: tail, metadata: { dataSha256: "old" } };
   let metadata = { ...scope, calculationId: "seed", to: tail };
   const sourceRevision = () => ({ sourceFingerprint: "source", workerFingerprint: "worker" });
   const proof = (tabId, sha = raw.metadata.dataSha256, to = raw.to) => ({ chartId, cacheId, tabId, rawSha256: sha,
     to, request: scope, workerFingerprint: "worker" });
   const output = to => ({ timeframe: 1, directions: { bullish: { aZones: [
     { sourceTime: tail - 10, reactionBreakTime: tail - 5 },
-    ...(to > tail ? [{ sourceTime: tail + 1, reactionBreakTime: to }] : []),
+    ...(to > tail ? [{ sourceTime: tail, reactionBreakTime: tail + 1 },
+      { sourceTime: tail + 1, reactionBreakTime: to }] : []),
   ] } } });
   const calls = [];
   const fetcher = async (url, options) => {
@@ -38,6 +41,7 @@ test("background cache observations persist only new scoped rule matches", { tim
     assert.equal(parsed.pathname, "/api/reactions/continue");
     const request = JSON.parse(options.body);
     calls.push(request);
+    rules = rules.map(item => item.id === disabledDuringCalculation.id ? { ...item, enabled: false } : item);
     metadata = { ...metadata, to: raw.to, calculationId: "continued" };
     return Response.json(output(raw.to), { headers: {
       "X-QG-Live-Proof": JSON.stringify(proof(request.tabId)), "X-QG-Source-Fingerprint": "source",
@@ -57,6 +61,7 @@ test("background cache observations persist only new scoped rule matches", { tim
     assert.equal(state.events[0].ruleId, rule.id);
     assert.equal(state.events[0].ruleName, rule.name);
     assert.equal(state.events[0].message, rule.message);
+    assert.equal(state.events[0].activatedAt, rule.activatedAt);
     assert.equal(state.events[0].tone, rule.tone);
     assert.equal(state.events[0].playback, rule.playback);
     assert.deepEqual(state.events[0].scope, scope);
@@ -68,10 +73,20 @@ test("background cache observations persist only new scoped rule matches", { tim
     assert.ok(calls.length > 0);
     assert.ok(calls.every(request => request.proof.cacheId === cacheId && request.chartId === chartId));
     assert.deepEqual(background.state(state.cursor).events, []);
-    rules = [{ ...rule, enabled: false }];
+
+    const lateRule = { ...rule, id: "late-rule", activatedAt: (tail + 3) * 1000 };
+    const afterLatest = { ...rule, id: "after-latest", activatedAt: (tail + 5.5) * 1000 };
+    rules = [rule, lateRule, afterLatest];
+    const lateDeadline = Date.now() + 6000;
+    while (background.state(state.cursor).events.length === 0 && Date.now() < lateDeadline)
+      await new Promise(resolve => setTimeout(resolve, 50));
+    const later = background.state(state.cursor).events;
+    assert.deepEqual(later.map(entry => [entry.ruleId, entry.time]), [[lateRule.id, tail + 5]]);
+    const completeHistory = background.state(0).events;
+    rules = rules.map(item => ({ ...item, enabled: false }));
     background.stop();
     const restored = createAdvancedAlertBackground(args);
-    try { assert.deepEqual(restored.state(0).events, state.events); }
+    try { assert.deepEqual(restored.state(0).events, completeHistory); }
     finally { restored.stop(); }
   } finally {
     background.stop();

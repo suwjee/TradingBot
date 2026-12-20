@@ -198,14 +198,17 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime, pre
       const log = history.forRule(rule.id);
       const last = log[0];
       const monitoring = rule.scope ? statuses[rule.scope.cacheId] : null;
-      return { rule, monitoring, runs: log.length, lastTime: last ? formatTehranTimestamp(last.time) : "" };
+      const triggered = log.some(entry => !Number.isSafeInteger(rule.activatedAt) ||
+        (Number.isSafeInteger(entry.activatedAt) ? entry.activatedAt === rule.activatedAt
+          : entry.time > Math.floor(rule.activatedAt / 1000)));
+      return { rule, monitoring, triggered, runs: log.length, lastTime: last ? formatTehranTimestamp(last.time) : "" };
     });
     const counts = { all: rows.length, enabled: rows.filter(({ rule }) => rule.enabled).length,
-      triggered: rows.filter(({ runs }) => runs > 0).length, disabled: rows.filter(({ rule }) => !rule.enabled).length };
+      triggered: rows.filter(({ triggered }) => triggered).length, disabled: rows.filter(({ rule }) => !rule.enabled).length };
     for (const [value, count] of Object.entries(counts)) find(`[data-count="${value}"]`).textContent = count;
-    const visibleRows = rows.filter(({ rule, runs }) => {
+    const visibleRows = rows.filter(({ rule, triggered }) => {
       const stateMatches = stateFilter === "all" || (stateFilter === "enabled" && rule.enabled) ||
-        (stateFilter === "disabled" && !rule.enabled) || (stateFilter === "triggered" && runs > 0);
+        (stateFilter === "disabled" && !rule.enabled) || (stateFilter === "triggered" && triggered);
       return stateMatches && (!query || [rule.name, ...Object.values(rule.scope || {}), shortChartId(rule.scope?.chartId)].join(" ").toLowerCase().includes(query));
     });
     const resultsCount = find("[data-results-count]");
@@ -222,12 +225,12 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime, pre
       if (focused) find(`[data-state-filter="${stateFilter}"]`).focus({ preventScroll: true });
       return;
     }
-    list.replaceChildren(...visibleRows.map(({ rule, monitoring, runs, lastTime }) => {
+    list.replaceChildren(...visibleRows.map(({ rule, monitoring, triggered, runs, lastTime }) => {
       const row = document.createElement("article");
       row.setAttribute("role", "listitem");
       row.className = "alert-rule-row";
       row.dataset.ruleId = rule.id;
-      const state = !rule.enabled ? "disabled" : runs ? "triggered" : "enabled";
+      const state = !rule.enabled ? "disabled" : triggered ? "triggered" : "enabled";
       const confirming = deleteRuleId === rule.id;
       row.dataset.state = state;
       row.innerHTML = `<label class="master-switch alert-rule-switch"><input type="checkbox" role="switch" data-rule-toggle><span aria-hidden="true"></span></label>
@@ -302,8 +305,8 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime, pre
     list.replaceChildren(...entries.map(entry => {
       const row = document.createElement("li");
       row.className = "alert-log-entry";
-      row.innerHTML = `<div class="alert-log-entry-head"><strong></strong><div><span>Triggered </span><time data-trigger-time></time></div></div>
-        <div class="alert-log-context"><span data-log-target></span><span>Recorded <time data-recorded-time></time></span></div>
+      row.innerHTML = `<div class="alert-log-entry-head"><strong></strong><div><span>Trigger candle </span><time data-trigger-time></time></div></div>
+        <div class="alert-log-context"><span data-log-target></span><span data-log-activation hidden>Activated <time></time></span><span>Recorded <time data-recorded-time></time></span></div>
         <p class="alert-log-message" dir="auto" hidden></p><div class="alert-log-event-list"></div>`;
       row.querySelector("strong").textContent = entry.ruleName || rule.name;
       row.querySelector("[data-log-target]").textContent = entry.scope
@@ -311,6 +314,11 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime, pre
         : entry.symbol;
       setLogTime(row.querySelector("[data-trigger-time]"), entry.time);
       setLogTime(row.querySelector("[data-recorded-time]"), entry.observedAt / 1000);
+      if (Number.isSafeInteger(entry.activatedAt)) {
+        const activation = row.querySelector("[data-log-activation]");
+        activation.hidden = false;
+        setLogTime(activation.querySelector("time"), entry.activatedAt / 1000);
+      }
       const message = row.querySelector(".alert-log-message");
       message.textContent = entry.message || "";
       message.hidden = !entry.message;
@@ -324,9 +332,11 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime, pre
         step.querySelector("small").textContent = [
           event.action === "verify" && event.behavior !== "change-direction" && "Verified",
           event.na && `N/A ${event.na}`,
-          Number.isSafeInteger(event.sourceTime) && `Source ${formatTehranTimestamp(event.sourceTime)}`,
+          Number.isSafeInteger(event.sourceTime) && `Source candle ${formatTehranTimestamp(event.sourceTime)}`,
         ].filter(Boolean).join(" · ");
-        setLogTime(step.querySelector("time"), event.time);
+        const candle = step.querySelector("time");
+        setLogTime(candle, event.time);
+        candle.textContent = `Event candle ${candle.textContent}`;
         steps.append(step);
       }
       return row;
@@ -336,7 +346,7 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime, pre
   function setLogTime(element, time) {
     const date = new Date(time * 1000);
     if (Number.isFinite(date.getTime())) element.dateTime = date.toISOString();
-    element.textContent = formatTehranTimestamp(time);
+    element.textContent = `${formatTehranTimestamp(time)} Tehran`;
   }
 
   function renderSteps() {
@@ -561,6 +571,11 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime, pre
       if (typeof changed === "function") {
         if (index === -1) return false;
         changed = changed(next[index]);
+      }
+      if (changed) {
+        changed = { ...changed };
+        if (changed.enabled) changed.activatedAt = Date.now();
+        else if (index === -1) delete changed.activatedAt;
       }
       if (index === -1 && changed) next.push(changed);
       else if (index !== -1 && changed) next[index] = changed;
@@ -812,7 +827,9 @@ export function mountAlerts({ root, headerRoot, toast, createId, formatTime, pre
           const ruleName = entry.ruleName || rules.find(item => item.id === entry.ruleId)?.name;
           if (!ruleName) continue;
           if (notifySystem && entry.desktop && window.Notification?.permission === "granted") {
-            const body = [entry.message, entry.symbol, entry.events.map(event => event.label).join(" → ")].filter(Boolean).join("\n");
+            const body = [entry.message, entry.symbol,
+              ...entry.events.map(event => `${event.label} · Event candle ${formatTehranTimestamp(event.time)} Tehran`)]
+              .filter(Boolean).join("\n");
             try { new window.Notification(`TradingBot · ${ruleName}`, { body, silent: true }); } catch {}
           }
           if (notifySound && entry.sound) announcements.playAlarm(entry);

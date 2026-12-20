@@ -3,7 +3,7 @@ title: TradingBot Engineering Documentation
 document_role: reference
 lifecycle: maintained
 owner: documentation
-last_modified_at: 2026-12-20T08:49:18+03:30
+last_modified_at: 2026-12-21T00:43:23+03:30
 ---
 
 # Engineering documentation
@@ -23,6 +23,8 @@ This directory is the maintained documentation entry point. Root [`AGENTS.md`](.
 | Operations and publication | [Local State](operations/local-state.md), [Release Operations](../../scripts/git/README.md) |
 
 Historical documentation is preserved outside the maintained documentation surface under `engineering/archive/`. Historical verification/migration evidence is preserved under `engineering/verification/history/` or its associated dated evidence area. Historical and generated material is supporting evidence, not Current authority.
+
+The [v2.21.3 engineering record](../verification/history/release-v2.21.3-2026-12-21.md) documents Apply and Live output parity, measured performance and its limits, alert activation and launcher version detection. Follow the [test map](development/project-test-map.md) to reproduce the comparison on a new candidate.
 
 The [repository and documentation audit](../verification/history/documentation-audit-2026-12-13.md) records the December 13 review, including the scope of reference parity and the separate Vault cross-check. The [December 11 release engineering record](../verification/history/release-v2.20.0-2026-12-11.md) records the primary-structure corrections, calculation optimizations, and Chart changes shipped after v2.19.0.
 

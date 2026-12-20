@@ -3,7 +3,7 @@ title: TradingBot Release Operations
 document_role: procedure
 lifecycle: maintained
 owner: release-tooling
-last_modified_at: 2026-12-16T09:45:16+03:30
+last_modified_at: 2026-12-20T15:51:15+03:30
 ---
 
 # TradingBot release operations
@@ -64,7 +64,7 @@ Both branch inventories are passed to Git as UTF-8, NUL-delimited files of liter
 
 A tagged production snapshot generates root `readme.md` from the exact selected runtime tree. The Markdown summary presents release, Chart, timestamp, and provenance information. Its fenced JSON block defines schema version 1 and includes the runtime count and SHA-256 hashes of the Engine and selected launch and Chart files. The hashes come from a Git archive of the staged runtime tree. The archive uses LF for implicit text and honors explicit line-ending attributes, matching the GitHub source ZIP independently of the publisher's checkout settings. A hidden legacy marker keeps existing launchers compatible. Subsequent production snapshots refresh the metadata using the prior release tag until a new production tag is supplied.
 
-The launcher reads the installed release tag from `readme.md` and verifies the published production version through the GitHub HTTPS API. A production ZIP installation downloads the current and target archives by commit, checks the installed files and release ancestry, and updates in place. The workstation can perform this update without Git, GitHub CLI, or `.git`. The development release workflow continues to use Git. Details shows available metadata from the installed and published READMEs. A second launcher for the same checkout shows the running launcher's PID. Press `Y` to replace it or Enter to keep it. Use `K` to inspect and stop selected launcher instances and Esc to return to Activity.
+The launcher reads the installed release tag from `readme.md` and verifies the published production version through the GitHub HTTPS API. A production ZIP installation downloads the current and target archives by commit, checks the installed files and release ancestry, and updates in place. In Git checkouts the launcher identifies the published source commit recorded by a local release tag and checks that it is an ancestor of the active checkout. It reports the current version when synchronized and directs older development checkouts to Git synchronization. The workstation can perform this update without Git, GitHub CLI, or `.git`. The development release workflow continues to use Git. Details shows available metadata from the installed and published READMEs. A second launcher for the same checkout shows the running launcher's PID. Press `Y` to replace it or Enter to keep it. Use `K` to inspect and stop selected launcher instances and Esc to return to Activity.
 
 The maintained project README lives at [.github/README.md](../../.github/README.md) on main. Keeping it outside the root avoids a case-only collision with production's `readme.md` in the GitHub pull request merge tree. Before publishing, the Git workflow builds the proposed production-to-main merge tree with `git merge-tree` and checks it for case-insensitive collisions. For a production-to-main pull request from this repository, Release Inventory runs on the first parent of the pull request merge commit, which is the main tree used for the merge. Anti-Drift and runtime tests run on the merge commit.
 
@@ -78,7 +78,7 @@ The scripted command and interactive manager run GitHub CI before advancing the 
 
 The release command waits for the Actions results for the specific candidate branch and source SHA. Any missing, failed, skipped or cancelled mandatory job blocks remote publication. The 45-minute deadline includes runner queue time. The command prints successful run URLs, and failed checks remain available in the repository's Actions history. A local main commit can remain after a CI failure. Fix the cause and run the release command again with the same unused tag.
 
-`-DryRun` validates locally. A release candidate run uses temporary remote refs and removes them with lease protection when it finishes. If a workstation stops mid-run, inspect the candidate refs and their Actions runs before removing an abandoned pair. After publication check the exact main push, the current production-to-main pull request, the GitHub Release and the tag.
+`-DryRun` validates locally. A release candidate run uses temporary remote refs and removes them with lease protection when it finishes. If a workstation stops mid-run, inspect the candidate refs and their Actions runs before removing an abandoned pair. After publication check the exact main push, the current production-to-main pull request, the GitHub Release and the tag. Synchronize the primary development checkout with the published main commit and release tags even when publication ran from an isolated checkout. Preserve unpublished working changes through an isolated reconciliation before advancing the local branch. Verify the primary launcher's version against the new release.
 
 ## Branch and authentication safety
 

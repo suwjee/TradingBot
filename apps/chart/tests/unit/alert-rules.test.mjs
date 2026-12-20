@@ -269,6 +269,44 @@ test("new AND and OR connectors evaluate left-to-right and strictly later events
   assert.deepEqual(monitor.advance([first, second], result, 16), []);
 });
 
+test("each activation uses its exact event-time boundary, including delayed shared-cache observations", () => {
+  const older = behaviorRule("older", [behavior("s")]);
+  const newer = normalizeAlertRule({ ...older, id: "newer", activatedAt: 12_500 });
+  const monitor = createAlertMonitor();
+  monitor.baseline(10);
+  const output = payload([], [s("red", 11), s("red", 12), s("blue", 13, 7), s("red", 16)]);
+  assert.deepEqual(monitor.advance([older], output, 15).map(match => match.events[0].time), [11, 12, 13]);
+  monitor.resetRule(newer.id, Math.floor(newer.activatedAt / 1000));
+  assert.deepEqual(monitor.advance([older, newer], output, 15).map(match => [match.rule.id, match.events[0].time]), [
+    ["newer", 13],
+  ]);
+  assert.deepEqual(monitor.advance([older, newer], output, 16).map(match => [match.rule.id, match.events[0].time]), [
+    ["older", 16], ["newer", 16],
+  ]);
+  assert.equal(normalizeAlertRule({ ...newer, activatedAt: -1 }), null);
+  assert.equal(normalizeAlertRule({ ...newer, activatedAt: "12500" }), null);
+});
+
+test("stale RAW and reactivation cannot satisfy steps from before the activation", () => {
+  const configured = normalizeAlertRule({
+    ...behaviorRule("sequence", [behavior("stopall"), behavior("s")], ["AND"]), activatedAt: 20_500,
+  });
+  const monitor = createAlertMonitor();
+  monitor.baseline(10);
+  monitor.resetRule(configured.id, 20);
+  assert.deepEqual(monitor.advance([configured], payload([stop(1, 15)], [s("red", 18)]), 18), []);
+  monitor.baseline(19); // a historical repair must not discard the later activation cutoff
+  const stopAlls = [stop(1, 20), stop(2, 22)];
+  assert.deepEqual(monitor.advance([configured], payload(stopAlls, [s("red", 21)]), 22), []);
+  assert.equal(monitor.progress(configured.id), 1);
+
+  const reactivated = normalizeAlertRule({ ...configured, activatedAt: 23_000 });
+  monitor.resetRule(reactivated.id, 23);
+  assert.deepEqual(monitor.advance([reactivated], payload(stopAlls, [s("red", 23), s("red", 24)]), 24), []);
+  const [match] = monitor.advance([reactivated], payload([...stopAlls, stop(3, 25, 16)], [s("red", 26, 19)]), 26);
+  assert.deepEqual(match.events.map(event => [event.sourceTime, event.time]), [[16, 25], [19, 26]]);
+});
+
 test("new filters distinguish verify and stop, family, exact number, verdict and N/A", () => {
   const rules = [
     behaviorRule("e-any", [behavior("e", "verify", { number: 0 })]),

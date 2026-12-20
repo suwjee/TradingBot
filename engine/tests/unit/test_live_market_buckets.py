@@ -72,6 +72,45 @@ def test_rejecting_a_nonappend_batch_keeps_buckets_and_decimal_representation():
     assert str(state.main_buckets[-1]["open"]) == "12.0"
 
 
+def test_nested_regime_seconds_fix_bounds_and_rebase_only_the_local_ordinal():
+    from reaction_engine import Candle
+    from trading_pipeline import RegimeSeconds
+
+    price = Decimal("12.00")
+    rows = [Candle(i, i * 5, str(i), "", price, price, price, price) for i in range(7)]
+    middle = RegimeSeconds(rows, 1, 6)
+    nested = RegimeSeconds(middle, 1, 4)
+    rows.append(rows[0])
+    assert nested.validate_order()
+    assert not RegimeSeconds(rows, 0, len(rows)).validate_order()
+    assert [(item.index, item.timestamp) for item in nested] == [(0, 10), (1, 15), (2, 20)]
+    assert nested[-1].high is price and rows[4].index == 4
+    assert nested[::-1] == [nested[2], nested[1], nested[0]]
+    for outside in (-4, 3):
+        with pytest.raises(IndexError):
+            nested[outside]
+    with pytest.raises(ValueError):
+        RegimeSeconds(nested, 0, 4)
+
+
+def test_primary_reflection_captures_only_the_bounded_native_price_references():
+    from PL_PH_detector import _ReflectedRows
+    from reaction_engine import Candle
+    from trading_pipeline import RegimeSeconds
+
+    price = Decimal("10.00")
+    rows = [Candle(i, i * 5, str(i), "", price, price + i, price - i, price) for i in range(6)]
+    native = RegimeSeconds(RegimeSeconds(rows, 1, 6), 1, 3)
+    reflected = _ReflectedRows(native)
+    assert reflected._rows[0] is rows[2] and reflected._rows[1] is rows[3]
+    rows[2:4] = [rows[0], rows[0]]
+    assert len(reflected) == 2
+    assert str(reflected[0].high) == "-8.00"
+    assert str(reflected[-1].low) == "-13.00"
+    with pytest.raises(IndexError):
+        reflected[2]
+
+
 def test_segment_index_keeps_exact_bounds_and_first_equal_price_across_offsets():
     from types import SimpleNamespace
 
@@ -100,3 +139,104 @@ def test_segment_index_keeps_exact_bounds_and_first_equal_price_across_offsets()
                     else:
                         with pytest.raises(ValueError, match="Range contains no lower-timeframe candles"):
                             query(left, right)
+
+
+def test_native_reaction_evidence_retains_decimal_scale_and_ordered_reset_multiplicity():
+    from dataclasses import replace
+    from types import SimpleNamespace
+    from live_pipeline import _blue_dependencies, _reaction_evidence
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pipeline"))
+    import reaction_engine as engine
+    item = engine.Candidate(0, "0", 0, "0", Decimal("1.0"), 0, "0", Decimal("0"), "A", break_idx=1)
+    reset = engine.ResetEvent(1, "1", None, Decimal("1.0"), 0)
+    result = SimpleNamespace(reactions=[item], resets=[reset])
+    first = _reaction_evidence(engine, result, None)
+    result.reactions = [replace(item)]
+    second = _reaction_evidence(engine, result, first)
+    assert first[0][0] is second[0][0]
+    result.reactions[0].box_top = Decimal("1.00")
+    third = _reaction_evidence(engine, result, second)
+    assert first[0][0][1] != third[0][0][1]
+    result.resets.append(reset)
+    repeated = _reaction_evidence(engine, result, third)
+    assert _blue_dependencies(result, third) != _blue_dependencies(result, repeated)
+
+
+@pytest.mark.parametrize("direction", ("bullish", "bearish"))
+def test_live_s_rechecks_mutable_native_hits(direction):
+    from types import SimpleNamespace
+    from test_live_s_zones import make_detector
+    from s_zone_detector import LiveSZoneDetector
+
+    def stage(revision, previous):
+        source = make_detector(direction, 6, revision=revision)
+        level = Decimal("9.4" if direction == "bullish" else "-9.4")
+        line = SimpleNamespace(kind="reset", reaction_number=2, source_index=4, broken_level=level)
+        detector = LiveSZoneDetector(
+            direction, source.trend_reactions, [], [line], source.a_zones, source.chronology,
+            previous=previous, first_dirty_main=4,
+        )
+        return detector, detector.first_a_stop(level, detector.candle_times[3])
+
+    initial, hit = stage("9.3", None)
+    assert hit[0] == 4
+    changed, equal_hit = stage("9.4", initial.checkpoint())
+    assert equal_hit is None
+    assert changed.checkpoint()[0] == {}
+    _, new_hit = stage("9.2", changed.checkpoint())
+    assert new_hit == hit
+
+
+def test_feedback_leg_cache_requires_exact_anchors_and_discards_skipped_cursor(monkeypatch):
+    from types import SimpleNamespace
+    import live_pipeline
+
+    stages = live_pipeline._LiveStageCheckpoints(None)
+    stages.first_dirty_main = 0
+    stages._leg_inputs = {}
+    calls = []
+
+    def update(self, *args, **kwargs):
+        calls.append(kwargs["behavior_anchors"])
+        return [len(calls)]
+
+    monkeypatch.setattr(live_pipeline.LiveOrderBResetLegs, "update", update)
+    args = ("bearish", object(), [], [], [], [], [])
+    anchors = [SimpleNamespace(number=1)]
+    first = stages.order_b_finder(0)(*args, behavior_anchors=anchors)
+    stages._order_b[1, "bearish"] = object()
+    first.clear()
+    assert stages.order_b_finder(1)(*args, behavior_anchors=list(anchors)) == [1]
+    assert (1, "bearish") not in stages._order_b
+    assert stages.order_b_finder(2)(*args, behavior_anchors=[SimpleNamespace(number=2)]) == [2]
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("direction", ("bullish", "bearish"))
+def test_reset_blue_with_same_source_opens_at_new_native_event(direction):
+    from dataclasses import replace
+    from datetime import timedelta
+    from types import SimpleNamespace
+    from test_live_s_zones import make_detector
+    from reaction_engine import MarketChronology
+    from s_zone_detector import LiveSZoneDetector
+
+    source = make_detector(direction, 6)
+    main = source.candles
+    edge = Decimal("9.4" if direction == "bullish" else "-9.4")
+    level = "low" if direction == "bullish" else "high"
+    line = SimpleNamespace(kind="reset", reaction_number=2, source_index=4, broken_level=edge)
+    event = main[4].timestamp + timedelta(seconds=5)
+    prefix = [*main[:4], replace(main[4], **{level: edge})]
+
+    def detect(lower, previous):
+        return LiveSZoneDetector(
+            direction, source.trend_reactions, [], [line], source.a_zones,
+            MarketChronology(main, lower, 30), previous=previous, first_dirty_main=4,
+        )
+
+    initial = detect(prefix, None)
+    assert initial._reset_blue_formation_by_reaction[2] == main[4].timestamp
+    updated = detect([*prefix, replace(main[4], timestamp=event)], initial.checkpoint())
+    assert updated._reset_blue_formation_by_reaction[2] == event

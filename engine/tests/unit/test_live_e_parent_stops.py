@@ -207,6 +207,7 @@ def test_native_e_checkpoint_reuses_closed_decisions_and_reopens_a_crossed_stop(
     seed = engine(reference.chronology, live)
     seeded = seed.detect()
     assert seeded and seed.order_audit
+    assert live.finalize_ledger(seed, [], lambda: seeded) == seeded
     saved_ledger = deepcopy(seed.order_audit)
     next(iter(seed.order_audit.values()))["causes"].clear()
 
@@ -220,6 +221,19 @@ def test_native_e_checkpoint_reuses_closed_decisions_and_reopens_a_crossed_stop(
     monkeypatch.setattr(continued, "_detect", unexpected_replay)
     assert continued.detect()[0] is seeded[0]
     assert continued.order_audit == saved_ledger
+    next(iter(continued.order_audit.values()))["causes"].clear()
+    assert live.finalize_ledger(continued, [], unexpected_replay) == seeded
+    assert continued.order_audit == saved_ledger
+
+    # A new consumed S owner invalidates the final ledger independently
+    # of whether the earlier geometry checkpoint was valid.
+    replayed = []
+    def finalize():
+        replayed.append(True)
+        return seeded
+
+    live.finalize_ledger(continued, [(parent, parent)], finalize)
+    assert replayed == [True]
 
     crossed = extend(quiet, cross=True)
     live.advance(crossed, first_dirty_main=13)
@@ -236,6 +250,8 @@ def test_native_e_checkpoint_reuses_closed_decisions_and_reopens_a_crossed_stop(
     assert updated.detect() == fresh.detect()
     assert updated.order_audit == fresh.order_audit
     assert calls == [True]
+    live.finalize_ledger(updated, [(parent, parent)], finalize)
+    assert replayed == [True, True]
 
 
 @pytest.mark.parametrize("direction", ("bullish", "bearish"))

@@ -3,7 +3,7 @@ title: TradingBot
 document_role: reference
 lifecycle: maintained
 owner: project-navigation
-last_modified_at: 2026-12-19T22:13:08+03:30
+last_modified_at: 2026-12-21T00:43:23+03:30
 ---
 
 # TradingBot
@@ -34,7 +34,7 @@ The launcher starts Chart offline when the required runtimes and packages are in
 
 After startup, the launcher restarts an exited Chart service on its original port. The local HTTP watchdog also restarts Chart after at least 30 seconds of continuous failed health checks. A supervisor restarts the launcher itself if it exits unexpectedly. Open Chart tabs reconnect to the same address, and old and new errors stay in the local journal. Press **Q** or **Ctrl+C** for an intentional stop. Internet loss plays one tone after two continuous minutes offline.
 
-An available update appears in Activity and highlights the GitHub version in bold red with a warning icon. Press **Esc** to dismiss that release's warning. In an extracted GitHub production release ZIP, **U** reads the installed version from `readme.md` and checks the published version over HTTPS. The launcher checks both tagged archives before applying source changes and restarting Chart in the same terminal. Git, GitHub CLI, and a `.git` directory are unnecessary on the workstation. If installed source differs from the tagged release, the launcher defers the update and preserves the local files. Workstation state stays in place. Development checkouts compare the latest local release tag with production. Chart displays a red update notice with the installed and published versions. Closing it dismisses that release until the page reloads.
+An available update appears in Activity and highlights the GitHub version in bold red with a warning icon. Press **Esc** to dismiss that release's warning. In an extracted GitHub production release ZIP, **U** reads the installed version from `readme.md` and checks the published version over HTTPS. The launcher checks both tagged archives before applying source changes and restarting Chart in the same terminal. Git, GitHub CLI, and a `.git` directory are unnecessary on the workstation. If installed source differs from the tagged release, the launcher defers the update and preserves the local files. Workstation state stays in place. Development checkouts identify the newest local release whose recorded source commit is in the working branch history, and compare it with production. An up-to-date development checkout reports its synchronized release. A newer production release requires a Git synchronization of the development checkout. Chart displays a red update notice with the installed and published versions. Closing it dismisses that release until the page reloads.
 
 Chart listens on all network interfaces by default, using IPv4 and IPv6 when the host supports dual-stack binding. Use `-Console` for plain, scrollable output, `-Loopback` to restrict Chart to this computer, or `-SkipUpdateCheck` to start without checking the published production version. On Windows, the launcher opens the dashboard at 132 columns by 36 rows when the current window is smaller and Windows Terminal is available. Use `-CurrentWindow` to keep the current window size. The dashboard redraws when the window is resized.
 
@@ -56,10 +56,12 @@ If `python` resolves to a Windows Store alias, install dependencies with `py -m 
 ## Workstation workflows
 
 - Open a RAW file in Chart, choose a display timeframe, and add drawings or apply an indicator to the full chart or a selected range.
-- Use Real-time Chart to acquire confirmed candles and continue the applied indicator. The chart restores its latest saved result for the selected timeframe. Use Project cache to load another saved calculation, continue it under the same ID, or delete selected caches. Apply and Live calculate from RAW and share three active calculation slots by default. Set `TRADINGBOT_MAX_ENGINE_CONCURRENCY` to an integer from `1` to `8` before launch to change that limit.
+- Use **Apply** for a fresh calculation. The server pauses RAW updates for that chart across tabs until the last overlapping Apply finishes.
+- Use **Real-time Chart** to acquire confirmed candles. Enable **Live calculation** to continue an applied indicator. Live checks the previous history before reusing its work. Corrections can require a rebuild. If more candles arrive during calculation, the next update can include several candles.
+- Open **Project cache** to resume a saved calculation under its existing ID or remove selected caches. Apply and Live share three calculation slots by default. Set `TRADINGBOT_MAX_ENGINE_CONCURRENCY` to an integer from `1` to `8` before launch to change the limit.
 - Open Calculation Report from a completed calculation to inspect or export the saved report separately from the active Chart.
 - Use FARAZ to sign in, acquire candle history and resolve source-coverage decisions.
-- Use Price alerts to monitor incoming RAW closes. Use Advanced Alert with an applied Live indicator to match published behavior events and ordered sequences.
+- Use **Price alerts** for incoming RAW closes. In **Advanced Alert**, choose a chart and calculation cache for an ordered sequence. An enabled rule monitors that cache while the local server runs, even with the Chart tab closed. Saving an enabled rule or turning it back on starts a fresh interval. Only event candles strictly after activation qualify. The Rule log keeps earlier matches and shows each step's event candle in Tehran time.
 - Open Cooking to run a text strategy on the active RAW resource. Use the calendar, Health and Project cache panels for Forex news, local errors and cached data. [Workstation controls and behavior](../engineering/docs/architecture/ui-ux-reference.md)
 
 In dev mode, saving a stylesheet or an indicator-renderer module updates the open chart. Saving a watched Python calculation file refreshes an already-applied indicator for its selected chart and range. The tab stays open when a change requires loading a new interface shell. The chart displays a notification for such changes. Dev mode polls the UI and active Python sources every 1,500 ms by default. Set `TRADINGBOT_VITE_POLLING=false` before starting Vite to disable this check, or set `TRADINGBOT_VITE_POLL_INTERVAL_MS` to adjust it with a 500 ms minimum.
@@ -77,6 +79,8 @@ Run `npm.cmd test` from `apps/chart` for Chart unit checks. Discover the appropr
 The Git Manager entry point is `scripts\git\git.bat`. The maintained workflow validates candidates for `main` and the runtime-only `production` branch before publishing a tag and GitHub Release. [Release Operations](../scripts/git/README.md)
 
 ## Documentation
+
+The [v2.21.3 engineering record](../engineering/verification/history/release-v2.21.3-2026-12-21.md) separates cold Apply, Live startup, single updates and catch-up. Chart delivery also depends on the local queue, transport and browser.
 
 For AI-assisted work, start with the [portable project instruction library](../engineering/docs/ai/README.md), usable from any development checkout and supported chat/coding assistant. It includes the necessary procedures and project decisions without depending on a previous assistant account.
 

@@ -6,6 +6,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
+import { formatTehranTimestamp } from "../../src/ui/symbol-format.js";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const executablePath = [process.env.TRADINGBOT_TEST_CHROMIUM,
@@ -217,11 +218,13 @@ test("Advanced Alert edits grouped behaviors and validates explicit operators on
       assert.deepEqual(await editorBounds(), generalBounds);
       if (process.env.TRADINGBOT_ALERT_CAPTURE && (viewport.width === 1440 || mobile))
         await page.screenshot({ path: path.join(process.env.TRADINGBOT_ALERT_CAPTURE, `advanced-alert-notifications-${viewport.width}.png`) });
+      const beforeSave = Date.now();
       await save.click();
       editorCatalog = false;
       await page.locator("[data-editor]").waitFor({ state: "hidden" });
       const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("qg:alert-rules:v1")));
       const saved = stored.find(rule => rule.name === `Rule ${viewport.width}`);
+      assert.ok(saved.activatedAt >= beforeSave && saved.activatedAt <= Date.now());
       assert.deepEqual(saved.operators, ["OR"]);
       assert.deepEqual(saved.scope, { chartId, cacheId, timeframe: 30, chartTimeframe: 5, chartName: "FOREXCOM:XAUUSD", direction: "bullish" });
       assert.equal(saved.steps[0].number, 2);
@@ -264,12 +267,22 @@ test("Advanced Alert edits grouped behaviors and validates explicit operators on
       }
       await page.keyboard.press("Escape");
       await page.locator(".alert-editor-dialog").waitFor({ state: "hidden" });
+      const readSavedRule = () => page.evaluate(id => JSON.parse(localStorage.getItem("qg:alert-rules:v1")).find(rule => rule.id === id), saved.id);
+      assert.equal((await readSavedRule()).activatedAt, saved.activatedAt, "Cancel leaves the active interval intact.");
       if (viewport.width === 1440) {
+        await page.getByRole("button", { name: `Edit rule: ${ruleName}`, exact: true }).click();
+        await page.locator('[data-picker="cache"] summary[aria-disabled="false"]').waitFor();
+        await page.locator('[data-editor-tab="2"]').click();
+        await save.click();
+        await editorDialog.waitFor({ state: "hidden" });
+        assert.ok((await readSavedRule()).activatedAt > saved.activatedAt, "Saving an existing enabled rule begins a new active interval.");
         await page.getByRole("button", { name: `Rule log: ${ruleName}`, exact: true }).click();
         assert.equal(await page.getByText("No triggers recorded yet", { exact: true }).isVisible(), true);
         await page.getByRole("button", { name: "Close rule log" }).click();
-        const event = { id: "fixture-event", ruleId: saved.id, ruleName, message, scope: saved.scope, symbol: "TEST:XAUUSD", time: 1797600010,
-          observedAt: 1797600014000, events: [{ step: 2, time: 1797600010, sourceTime: 1797600005,
+        const activeRule = await readSavedRule();
+        const eventTime = Math.floor(activeRule.activatedAt / 1000) + 10;
+        const event = { id: "fixture-event", ruleId: saved.id, ruleName, message, scope: saved.scope, symbol: "TEST:XAUUSD", time: eventTime,
+          activatedAt: activeRule.activatedAt, observedAt: (eventTime + 4) * 1000, events: [{ step: 2, time: eventTime, sourceTime: eventTime - 5,
             label: "Change direction · to Bearish" }], sound: false };
         const fixtureEvents = [event];
         await page.route("**/api/advanced-alert/state?*", route => {
@@ -290,6 +303,9 @@ test("Advanced Alert edits grouped behaviors and validates explicit operators on
         assert.equal(await page.locator(".alert-log-message").textContent(), message);
         assert.equal(await page.locator("[data-trigger-time]").getAttribute("datetime"), new Date(event.time * 1000).toISOString());
         assert.equal(await page.locator("[data-recorded-time]").getAttribute("datetime"), new Date(event.observedAt).toISOString());
+        assert.equal(await page.locator("[data-log-activation] time").getAttribute("datetime"), new Date(event.activatedAt).toISOString());
+        assert.equal(await page.locator(".alert-log-event-list time").getAttribute("datetime"), new Date(event.events[0].time * 1000).toISOString());
+        assert.match(await page.locator(".alert-log-event-list time").textContent(), /Event candle .* Tehran/);
         if (process.env.TRADINGBOT_ALERT_CAPTURE) await page.screenshot({ path: path.join(process.env.TRADINGBOT_ALERT_CAPTURE, "advanced-alert-rule-log.png") });
         await page.getByRole("button", { name: "Close rule log" }).click();
         await page.getByRole("button", { name: `Duplicate rule: ${ruleName}`, exact: true }).click();
@@ -300,9 +316,16 @@ test("Advanced Alert edits grouped behaviors and validates explicit operators on
         assert.notEqual(copy.id, saved.id);
         assert.deepEqual(copy.steps, saved.steps);
         assert.deepEqual(copy.operators, saved.operators);
+        assert.ok(copy.activatedAt > saved.activatedAt);
         await ruleRow(copyName).locator(".alert-rule-switch").click();
         assert.equal(await ruleRow(copyName).getByRole("switch").isChecked(), false);
         assert.equal(await ruleRow(copyName).locator(".alert-rule-state").textContent(), "Disabled");
+        const disabled = await page.evaluate(id => JSON.parse(localStorage.getItem("qg:alert-rules:v1")).find(rule => rule.id === id), copy.id);
+        assert.equal(disabled.activatedAt, copy.activatedAt);
+        await ruleRow(copyName).locator(".alert-rule-switch").click();
+        const reactivated = await page.evaluate(id => JSON.parse(localStorage.getItem("qg:alert-rules:v1")).find(rule => rule.id === id), copy.id);
+        assert.ok(reactivated.activatedAt > copy.activatedAt);
+        await ruleRow(copyName).locator(".alert-rule-switch").click();
         await page.locator(".alert-state-tabs").getByRole("button", { name: "Triggered", exact: true }).click();
         assert.equal(await ruleRow(ruleName).isVisible(), true);
         assert.equal(await ruleRow(copyName).count(), 0);
@@ -353,11 +376,22 @@ test("Advanced Alert edits grouped behaviors and validates explicit operators on
         const restoredLegacy = await page.evaluate(() => JSON.parse(localStorage.getItem("qg:alert-rules:v1")).find(rule => rule.id === "legacy-rule"));
         assert.deepEqual(restoredLegacy, legacy);
 
+        // Re-enabling a previously triggered rule starts a new interval and retains earlier logs.
+        await ruleRow(ruleName).locator(".alert-rule-switch").click();
+        await ruleRow(ruleName).locator(".alert-rule-switch").click();
+        assert.equal(await ruleRow(ruleName).locator(".alert-rule-state").textContent(), "Enabled");
+        assert.equal(await page.locator('[data-count="triggered"]').textContent(), "0");
+        await page.getByRole("button", { name: `Rule log: ${ruleName}`, exact: true }).click();
+        assert.equal(await page.locator("[data-log-count]").textContent(), "1 trigger");
+        await page.getByRole("button", { name: "Close rule log" }).click();
+
         await page.goto(`${origin}/chart`);
         const announcements = page.getByRole("region", { name: "Triggered Advanced Alerts" });
         await announcements.waitFor();
         assert.equal(await announcements.locator("p").textContent(), message);
         assert.equal(await announcements.getByText("Change direction · to Bearish", { exact: true }).isVisible(), true);
+        assert.equal(await announcements.locator("[data-announcement-steps] time").getAttribute("datetime"), new Date(event.events[0].time * 1000).toISOString());
+        assert.equal(await announcements.locator("[data-announcement-steps] time").textContent(), `Event candle ${formatTehranTimestamp(event.events[0].time)} Tehran`);
         if (process.env.TRADINGBOT_ALERT_CAPTURE)
           await page.screenshot({ path: path.join(process.env.TRADINGBOT_ALERT_CAPTURE, "advanced-alert-on-chart.png") });
         const dismiss = announcements.getByRole("button", { name: `Dismiss alert: ${ruleName}`, exact: true });
@@ -369,15 +403,20 @@ test("Advanced Alert edits grouped behaviors and validates explicit operators on
         ]);
         assert.equal(await announcements.isVisible(), false);
         await page.evaluate(() => document.body.click());
+        const firstStep = { step: 1, time: event.time - 5, sourceTime: event.time - 10, label: "Bullish StopAll-2 (T)" };
         fixtureEvents.push({ ...event, id: "timed", ruleName: "Timed alert", desktop: true, sound: true,
+          events: [firstStep, ...event.events], activatedAt: (firstStep.time - 1) * 1000,
           playback: "timed", tone: "beacon", seconds: 12, observedAt: event.observedAt + 1000 });
         fixtureEvents.push({ ...event, id: "unlimited", ruleName: "Unlimited alert", sound: true,
           playback: "unlimited", tone: "beacon", seconds: 12, observedAt: event.observedAt + 2000 });
         await announcements.getByText("Unlimited alert", { exact: true }).waitFor();
         assert.deepEqual(await page.evaluate(() => window.alertAudio.map(item => item.stops)), [[22], []]);
         assert.deepEqual(await page.evaluate(() => window.alertDesktop), [{
-          title: "TradingBot · Timed alert", body: `${message}\nTEST:XAUUSD\nChange direction · to Bearish`,
+          title: "TradingBot · Timed alert", body: `${message}\nTEST:XAUUSD\n${firstStep.label} · Event candle ${formatTehranTimestamp(firstStep.time)} Tehran\nChange direction · to Bearish · Event candle ${formatTehranTimestamp(event.events[0].time)} Tehran`,
         }]);
+        const timedCard = announcements.locator(".advanced-alert-announcement").filter({ hasText: "Timed alert" });
+        assert.deepEqual(await timedCard.locator("[data-announcement-steps] time").evaluateAll(times => times.map(time => time.dateTime)),
+          [firstStep, ...event.events].map(step => new Date(step.time * 1000).toISOString()));
         await announcements.getByRole("button", { name: "Dismiss alert: Unlimited alert" }).click();
         assert.deepEqual(await page.evaluate(() => window.alertAudio.map(item => item.stops)), [[22], [null]]);
         await page.evaluate(() => window.alertAudio[0].end());

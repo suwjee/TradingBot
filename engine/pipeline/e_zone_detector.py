@@ -19,15 +19,15 @@ from core_utils import as_decimal
 from core_utils import reaction_identity as reaction_identity
 from direction_policy import policy_for
 from order_audit_engine import (
-    OrderAuditEngineMixin, OrderBResetLeg, OrderMatch, PostBehaviorStop,
+    OrderAuditEngineMixin, OrderBResetLeg, OrderMatch, PostBehaviorStop, _RACE_BLOCK,
     discover_accepted_order_b_reset_legs, discover_order_b_reset_legs,
     dominant_post_behavior_stops, order_b_reset_event_time,
 )
 
 
 E_ZONE_VERSION = "6.16.2"
-E_ZONE_IMPLEMENTATION_VERSION = "6.20.7"
-E_ZONE_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
+E_ZONE_IMPLEMENTATION_VERSION = "6.20.9"
+E_ZONE_LAST_MODIFIED = "2026-12-20T19:23:47+03:30"
 
 _E_PARENT_STOP_CACHE_LIMIT = 65536
 _LIVE_DISCOVERY_MIN_CANDLES = 2048
@@ -173,8 +173,6 @@ class LiveEContinuation:
         self._previous_extremes: dict[tuple, tuple[int, datetime, Decimal]] = {}
         self._zones: dict[tuple, EZone] = {}
         self._previous_zones: dict[tuple, EZone] = {}
-        self._zone_reprs: dict[int, tuple[EZone, str]] = {}
-        self._previous_zone_reprs: dict[int, tuple[EZone, str]] = {}
         self._reconciled: dict[tuple, _ReconciledE] = {}
         self._previous_reconciled: dict[tuple, _ReconciledE] = {}
         self._scoped_reconciliations: dict[tuple, _ReconciledE] = {}
@@ -183,6 +181,8 @@ class LiveEContinuation:
         self._order_market = None
         self._discoveries = {}
         self._previous_discoveries = {}
+        self._lifecycle = {}
+        self._previous_lifecycle = {}
         self._discovery_gates = {}
         self._previous_discovery_gates = {}
         self._discovery_signatures = {}
@@ -203,7 +203,6 @@ class LiveEContinuation:
         self._previous_stops, self._stops = (self._stops if same_market else {}), {}
         self._previous_extremes, self._extremes = (self._extremes if same_market else {}), {}
         self._previous_zones, self._zones = (self._zones if same_market else {}), {}
-        self._previous_zone_reprs, self._zone_reprs = (self._zone_reprs if same_market else {}), {}
         self._previous_reconciled, self._reconciled = (self._reconciled if same_market else {}), {}
         self._previous_scoped, self._scoped_reconciliations = (
             self._scoped_reconciliations if same_market else {}
@@ -211,6 +210,7 @@ class LiveEContinuation:
         self._main_index = None
         self._chronology, self._scope = chronology, scope
         self._order_market = EOrderMarketCache(chronology)
+        self._previous_lifecycle, self._lifecycle = (self._lifecycle if same_market else {}), {}
         self._previous_discoveries, self._discoveries = (self._discoveries if same_market else {}), {}
         self._previous_discovery_gates, self._discovery_gates = (
             self._discovery_gates if same_market else {}
@@ -227,6 +227,10 @@ class LiveEContinuation:
             confirmation = self._chronology.reaction_confirmation(direction, geometry) if geometry is not None else None
             self._discovery_gates[key] = geometry, repr(geometry), confirmation
         return self._discovery_gates[key][0]
+
+    def remember_reactions(self, rows, signatures):
+        """Use the verified worker's exact, ordered native input evidence."""
+        self._discovery_signatures[id(rows)] = rows, signatures
 
     def _discovery_signature(self, rows):
         identity = id(rows)
@@ -321,6 +325,7 @@ class LiveEContinuation:
                 and all(entry["confirmation_time"] < saved.range_end for entry in detector.initial_order_audit.values())
                 and self._order_tail(detector, saved.last_index) == saved.order_tail
                 and self._validate_discovery_market(detector)):
+            detector._restored_discovery = saved
             detector.order_audit = self._copy_discovery_ledger(saved.ledger)
             detector._order_audit_confirmation_index = list(saved.confirmations)
             detector._invalidate_carried_order_caches()
@@ -334,6 +339,7 @@ class LiveEContinuation:
             )
             return list(saved.zones)
 
+        detector._restored_discovery = None
         zones = detector._detect()
         self._discoveries[scope] = _DetectedE(
             detector.range_end, detector.end_index, self._order_tail(detector, detector.end_index),
@@ -342,6 +348,48 @@ class LiveEContinuation:
             frozenset(detector._accepted_e_source_identities), frozenset(detector.visual_lifecycle_starts),
         )
         return zones
+
+    def _direct_breaks_closed(self, detector):
+        # A noncanonical gated Order can have an unchanged confirmation
+        # while its Mode A stop still depends on the evolving Break candle.
+        dirty = bisect_left(detector.times, self._dirty_time(detector))
+        return all(
+            geometry is None or geometry.break_idx < dirty
+            for (owner, _, _, _), (geometry, _, _) in self._discovery_gates.items()
+            if owner == detector.order_direction
+        )
+
+    def finalize_ledger(self, detector, evidence, work):
+        """Continue the selected E pass only after validating its full market proof.
+
+        Consumed S evidence is selected afresh (including dirty candle closes).
+        The prior discovery already authenticates the ordered S input, initial
+        ledger, Order_B legs, blocked identities, gates, stops and extrema.
+        Downstream primary registration must never mutate a saved ledger.
+        """
+        scope = detector.direction, detector._live_scope
+        discovery = self._discoveries.get(scope)
+        if discovery is None:
+            return work()
+        previous = self._previous_lifecycle.get(scope)
+        inputs = tuple((repr(item), owner.source_time, owner.source_index) for item, owner in evidence)
+        if (previous is not None and previous[0] is detector._restored_discovery
+                and previous[1] == inputs
+                and self._direct_breaks_closed(detector)):
+            _, _, zones, ledger, confirmations, accepted = previous
+            detector.order_audit = self._copy_discovery_ledger(ledger)
+            detector._order_audit_confirmation_index = list(confirmations)
+            detector._accepted_e_source_identities = set(accepted)
+            detector._invalidate_carried_order_caches()
+            detector._invalidate_post_stop_order_cache()
+            self._lifecycle[scope] = discovery, inputs, zones, ledger, confirmations, accepted
+            return list(zones)
+        result = work()
+        self._lifecycle[scope] = (
+            discovery, inputs, tuple(result), self._copy_discovery_ledger(detector.order_audit),
+            tuple(detector._order_audit_confirmation_index), frozenset(detector._accepted_e_source_identities),
+        )
+        return result
 
     def _dirty_time(self, detector: EZoneDetector) -> datetime:
         if detector.chronology is not self._chronology or self._dirty is None:
@@ -421,20 +469,6 @@ class LiveEContinuation:
         self._zones[key] = zone
         return zone
 
-    def _zone_repr(self, zone: EZone) -> str:
-        # Native E zones are immutable. Reuse their exact representation across
-        # feedback passes and the adjacent append without holding older zones.
-        if type(zone) is not EZone:
-            return repr(zone)
-        identity = id(zone)
-        cached = self._zone_reprs.get(identity)
-        if cached is None:
-            cached = self._previous_zone_reprs.get(identity)
-            if cached is None:
-                cached = zone, repr(zone)
-            self._zone_reprs[identity] = cached
-        return cached[1]
-
     def reconcile(self, detector: EZoneDetector, candidates: list[EZone]) -> list[EZone]:
         self._dirty_time(detector)
         if not candidates:
@@ -452,7 +486,11 @@ class LiveEContinuation:
         for zone in candidates:
             order = (zone.order_first_index, zone.order_break_index)
             dependency = (
-                self._zone_repr(zone), ledger[order], detector._blocked_by_gate_owned_order(zone),
+                # _ReconciledE holds the exact frozen candidates alive.
+                # A replacement, even one differing only in scale, reopens
+                # its source. Mutable external records still need a snapshot.
+                id(zone) if type(zone) is EZone else repr(zone),
+                ledger[order], detector._blocked_by_gate_owned_order(zone),
                 detector.sequence_priority(zone.parent_type, "red"),
                 detector.sequence_priority(zone.parent_type, "blue"),
                 zone.parent_source_index if zone.parent_type == "E" else zone.source_index,
@@ -684,6 +722,7 @@ class EZoneDetector(OrderAuditEngineMixin):
         for cache_name in (
             "_order_candidates_cache",
             "_carried_orders_cache",
+            "_e_race_heads",
             "_post_stop_orders_cache",
             "_direct_parent_stop_cache",
             "_registered_parent_geometry",
@@ -942,9 +981,31 @@ class EZoneDetector(OrderAuditEngineMixin):
             if parent_type == "S"
             else []
         )
-        carried = self._carried_orders_for_parent(parent, stop_event)
+        # A registered E parent can query an unchanged race without
+        # materializing its carried list. Registration itself may insert
+        # an Order, so a new parent needs the pre-registration snapshot.
+        carried = None
         if not parent_order_registered:
+            carried = self._carried_orders_for_parent(parent, stop_event)
             self._register_order_audit(parent_type, parent, stop_event)
+        # A ledger insertion or earlier cause invalidates the affected
+        # stop block. Only cache a race wholly inside one such block.
+        # Only the unfiltered first match is shareable across E branches.
+        # Every branch rechecks creator ownership against its own lineage.
+        race_key = None
+        if parent_type == "E" and e_owned_source_times is not None:
+            race_key = parent.decision_event_time, stop_event
+            block = self._main_index(stop_event) // _RACE_BLOCK
+            heads = self._e_race_heads.setdefault(block, {})
+            head = heads.get(race_key)
+            if head is not None:
+                match, source, identity = head
+                if not self._order_created_only_by_disowned_s(identity, e_owned_source_times, source[1]):
+                    return self._matched_zone(family, number, parent_type, parent, stop_event, match, source)
+            if carried is not None and race_key not in self._carried_orders_cache:
+                race_key = None
+        if carried is None:
+            carried = self._carried_orders_for_parent(parent, stop_event)
         post_stop_accepted = self._iter_post_stop_accepted_orders(
             parent, stop_event, newest_first=True,
         )
@@ -974,15 +1035,20 @@ class EZoneDetector(OrderAuditEngineMixin):
         order_match = None
         for match in matches:
             prospective_source = self._extreme_between(stop_event, max(stop_event, match[6][2]))
-            if self._order_created_only_by_disowned_s(
-                (int(match[1].first_idx), int(match[1].break_idx)),
-                owned_sources, prospective_source[1],
-            ):
+            identity = int(match[1].first_idx), int(match[1].break_idx)
+            if race_key is not None:
+                if match[6][0] // _RACE_BLOCK == block and match[6][2] >= stop_event:
+                    heads[race_key] = match, prospective_source, identity
+                race_key = None
+            if self._order_created_only_by_disowned_s(identity, owned_sources, prospective_source[1]):
                 continue
             order_match = match
             break
         if order_match is None:
             return None
+        return self._matched_zone(family, number, parent_type, parent, stop_event, order_match, prospective_source)
+
+    def _matched_zone(self, family, number, parent_type, parent, stop_event, order_match, prospective_source):
         if self._live_continuation is not None:
             return self._live_continuation.zone(
                 self, family, number, parent_type, parent, stop_event, order_match, prospective_source,
@@ -1267,6 +1333,11 @@ class EZoneDetector(OrderAuditEngineMixin):
             and not self._invalid_s_without_order_cause(item)
         ]
         result = list(dominant_zones)
+        dominant_times = {time for _, time in dominant_sources}
+        by_parent = {}
+        for position, item in enumerate(result):
+            if item.parent_type == "S":
+                by_parent.setdefault((item.parent_source_index, item.parent_source_time), []).append(position)
         pending_roots = [(root.source_time, root.source_index, ordinal, root)
                          for ordinal, root in enumerate(roots)]
         heapify(pending_roots)
@@ -1281,13 +1352,13 @@ class EZoneDetector(OrderAuditEngineMixin):
                 continue
             if self._order_created_only_by_disowned_s(
                 (root.order_first_index, root.order_break_index),
-                {source_time for _index, source_time in dominant_sources}, root.source_time,
+                dominant_times, root.source_time,
             ):
                 parent = next(item for item in self.s_zones
                               if (int(item.source_index), item.source_time) == parent_id)
                 replacement = self._zone(
                     root.family, 1, "S", parent, root.parent_stop_event_time,
-                    e_owned_source_times={time for _index, time in dominant_sources},
+                    e_owned_source_times=dominant_times,
                 )
                 if replacement is not None and replacement not in known_roots:
                     known_roots.add(replacement)
@@ -1295,29 +1366,21 @@ class EZoneDetector(OrderAuditEngineMixin):
                                              root_ordinal, replacement))
                     root_ordinal += 1
                 continue
-            same_parent = [
-                item for item in result
-                if item.parent_type == "S"
-                and (item.parent_source_index, item.parent_source_time) == parent_id
-            ]
-            if same_parent:
-                winner = min(
-                    same_parent,
-                    key=lambda item: (item.decision_event_time, item.source_time),
-                )
-                result = [item for item in result if item is not winner]
-                result.append(root)
-            elif not any(
-                item.source_index == root.source_index
-                and item.source_time == root.source_time
-                and item.parent_type == root.parent_type
-                and item.parent_source_index == root.parent_source_index
-                and item.parent_source_time == root.parent_source_time
-                for item in result
-            ):
-                result.append(root)
+            # Preserve stable winner removal by object identity, even if
+            # the same object is then reinserted at the end of the run.
+            positions = by_parent.setdefault(parent_id, [])
+            if positions:
+                winner = min((result[i] for i in positions),
+                             key=lambda item: (item.decision_event_time, item.source_time))
+                for i in positions:
+                    if result[i] is winner:
+                        result[i] = None
+                positions[:] = [i for i in positions if result[i] is not None]
+            positions.append(len(result))
+            result.append(root)
             dominant_sources.add((root.source_index, root.source_time))
-        selected = self.resolve_same_source_conflicts(result)
+            dominant_times.add(root.source_time)
+        selected = self.resolve_same_source_conflicts([item for item in result if item is not None])
         self._accepted_e_source_identities = {
             (item.source_time, int(item.source_index)) for item in selected
         }
@@ -1481,7 +1544,7 @@ class EZoneDetector(OrderAuditEngineMixin):
                    for source, group in by_source.items() if source >= frontier]
         heapify(pending)
         scheduled = {source for _, _, source in pending}
-        known = set(candidates)
+        known = None
         regenerated: set[EZone] = set()
         self._reconciliation_reopened = False
         numbered = list(previous.native_numbered[:checkpoint.count]) if checkpoint is not None else []
@@ -1552,8 +1615,12 @@ class EZoneDetector(OrderAuditEngineMixin):
             index_child(zone)
 
         def enqueue(zone: EZone | None, current_source: int) -> None:
-            nonlocal candidates
-            if zone is None or zone in known:
+            nonlocal candidates, known
+            if zone is None:
+                return
+            if known is None:
+                known = set(candidates)
+            if zone in known:
                 return
             if not regenerated:
                 candidates = candidates.copy()
@@ -1795,7 +1862,7 @@ class EZoneDetector(OrderAuditEngineMixin):
             # Original native children already participate in pending. Only
             # a regenerated parent needs a fresh descendant chain, including
             # when that parent's source is a hard-reset boundary.
-            next_stop = self._parent_stop("E", numbered_zone) if zone in regenerated else None
+            next_stop = self._parent_stop("E", numbered_zone) if regenerated and zone in regenerated else None
             if next_stop is not None:
                 self._reconciliation_reopened = True
                 child = self._zone(numbered_zone.family, numbered_zone.number + 1,

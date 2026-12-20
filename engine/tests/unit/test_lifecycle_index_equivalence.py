@@ -16,6 +16,29 @@ from lifecycle_engine import blocked_orders_while_invalid_leg_heads_are_live, vi
 BASE = datetime(2026, 1, 1)
 
 
+@pytest.mark.parametrize("direction,price", [("bullish", "9"), ("bearish", "11")])
+def test_stopped_a_survives_a_regressing_trigger_exactly_on_its_stop(direction, price):
+    from lifecycle_engine import split_a_zones_by_dominant_stops
+
+    times = [BASE + timedelta(seconds=i * 30) for i in range(6)]
+    stop = times[2] + timedelta(seconds=5)
+
+    def zone(index, trigger, value):
+        return SimpleNamespace(source_index=index, source_time=times[index],
+                               trigger_event_time=trigger, price=Decimal(value))
+
+    owner = zone(1, times[1], "10.00")
+    after = zone(2, stop + timedelta(seconds=1), price)
+    equal = zone(3, stop, price)
+    later = zone(4, times[4], price)
+    valid, invalid = split_a_zones_by_dominant_stops(
+        [later, equal, after, owner], [], [], [], [], direction, candle_times=times,
+        a_stop_event_finder=lambda item: stop if item is owner else None,
+    )
+    assert valid == [owner, after, later]
+    assert invalid == [equal]
+
+
 def test_module_boundaries_keep_first_equal_owner_when_it_stops_later():
     def time(seconds):
         return BASE + timedelta(seconds=seconds)

@@ -153,12 +153,17 @@ def test_later_parent_provenance_keeps_creation_cache_but_earlier_parent_invalid
     detector._register_order_audit("S", parent, moment(125))
     assert detector._carried_orders_for_parent(parent, moment(205))
     indexed = detector._carried_creation_index
+    detector._e_race_heads.update({0: {"early": object()}, 1: {"later": object()}})
     detector._register_order_audit("S", parent, moment(145))
+    assert set(detector._e_race_heads) == {0, 1}
     assert detector._carried_orders_cache, "A later cause cannot change the earliest parent creation."
     assert detector._carried_creation_index is indexed
     assert {cause[3] for cause in detector.order_audit[(5, 6)]["causes"]} == {moment(125), moment(145)}
     detector._register_order_audit("S", parent, moment(120))
     assert not detector._carried_orders_cache
+    assert set(detector._e_race_heads) == {1}
+    detector._invalidate_carried_order_caches([{"stop_cross": None}])
+    assert not detector._e_race_heads
     assert not detector._carried_orders_for_parent(SimpleNamespace(decision_event_time=moment(122)), moment(205))
 
 

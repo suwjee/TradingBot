@@ -6,7 +6,7 @@ owner: ai-engineering-workflow
 scope:
   - Durable domain, Chart, acquisition, cache, launcher and release decisions
 created_at: 2026-12-19T22:12:17+03:30
-last_modified_at: 2026-12-19T22:12:17+03:30
+last_modified_at: 2026-12-20T15:51:15+03:30
 ---
 
 # Project decisions and user preferences
@@ -36,7 +36,7 @@ See the [directional and companion References](../README.md), [knowledge and mir
 - Drawing gestures preserve crosshair labels; Measure uses chart precision and correct selected range. Locked drawings can be selected, but independent movement requires unlocking. Changes in appearance or zoom must retain existing object alignment and responsive panning. Verify actual gesture and persisted coordinates, including sibling objects.
 - Hide/Show drawings controls alert lines, markers and controls as well as manual drawings. Screenshots omit price-alert graphics. Keep latest-price priority on price scale; blue price-alert dots reveal label for two seconds on hover. Anchor dotted alert lines to most recent selected-timeframe candle touching alert price; alert triggering remains its own native observation contract.
 - Display stable chart identity, original RAW provenance, source/main timeframe, direction and calculation range. Keep existing color, font, spacing, layout and toolbar conventions. On reports, copy events with direction, family and verdict, keep verdict and behavior in one chip when shown, support explicit export format and independent Bridge inclusion, preserve orderly indented JSON.
-- Advanced Alert uses arbitrary chronological ordered steps, OR alternatives inside a step, and per-tab monitoring while TradingBot tab is open. Telegram delivery was not requested for that workflow.
+- Advanced Alert uses arbitrary chronological steps with required left-to-right AND/OR connectors. Enabled rules monitor their selected chart and cache in the local server. Every new or reapplied enabled rule and every reactivation starts a fresh interval at its activation timestamp. Match only event candles strictly after activation, display exact event-candle time for every matched step in Chart and desktop notifications and Rule log, and retain prior trigger history. Legacy saved alternatives remain supported. Desktop and Alarm are the currently available optional delivery channels.
 - Screenshot, Manual Review, liquidity visibility, navigation, templates, calendar, drawing style and exact UI defaults are maintained in [UI/UX Reference](../architecture/ui-ux-reference.md). Earlier visual sizes and schematic-specific experiments remain historical.
 
 ## FARAZ, RAW, realtime and verification
@@ -55,6 +55,7 @@ See [Technical Architecture](../architecture/technical-architecture.md) and [Loc
 - Maintain local web application/launcher recovery: retry transient transport errors, retain loaded data, reconnect and catch up on recovery; actual unavailable services must be observable. Avoid unnecessary polling, bandwidth collection or other resource work that degrades Verify or candle acquisition.
 - Resources displays CPU/RAM; remove per-project NETWORK bandwidth sampling. Restarting launcher starts Candles verified at zero in new launcher session; supervised Chart restarts within same session preserve count.
 - Public consumer update path uses authorized production branch/GitHub release and installed metadata. Consumer installations should not require Git, a GitHub login or a .git folder. Preserve runtime and user state during updates. Inspect actual launcher-owned running process/API when troubleshooting.
+- The primary development checkout and its running launcher must remain synchronized with the latest published release. After an isolated release, fast-forward the original source base and fetch release tags while retaining all unpublished local work; the ordinary production ZIP updater remains available for extracted consumer installs.
 - Verify important tests and required candidate CI before an authorized release. Verify remote artifacts/refs after publication and record genuine partial states. Use [portable project instructions](project-instructions.md) for direct release trigger, versioning and title conventions.
 
 ## Cooking and independent Engine language

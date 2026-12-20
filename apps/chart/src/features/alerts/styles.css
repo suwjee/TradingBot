@@ -388,6 +388,7 @@
 .advanced-alert-announcement-icon { display: grid; place-items: center; inline-size: 32px; block-size: 32px; border-radius: var(--ui-radius-md); color: var(--ui-accent-active); background: var(--ui-accent-soft); }
 .advanced-alert-announcement-content { display: grid; gap: 4px; overflow-wrap: anywhere; min-width: 0; }
 .advanced-alert-announcement-status { color: var(--ui-accent-active); font-size: 12px; font-weight: var(--ui-weight-semibold); }
+.advanced-alert-announcement-step { display: grid; gap: 2px; padding-block: 4px; border-bottom: 1px solid var(--ui-border-subtle); }
 .advanced-alert-announcement strong { font-size: 15px; }
 .advanced-alert-announcement p { margin: 2px 0; white-space: pre-wrap; unicode-bidi: plaintext; }
 .advanced-alert-announcement :is(small, time) { color: var(--ui-text-secondary); font-size: 12px; }

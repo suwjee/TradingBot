@@ -8,7 +8,7 @@ scope:
   - performance
   - equivalence
   - deterministic-verification
-last_modified_at: 2026-12-13T22:57:22+03:30
+last_modified_at: 2026-12-21T00:43:23+03:30
 ---
 
 # TradingBot Zero-Difference Refactor
@@ -358,6 +358,12 @@ This contract applies to changes affecting Indicator Calculation in Realtime Cha
 | Full verification while new candles commit | Assert that the historical scan retains its admitted endpoint. Check the independent Live publication against fresh Apply at its own committed horizon. |
 
 Exercise both directions with the affected timeframes and settings. Compare the candidate Live result byte for byte with the known-good Live result at every tested horizon after excluding documented timing telemetry. Run fresh Apply on the same frozen RAW prefix and settings at representative horizons, including a changed decision and a recovery. Investigate the earliest difference in the Engine or publication path before accepting a change.
+
+#### Resuming an interrupted comparison
+
+Keep a completion record per build, direction, mode and input horizon. Bind it to the source inventory, exact RAW digest and row count, final native timestamp, range, timeframes, options and successful process exit. Store the stable serialized output, its length and SHA-256, and the result of a direct byte comparison. A partial response, a digest alone or an output filename cannot establish parity.
+
+Reuse a completed result only when its input and execution path still match. If a change affects only Live, preserve the original source identity for retained Apply results and document the reason for reuse. After an interrupted Live sequence, restore a verified checkpoint or replay its prerequisites before measuring a warm update. Report paired controls separately from concurrent runs and disclose reused measurements.
 
 #### Warm-append performance gate
 

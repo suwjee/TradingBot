@@ -6,7 +6,7 @@ owner: ai-engineering-workflow
 scope:
   - Standing cross-assistant engineering and delivery agreements
 created_at: 2026-12-19T22:11:04+03:30
-last_modified_at: 2026-12-19T22:11:04+03:30
+last_modified_at: 2026-12-20T15:51:15+03:30
 ---
 
 # Portable project instructions
@@ -68,7 +68,7 @@ The owner's direct TradingBot instruction «فرایند git رو انجام ب�
 
 Default to important tests (focused checks for changed code and material risk) when the owner requests the GitHub workflow. Run the complete project test suite when the owner explicitly requests «فرایند گیت هاب + همه تست های کامل رو اجرا کن» or otherwise explicitly requests all tests. Preserve required repository CI irrespective of the selected local test scope. Do not waive failed required checks.
 
-For authorized release creation, choose SemVer from verified changes since latest release unless user specifies target. PATCH is typical compatible correction, MINOR a backward-compatible feature, MAJOR a breaking contract. Use title `TradingBot v<MAJOR>.<MINOR>.<PATCH> YYYY-MM-DD HH:mm:ss` with actual Asia/Tehran preparation time. Tag remains `v<MAJOR>.<MINOR>.<PATCH>`. Concisely describe verified changes, previous version and exact commit, and supply clickable link to exact new Main commit. Verify publication independently, including candidate and final main/production exact-SHA checks, actual production-to-main PR merge tree and relevant SonarCloud/CodeQL reports. Refresh generated production metadata as required by current scripts. Preserve main README and production-only metadata separately.
+For authorized release creation, choose SemVer from verified changes since latest release unless user specifies target. PATCH is typical compatible correction, MINOR a backward-compatible feature, MAJOR a breaking contract. Use title `TradingBot v<MAJOR>.<MINOR>.<PATCH> YYYY-MM-DD HH:mm:ss` with actual Asia/Tehran preparation time. Tag remains `v<MAJOR>.<MINOR>.<PATCH>`. Concisely describe verified changes, previous version and exact commit, and supply clickable link to exact new Main commit. Verify publication independently, including candidate and final main/production exact-SHA checks, actual production-to-main PR merge tree and relevant SonarCloud/CodeQL reports. Always synchronize the user's primary development checkout and launcher with the published main source commit and release tag before finishing an authorized release. When the release was prepared separately or local unpublished changes overlap, reconcile them without discarding changes or updating private workstation state. Refresh generated production metadata as required by current scripts. Preserve main README and production-only metadata separately.
 
 For consumers the updater/startup follows current production branch/public release and works without Git or a login where that distribution contract applies. Chart readiness is local and must not wait on Internet/GitHub update checks. See [release operations](../../../scripts/git/README.md).
 

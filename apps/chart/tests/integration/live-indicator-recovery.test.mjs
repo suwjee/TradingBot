@@ -22,12 +22,15 @@ test("enabled Advanced Alert continues only its selected cache without a browser
   await fs.mkdir(tmp, { recursive: true });
   const stateRoot = await fs.mkdtemp(path.join(tmp, "advanced-alert-background-"));
   const store = createRawResourceStore({ rootDir: path.join(stateRoot, "data", "raw") });
-  const start = Math.floor(Date.now() / 5000) * 5 - 800;
-  const rows = Array.from({ length: 170 }, (_, index) => {
-    const price = 100 + index * 13 % 41;
-    return { time: start + index * 5, open: price, high: price + 2, low: price - 2, close: price + 1 };
+  const start = Math.floor(Date.now() / 5000) * 5 - 1600;
+  const price = index => Math.round((100 + 5 * Math.sin(index / 3) + 2 * Math.sin(index / 11) + index / 100) * 100) / 100;
+  const rows = Array.from({ length: 340 }, (_, index) => {
+    const open = price(index - 1), close = price(index);
+    return { time: start + index * 5, open, close,
+      high: Math.round((Math.max(open, close) + .4) * 100) / 100,
+      low: Math.round((Math.min(open, close) - .4) * 100) / 100 };
   });
-  const raw = store.get(store.write({ broker: "TEST", symbol: "ALERT", timeframe: "5S", candles: rows.slice(0, 130) }).id);
+  const raw = store.get(store.write({ broker: "TEST", symbol: "ALERT", timeframe: "5S", candles: rows.slice(0, 80) }).id);
   const marketFixture = path.join(stateRoot, "market.json");
   const secret = path.join(stateRoot, "secret");
   let server;
@@ -45,9 +48,16 @@ test("enabled Advanced Alert continues only its selected cache without a browser
     const unrelated = await server.post("", { ...request, tabId: "alert-other", direction: "bearish" });
     await indicator(unrelated);
     const otherId = unrelated.headers.get("X-QG-Cache-Id");
-    const rules = [{ id: "background-alert", name: "Background alert", enabled: true, sound: false, seconds: 3,
+    const activatedAt = (raw.to + 5) * 1000 + 500;
+    const steps = ["a", "s", "e", "stopall", "ph", "pl", "order-audit", "active-liquidity"].flatMap(behavior =>
+      ["verify", "stop"].map(action => ({ behavior, action })));
+    steps.push({ behavior: "change-direction", changeTo: "bullish" }, { behavior: "change-direction", changeTo: "bearish" });
+    const rule = { id: "background-alert", name: "Background alert", enabled: true, sound: false, seconds: 3, activatedAt,
       scope: { chartId: raw.chartId, cacheId, timeframe: 5, chartTimeframe: 5, chartName: "TEST:ALERT", direction: "bullish" },
-      steps: [{ behavior: "a", action: "verify" }], operators: [] }];
+      steps, operators: steps.slice(1).map(() => "OR") };
+    const reactionRule = { ...rule, id: "legacy-reaction", steps: [["reaction"]], operators: undefined };
+    const futureRule = { ...reactionRule, id: "not-yet-eligible", activatedAt: (rows.at(-1).time + 1) * 1000 };
+    const rules = [rule, reactionRule, futureRule];
     const patch = async (key, value) => {
       const response = await fetch(`${server.origin}/api/workspace-preferences`, { method: "PATCH",
         headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, value }) });
@@ -70,7 +80,15 @@ test("enabled Advanced Alert continues only its selected cache without a browser
     const state = async () => (await fetch(`${server.origin}/api/advanced-alert/state`)).json();
     const entries = await until(cacheList, entries => entries.find(entry => entry.cacheId === cacheId)?.to > raw.to);
     assert.equal(entries.find(entry => entry.cacheId === otherId).to, raw.to);
-    await patch("alert-rules", [{ ...rules[0], enabled: false }]);
+    const observed = await until(state, value => value.events.length > 0 && value.statuses[cacheId] === "Monitoring");
+    const candleTimes = new Set(rows.map(row => row.time));
+    assert.ok(observed.events.some(entry => entry.ruleId === reactionRule.id));
+    assert.ok(observed.events.every(entry => [rule.id, reactionRule.id].includes(entry.ruleId) && entry.activatedAt === activatedAt));
+    for (const entry of observed.events) {
+      assert.equal(entry.time, entry.events.at(-1).time);
+      assert.ok(entry.events.every(event => event.time * 1000 > activatedAt && candleTimes.has(event.time)));
+    }
+    await patch("alert-rules", rules.map(rule => ({ ...rule, enabled: false })));
     await until(state, value => !Object.hasOwn(value.statuses, cacheId), 10_000);
     assert.equal((await cacheList()).find(entry => entry.cacheId === otherId).to, raw.to);
   } finally {

@@ -14,12 +14,16 @@ from typing import TYPE_CHECKING, Callable, Sequence
 
 from core_utils import as_decimal, order_identity, reaction_identity
 
+# Main candles per disposable E race cache block. This is only an
+# invalidation granularity. Candidate search itself has no such limit.
+_RACE_BLOCK = 256
+
 if TYPE_CHECKING:
     from e_zone_detector import EZone
 
 ORDER_AUDIT_ENGINE_VERSION = "1.8.3"
-ORDER_AUDIT_ENGINE_IMPLEMENTATION_VERSION = "1.9.9"
-ORDER_AUDIT_ENGINE_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
+ORDER_AUDIT_ENGINE_IMPLEMENTATION_VERSION = "1.9.10"
+ORDER_AUDIT_ENGINE_LAST_MODIFIED = "2026-12-20T17:54:33+03:30"
 
 
 def relabel_primary_causes(causes, labels):
@@ -642,6 +646,7 @@ class OrderAuditEngineMixin:
         self._order_b_first_index = None
         self._reset_order_window = None
         self._registered_parent_geometry = {}
+        self._e_race_heads = {}
         self._order_candidates_cache: dict[
             tuple[datetime, datetime | None, bool, bool, bool], tuple[OrderMatch, ...]
         ] = {}
@@ -1311,11 +1316,23 @@ class OrderAuditEngineMixin:
         self._invalidate_carried_order_caches()
         self._invalidate_post_stop_order_cache()
 
-    def _invalidate_carried_order_caches(self) -> None:
+    def _invalidate_carried_order_caches(self, affected=None) -> None:
         # Carried results depend on creation causes, so they must drop when a
         # cause is added. Post-stop results depend only on the confirmation
         # index length (included in its cache key), so cause-only mutations
         # must not wipe that cache.
+        # New or backdated creation changes carried eligibility. A row
+        # crossing outside the cached interval cannot displace its head.
+        # Unknown crossings and ledger rebuilds invalidate every interval.
+        if affected is None:
+            self._e_race_heads.clear()
+        else:
+            for entry in affected:
+                crossed = entry.get("stop_cross")
+                if crossed is None:
+                    self._e_race_heads.clear()
+                    break
+                self._e_race_heads.pop(crossed[0] // _RACE_BLOCK, None)
         self._carried_orders_cache.clear()
         self._carried_creation_index = None
         self._carried_creation_append = None
@@ -1611,7 +1628,7 @@ class OrderAuditEngineMixin:
             if previous_index is not None and previous_index[2] is not None:
                 pending_creation = (previous_index, [], set())
         new_entries = []
-        earlier_entries = set()
+        earlier_entries = {}
         for key, match in candidates:
             number, reaction, confirmation, level, source, source_time, crossed = match[:7]
             entry = ledger.get(key)
@@ -1645,9 +1662,9 @@ class OrderAuditEngineMixin:
                 # plus every B confirmation. Later/equal parent provenance
                 # remains in the ledger but cannot change this query's result.
                 if earlier_creation and not is_new:
-                    earlier_entries.add(id(entry))
+                    earlier_entries[id(entry)] = entry
         if new_entries or earlier_entries:
-            self._invalidate_carried_order_caches()
+            self._invalidate_carried_order_caches([*new_entries, *earlier_entries.values()])
             if pending_creation is not None:
                 indexed, appended, changed = pending_creation
                 if indexed[0] is ledger and len(indexed[1]) + len(appended) + len(new_entries) == len(ledger):

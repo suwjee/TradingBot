@@ -9,7 +9,7 @@ scope:
   - sessions
   - cache
   - raw
-last_modified_at: 2026-12-20T13:17:30+03:30
+last_modified_at: 2026-12-20T15:34:54+03:30
 ---
 
 # TradingBot Local State
@@ -34,8 +34,8 @@ TradingBot has more than one kind of local state. Classify an artifact by its ow
 | Browser workspace/preferences | Chart | Browser-local persistent state | Some preferences can be recreated; user work may not be reconstructable exactly | Clear only through a scoped user/maintenance action |
 | Workstation preferences and bookmarks | Chart/Vite | Filesystem state with browser fallback | User-authored preferences follow the workstation across restarts | Preserve during calculation-cache maintenance |
 | Saved drawings/templates | Chart | Persistent filesystem/browser state | User-created; not assumed rebuildable | Preserve unless deletion is explicitly requested and scoped |
-| Advanced Alert rules | Chart and workstation preferences | Persistent preferences, with browser fallback | Saved rule definitions persist. The local server owns in-memory sequence progress for each enabled scoped cache. | Preserve as user-authored rules |
-| Advanced Alert trigger log | Local cache `advanced-alert-events.ndjson` and Chart browser storage | Persistent server occurrence records with browser synchronization | One log record per rule, selected cache and matched event identities. Trigger-time settings, message and timestamps are retained with each observation. Browser storage preserves dismissal state independently of the server log. Earlier browser-local logs remain available. | Preserve as observed trigger history |
+| Advanced Alert rules | Chart and workstation preferences | Persistent preferences, with browser fallback | Saved rule definitions and their activation timestamps persist. Enabling or saving an enabled rule starts a new active interval. The local server owns in-memory sequence progress and activation frontiers for enabled rules within each scoped cache. | Preserve as user-authored rules |
+| Advanced Alert trigger log | Local cache `advanced-alert-events.ndjson` and Chart browser storage | Persistent server occurrence records with browser synchronization | One log record per rule, selected cache and matched event identities. Trigger-time settings, message, activation timestamp when available, exact matched event candle timestamps, source timestamps and recording time are retained with each observation. Browser storage preserves dismissal state independently of the server log. Earlier browser-local logs remain available. | Preserve as observed trigger history |
 | Price alert rules | Chart | Browser storage per chart ID and origin | Includes notification preferences and most recent trigger | Preserve as user-authored rules |
 | Forex news cache | Local calendar service | Filesystem cache under the resolved state root | Refreshes from the weekly feed and supplies the last saved calendar offline | Use the cache controls to inspect usage and check the active removal scope |
 | Chart screenshots | Local Chart server | PNG files under `QG chart workstation` in the launcher user's Windows Pictures folder, including redirected locations | User-created captures arranged by Tehran date | Preserve as user exports |

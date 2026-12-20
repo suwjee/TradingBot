@@ -211,6 +211,29 @@ function Test-LauncherDevelopmentCheckout {
   Invoke-LauncherUpdate -Manual -ConnectionVerified
   Assert-Launcher ($script:runner.Latest -eq 'v1.1.0' -and $script:runner.Update -eq 'Development checkout' -and
     !$script:pendingUpdate) 'The launcher must not replace files in a checkout managed by Git.'
+  function Get-GitHubProductionApi { [pscustomobject]@{ Commit = ('a' * 40); Version = 'v1.0.0' } }
+  Invoke-LauncherUpdate -Manual -ConnectionVerified
+  Assert-Launcher ($script:runner.Update -eq 'Up to date' -and !$script:pendingUpdate -and !$script:runner.UpdateNotice) 'A synchronized development checkout must report up to date.'
+}
+
+function Test-LauncherDevelopmentReleaseAncestry {
+  $project = Join-Path $fixture 'git-release-source'
+  [void][IO.Directory]::CreateDirectory($project)
+  [void](Invoke-FixtureGit $project @('init', '-b', 'main'))
+  [IO.File]::WriteAllText((Join-Path $project 'source.txt'), 'previous source')
+  [void](Invoke-FixtureGit $project @('add', '.'))
+  [void](Invoke-FixtureGit $project @('-c', 'user.name=Launcher Test', '-c', 'user.email=test@invalid', 'commit', '-m', 'Previous source'))
+  $previous = Invoke-FixtureGit $project @('rev-parse', 'HEAD')
+  [void](Invoke-FixtureGit $project @('branch', 'previous', $previous))
+  [IO.File]::WriteAllText((Join-Path $project 'source.txt'), 'latest source')
+  [void](Invoke-FixtureGit $project @('add', '.'))
+  [void](Invoke-FixtureGit $project @('-c', 'user.name=Launcher Test', '-c', 'user.email=test@invalid', 'commit', '-m', 'Latest source'))
+  $latest = Invoke-FixtureGit $project @('rev-parse', 'HEAD')
+  [void](Invoke-FixtureGit $project @('-c', 'user.name=Launcher Test', '-c', 'user.email=test@invalid', 'tag', '-a', 'v1.0.0', '-m', "TradingBot-Main-Source: $previous"))
+  [void](Invoke-FixtureGit $project @('-c', 'user.name=Launcher Test', '-c', 'user.email=test@invalid', 'tag', '-a', 'v1.1.0', '-m', "TradingBot-Main-Source: $latest"))
+  Assert-Launcher ((Get-LauncherBundleVersion $project) -ceq 'v1.1.0') 'Latest source history identifies its published production version.'
+  [void](Invoke-FixtureGit $project @('switch', 'previous'))
+  Assert-Launcher ((Get-LauncherBundleVersion $project) -ceq 'v1.0.0') 'A fetched newer production tag must not mislabel an older development checkout.'
 }
 
 function Test-LauncherSourceArchiveUpdate {
@@ -923,6 +946,7 @@ console.log('TRADINGBOT_VITE_READY 5188');
     Test-LauncherRecurringProductionCheck $nodePath
     Test-LauncherIndependentVersionLookup
     Test-LauncherDevelopmentCheckout
+    Test-LauncherDevelopmentReleaseAncestry
     Test-LauncherSourceArchiveUpdate
     Test-LauncherProductionApiTag
     Test-LauncherHealthUpdateShortcut $nodePath

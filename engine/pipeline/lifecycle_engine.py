@@ -23,8 +23,8 @@ from direction_policy import policy_for
 
 
 STOP_ALL_VERSION = "1.18.6"
-STOP_ALL_IMPLEMENTATION_VERSION = "1.22.6"
-STOP_ALL_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
+STOP_ALL_IMPLEMENTATION_VERSION = "1.22.7"
+STOP_ALL_LAST_MODIFIED = "2026-12-20T17:54:33+03:30"
 
 
 SEQUENCE_PRIORITY = {
@@ -661,6 +661,7 @@ def resolve_order_context(
     direction: str,
     stop_finder,
     *,
+    candle_times=None,
     accepted_e_stop_events: set[datetime] | None = None,
     opposite_confirmation_finder=None,
     e_parent_order_first_exceptions_out: set[tuple[datetime, datetime]] | None = None,
@@ -711,7 +712,8 @@ def resolve_order_context(
     # The exception is keyed by both exact E stop event and physical First.
     exceptions: set[tuple[datetime, datetime]] = set()
     if accepted_e_stop_events and opposite_confirmation_finder is not None:
-        candle_times = [getattr(item, "timestamp") for item in candles]
+        if candle_times is None:
+            candle_times = [getattr(item, "timestamp") for item in candles]
         reactions_by_first_index: dict[int, list[object]] = {}
         for reaction in opposite_reactions:
             reactions_by_first_index.setdefault(
@@ -898,13 +900,16 @@ def split_a_zones_by_dominant_stops(
     by_stop = sorted(range(len(ranked)), key=lambda rank: ranked[rank][2])
     next_stop = 0
     ready = []
-    for a_zone in sorted(
-        a_zones,
-        key=lambda item: (
-            getattr(item, "source_time"),
-            int(getattr(item, "source_index")),
-        ),
-    ):
+    ordered = sorted(a_zones, key=lambda item: (item.source_time, int(item.source_index)))
+    # Triggers can regress. Retire a stopped A only after the earliest
+    # trigger still to be considered has moved strictly past its stop.
+    earliest = []
+    if a_owner_identities:
+        for item in reversed(ordered):
+            event = getattr(item, "trigger_event_time", item.source_time)
+            earliest.append(min(event, earliest[-1]) if earliest else event)
+    for a_zone in ordered:
+        trigger_floor = earliest.pop() if earliest else None
         source_index = int(getattr(a_zone, "source_index"))
         source_time = getattr(a_zone, "source_time")
         trigger = getattr(a_zone, "trigger_event_time", source_time)
@@ -917,7 +922,10 @@ def split_a_zones_by_dominant_stops(
         while next_stop < len(by_stop) and ranked[by_stop[next_stop]][2] <= source_index:
             rank = by_stop[next_stop]
             next_stop += 1
-            if ranked[rank][1] not in consumed:
+            identity = ranked[rank][1]
+            if identity in a_owner_identities and trigger_floor > stop_events[identity]:
+                continue
+            if identity not in consumed:
                 heappush(ready, rank)
 
         # A regressing index or a later trigger may exclude a row for this
@@ -926,7 +934,9 @@ def split_a_zones_by_dominant_stops(
         dominant_row = None
         while ready:
             row = ranked[ready[0]]
-            if row[1] in consumed:
+            if row[1] in consumed or (
+                row[1] in a_owner_identities and trigger_floor > stop_events[row[1]]
+            ):
                 heappop(ready)
             elif eligible(row):
                 dominant_row = row
@@ -1013,7 +1023,9 @@ def split_a_zones_by_dominant_stops(
         dominant_priority = module_priority(dominant)
         for rank in ready:
             row = ranked[rank]
-            if row[1] not in consumed and eligible(row) and module_priority(row[0]) <= dominant_priority:
+            if row[1] in a_owner_identities and trigger_floor > stop_events[row[1]]:
+                consumed.add(row[1])
+            elif row[1] not in consumed and eligible(row) and module_priority(row[0]) <= dominant_priority:
                 consumed.add(row[1])
         ready = [rank for rank in ready if ranked[rank][1] not in consumed]
         heapify(ready)
@@ -1052,7 +1064,7 @@ def blocked_orders_while_invalid_leg_heads_are_live(
 
 
 def consumed_s_evidence_after_larger_stop(
-    s_candidates, accepted_s_zones, e_zones, direction, stop_event_finder, candles,
+    s_candidates, accepted_s_zones, e_zones, direction, stop_event_finder, candles, *, candle_times=None,
 ):
     """Return the earliest suppressed S evidence that continues each stopped E.
 
@@ -1069,7 +1081,8 @@ def consumed_s_evidence_after_larger_stop(
         (getattr(item, "a_source_time"), getattr(item, "source_time"))
         for item in accepted_s_zones
     }
-    candle_times = [getattr(item, "timestamp") for item in candles]
+    if candle_times is None:
+        candle_times = [getattr(item, "timestamp") for item in candles]
     ordered_e = sorted(
         e_zones,
         key=lambda item: (

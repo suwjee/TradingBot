@@ -20,8 +20,8 @@ from lifecycle_engine import advance_dominant_behavior, reconcile_primary_stopal
 from order_audit_engine import relabel_primary_causes
 
 PL_PH_VERSION = "1.6.4"
-PL_PH_IMPLEMENTATION_VERSION = "1.6.7"
-PL_PH_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
+PL_PH_IMPLEMENTATION_VERSION = "1.6.8"
+PL_PH_LAST_MODIFIED = "2026-12-20T18:15:58+03:30"
 
 
 @dataclass(frozen=True, slots=True)
@@ -895,7 +895,8 @@ class _ReflectedRows:
     """Snapshot candle references and reflect each row only when accessed."""
 
     def __init__(self, rows: Sequence[object]) -> None:
-        self._rows = tuple(rows)
+        snapshot = getattr(rows, "_price_snapshot", None)
+        self._rows = tuple(rows) if snapshot is None else snapshot()
 
     def __len__(self) -> int:
         return len(self._rows)
