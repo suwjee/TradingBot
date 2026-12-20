@@ -17,7 +17,7 @@ export async function getPicturesDirectory() {
     "[Environment]::GetFolderPath('MyPictures', 'DoNotVerify')";
   const powershell = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
   const { stdout } = await runFile(powershell, ["-NoProfile", "-NonInteractive", "-Command", command], {
-    windowsHide: true, timeout: 5000,
+    windowsHide: true, timeout: 15_000,
   });
   const directory = stdout.trim();
   if (!path.isAbsolute(directory)) throw new Error("Windows did not return a Pictures folder.");
