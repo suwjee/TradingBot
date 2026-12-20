@@ -50,8 +50,8 @@ _DTFMT = "{:04d}-{:02d}-{:02d} {:02d}:{:02d}:{:02d}"
 
 
 TRADING_PIPELINE_VERSION = "1.16.0"
-TRADING_PIPELINE_IMPLEMENTATION_VERSION = "1.23.8"
-TRADING_PIPELINE_LAST_MODIFIED = "2026-12-20T11:16:45+03:30"
+TRADING_PIPELINE_IMPLEMENTATION_VERSION = "1.23.10"
+TRADING_PIPELINE_LAST_MODIFIED = "2026-12-20T19:23:47+03:30"
 MBL_EXTENSION_CANDLES = 400
 _WORKER_GC_THRESHOLD = 48_000
 
@@ -1765,7 +1765,7 @@ class EngineBundle:
 
 @dataclass(frozen=True, slots=True)
 class MarketContext:
-    seconds: list[object]
+    seconds: Sequence[object]
     candles: list[object]
     lower_index: object
     chronology: object
@@ -1806,6 +1806,51 @@ class LiveClosedRegimes:
         yield resolve
         # Retain only prefixes used in the successful current chronology.
         self._published = current
+
+
+class RegimeSeconds(Sequence):
+    """Bound a native candle sequence without copying a whole reversal suffix.
+
+    Each access projects the regime-local ordinal. A nested window retains
+    only the original sequence and its absolute offset. Its length stays
+    fixed while the Live owner advances the verified backing prefix.
+    """
+
+    def __init__(self, rows, start, stop):
+        if not 0 <= start <= stop <= len(rows):
+            raise ValueError("Invalid native candle window.")
+        self._length = stop - start
+        if isinstance(rows, RegimeSeconds):
+            self._rows, self._start = rows._rows, rows._start + start
+        else:
+            self._rows, self._start = rows, start
+
+    def __len__(self):
+        return self._length
+
+    def __getitem__(self, index):
+        if isinstance(index, slice):
+            return [self[i] for i in range(*index.indices(self._length))]
+        if index < 0:
+            index += self._length
+        if not 0 <= index < self._length:
+            raise IndexError(index)
+        item = self._rows[self._start + index]
+        if item.index == index:
+            return item
+        return type(item)(index, item.timestamp, item.display_time, item.tag,
+                          item.open, item.high, item.low, item.close)
+
+    def _price_snapshot(self):
+        # The primary mirror reads high and low only. Capture the original
+        # row references in this exact window without allocating local candles.
+        return tuple(self._rows[self._start:self._start + self._length])
+
+    def validate_order(self):
+        # The local ordinal is consecutive by construction.
+        rows = self._rows
+        return all(rows[i - 1].timestamp < rows[i].timestamp
+                   for i in range(self._start + 1, self._start + self._length))
 
 
 class MarketIndexWindow:
@@ -1867,13 +1912,15 @@ def market_segment(market, start, stop, *, initial_bullish_trend=None,
         ]
 
     candles = market.candles[start:stop]
-    seconds = market.seconds[left:right]
+    native = (indexed_reaction is not None and left < right
+              and type(market.seconds[left]) is indexed_reaction.Candle)
+    seconds = RegimeSeconds(market.seconds, left, right) if native else market.seconds[left:right]
     if reindex_live is not None:
         candles, seconds = reindex_live(market.index_offset + start, candles, seconds)
     else:
         if indexed_reaction is None or start:
             candles = reindex(candles)
-        if indexed_reaction is None or left:
+        if not native and (indexed_reaction is None or left):
             seconds = reindex(seconds)
     indexes = ()
     if indexed_reaction is not None:
@@ -2191,6 +2238,7 @@ class FullDirectionState:
     s_zones: list[object]
     s_candidates: list[object]
     initial_s_zones: list[object]
+    initial_order_audit: dict = field(default_factory=dict)
     stopalls: list[object] = field(default_factory=list)
 
 
@@ -2307,7 +2355,8 @@ def calculate_full_direction_state(
                 chronology,
             ),
         )
-        s_detector = s_engine.SZoneDetector(
+        create_s = s_engine.SZoneDetector if live is None else live.create_s_detector
+        s_detector = create_s(
             direction,
             full_results[direction].reactions,
             full_results[opposite].reactions,
@@ -2339,10 +2388,13 @@ def calculate_full_direction_state(
     # a parent-stop Order_A used by downstream E/Order state. Later lifecycle
     # invalidation applies the same accepted-cause filter again.
     eligible_a_zones = s_detector.eligible_a_zones
-    s_accepted_a_sources = {getattr(item, "source_time") for item in eligible_a_zones}
-    s_accepted_order_audit = accepted_audit_entries(
-        s_detector.order_audit, s_accepted_a_sources
-    )
+    if shared_stages is None:
+        s_accepted_a_sources = {item.source_time for item in eligible_a_zones}
+        s_accepted_order_audit = accepted_audit_entries(s_detector.order_audit, s_accepted_a_sources)
+    else:
+        # Only the input ledger is shared. Each E pass still builds and
+        # reconciles its own mutable physical Orders and provenance.
+        s_accepted_order_audit = shared_stages.initial_order_audit
 
     e_detector = create_e_detector(
         direction,
@@ -2398,12 +2450,6 @@ def calculate_full_direction_state(
         )
         s_zones = valid_s_zones
 
-    candidate_a = lifecycle_engine.visible_a_zones(
-        eligible_a_zones, s_zones
-    )
-    candidate_a = lifecycle_engine.visible_a_zones_after_s_stops(
-        candidate_a, s_zones, candles
-    )
     stage_invalid_a_identities: set[tuple[datetime, int]] = set()
     # Cycle validation must see every S-eligible A, even when a provisional
     # S candidate temporarily hides that A from presentation.  Otherwise a
@@ -2483,6 +2529,7 @@ def calculate_full_direction_state(
             Decimal(str(getattr(item, "price"))),
             getattr(item, "source_time"),
         ),
+        candle_times=chronology.times,
         accepted_e_stop_events={
             stopped[1]
             for e_zone in e_zones
@@ -2576,7 +2623,37 @@ def calculate_full_direction_state(
         direction,
         lambda item: e_detector.parent_stop("E", item),
         candles,
+        candle_times=chronology.times,
     )
+
+    def finalize_ledger(zones=e_zones):
+        return _finalize_consumed_orders(e_detector, zones, accepted_orders, consumed_s_evidence)
+
+    e_zones = (live_e.finalize_ledger(e_detector, consumed_s_evidence, finalize_ledger)
+               if live_e is not None else finalize_ledger())
+
+    s_zones = [
+        item for item in s_zones
+        if (getattr(item, "source_time"), int(getattr(item, "source_index")))
+        not in invalid_s_identities
+    ]
+
+    return FullDirectionState(
+        e_zones=e_zones,
+        e_detector=e_detector,
+        s_detector=s_detector,
+        blue_lines=blue_lines,
+        a_zones=a_zones,
+        invalid_a_identities=invalid_a_identities,
+        invalid_s_identities=invalid_s_identities,
+        s_zones=s_zones,
+        s_candidates=s_candidates,
+        initial_s_zones=initial_s_zones,
+        initial_order_audit=s_accepted_order_audit,
+    )
+
+
+def _finalize_consumed_orders(e_detector, e_zones, accepted_orders, consumed_s_evidence):
     # Preserve only physical Order identities already backed by accepted A
     # provenance. Provisional/S-owned A candidates must not reopen Order_A.
     independent_a_order_identities = frozenset(accepted_orders)
@@ -2601,27 +2678,8 @@ def calculate_full_direction_state(
     # Continuation replacement happens after the detector's normal final audit.
     # Rebuild the accepted ledger from the actual final E state so OrderAudit
     # cannot lag behind a branch that the lifecycle has just made authoritative.
-    e_zones = e_detector.rebuild_accepted_order_audit(
+    return e_detector.rebuild_accepted_order_audit(
         e_zones, supplemental_s_zones=[item for item, _ in consumed_s_evidence]
-    )
-
-    s_zones = [
-        item for item in s_zones
-        if (getattr(item, "source_time"), int(getattr(item, "source_index")))
-        not in invalid_s_identities
-    ]
-
-    return FullDirectionState(
-        e_zones=e_zones,
-        e_detector=e_detector,
-        s_detector=s_detector,
-        blue_lines=blue_lines,
-        a_zones=a_zones,
-        invalid_a_identities=invalid_a_identities,
-        invalid_s_identities=invalid_s_identities,
-        s_zones=s_zones,
-        s_candidates=s_candidates,
-        initial_s_zones=initial_s_zones,
     )
 
 

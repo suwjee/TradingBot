@@ -28,6 +28,7 @@ export function createAdvancedAlertBackground({ cacheRoot, readPreferences, getC
     if (eventIds.has(id) || pending.has(id)) return;
     const entry = { id, ruleId: rule.id, ruleName: rule.name, symbol: formatSymbolWithBroker(raw), scope: rule.scope,
       message: rule.message ?? "", time: events.at(-1).time, observedAt: Date.now(),
+      ...(Number.isSafeInteger(rule.activatedAt) && { activatedAt: rule.activatedAt }),
       events: events.map((event, index) => ({
         key: event.key, time: event.time, sourceTime: event.sourceTime,
         behavior: event.behavior, direction: event.direction, action: event.action,
@@ -65,9 +66,39 @@ export function createAdvancedAlertBackground({ cacheRoot, readPreferences, getC
       metadata.chartTimeframe === scope.chartTimeframe && metadata.direction === scope.direction;
   }
 
+  function activeRules(preferences = readPreferences()) {
+    return (preferences["alert-rules"] || []).map(normalizeAlertRule).filter(rule => rule?.enabled && rule.scope);
+  }
+
+  function activationBoundary(rule, raw) {
+    // Older saved definitions have no activation timestamp. Begin monitoring them now.
+    return Number.isSafeInteger(rule.activatedAt) ? Math.floor(rule.activatedAt / 1000)
+      : Math.max(raw?.to ?? 0, Math.floor(Date.now() / 1000));
+  }
+
+  function syncTaskRules(task, rules, raw) {
+    const { chartId, cacheId, timeframe, chartTimeframe, direction } = task.scope;
+    const next = rules.filter(rule => rule.scope.cacheId === cacheId && rule.scope.chartId === chartId &&
+      rule.scope.timeframe === timeframe && rule.scope.chartTimeframe === chartTimeframe && rule.scope.direction === direction);
+    const previous = new Map(task.rules.map(rule => [rule.id, rule]));
+    let changed = false;
+    for (const rule of next) {
+      if (JSON.stringify(rule) !== JSON.stringify(previous.get(rule.id))) {
+        task.monitor.resetRule(rule.id, activationBoundary(rule, raw));
+        changed = true;
+      }
+      previous.delete(rule.id);
+    }
+    for (const id of previous.keys()) task.monitor.resetRule(id);
+    task.rules = next;
+    task.needsObservation ||= changed;
+  }
+
   function publishObservation(task, raw, payload, proof, fingerprint, calculationId) {
     const current = getChart(task.scope.chartId);
     const rawSha = raw.metadata.dataSha256;
+    // Preferences may change while a background calculation is in flight.
+    syncTaskRules(task, activeRules(), current);
     if (!current || (current.metadata.dataSha256 !== rawSha && !isAppend(current, rawSha))) {
       task.monitor.baseline(current?.to);
       task.hasBaseline = Boolean(current);
@@ -82,6 +113,7 @@ export function createAdvancedAlertBackground({ cacheRoot, readPreferences, getC
     task.rawSha = rawSha;
     task.lastContact = Date.now();
     for (const match of task.monitor.advance(task.rules, payload, raw.to)) record(task, match, raw);
+    task.needsObservation = false;
     flushHistory();
     task.status = "Monitoring";
   }
@@ -103,6 +135,7 @@ export function createAdvancedAlertBackground({ cacheRoot, readPreferences, getC
       const rawSha = raw.metadata.dataSha256;
       if (!task.hasBaseline) {
         task.monitor.baseline(raw.to);
+        for (const rule of task.rules) task.monitor.resetRule(rule.id, activationBoundary(rule, raw));
         task.hasBaseline = true;
       }
       if (task.rawSha && rawSha !== task.rawSha && !isAppend(raw, task.rawSha)) {
@@ -110,7 +143,7 @@ export function createAdvancedAlertBackground({ cacheRoot, readPreferences, getC
         task.rawSha = null;
       }
       const query = new URLSearchParams({ chartId, cacheId, chartTimeframe, id: raw.id, tabId: task.tabId });
-      if (!task.proof || task.calculationId !== metadata.calculationId) {
+      if (!task.proof || task.calculationId !== metadata.calculationId || task.needsObservation) {
         release(task);
         const response = await fetcher(`/api/reactions/cached?${query}`, { signal: activeSignal });
         if (!response.ok) throw new Error("Could not restore project cache.");
@@ -216,7 +249,7 @@ export function createAdvancedAlertBackground({ cacheRoot, readPreferences, getC
     flushHistory();
     let preferences;
     try { preferences = readPreferences(); } catch (error) { warn("ADVANCED_ALERT_SETTINGS_READ_FAILED", error); return; }
-    const active = (preferences["alert-rules"] || []).map(normalizeAlertRule).filter(rule => rule?.enabled && rule.scope);
+    const active = activeRules(preferences);
     const grouped = new Map();
     for (const rule of active) {
       const list = grouped.get(rule.scope.cacheId) || [];
@@ -241,13 +274,9 @@ export function createAdvancedAlertBackground({ cacheRoot, readPreferences, getC
         task.monitor.baseline(raw?.to);
         tasks.set(cacheId, task);
       }
-      const next = rules.filter(rule => rule.scope.chartId === scope.chartId && rule.scope.timeframe === scope.timeframe &&
-        rule.scope.chartTimeframe === scope.chartTimeframe && rule.scope.direction === scope.direction);
-      for (const rule of next) if (JSON.stringify(rule) !== JSON.stringify(task.rules.find(before => before.id === rule.id))) task.monitor.resetRule(rule.id, raw?.to);
-      for (const before of task.rules) if (!next.some(rule => rule.id === before.id)) task.monitor.resetRule(before.id);
-      task.rules = next;
+      syncTaskRules(task, rules, raw);
       if (!raw) task.status = "Chart unavailable";
-      else if (newTask && charts.has(scope.chartId)) void calculate(task, raw, task.abort.signal);
+      else if (task.needsObservation && charts.has(scope.chartId)) void calculate(task, raw, task.abort.signal);
     }
     const activeCharts = new Set([...tasks.values()].map(task => task.scope.chartId));
     for (const [id, chart] of charts) if (!activeCharts.has(id) || !getChart(id)) {

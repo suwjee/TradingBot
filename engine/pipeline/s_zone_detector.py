@@ -20,8 +20,8 @@ from direction_policy import policy_for
 
 
 S_ZONE_VERSION = "4.21.0"
-S_ZONE_IMPLEMENTATION_VERSION = "4.23.0"
-S_ZONE_LAST_MODIFIED = "2026-12-08T13:27:52+03:30"
+S_ZONE_IMPLEMENTATION_VERSION = "4.23.2"
+S_ZONE_LAST_MODIFIED = "2026-12-20T19:23:47+03:30"
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,6 +115,7 @@ class SZoneDetector(SOrderAuditMixin):
         # Independence for candidates opened after the A stop; once S is
         # decided, ordinary A re-entry is blocked until the S strict stop.
         self.a_ownership_windows: list[tuple[datetime, datetime | None]] = []
+        self._eligible_a = None
         self._reset_blue_formation_by_reaction: dict[int, datetime] = {}
         self._initialize_stopped_a_order_lookup()
 
@@ -704,7 +705,11 @@ class SZoneDetector(SOrderAuditMixin):
     @property
     def eligible_a_zones(self) -> list[object]:
         """A candidates outside stopped-parent S ownership, before rendering."""
-        return [zone for zone in self.a_zones if not self._a_owned_by_s(zone)]
+        # The detector owns a single market horizon. Feedback and both
+        # presentation passes read the same finalized ownership windows.
+        if self._eligible_a is None:
+            self._eligible_a = [zone for zone in self.a_zones if not self._a_owned_by_s(zone)]
+        return self._eligible_a.copy()
 
     def _candidate_timing(
         self,
@@ -1270,6 +1275,7 @@ class SZoneDetector(SOrderAuditMixin):
 
     def _detect(self, resolve_candidate: Callable[..., SZone | None]) -> list[SZone]:
         output: list[SZone] = []
+        self._eligible_a = None
         self.a_ownership_windows.clear()
         self.order_audit.clear()
         for zone in self.a_zones:
@@ -1448,6 +1454,61 @@ def _s_reaction_inputs(item: object) -> tuple:
         item.box_bottom_source_idx, str(item.box_bottom),
         getattr(item, "anchor_idx", None), str(getattr(item, "anchor_value", None)),
     )
+
+
+class LiveSZoneDetector(SZoneDetector):
+    """Reuse proven native crossings in one direction of a verified Live regime."""
+
+    def __init__(self, *args, previous, first_dirty_main, **kwargs):
+        self._previous_stops, self._previous_blue = previous or ({}, {})
+        self._stops = {}
+        self._blue_events = {}
+        self._handoffs = {}
+        self._dirty = first_dirty_main
+        super().__init__(*args, **kwargs)
+        self._previous_blue = None
+
+    def checkpoint(self):
+        # A miss, a main-only fallback or a hit in the mutable tail can
+        # change on the next append. Only native hits can be carried.
+        proven = {}
+        for key, hit in self._stops.items():
+            if hit is None:
+                continue
+            index = bisect_left(self.lower_times, hit[2])
+            if index < len(self.lower_times) and self.lower_times[index] == hit[2]:
+                proven[key] = hit
+        return proven, self._blue_events
+
+    def _first_a_stop(self, level, start):
+        key = level, start
+        if key in self._stops:
+            return self._stops[key]
+        found = self._previous_stops.get(key)
+        if found is None or found[0] >= self._dirty:
+            found = super()._first_a_stop(level, start)
+        self._stops[key] = found
+        return found
+
+    def _first_order_after(self, a_stop_event_time):
+        # Audit and candidate handoff share the same bounded detector.
+        # Always query the current horizon again on the next append.
+        if a_stop_event_time not in self._handoffs:
+            self._handoffs[a_stop_event_time] = super()._first_order_after(a_stop_event_time)
+        return self._handoffs[a_stop_event_time]
+
+    def _blue_formation_time(self, line):
+        if getattr(line, "formation_time", None) is not None or line.kind != "reset":
+            return super()._blue_formation_time(line)
+        key = line.source_index, getattr(line, "broken_level", None)
+        event = self._blue_events.get(key)
+        if event is None:
+            if line.source_index < self._dirty:
+                event = self._previous_blue.get(key)
+            if event is None:
+                event = super()._blue_formation_time(line)
+            self._blue_events[key] = event
+        return event
 
 
 class LiveSZoneContinuation:

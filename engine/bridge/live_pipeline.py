@@ -6,29 +6,52 @@ from bisect import bisect_left
 from collections import defaultdict
 from copy import copy
 from dataclasses import replace
+import gc
 import hashlib
 import json
+from operator import is_
 import os
 from pathlib import Path
 import sys
 from weakref import ref
 
 from trading_pipeline import (
-    LiveMarketBuckets, LiveMarketViews, MarketIndexWindow, calculate_live_from_buckets,
+    LiveMarketBuckets, LiveMarketViews, MarketIndexWindow, RegimeSeconds, calculate_live_from_buckets,
     configure_calculation_worker, decode_raw_json, emit_progress, load_engines, parse_arguments,
     progress_events_to, timed,
 )
 from order_audit_engine import LiveOrderBResetLegs
 
 
-LIVE_PIPELINE_VERSION = "1.3.2"
+LIVE_PIPELINE_VERSION = "1.3.4"
 
 
-def _blue_dependencies(result):
+def _reaction_evidence(engine, result, previous):
+    """Native snapshots share immutable slot values, including exact Decimal objects."""
+    reactions = []
+    resets = []
+    old_rows, old_resets = previous or ((), ())
+    for index, item in enumerate(result.reactions):
+        fields = engine._candidate_fields(item)
+        old = old_rows[index] if index < len(old_rows) else None
+        # A shallow snapshot replaces the mutable Candidate. Never rely on
+        # its identity or numeric equality (e.g. 1.0 versus 1.00).
+        if old is not None and all(map(is_, fields, old[0])):
+            reactions.append(old)
+        else:
+            reactions.append((fields, repr(item)))
+    for index, item in enumerate(result.resets):
+        old = old_resets[index] if index < len(old_resets) else None
+        resets.append(old if old is not None and item is old[0] else (item, repr(item)))
+    return reactions, resets
+
+
+def _blue_dependencies(result, evidence):
     resets = defaultdict(list)
-    for item in result.resets:
-        resets[item.from_first_idx].append(item)
-    return [repr((item, resets[item.first_idx])) for item in result.reactions]
+    for item, signature in evidence[1]:
+        resets[item.from_first_idx].append(signature)
+    return [(row[1], tuple(resets.get(item.first_idx, ())))
+            for item, row in zip(result.reactions, evidence[0])]
 
 
 class _LiveStageCheckpoints:
@@ -38,6 +61,8 @@ class _LiveStageCheckpoints:
         self.engines = engines
         self._reactions = {}
         self._reaction_inputs = {}
+        self._evidence = {}
+        self._s_market = {}
         self._behavior_reaction_views = None
         self._order_gates = {}
         self._previous_order_gates = {}
@@ -62,6 +87,18 @@ class _LiveStageCheckpoints:
         engine = self.engines.reaction
 
         class IndexedReactions(engine.LiveReactionContinuation):
+            def _lower_history(self, previous, incoming):
+                # Called only by the verified worker. The committed lower
+                # prefix excludes the mutable main candle, including on retry.
+                return RegimeSeconds(owner()._market.seconds, 0, len(previous) + len(incoming))
+
+            def _validate_lower(self, lower, previous):
+                if previous is None and isinstance(lower, RegimeSeconds):
+                    if not lower.validate_order():
+                        raise engine.LiveReactionUnavailable("Lower candles must extend the committed chronology.")
+                else:
+                    super()._validate_lower(lower, previous)
+
             def _detector(self, candles, lower):
                 market = owner()._market
                 for rows, base in ((candles, market.chronology.main_range_index), (lower, market.lower_index)):
@@ -72,6 +109,7 @@ class _LiveStageCheckpoints:
 
     def begin(self, market, first_dirty_main, closed_regime=None):
         self._market = market
+        self._leg_inputs = {}
         self._closed_resolver = closed_regime
         self.first_dirty_main = first_dirty_main
         self._used_regimes.clear()
@@ -90,13 +128,9 @@ class _LiveStageCheckpoints:
     def reindex_regime_candles(self, offset, candles, seconds):
         """Keep regime-local Candle identities over the verified RAW prefix."""
         self._used_regime_candles.add(offset)
-        previous_candles, previous_seconds = self._regime_candles.get(offset, ((), ()))
+        previous_candles = self._regime_candles.get(offset, ())
         dirty = max(0, self._dirty_absolute() - offset)
         stable_candles = min(dirty, len(candles), len(previous_candles))
-        times = self._market.chronology.times
-        dirty_second = (bisect_left(seconds, times[self.first_dirty_main], key=lambda row: row.timestamp)
-                        if self.first_dirty_main < len(times) else len(seconds))
-        stable_seconds = min(len(previous_seconds), dirty_second)
         candle = self.engines.reaction.Candle
 
         def reindex(rows, previous, stable):
@@ -105,9 +139,9 @@ class _LiveStageCheckpoints:
                           for index, row in enumerate(rows[stable:], stable))
             return prefix
 
-        result = reindex(candles, previous_candles, stable_candles), reindex(seconds, previous_seconds, stable_seconds)
+        result = reindex(candles, previous_candles, stable_candles)
         self._regime_candles[offset] = result
-        return result
+        return result, seconds if isinstance(seconds, RegimeSeconds) else reindex(seconds, (), 0)
 
     def active_regime(self, context, direction):
         key = (direction, context.index_offset)
@@ -151,7 +185,7 @@ class _LiveStageCheckpoints:
             stage = self._reactions.get(direction)
             if stage is None:
                 stage = self._reactions[direction] = self._reaction_type(
-                    market.candles[:committed_main], market.seconds[:committed_lower],
+                    market.candles[:committed_main], RegimeSeconds(market.seconds, 0, committed_lower),
                     direction, timeframe_seconds=timeframe,
                     initial_bullish_trend=market.initial_bullish_trend and direction == "bullish",
                     initial_bearish_trend=market.initial_bearish_trend and direction == "bearish",
@@ -190,9 +224,16 @@ class _LiveStageCheckpoints:
 
     def _update_order_dependencies(self, results):
         for direction, result in results.items():
+            evidence = self._evidence[direction] = _reaction_evidence(
+                self.engines.reaction, result, self._evidence.get(direction),
+            )
+            # Native Reaction input streams stay read-only during behavior
+            # detection. Keep Reset multiplicity and order for E and Blue.
+            for rows, records in zip((result.reactions, result.resets), evidence):
+                self.e_continuation.remember_reactions(rows, tuple(row[1] for row in records))
             current = (
-                [(repr(item), item.break_idx) for item in result.reactions],
-                {(repr(item), item.index) for item in result.resets},
+                [(row[1], item.break_idx) for item, row in zip(result.reactions, evidence[0])],
+                {(signature, item.index) for item, signature in evidence[1]},
             )
             previous = self._reaction_inputs.get(direction)
             dirty = self.first_dirty_main
@@ -219,10 +260,10 @@ class _LiveStageCheckpoints:
                 current = previous
         if current is not None and gate < limit and current.break_idx <= limit:
             self._order_gates[key] = current
-            return replace(current)
+            return self.engines.reaction._copy_candidate(current)
         result = detector.first_order_reaction_after_gate(direction, gate, limit, event)
         if result is not None and len(self._order_gates) < 32_768:
-            self._order_gates[key] = replace(result)
+            self._order_gates[key] = self.engines.reaction._copy_candidate(result)
         return result
 
     def primary_structures(self, direction, chronology, groups, orders, detector, ledger_inputs):
@@ -266,7 +307,7 @@ class _LiveStageCheckpoints:
     def blue_lines(self, direction, result):
         chronology = self._market.chronology
         stage = self._blue.get(direction)
-        current = _blue_dependencies(result)
+        current = _blue_dependencies(result, self._evidence[direction])
         if stage is None:
             stage = self._blue[direction] = self.engines.blue_line.LiveBlueLineContinuation(
                 direction, result.reactions, chronology, result.resets,
@@ -294,11 +335,19 @@ class _LiveStageCheckpoints:
             return stage.result
         return stage.update(reactions, blue_lines, chronology, first_dirty_main=self.first_dirty_main)
 
+    def create_s_detector(self, direction, *args, **kwargs):
+        return self.engines.s_zone.LiveSZoneDetector(
+            direction, *args, **kwargs, previous=self._s_market.get(direction),
+            first_dirty_main=self.first_dirty_main,
+        )
+
     def s_zones(self, direction, detector):
         stage = self._s.get(direction)
         if stage is None:
             stage = self._s[direction] = self.engines.s_zone.LiveSZoneContinuation()
-        return stage.update(detector, first_dirty_main=self.first_dirty_main)
+        result = stage.update(detector, first_dirty_main=self.first_dirty_main)
+        self._s_market[direction] = detector.checkpoint()
+        return result
 
     def stopall_finder(self, scope):
         def find(direction, s_zones, e_zones, chronology):
@@ -315,14 +364,26 @@ class _LiveStageCheckpoints:
     def order_b_finder(self, scope):
         def find(direction, chronology, trend, resets, opposite, stops, formations, *, behavior_anchors):
             key = (scope, direction)
+            # A feedback pass can leave every accepted input unchanged.
+            # Legs refer to physical Reactions in this exact market only.
+            previous = self._leg_inputs.get(direction)
+            inputs = tuple(stops), tuple(formations), tuple(behavior_anchors)
+            if (previous is not None and previous[0] is chronology and previous[1] is trend
+                    and previous[2] is resets and previous[3] is opposite and previous[4] == inputs):
+                # This scope did not advance its crossing cursor. It cannot
+                # reuse that older cursor against a later dirty boundary.
+                self._order_b.pop(key, None)
+                return list(previous[5])
             stage = self._order_b.get(key)
             if stage is None:
                 stage = self._order_b[key] = LiveOrderBResetLegs(direction)
-            return stage.update(
+            legs = stage.update(
                 chronology, trend, resets, opposite, stops, formations,
                 behavior_anchors=behavior_anchors, first_dirty_main=self.first_dirty_main,
                 _order_market=getattr(self.e_continuation, "_order_market", None),
             )
+            self._leg_inputs[direction] = chronology, trend, resets, opposite, inputs, tuple(legs)
+            return legs
         return find
 
 
@@ -484,6 +545,11 @@ def _report_worker_progress(event):
 def main():
     """Serve the selected RAW and subsequent appends on the private pipe."""
     configure_calculation_worker()
+    # Only the dedicated Live process retains several generations of
+    # checkpoints. Keep collection enabled, amortizing scans of that graph.
+    threshold, young, old = gc.get_threshold()
+    if 0 < threshold < 160_000:
+        gc.set_threshold(160_000, young, old)
     try:
         args = parse_arguments()
         original_path = Path(os.environ["TRADINGBOT_LIVE_RAW_SOURCE"])

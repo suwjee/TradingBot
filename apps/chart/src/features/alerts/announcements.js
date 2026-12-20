@@ -39,20 +39,31 @@ export function createAlertAnnouncements({ root, history, sound, onSoundChange }
         <span class="advanced-alert-announcement-icon">${icon("ringingBell", 18)}</span>
         <div class="advanced-alert-announcement-content" role="alert">
           <span class="advanced-alert-announcement-status">Rule triggered</span>
-          <strong></strong><p dir="auto" hidden></p><span data-announcement-steps></span>
-          <small></small><time></time>
+          <strong></strong><p dir="auto" hidden></p><div data-announcement-steps></div>
+          <small></small><time data-announcement-trigger></time>
         </div>
         <button type="button" class="icon-btn">${icon("close", 16)}</button>`;
       card.querySelector("strong").textContent = entry.ruleName;
       const message = card.querySelector("p");
       message.textContent = entry.message || "";
       message.hidden = !entry.message;
-      card.querySelector("[data-announcement-steps]").textContent = entry.events.map(event => event.label).join(" → ");
+      const steps = card.querySelector("[data-announcement-steps]");
+      for (const event of entry.events) {
+        const row = document.createElement("div");
+        row.className = "advanced-alert-announcement-step";
+        const label = document.createElement("span");
+        label.textContent = event.label;
+        const candle = document.createElement("time");
+        candle.dateTime = new Date(event.time * 1000).toISOString();
+        candle.textContent = `Event candle ${formatTehranTimestamp(event.time)} Tehran`;
+        row.append(label, candle);
+        steps.append(row);
+      }
       card.querySelector("small").textContent = entry.scope
         ? `${entry.symbol} · ${shortChartId(entry.scope.chartId)} · ${entry.scope.timeframe}s analysis` : entry.symbol;
-      const time = card.querySelector("time");
+      const time = card.querySelector("[data-announcement-trigger]");
       time.dateTime = new Date(entry.time * 1000).toISOString();
-      time.textContent = `${formatTehranTimestamp(entry.time)} Tehran`;
+      time.textContent = `Trigger candle ${formatTehranTimestamp(entry.time)} Tehran`;
       const close = card.querySelector("button");
       close.setAttribute("aria-label", `Dismiss alert: ${entry.ruleName}`);
       close.title = "Dismiss alert and stop its alarm";

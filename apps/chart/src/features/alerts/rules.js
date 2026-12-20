@@ -146,6 +146,11 @@ export function normalizeAlertRule(rule) {
     id, name, enabled: rule.enabled === true, sound: rule.sound === true, seconds,
     steps,
   };
+  if (rule.activatedAt !== undefined) {
+    if (!Number.isSafeInteger(rule.activatedAt) || rule.activatedAt < 0 ||
+      !Number.isFinite(new Date(rule.activatedAt).getTime())) return null;
+    base.activatedAt = rule.activatedAt;
+  }
   if (rule.scope !== undefined) {
     const scope = rule.scope;
     if (!scope || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(scope.chartId || "") || !/^[a-f0-9]{32}$/.test(scope.cacheId || "") ||
@@ -296,9 +301,9 @@ export function createAlertMonitor() {
   return {
     baseline(through) {
       partial.clear();
-      armed.clear();
-      // The RAW tail is the boundary between history and subsequent observed events.
+      // Historical repairs reset progress but must not remove a later activation boundary.
       frontier = Number.isSafeInteger(through) ? through : null;
+      for (const [id, boundary] of armed) if (frontier !== null && boundary <= frontier) armed.delete(id);
     },
     resetRule(id, through) {
       partial.delete(id);
@@ -310,25 +315,26 @@ export function createAlertMonitor() {
     },
     advance(rules, payload, through, { revalidateHistory = false } = {}) {
       if (frontier === null || !Number.isSafeInteger(through) || through < frontier) return [];
-      if (!rules.some(rule => rule.enabled)) {
+      const active = rules.filter(rule => rule.enabled);
+      if (!active.length) {
         frontier = through;
         return [];
       }
-      let firstTime = frontier + 1;
+      // A new or edited rule may have been armed between shared-cache observations.
+      // Its own boundary can precede the common frontier or lie beyond a stale RAW tail.
+      const boundary = rule => Math.max(armed.get(rule.id) ?? frontier,
+        Number.isSafeInteger(rule.activatedAt) ? Math.floor(rule.activatedAt / 1000) : -Infinity);
+      let firstTime = Math.min(...active.map(rule => boundary(rule) + 1));
       if (revalidateHistory) {
         for (const lanes of partial.values()) {
           for (const sequence of lanes.values()) firstTime = Math.min(firstTime, sequence[0].time);
         }
       }
-      const current = alertEvents(payload, firstTime, through);
-      const events = [...current.values()]
-        .filter(event => event.time > frontier)
-        .sort((left, right) => left.time - right.time);
-      frontier = through;
+      const current = firstTime <= through ? alertEvents(payload, firstTime, through) : new Map();
+      const events = [...current.values()].sort((left, right) => left.time - right.time);
       const matches = [];
-      for (const rule of rules) {
-        if (!rule.enabled) continue;
-        const ruleEvents = armed.has(rule.id) ? events.filter(event => event.time > armed.get(rule.id)) : events;
+      for (const rule of active) {
+        const ruleEvents = events.filter(event => event.time > boundary(rule));
         if (armed.get(rule.id) <= through) armed.delete(rule.id);
         const byDirection = partial.get(rule.id) || new Map();
         partial.set(rule.id, byDirection);
@@ -357,6 +363,7 @@ export function createAlertMonitor() {
           }
         }
       }
+      frontier = through;
       return matches.sort((left, right) => left.events.at(-1).time - right.events.at(-1).time);
     },
   };

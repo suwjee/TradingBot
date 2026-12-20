@@ -23,8 +23,8 @@ from direction_policy import policy_for
 
 
 REACTION_ENGINE_VERSION = "9.9.1"
-REACTION_ENGINE_IMPLEMENTATION_VERSION = "9.13.7"
-REACTION_ENGINE_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
+REACTION_ENGINE_IMPLEMENTATION_VERSION = "9.13.8"
+REACTION_ENGINE_LAST_MODIFIED = "2026-12-20T17:54:33+03:30"
 
 _ORDER_GATE_CACHE_MAX_ENTRIES = 32_768
 _LIVE_CROSSING_CACHE_MAX_ENTRIES = 16_384
@@ -185,6 +185,9 @@ class DetectorBase:
     def _shared_time_index(candles: Sequence[Candle]) -> list[datetime]:
         """Build one immutable-source timestamp index per calculation process."""
         key = id(candles)
+        indexed = _LOWER_TIMEFRAME_INDEXES.get(key)
+        if indexed is not None and indexed[0] is candles:
+            return indexed[1].times
         cached = _SEQUENCE_TIME_INDEXES.get(key)
         if cached is not None and cached[0] is candles:
             return cached[1]
@@ -2946,7 +2949,7 @@ class LiveReactionContinuation:
             "initial_bearish_trend": initial_bearish_trend,
         }
         self._candles = list(candles)
-        self._lower = list(lower)
+        self._lower = self._lower_history((), lower)
         self._timeframe = timedelta(seconds=timeframe_seconds)
         self._validate_extension(self._candles, self._lower, None, None)
         detector = self._detector(self._candles, self._lower)
@@ -2995,6 +2998,14 @@ class LiveReactionContinuation:
             if not valid:
                 raise LiveReactionUnavailable("Main candles must extend the committed timeframe grid.")
             previous_main = candle
+        self._validate_lower(lower, previous_lower)
+        if lower[0].timestamp < candles[0].timestamp or lower[-1].timestamp >= candles[-1].timestamp + self._timeframe:
+            raise LiveReactionUnavailable("Lower candles must fall inside the newly committed main range.")
+
+    def _lower_history(self, previous, incoming):
+        return [*previous, *incoming]
+
+    def _validate_lower(self, lower, previous_lower):
         for candle in lower:
             if previous_lower is None:
                 valid = candle.index == 0
@@ -3003,8 +3014,6 @@ class LiveReactionContinuation:
             if not valid:
                 raise LiveReactionUnavailable("Lower candles must extend the committed chronology.")
             previous_lower = candle
-        if lower[0].timestamp < candles[0].timestamp or lower[-1].timestamp >= candles[-1].timestamp + self._timeframe:
-            raise LiveReactionUnavailable("Lower candles must fall inside the newly committed main range.")
 
     def advance(self, candles: Sequence[Candle], lower: Sequence[Candle]) -> DetectionResult:
         return self._extend(candles, lower, commit=True)
@@ -3020,7 +3029,7 @@ class LiveReactionContinuation:
             return self.result
         self._validate_extension(candles, lower, self._candles[-1], self._lower[-1])
         next_main = [*self._candles, *candles]
-        next_lower = [*self._lower, *lower]
+        next_lower = self._lower_history(self._lower, lower)
         detector = self._detector(next_main, next_lower)
         checkpoint = self._checkpoint
         try:

@@ -2450,9 +2450,19 @@ function Get-LauncherBundleVersion([string]$Directory) {
   $version = (Read-LauncherReleaseMetadata $Directory).ReleaseTag
   if ($version) { return $version }
   if ((Test-Path -LiteralPath (Join-Path $Directory '.git')) -and (Get-Command git -ErrorAction SilentlyContinue)) {
-    $tag = & git -C $Directory tag --list 'v[0-9]*' --sort=-version:refname 2>$null |
-      Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } | Select-Object -First 1
-    if ($tag) { return [string]$tag }
+    $tags = & git -C $Directory tag --list 'v[0-9]*' --sort=-version:refname 2>$null |
+      Where-Object { $_ -match '^v\d+\.\d+\.\d+$' }
+    foreach ($tag in $tags) {
+      # Production tags point to runtime-only snapshots. Their annotation identifies the source commit.
+      $annotation = (& git -C $Directory for-each-ref '--format=%(contents)' "refs/tags/$tag" 2>$null) -join "`n"
+      $source = [regex]::Match($annotation, '(?m)^TradingBot-Main-Source: ([0-9a-f]{40,64})[ \t]*\r?$').Groups[1].Value
+      if (!$source) { $source = "$tag^{commit}" }
+      try {
+        & git -C $Directory merge-base --is-ancestor $source HEAD 2>$null
+        if ($LASTEXITCODE -eq 0) { return [string]$tag }
+      } catch { continue }
+    }
+    return 'Development'
   }
   # Older GitHub source archives did not carry release metadata.
   $leaf = Split-Path -Leaf $Directory
@@ -2701,7 +2711,17 @@ function Set-LauncherInstalledRelease($Metadata) {
   try { $chartVersion = (Get-Content -LiteralPath (Join-Path $ChartRoot 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version }
   catch { $chartVersion = 'Unknown' }
   $script:runner.ChartVersion = $chartVersion
-  $script:runner.Branch = if ($Metadata) { 'production' } else { 'source bundle' }
+  $script:runner.Branch = if ($Metadata) { 'production' }
+    elseif (Test-Path -LiteralPath (Join-Path $Root '.git')) { 'development checkout' }
+    else { 'source bundle' }
+  if ((Test-Path -LiteralPath (Join-Path $Root '.git')) -and (Get-Command git -ErrorAction SilentlyContinue)) {
+    try {
+      $sourceCommit = & git -C $Root rev-parse HEAD 2>$null
+      if ($LASTEXITCODE -eq 0 -and $sourceCommit -cmatch '^[0-9a-f]{40,64}$') {
+        $script:runner.SourceCommit = [string]$sourceCommit
+      }
+    } catch { }
+  }
   $version = if ($Metadata.releaseTag) { $Metadata.releaseTag } else { Get-LauncherBundleVersion $Root }
   Write-LauncherEvent 'Version' $version
 }
@@ -2741,11 +2761,16 @@ function Invoke-LauncherUpdate([switch]$Manual, [switch]$ConnectionVerified) {
   }
   Write-LauncherEvent 'Latest' $candidate.Version
   if (Test-Path -LiteralPath (Join-Path $Root '.git')) {
+    if ($script:runner.Version -ceq $candidate.Version -and $candidate.Version -notlike 'Revision *') {
+      Write-LauncherEvent 'Update' 'Up to date'
+      if ($Manual) { Write-Step "Development checkout is synchronized with production $($candidate.Version)." Green }
+      return
+    }
     if (Test-LauncherNewerVersion $script:runner.Version $candidate.Version) {
       Write-LauncherEvent 'UpdateNotice' 'UPDATE AVAILABLE' Yellow
     }
     Write-LauncherEvent 'Update' 'Development checkout'
-    if ($Manual) { Write-Step 'Use the extracted production ZIP to install updates from the launcher.' Yellow }
+    if ($Manual) { Write-Step 'Synchronize this development checkout with published main through Git.' Yellow }
     return
   }
   if (!$installed) {
