@@ -82,6 +82,30 @@ test("only committed chronological appends supply a contiguous exact RAW delta",
   assert.equal(store.canServeAppendSnapshot(second), false);
 });
 
+test("large commits retain exact append ancestry without keeping a reusable byte delta", async t => {
+  const { createRawResourceStore } = await import("../../server/raw-resource-store.js");
+  const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "raw-large-lineage-"));
+  t.after(() => fs.rmSync(rootDir, { recursive: true, force: true }));
+  const store = createRawResourceStore({ rootDir });
+  const candle = time => ({ time, open: 100.12345, high: 102.12345, low: 99.12345, close: 101.12345 });
+  const initial = store.get(store.write({ broker: "TEST", symbol: "LINEAGE", timeframe: "5S", candles: [candle(100)] }).id);
+  const append = (file, incoming, options) => store.appendLatest(file, incoming, 5, store.version(file.id), new AbortController().signal, options);
+  const rows = Array.from({ length: 4000 }, (_, index) => candle(105 + index * 5));
+  assert.ok(Buffer.byteLength(JSON.stringify(rows)) > 256 * 1024);
+  const large = await append(initial, rows);
+  const baseSha256 = initial.metadata.dataSha256;
+  assert.equal(store.hasCommittedAppend(large, baseSha256), true);
+  assert.equal(store.readAppendDelta(large, baseSha256), null);
+  assert.equal(store.readCommittedCandleAppend(large, { id: initial.id, lastCandleTime: initial.to, baseSha256 }), null);
+  const small = await append(large, [candle(large.to + 5)]);
+  assert.equal(store.hasCommittedAppend(small, baseSha256), true);
+  assert.equal(store.readAppendDelta(small, baseSha256), null);
+  assert.ok(store.readAppendDelta(small, large.metadata.dataSha256));
+  const repaired = await append(small, [candle(small.to + 5)], { corrections: [{ ...candle(100), close: 102 }] });
+  assert.equal(store.hasCommittedAppend(repaired, small.metadata.dataSha256), false);
+  assert.equal(store.hasCommittedAppend(repaired, baseSha256), false);
+});
+
 test("an obsolete RAW filename resolves only to the same chart in the same market after restart", async t => {
   const { createRawResourceStore } = await import("../../server/raw-resource-store.js");
   const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), "raw-read-successor-"));

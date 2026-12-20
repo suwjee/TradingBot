@@ -315,15 +315,37 @@
 }
 
 @media (pointer: coarse) {
-  .realtime-chart-popover :is(button, select) {
+  :where(:root:not([data-desktop-site])) .realtime-chart-popover :is(button, select) {
     min-height: var(--ui-touch-target);
   }
-  .realtime-chart-indicator .master-switch {
+  :where(:root:not([data-desktop-site])) .realtime-chart-indicator .master-switch {
     display: inline-flex;
     align-items: center;
     min-height: var(--ui-touch-target);
     min-width: var(--ui-touch-target);
   }
+}
+
+@media (max-width: 1024px), (max-width: 1366px) and (pointer: coarse) {
+  :where(:root:not([data-desktop-site])) .realtime-chart-popover {
+    width: min(328px, calc(100vw - 16px));
+    max-height: calc(var(--app-viewport-height, 100dvh) - 16px);
+    padding: 10px;
+    border-radius: 12px;
+  }
+  :where(:root:not([data-desktop-site])) .realtime-chart-header { gap: 8px; }
+  :where(:root:not([data-desktop-site])) .realtime-chart-emblem { flex-basis: 30px; height: 30px; }
+  :where(:root:not([data-desktop-site])) .realtime-chart-emblem svg { width: 16px; height: 16px; }
+  :where(:root:not([data-desktop-site])) .realtime-chart-header strong { font-size: 15px; }
+  :where(:root:not([data-desktop-site])) .realtime-chart-section { margin-top: 8px; padding: 8px; border-radius: 8px; }
+  :where(:root:not([data-desktop-site])) .realtime-chart-row { flex-wrap: wrap; gap: 4px 8px; }
+  :where(:root:not([data-desktop-site])) .realtime-chart-row h2 { font-size: 13px; }
+  :where(:root:not([data-desktop-site])) .realtime-chart-popover :is(.realtime-chart-row, .realtime-chart-header) :is(button, select, .master-switch) { min-height: 34px; }
+  :where(:root:not([data-desktop-site])) .realtime-chart-popover .realtime-chart-row .btn { padding-inline: 8px; font-size: 12px; }
+  :where(:root:not([data-desktop-site])) .realtime-chart-popover :is(.realtime-chart-mode, .realtime-chart-poll-meta, .realtime-chart-coverage, .realtime-chart-metric-label, .realtime-chart-feedback, .realtime-chart-detail) { font-size: 12px; }
+  :where(:root:not([data-desktop-site])) .realtime-chart-metrics { margin-block: 8px; padding: 6px 8px; }
+  :where(:root:not([data-desktop-site])) .realtime-chart-metrics b,
+  :where(:root:not([data-desktop-site])) .realtime-chart-meter [data-verify-result] { font-size: 15px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

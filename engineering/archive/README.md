@@ -3,7 +3,7 @@ title: TradingBot Historical Evidence
 document_role: reference
 lifecycle: maintained
 owner: documentation-history
-last_modified_at: 2026-12-13T22:57:22+03:30
+last_modified_at: 2026-12-19T22:14:09+03:30
 ---
 
 # Preserved historical evidence
@@ -17,3 +17,5 @@ Historical documentation superseded from the maintained surface is preserved und
 Historical verification evidence belongs under `engineering/verification/` according to Documentation Governance; the completed single-root migration report is preserved at [../verification/history/single-root-migration.md](../verification/history/single-root-migration.md).
 
 Git tracking or ignore status does not determine lifecycle or authority. Archived scripts and reports may contain old paths, counts, versions, hashes, commands, or storage policies. Preserve those facts as historical context; do not run archived tooling or promote archived claims to Current guidance without fresh verification. Graphify execution still requires separate explicit user approval.
+
+The [historical AI instruction archive](ai/README.md) preserves project-specific teaching, earlier assistant procedures, user preferences and past decisions. Use the [current portable AI instruction library](../docs/ai/README.md) for active development instructions.

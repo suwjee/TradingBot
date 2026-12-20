@@ -1,3 +1,5 @@
+import { desktopSiteRequested, workstationScale } from "../platform/layout-mode.js";
+
 export const CHART_SETTINGS_KEY = "market-canvas:chart-settings:v1";
 export const chartSettingsPreference = "chart-settings";
 
@@ -82,10 +84,22 @@ export function chartSettingsMarkup(icon) {
   </div>`;
 }
 
-export function applyInterfaceScale(zoom) {
-  const scale = Number(zoom) / 100;
+let requestedScale = 100;
+let desktopResizeListener = false;
+
+function updateInterfaceScale() {
+  const scale = workstationScale(requestedScale, document.documentElement.clientWidth, desktopSiteRequested);
   document.documentElement.style.zoom = scale;
   document.documentElement.style.setProperty("--app-viewport-height", `${100 / scale}dvh`);
+}
+
+export function applyInterfaceScale(zoom) {
+  requestedScale = zoom;
+  updateInterfaceScale();
+  if (desktopSiteRequested && !desktopResizeListener) {
+    desktopResizeListener = true;
+    window.addEventListener("resize", updateInterfaceScale, { passive: true });
+  }
 }
 
 export function readChartSettings(storage = globalThis.localStorage) {

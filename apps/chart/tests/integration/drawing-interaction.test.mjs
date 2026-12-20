@@ -228,16 +228,23 @@ test("manual drawings support Ctrl-drag, Measure labels, and saved edits", {
     assert.match(await symbolRow.locator(".symbol-range small span").first().textContent(), /^\d{4}-\d{2}-\d{2} {3}\d{2}:\d{2}:\d{2}$/);
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 820 });
-      const { inset, aboveActions, weight } = await updated.evaluate(element => {
+      const geometry = await updated.evaluate(element => {
         const row = element.parentElement;
+        const bounds = row.getBoundingClientRect();
         const age = element.getBoundingClientRect();
-        const action = row.querySelector(".symbol-delete").getBoundingClientRect();
-        return { inset: row.getBoundingClientRect().right - age.right,
-          aboveActions: age.bottom - action.top, weight: Number(getComputedStyle(element).fontWeight) };
+        const firstAction = row.querySelector(".symbol-bookmark").getBoundingClientRect();
+        return { inset: bounds.right - age.right, leftInset: age.left - bounds.left,
+          aboveActions: age.bottom - firstAction.top, beforeActions: firstAction.left - age.right,
+          weight: Number(getComputedStyle(element).fontWeight) };
       });
-      assert.ok(inset >= 8 && inset <= 12, "The age aligns with the right edge of the whole symbol row.");
-      assert.ok(aboveActions <= 1, "The age and row actions must not overlap.");
-      assert.ok(weight >= 500);
+      if (width === 390) {
+        assert.ok(geometry.leftInset >= 8 && geometry.leftInset <= 16, "The age aligns with the compact row's leading edge.");
+        assert.ok(geometry.beforeActions >= 0, "The age fits beside the compact row actions.");
+      } else {
+        assert.ok(geometry.inset >= 8 && geometry.inset <= 12, "The age aligns with the right edge of the desktop row.");
+        assert.ok(geometry.aboveActions <= 1, "The age fits above the desktop row actions.");
+      }
+      assert.ok(geometry.weight >= 500);
     }
     await page.setViewportSize({ width: 1280, height: 820 });
     await page.keyboard.press("Escape");

@@ -1,5 +1,5 @@
 import { icon } from "../../ui/icons.js";
-import { positionAnchoredPopover, setAnchoredPopoverOpen } from "../../ui/popover.js";
+import { dismissDialogOnBackdrop, positionAnchoredPopover, setAnchoredPopoverOpen } from "../../ui/popover.js";
 
 const groups = [
   ["active", "Active", "bell"],
@@ -67,6 +67,7 @@ export function createPriceAlertMenu({ trigger, findChart, formatDate, onSelect,
 
   menu.querySelector("header button").onclick = openSettings;
   settings.querySelector(".icon-btn").onclick = closeSettings;
+  dismissDialogOnBackdrop(settings, closeSettings);
   const create = settings.querySelector("[data-new-alert]");
   create.onclick = () => {
     closeSettings();
@@ -229,7 +230,7 @@ export function createPriceAlertMenu({ trigger, findChart, formatDate, onSelect,
   });
   document.addEventListener("pointerdown", event => {
     if (open && !contains(event.target)) setOpen(false);
-  });
+  }, true);
   document.addEventListener("keydown", event => {
     if (!open || event.key !== "Escape") return;
     event.preventDefault();

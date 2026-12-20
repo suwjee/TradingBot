@@ -12,6 +12,7 @@
   "keywords": [],
   "type": "module",
   "dependencies": {
+    "dompurify": "3.5.1",
     "fflate": "0.8.3",
     "lightweight-charts": "^5.2.1",
     "undici": "7.30.5"

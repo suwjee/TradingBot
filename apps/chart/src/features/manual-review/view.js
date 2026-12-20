@@ -19,6 +19,7 @@ export function reviewView(app, state) {
       input.dataset.filterParent, input.indeterminate ? null : input.checked,
     ]),
     collapsed: Boolean(get("filter-groups")?.hidden),
+    compactFiltersExpanded: app.querySelector(".compact-filter-toggle")?.getAttribute("aria-expanded") === "true",
     includeBridge: get("include-bridge")?.checked ?? true,
     exportFormats: formats.length ? formats.filter(input => input.checked).map(input => input.value) : null,
     exportOpen: get("export-dialog")?.open ?? false,
@@ -47,5 +48,12 @@ export function reviewView(app, state) {
     toggle.setAttribute("aria-expanded", "false");
     toggle.setAttribute("aria-label", "Expand all filters");
     get("filter-groups").hidden = true;
+  }
+  const compactToggle = app.querySelector(".compact-filter-toggle");
+  if (compactToggle && typeof state.compactFiltersExpanded === "boolean") {
+    const expanded = state.compactFiltersExpanded;
+    compactToggle.setAttribute("aria-expanded", String(expanded));
+    compactToggle.textContent = expanded ? "Hide filters" : "Show filters";
+    compactToggle.closest(".filter-sidebar").dataset.compactFilters = expanded ? "expanded" : "collapsed";
   }
 }

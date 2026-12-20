@@ -6,10 +6,35 @@ from types import SimpleNamespace as NS
 import sys
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[2]/"bridge"))
-from trading_pipeline import serialize_primary_structures
+from trading_pipeline import publish_primary_stop_times, serialize_primary_structures
 from PL_PH_detector import StructureOrder,MatchingBehaviorLeg,PrimaryPoint
 
 BASE=datetime(2026,1,1)
+
+
+def test_published_primary_stops_are_strict_and_bounded_by_exact_reversal():
+    from reaction_engine import LowerTimeframeIndex
+    from true_false import repair_crossing_lookup
+
+    to_time = lambda second: BASE + timedelta(seconds=second)
+    to_epoch = lambda timestamp: int((timestamp - BASE).total_seconds())
+    raw = LowerTimeframeIndex([
+        NS(timestamp=to_time(second), low=Decimal(low), high=Decimal(high))
+        for second, low, high in [(5, "89", "111"), (10, "90", "110"),
+                                  (12, "90", "111"), (14, "89", "112")]
+    ])
+    crossings = repair_crossing_lookup(raw, to_time, to_epoch, through=to_time(14))
+    high = {"decisionEventTime": 5, "price": "110"}
+    higher = {"decisionEventTime": 5, "price": "111"}
+    low = {"decisionEventTime": 5, "price": "90"}
+    closed = {"calculationEndTime": 10, "primaryHighs": [high, higher]}
+    groups = {"bearish": {"calculationSegments": [closed], "primaryHighs": [high, higher]},
+              "bullish": {"trendTransitions": [{"previousDirection": "bearish", "sourceTime": 10,
+                                                  "eventTime": 12}], "primaryLows": [low]}}
+    publish_primary_stop_times(groups, crossings)
+    assert high["stopEventTime"] == 12
+    assert higher["stopEventTime"] is None
+    assert low["stopEventTime"] == 14
 
 
 def independent_results(*, coincident=False):

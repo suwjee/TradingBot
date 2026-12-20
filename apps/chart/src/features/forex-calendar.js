@@ -1,6 +1,6 @@
 import { NEWS_ALERT_MS, NEWS_GRACE_MS, newsInstrument } from "./forex-events.js";
 import { isLocalTransportFailure } from "./runtime-diagnostics.js";
-import { setAnchoredPopoverOpen } from "../ui/popover.js";
+import { dismissDialogOnBackdrop, setAnchoredPopoverOpen } from "../ui/popover.js";
 import "../styles/forex-calendar.css";
 
 const CACHE = "qg:forex-calendar:v1";
@@ -399,7 +399,12 @@ export function mountForexCalendar({ clock, shell, chart, getInstrument, coordin
     popover(settings, trigger, false);
     onDialog?.(false);
   };
-  dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+  dismissDialogOnBackdrop(dialog);
+  document.addEventListener("pointerdown", event => {
+    if (!detail.contains(event.target) && !selectedMarker?.contains(event.target)) closeDetail();
+    if (!settings.classList.contains("hidden") && !settings.contains(event.target) && !trigger.contains(event.target))
+      popover(settings, trigger, false);
+  }, true);
   document.addEventListener("keydown", event => {
     if (event.key !== "Escape" || dialog.open) return;
     closeDetail();

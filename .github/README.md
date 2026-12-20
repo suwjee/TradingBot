@@ -3,7 +3,7 @@ title: TradingBot
 document_role: reference
 lifecycle: maintained
 owner: project-navigation
-last_modified_at: 2026-12-16T23:56:55+03:30
+last_modified_at: 2026-12-19T22:13:08+03:30
 ---
 
 # TradingBot
@@ -77,5 +77,7 @@ Run `npm.cmd test` from `apps/chart` for Chart unit checks. Discover the appropr
 The Git Manager entry point is `scripts\git\git.bat`. The maintained workflow validates candidates for `main` and the runtime-only `production` branch before publishing a tag and GitHub Release. [Release Operations](../scripts/git/README.md)
 
 ## Documentation
+
+For AI-assisted work, start with the [portable project instruction library](../engineering/docs/ai/README.md), usable from any development checkout and supported chat/coding assistant. It includes the necessary procedures and project decisions without depending on a previous assistant account.
 
 Start with the [Engineering Documentation index](../engineering/docs/README.md) and [root operating contract](../AGENTS.md). Trading semantics are maintained through the Intelligence Plugin, canonical Knowledge Vault, and accepted Algorithm References. The [historical migration record](../engineering/verification/history/single-root-migration.md) preserves the transition to the present directory layout.

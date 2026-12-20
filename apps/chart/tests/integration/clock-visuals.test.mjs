@@ -33,7 +33,7 @@ async function fixture(t, time, mount, settings = {}) {
   await page.clock.pauseAt(at);
   await page.route(`${origin}/clock-visuals-test`, route => route.fulfill({
     contentType: "text/html",
-    body: `<!doctype html>
+    body: `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
       <button id="realtimeChartBtn"></button>
       <footer class="statusbar">
         <button id="realtimeFooter"></button>
@@ -121,6 +121,35 @@ test("a holiday close uses a steady red tint for reduced motion and clears it at
   assert.deepEqual(await readStyle(), normal);
 });
 
+test("the compact market clock shows the countdown, switches at reopen, and reveals Tehran time on tap", options, async t => {
+  const page = await fixture(t, "2026-03-08T21:59:59Z", mountGoldClock, {
+    viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true,
+  });
+  const button = page.locator("#clock");
+  assert.equal(await button.locator("time").isVisible(), false);
+  assert.equal(await button.locator("[data-market-clock-label]").innerText(), "Opens in");
+  assert.equal(await button.locator("[data-market-clock-value]").innerText(), "00:00:01");
+  await button.tap();
+  const localTime = page.locator("[data-market-local-time]");
+  assert.equal(await localTime.innerText(), "2026-03-09 01:29:59");
+  assert.equal(await localTime.getAttribute("datetime"), "2026-03-08T21:59:59.000Z");
+  await page.clock.runFor(1_000);
+  assert.equal(await button.locator("[data-market-clock-label]").innerText(), "Closes in");
+  assert.equal(await localTime.innerText(), "2026-03-09 01:30:00");
+});
+
+test("the compact market clock reports Open for continuous spot trading", options, async t => {
+  const page = await fixture(t, "2026-03-07T21:59:59Z", `
+    mountMarketClock({ trigger: document.querySelector("#clock"),
+      getInstrument: () => ({ broker: "COINBASE", symbol: "BTCUSD" }) });
+  `, { viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true });
+  const button = page.locator("#clock");
+  assert.equal(await button.locator(".market-clock-compact").innerText(), "Open");
+  await button.tap();
+  assert.equal(await page.locator("[data-market-transition]").innerText(), "24/7 trading");
+  assert.equal(await page.locator("[data-market-local-time]").innerText(), "2026-03-08 01:29:59");
+});
+
 const mountFiveSecondPoll = `
   window.polls = [];
   mountRealtimeChart({
@@ -158,6 +187,33 @@ test("the polling ring sweeps between scheduler ticks and snaps to the next coun
   assert.equal(await ringAngle(page), 0, "Finishing the poll resets directly to the new countdown");
   await page.clock.runFor(250);
   assert.ok(await ringAngle(page) > 10 && await ringAngle(page) < 20);
+});
+
+test("Next Verify All displays a live day, hour, minute and second countdown in market standby", options, async t => {
+  const page = await fixture(t, "2026-03-07T06:31:52Z", `
+    mountRealtimeChart({
+      trigger: document.querySelector("#realtimeChartBtn"),
+      footerTrigger: document.querySelector("#realtimeFooter"),
+      getChartId: () => "fixture",
+      getInstrument: () => ({ broker: "FOREXCOM", symbol: "XAUUSD" }),
+      getSourceTimeframeSeconds: () => 5,
+      getPreferences: () => ({ enabled: true, intervalMs: 5000 }),
+      runUpdate: () => "",
+    });`);
+  await page.locator("#realtimeChartBtn").click();
+  const timer = page.locator("[data-verify-countdown]");
+  const readSeconds = async () => {
+    const text = await timer.innerText();
+    const parts = /^(\d+)d (\d+)h (\d+)m (\d+)s$/.exec(text);
+    assert.ok(parts, text);
+    const [, days, hours, minutes, seconds] = parts.map(Number);
+    return days * 86_400 + hours * 3600 + minutes * 60 + seconds;
+  };
+  const before = await readSeconds();
+  await page.clock.runFor(1000);
+  assert.equal(await readSeconds(), before - 1);
+  await page.mouse.click(1000, 600);
+  assert.equal(await page.locator("#realtimeChartPopup").isVisible(), false);
 });
 
 test("the reduced-motion ring keeps its discrete updates and the original polling deadline", options, async t => {

@@ -8,10 +8,12 @@ scope:
   - documentation-synchronization
   - assistant-onboarding
 created_at: 2026-09-30T10:14:08+03:30
-last_modified_at: 2026-12-13T22:57:22+03:30
+last_modified_at: 2026-12-19T22:13:08+03:30
 ---
 
 # TradingBot AI engineering workflow
+
+For cross-assistant portability, read the [AI instruction library](README.md) and [portable project instructions](project-instructions.md). Use the [command guide](commands-and-verification.md), [knowledge and mirror procedure](knowledge-and-mirror.md) and [project decision register](project-decisions.md) as applicable. Durable project-specific instructions are maintained in the repository so the workflow remains usable without local AI memory or previous sessions.
 
 Apply the [root project instructions](../../../AGENTS.md). Use the [engineering index](../README.md) to route each topic and the [architecture roadmap](../architecture/technical-architecture.md#22-current-project-path-roadmap) to trace runtime ownership.
 

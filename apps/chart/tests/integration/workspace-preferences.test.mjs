@@ -191,7 +191,7 @@ test("filesystem preferences survive a fresh server and browser context", {
         { type: "2.2S", entryTime, entryPrice: "99.005" }],
       stopAlls: [{ sourceTime: entryTime - 60, number: 1 }],
       aZones: [{ sourceTime: entryTime, number: 1 }],
-      bridgeOutput: { stopAlls: [{ formation: "Fixture stop" }] },
+      bridgeOutput: { stopAlls: [{ formation: "Fixture stop <strong>text</strong> & detail" }] },
     } } }, snapshot: {} } }));
     await report.goto(`${origin}/info/XAUUSD/30s/bearish/1795-1796--0000000000000000.json`);
     await report.locator("#record-search").fill("2026-11-24 08:21:00 |  bearish | 2.1S");
@@ -207,7 +207,25 @@ test("filesystem preferences survive a fresh server and browser context", {
       return scrollY > 0 && bounds.top < innerHeight && bounds.bottom > 0;
     });
     assert.match(await visible.locator(".bridge-yaml").textContent(), /100\.005/);
-    assert.match(await visible.locator(".bridge-yaml").textContent(), /Fixture stop/);
+    assert.match(await visible.locator(".bridge-yaml").textContent(), /Fixture stop <strong>text<\/strong> & detail/);
+    assert.equal(await visible.locator(".bridge-yaml strong").count(), 0);
+
+    const apiRoute = "/api/diagnostic-fixture";
+    await report.route(`**${apiRoute}`, route => route.fulfill({ status: 503,
+      json: { error: "Fixture API detail", code: "FIXTURE_API_ERROR" },
+    }));
+    const [apiDiagnostic, apiConsole] = await Promise.all([
+      report.waitForRequest(request => request.method() === "POST" && new URL(request.url()).pathname === "/api/error-journal"),
+      report.waitForEvent("console", { predicate: message => message.text().includes("Fixture API detail") }),
+      report.evaluate(route => fetch(route), apiRoute),
+    ]);
+    const apiEntry = apiDiagnostic.postDataJSON();
+    assert.equal(apiEntry.event, "API_REQUEST_FAILED");
+    assert.equal(apiEntry.status, 503);
+    assert.equal(apiEntry.route, undefined);
+    assert.equal(apiEntry.code, undefined);
+    assert.doesNotMatch(JSON.stringify(apiEntry), /Fixture API detail|diagnostic-fixture/);
+    assert.equal((await apiConsole.args()[1].jsonValue()).route, apiRoute);
     await report.unroute("**/api/info/**");
     const remoteDetail = "Report unavailable <strong>fixture response</strong>";
     await report.route("**/api/info/**", route => route.fulfill({ status: 404, json: { error: remoteDetail, code: "REMOTE_FIXTURE_CODE" } }));
@@ -240,11 +258,11 @@ test("filesystem preferences survive a fresh server and browser context", {
     assert.equal(await restored.locator("#foundationTfVisible").isChecked(), !visibleBefore);
     await restored.locator("#closeIndicator").click();
     await restored.locator("#alertBtn").click();
-    await restored.waitForURL("**/alert?*");
+    await restored.waitForURL("**/advanced-alert");
     await restored.reload();
     await restored.waitForFunction(() => document.querySelector("[data-workspace=alert]"));
     await restored.locator("#candleExportBtn").click();
-    await restored.waitForURL("**/faraz?*");
+    await restored.waitForURL("**/faraz");
     const farazEndClock = await restored.locator(".candle-current-time").evaluateAll(outputs => outputs.map(output => {
       const time = output.querySelector("time");
       const expected = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tehran",
@@ -284,7 +302,7 @@ test("filesystem preferences survive a fresh server and browser context", {
     await restored.goBack();
     await restored.waitForFunction(() => location.pathname === "/faraz" && document.querySelector("[data-workspace=faraz]"));
     await restored.goBack();
-    await restored.waitForFunction(() => location.pathname === "/alert" && document.querySelector("[data-workspace=alert]"));
+    await restored.waitForFunction(() => location.pathname === "/advanced-alert" && document.querySelector("[data-workspace=alert]"));
     await restored.goForward();
     await restored.waitForFunction(() => location.pathname === "/faraz" && document.querySelector("[data-workspace=faraz]"));
     await restored.goForward();

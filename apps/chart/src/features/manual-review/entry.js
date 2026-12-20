@@ -1,3 +1,4 @@
+import DOMPurify from "dompurify";
 import { buildReviewBody, mountReview } from "./render.js";
 import { calculationReportChannel, calculationReportPublication, calculationReportSubscribe,
   isCalculationReportId, isLiveReportId, liveReportLocation,
@@ -10,6 +11,7 @@ import { createErrorJournalClient } from "../error-journal.js";
 import { errorDetails, scrubDiagnostic } from "../diagnostic-details.js";
 import { installRuntimeDiagnostics, isLocalTransportFailure } from "../runtime-diagnostics.js";
 import { mountLauncherHealth } from "../launcher-health.js";
+import { dismissDialogOnBackdrop } from "../../ui/popover.js";
 
 const loading = document.getElementById("review-loading");
 const app = document.getElementById("app");
@@ -66,12 +68,6 @@ window.addEventListener("storage", event => {
   else if (workspacePreferences.syncStorage(event.key) === chartSettingsPreference || event.key === CHART_SETTINGS_KEY)
     applyInterfaceScale(workspacePreferences.get(chartSettingsPreference, readChartSettings()).zoom ?? 100);
 });
-
-function templateFragment(body) {
-  const template = document.createElement("template");
-  template.innerHTML = body;
-  return template.content;
-}
 
 function reconcileChildren(parent, wanted, identify, reconcile) {
   const existing = new Map([...parent.children].map(node => [identify(node), node]));
@@ -176,6 +172,7 @@ function wireArchive() {
   updateArchiveControls();
   trigger.addEventListener("click", openDialog);
   app.querySelector("#cancel-export").addEventListener("click", () => dialog.close());
+  dismissDialogOnBackdrop(dialog);
   dialog.addEventListener("close", () => trigger.focus({ preventScroll: true }));
   form.addEventListener("change", updateSelection);
   form.addEventListener("submit", async event => {
@@ -222,7 +219,10 @@ async function renderReview({ payload, snapshot }, isCurrent) {
   const reportSnapshot = { ...snapshot, chartExecution: readCalculationChartTraces()[baselineId] };
   const review = await buildReviewBody(payload, reportSnapshot);
   if (!isCurrent()) return;
-  const fragment = templateFragment(review.body);
+  const fragment = DOMPurify.sanitize(review.body, {
+    RETURN_DOM_FRAGMENT: true,
+    USE_PROFILES: { html: true, svg: true },
+  });
   const previous = currentReport;
   const view = previous && reviewView(app);
   const active = document.activeElement;

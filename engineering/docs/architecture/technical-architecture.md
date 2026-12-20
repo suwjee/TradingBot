@@ -10,7 +10,7 @@ scope:
   - engine
   - runtime-boundaries
   - state-and-transport
-last_modified_at: 2026-12-17T01:15:43+03:30
+last_modified_at: 2026-12-20T13:07:21+03:30
 ---
 
 # TradingBot Technical Architecture
@@ -82,7 +82,7 @@ The diagram is conceptual. Internal files may be reorganized without changing th
 
 This path does not perform trading calculation.
 
-The workstation exposes direct `/chart`, `/faraz`, `/cooking`, and `/alert` links. Workspace links retain `chartId` and `tf` where applicable. Legacy Algorithm links return to Chart. Manual Review uses `/info/<id>`. Workspace navigation, history and presentation stay in the browser. Vite matches the local API routes explicitly and returns a JSON 404 for unknown `/api` paths. `GET`, `PATCH`, and `DELETE` on `/api/workspace-preferences` read the persisted preferences, update one key, or clear the persisted store. The preferences store uses stable chart identity for per-chart settings and RAW bookmarks. The clock reads the selected broker-symbol profile and its verified holiday exceptions in the presentation layer.
+The workstation exposes direct `/chart`, `/faraz`, `/cooking`, and `/advanced-alert` links. Chart and Cooking retain `chartId` and `tf` where applicable. FARAZ and Advanced Alert have independent URLs. Legacy Algorithm links return to Chart, and legacy Alert paths resolve to Advanced Alert. Manual Review uses `/info/<id>`. Workspace navigation, history and presentation stay in the browser. Vite matches the local API routes explicitly and returns a JSON 404 for unknown `/api` paths. `GET`, `PATCH`, and `DELETE` on `/api/workspace-preferences` read the persisted preferences, update one key, or clear the persisted store. The preferences store uses stable chart identity for per-chart settings and RAW bookmarks. The clock reads the selected broker-symbol profile and its verified holiday exceptions in the presentation layer.
 
 The Chart links `?panel=news`, `?panel=errors`, `?panel=cache`, `?panel=cache-current`, and `?panel=cache-app` open the corresponding views within the current workspace. The same routes retain a chart identity and display timeframe.
 
@@ -97,7 +97,7 @@ The RAW candle endpoint supports `HEAD` with the same validators and content len
 | Chart | `/api/symbols`, `/api/candles`, and `/api/candle-files/*` serve RAW inventory, data, updates, and verification. `/api/drawings`, `/api/chart-transfer/*`, and `/api/chart-screenshot` own filesystem interactions for chart tools. |
 | Indicator and Manual Review | `/api/reactions` and its subroutes own calculation, progress, continuation and cached publications. `/api/info/<id>` reads or saves supported report snapshots. |
 | FARAZ | `/api/faraz/auth/*`, `/api/faraz/candles/*`, and `/api/faraz/history` own session checks, extraction jobs and upstream history. |
-| Cooking and alerts | `/api/cooking/conditions` serves the catalog and invokes the Python strategy evaluator and outcome replay. Advanced Alert rules persist through workstation preferences and each tab evaluates published indicator events. Price alerts use browser storage per chart ID and evaluate incoming RAW candle closes. |
+| Cooking and alerts | `/api/cooking/conditions` serves the catalog and invokes the Python strategy evaluator and outcome replay. Advanced Alert rules persist through workstation preferences. `server/advanced-alert-background.js` schedules RAW updates per chart using the existing realtime scheduler, continues each enabled rule's selected cache through the existing calculation APIs and evaluates finalized events. `GET /api/advanced-alert/state` returns the monitoring status and persisted occurrences after a cursor. Browser tabs present and deliver notifications. Price alerts use browser storage per chart ID and evaluate incoming RAW candle closes. |
 | Project cache and Error log | `GET /api/app-cache/usage` provides server-side file counts and byte totals. `/api/reactions/caches` serves individual calculation records and their sizes. `/api/error-journal` reads, writes and clears workstation diagnostics. |
 | Launcher and Forex news | `GET /api/runtime` verifies local service and launcher reachability. `GET /api/forex-calendar` serves cached Forex Factory data, optionally scoped with `asset=gold` or `asset=oil`. |
 
@@ -122,6 +122,8 @@ The local server refreshes the official Forex Factory weekly export on an hourly
 9. Chart renders the result and may open the Manual Review surface using the persisted calculation identity.
 
 A manual Apply can start a dedicated Engine session scoped to its selected start, direction and analysis timeframe. The worker retains epoch-aligned RAW buckets, append lineage, and their market indexes. A verified append refreshes affected input buckets and index ranges, including the provisional tail. The trading stages recalculate at the requested horizon, including the last analysis candle. Apply and Live recovery give Python a private snapshot of the verified RAW bytes. A concurrent RAW append can replace the catalog path without interrupting the reader. Publication still checks that the original revision is current or has a verified append lineage. The bridge publishes the same indicator schema as the CLI.
+
+The local RAW store tracks digest ancestry for recent committed chronological appends. Advanced Alert uses that ancestry to distinguish a catch-up from a historical repair, including catch-ups above the 256 KiB limit for retained Engine byte deltas. A large catch-up can recover the Engine from the current RAW snapshot while the alert monitor keeps the original event frontier. Corrections and gap repairs establish a new event baseline.
 
 The Engine publishes Basic, StopAll and directional primary T/F labels on final behavior rows. Each finalized directional primary resets the StopAll verdict history at its source candle. The shared response builder applies this stage for manual and live calculation. It computes the closed-candle horizon from the RAW duration supplied by Vite. Repeated StopAll rows carry both their evaluated verdict and the repetition flag. RAW repair lookup uses the reference direction, including after reversal. Chart renders those labels as presentation, and Manual Review continues to present finalized events. The Buy and Sell position stage consumes the finalized rows and closed analysis candles. It consumes published Foundation liquidity for the 1.3 entry and uses the RAW range index for the 2.3 reference. It publishes stable position identities with entry, stop and visual target levels per regime. Position breakout annotations also carry the StopAll sources ineligible for 2.3. Chart owns generated position selection and presentation overrides. The [position algorithm reference](../../../engine/algorithms/TradingBot_Position_Algorithm_Reference.md) defines the shared Buy/Sell calculation.
 

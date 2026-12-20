@@ -1,4 +1,5 @@
 import { icon } from "../../ui/icons.js";
+import { dismissDialogOnBackdrop } from "../../ui/popover.js";
 import { formatSymbolWithBroker } from "../../ui/symbol-format.js";
 import { createAlertSound, ALERT_TONES } from "./sound.js";
 import { advancePriceRules, MAX_PRICE_ALERT_NAME, uniquePriceAlertName } from "./price-rules.js";
@@ -275,6 +276,7 @@ export function mountPriceAlerts({
     if (returnFocus?.isConnected && !returnFocus.closest("[hidden]")) returnFocus.focus({ preventScroll: true });
   }
   find("[data-close]").onclick = find("[data-cancel]").onclick = close;
+  dismissDialogOnBackdrop(dialog, close);
   dialog.addEventListener("cancel", event => {
     event.preventDefault();
     close();

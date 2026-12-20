@@ -8,6 +8,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { finished } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
+import { fetch as localFetch } from 'undici';
 import { createFarazCandleApi, parseResolutionToSeconds } from './server/faraz-candle-api.js';
 import { createChartTransferBundle, importChartTransferBundle } from './server/chart-transfer.js';
 import { runIndicatorRangeCalculation, withIndicatorRawSnapshot } from './server/indicator-range-input.js';
@@ -17,7 +18,8 @@ import { createCandleFileHandler } from './server/candle-file-response.js';
 import { resolveLocalStatePaths } from './server/local-state-paths.js';
 import { createCalculationCoordinator, parseEngineConcurrency } from './server/calculation-coordinator.js';
 import { readBoundedBody } from './server/request-body.js';
-import { createWorkspacePreferencesApi } from './server/workspace-preferences.js';
+import { createWorkspacePreferencesApi, readWorkspacePreferences } from './server/workspace-preferences.js';
+import { createAdvancedAlertBackground } from './server/advanced-alert-background.js';
 import { localApiIndex, sendApiJson, sendApiMethodNotAllowed, useApiRoute } from './server/api-routing.js';
 import { projectCacheUsage, storedFileUsage } from './server/project-cache-usage.js';
 import { createForexCalendar } from './server/forex-calendar.js';
@@ -758,6 +760,28 @@ function localDataApi() {
   return {
     name: 'local-candle-data-api',
     configureServer(server) {
+      const advancedAlerts = createAdvancedAlertBackground({
+        cacheRoot: localState.cache,
+        readPreferences: () => readWorkspacePreferences(localState.cache).preferences,
+        getChart: chartId => rawStore.list().find(file => file.chartId === chartId),
+        getCache: (scope, file) => findSavedCalculation(file, scope.chartTimeframe, scope.cacheId)?.metadata,
+        isAppend: rawStore.hasCommittedAppend,
+        rawSeconds: file => parseResolutionToSeconds(file.timeframe),
+        sourceRevision: () => calculationSourceRevision(true),
+        fetcher: (url, options) => {
+          const address = server.httpServer?.address();
+          if (!address || typeof address === 'string') return Promise.reject(new Error('Local HTTP service is unavailable.'));
+          const host = address.family === 'IPv6' ? '[::1]' : '127.0.0.1';
+          return localFetch(`http://${host}:${address.port}${url}`, options);
+        },
+        warn: (event, error, context) => errorJournal.report('WARN', event, error, context),
+      });
+      server.httpServer?.once('listening', () => advancedAlerts.start());
+      server.watcher.once('close', () => advancedAlerts.stop());
+      useApiRoute(server.middlewares, '/api/advanced-alert/state', ['GET'], (req, res) => {
+        const after = Number(new URL(req.url || '/', 'http://localhost').searchParams.get('after'));
+        return sendApiJson(res, 200, advancedAlerts.state(after));
+      });
       const streams = new Set();
       const trackStream = handler => (req, res) => {
         streams.add(res);
@@ -767,6 +791,7 @@ function localDataApi() {
       const closeServer = server.close.bind(server);
       let closing;
       server.close = () => closing ??= (async () => {
+        advancedAlerts.stop();
         // Give open SSE responses time to flush their final chunk before Vite destroys sockets.
         if (streams.size) {
           const drained = Promise.allSettled([...streams].map(res => {

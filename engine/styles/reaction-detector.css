@@ -918,16 +918,16 @@
 }
 
 @media (max-width: 760px) {
-  .indicator-backdrop,
-  #indicatorModal.is-pinned {
+  :where(:root:not([data-desktop-site])) .indicator-backdrop,
+  :where(:root:not([data-desktop-site])) #indicatorModal.is-pinned {
     position: fixed;
     inset: calc(var(--ui-topbar-height) + var(--ui-shell-gap)) 0 calc(var(--ui-statusbar-height) + var(--ui-shell-gap)) calc(var(--ui-rail-width) + var(--ui-shell-gap));
     width: auto;
     height: auto;
     padding: 0;
   }
-  .indicator-panel,
-  #indicatorModal.is-pinned .indicator-panel {
+  :where(:root:not([data-desktop-site])) .indicator-panel,
+  :where(:root:not([data-desktop-site])) #indicatorModal.is-pinned .indicator-panel {
     width: min(480px, 100%);
     min-width: 0;
     height: 100%;
@@ -935,9 +935,9 @@
     border-radius: 0;
     box-shadow: var(--ui-shadow-panel);
   }
-  .panel-resize-handle { display: none; }
-  .indicator-header .panel-pin,
-  .indicator-header .indicator-close {
+  :where(:root:not([data-desktop-site])) .panel-resize-handle { display: none; }
+  :where(:root:not([data-desktop-site])) .indicator-header .panel-pin,
+  :where(:root:not([data-desktop-site])) .indicator-header .indicator-close {
     width: var(--ui-touch-target);
     height: var(--ui-touch-target);
     margin-block: -7px;
@@ -945,16 +945,16 @@
 }
 
 @media (max-width: 520px) {
-  .indicator-panel,
-  #indicatorModal.is-pinned .indicator-panel { width: 100%; }
-  .indicator-header { grid-template-columns: minmax(0, 1fr) auto auto auto; }
-  .indicator-tabs { justify-content: space-between; gap: var(--ui-space-2); }
-  .indicator-tabs button { min-width: 48px; }
-  .indicator-loading { padding: max(var(--ui-space-3), env(safe-area-inset-top)) max(var(--ui-space-3), env(safe-area-inset-right)) max(var(--ui-space-3), env(safe-area-inset-bottom)) max(var(--ui-space-3), env(safe-area-inset-left)); }
-  .calculation-card { width: 100%; height: min(680px, calc(100dvh - (var(--ui-space-3) * 2))); border-radius: var(--ui-radius-md); }
-  .progress-header { padding: var(--ui-space-4) var(--ui-space-4) var(--ui-space-3); }
-  .calculation-overview { padding: var(--ui-space-3) var(--ui-space-4); }
-  .calculation-scroll-region { padding: var(--ui-space-3) var(--ui-space-4) var(--ui-space-4); }
-  .calculation-stage-copy { display: grid; gap: 2px; }
-  .calculation-summary { align-items: flex-start; flex-direction: column; gap: 4px; }
+  :where(:root:not([data-desktop-site])) .indicator-panel,
+  :where(:root:not([data-desktop-site])) #indicatorModal.is-pinned .indicator-panel { width: 100%; }
+  :where(:root:not([data-desktop-site])) .indicator-header { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+  :where(:root:not([data-desktop-site])) .indicator-tabs { justify-content: space-between; gap: var(--ui-space-2); }
+  :where(:root:not([data-desktop-site])) .indicator-tabs button { min-width: 48px; }
+  :where(:root:not([data-desktop-site])) .indicator-loading { padding: max(var(--ui-space-3), env(safe-area-inset-top)) max(var(--ui-space-3), env(safe-area-inset-right)) max(var(--ui-space-3), env(safe-area-inset-bottom)) max(var(--ui-space-3), env(safe-area-inset-left)); }
+  :where(:root:not([data-desktop-site])) .calculation-card { width: 100%; height: min(680px, calc(100dvh - (var(--ui-space-3) * 2))); border-radius: var(--ui-radius-md); }
+  :where(:root:not([data-desktop-site])) .progress-header { padding: var(--ui-space-4) var(--ui-space-4) var(--ui-space-3); }
+  :where(:root:not([data-desktop-site])) .calculation-overview { padding: var(--ui-space-3) var(--ui-space-4); }
+  :where(:root:not([data-desktop-site])) .calculation-scroll-region { padding: var(--ui-space-3) var(--ui-space-4) var(--ui-space-4); }
+  :where(:root:not([data-desktop-site])) .calculation-stage-copy { display: grid; gap: 2px; }
+  :where(:root:not([data-desktop-site])) .calculation-summary { align-items: flex-start; flex-direction: column; gap: 4px; }
 }

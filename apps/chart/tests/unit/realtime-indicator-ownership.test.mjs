@@ -129,10 +129,10 @@ function fixture({ candles = [{ time: 330 }], corrections = [], onContinue, chec
   };
 }
 
-test("an accepted continuation publishes the result to the alert monitor with the closed RAW tail", async () => {
+test("an accepted continuation publishes the result without duplicate tab-local alert evaluation", async () => {
   const chart = fixture({ alertsReady: true });
   await chart.update();
-  assert.deepEqual(chart.alertPublications, [{ kind: "advance", result: chart.payload, time: 330, symbol: "new.json" }]);
+  assert.deepEqual(chart.alertPublications, []);
   assert.equal(chart.state.indicator.lastCalculation?.durationMs, 62_500);
 });
 
@@ -226,11 +226,11 @@ test("background inventory waits silently for the launcher and reports a route-s
   assert.deepEqual(errors, [failure, failure]);
 });
 
-test("a historical repair refreshes the alert baseline without evaluating a trigger", async () => {
+test("a historical repair publishes its result without evaluating a tab-local alert", async () => {
   const chart = fixture({ alertsReady: true, candles: [], corrections: [{ time: 300 }] });
   chart.state.indicator.resultContext.to = 300;
   await chart.update({ indicatorCalculation: false, verifyAll: true });
-  assert.deepEqual(chart.alertPublications, [{ kind: "baseline", time: 300 }]);
+  assert.deepEqual(chart.alertPublications, []);
 });
 
 test("the accepted checkpoint follows the published RAW rename and retains the chosen start and direction", async () => {
@@ -291,7 +291,7 @@ test("Live reconnects with the same checkpoint after a dropped request or respon
   assert.equal(new Set(chart.requests.map(([, request]) => request.requestId)).size, 3);
   assert.equal(chart.state.indicator.resultContext.liveSessionId, "recovered");
   assert.equal(chart.state.indicator.results, chart.payload);
-  assert.equal(chart.alertPublications.length, 1);
+  assert.equal(chart.alertPublications.length, 0);
   assert.equal(events.at(-1).percent, 100);
   assert.deepEqual(chart.failures, []);
 });
@@ -533,7 +533,7 @@ test("a recent verification correction outside the old range invalidates Live an
   }
   assert.equal(chart.state.indicator.results, chart.payload);
   assert.equal(chart.state.indicator.resultContext.liveSessionId, "repaired-session");
-  assert.deepEqual(chart.alertPublications, [{ kind: "baseline", time: 330 }]);
+  assert.deepEqual(chart.alertPublications, []);
 });
 
 test("restoring a missing historical candle rebuilds once without automatic continuation", async () => {
@@ -548,7 +548,7 @@ test("restoring a missing historical candle rebuilds once without automatic cont
   assert.deepEqual(chart.state.raw.map(row => row.time), [300, 305, 330]);
   assert.deepEqual(chart.requests.map(([url]) => url), ["/api/candle-files/realtime", "/api/reactions"]);
   assert.equal(chart.requests[1][1].to, 330);
-  assert.deepEqual(chart.alertPublications, [{ kind: "baseline", time: 330 }]);
+  assert.deepEqual(chart.alertPublications, []);
 });
 
 test("a new continuation can catch up to the existing RAW tail with no new candles", async () => {
@@ -656,7 +656,7 @@ test("successive RAW polls commit their candles while one continuation is blocke
   assert.equal(advances[1].proof.to, 330);
   complete(advances[1], 390);
   await resumed;
-  assert.deepEqual(chart.alertPublications.map(event => event.time), [330, 390]);
+  assert.deepEqual(chart.alertPublications, []);
 });
 
 test("recent candle corrections wait for a slow continuation to publish and repair before the next one", async () => {
@@ -762,7 +762,7 @@ test("a continuation publishes the current RAW during Full verification and a re
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(chart.state.indicator.results, chart.payload);
   assert.equal(chart.state.indicator.resultContext.to, 330);
-  assert.deepEqual(chart.alertPublications.map(item => item.kind), ["advance"]);
+  assert.deepEqual(chart.alertPublications, []);
   finishVerification({ file: { ...chart.state.file, metadata: { dataSha256: "corrected" } }, candles: [], corrections: [{ time: 300, close: 42 }] });
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(chart.state.raw[0].close, 42);
@@ -771,11 +771,10 @@ test("a continuation publishes the current RAW during Full verification and a re
   complete(advances[1], 330);
   await Promise.all([first, verification]);
   assert.equal(chart.state.indicator.resultContext.to, 330);
-  assert.deepEqual(chart.alertPublications.map(({ kind, time }) => ({ kind, time })),
-    [{ kind: "advance", time: 330 }, { kind: "baseline", time: 330 }]);
+  assert.deepEqual(chart.alertPublications, []);
 });
 
-test("recovery under a changed Engine source establishes a new alert baseline", async () => {
+test("recovery under a changed Engine source updates the Chart without duplicate alert evaluation", async () => {
   const chart = fixture({ alertsReady: true, onContinue: async () => ({ ok: true, status: 200,
     json: async () => chart.payload, headers: new Map([
       ["X-QG-Source-Fingerprint", "revised-source"], ["X-QG-Live-Proof", JSON.stringify(proof(330))],
@@ -783,7 +782,7 @@ test("recovery under a changed Engine source establishes a new alert baseline", 
     ]) }) });
   await chart.update();
   assert.equal(chart.state.indicator.resultContext.sourceFingerprint, "revised-source");
-  assert.deepEqual(chart.alertPublications, [{ kind: "baseline", time: 330 }]);
+  assert.deepEqual(chart.alertPublications, []);
 });
 
 test("a pending Engine source refresh covers newly appended candles when automatic calculation is enabled", async () => {
@@ -802,5 +801,5 @@ test("a pending Engine source refresh covers newly appended candles when automat
   assert.equal(chart.state.indicator.resultContext.to, 330);
   assert.equal(chart.state.indicator.resultContext.liveRawTo, 330);
   assert.equal(chart.state.indicator.resultContext.sourceFingerprint, "revised-source");
-  assert.deepEqual(chart.alertPublications, [{ kind: "baseline", time: 330 }]);
+  assert.deepEqual(chart.alertPublications, []);
 });

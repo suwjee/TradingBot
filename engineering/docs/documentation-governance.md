@@ -11,7 +11,7 @@ scope:
   - documentation-placement
   - documentation-maintenance
 created_at: 2026-09-30T09:24:20+03:00
-last_modified_at: 2026-12-13T22:53:26+03:30
+last_modified_at: 2026-12-19T22:13:08+03:30
 ---
 
 # TradingBot Documentation Governance
@@ -379,6 +379,8 @@ README must remain navigation, not duplicate governance policy.
 Keep portable assistant guides and workstation navigation links tied to repository-owned documents. Discover external knowledge roots and optional tool installations at task time. Dated manifests, generated inventories, and benchmark observations belong under their evidence owner.
 
 ## 18. AI document-consumption rules
+
+The shared [portable AI library](ai/README.md) owns cross-assistant onboarding and routes to maintained project-specific agreements, supported commands, knowledge retrieval, semantic reflection and durable user preferences. The root and alternate-client entry points link to the same owners. Record new durable project-specific instructions in these repository owners even if also available in an assistant's private memory. Preserve previous teaching and superseded instructions in the historical archive with source-date and lifecycle. Keep private account/service state outside project documentation.
 
 Before an AI agent relies on a document, it must determine:
 

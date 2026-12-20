@@ -74,11 +74,8 @@ function validPreference(key, value) {
   }
 }
 
-export function createWorkspacePreferencesApi(cacheRoot) {
-  const file = path.join(cacheRoot, "workspace-preferences.json");
-  let clearRevision = 0;
-
-  function readState() {
+export function readWorkspacePreferences(cacheRoot) {
+    const file = path.join(cacheRoot, "workspace-preferences.json");
     try {
       const stored = JSON.parse(fs.readFileSync(file, "utf8"));
       if (!isRecord(stored) || stored.version !== 1 || !isRecord(stored.preferences)
@@ -90,7 +87,12 @@ export function createWorkspacePreferencesApi(cacheRoot) {
       if (error.code === "ENOENT") return { version: 1, preferences: {} };
       throw error;
     }
-  }
+}
+
+export function createWorkspacePreferencesApi(cacheRoot) {
+  const file = path.join(cacheRoot, "workspace-preferences.json");
+  let clearRevision = 0;
+  const readState = () => readWorkspacePreferences(cacheRoot);
 
   return async function workspacePreferences(req, res, next) {
     if (!["", "/"].includes(req.url?.split("?")[0])) return next();

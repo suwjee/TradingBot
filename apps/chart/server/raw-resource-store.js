@@ -402,11 +402,11 @@ export function createRawResourceStore({ rootDir }) {
     return `${chartId}:${digest}`;
   }
 
-  function appendChain(chartId, base, target) {
+  function appendChain(chartId, base, target, requireBytes = true) {
     const edges = [];
     for (let digest = target; digest !== base;) {
       const edge = recentAppends.get(appendKey(chartId, digest));
-      if (!edge) return null;
+      if (!edge || (requireBytes && !edge.bytes)) return null;
       edges.push(edge);
       digest = edge.base;
     }
@@ -422,6 +422,11 @@ export function createRawResourceStore({ rootDir }) {
     if (!baseSha256 || baseSha256 === file.metadata.dataSha256 || !canServeAppendSnapshot(file)) return null;
     const edges = appendChain(file.chartId, baseSha256, file.metadata.dataSha256);
     return edges && Buffer.concat(edges.reverse().map(edge => edge.bytes));
+  }
+
+  function hasCommittedAppend(file, baseSha256) {
+    const target = file.metadata.dataSha256;
+    return Boolean(baseSha256 && baseSha256 !== target && appendChain(file.chartId, baseSha256, target, false));
   }
 
   function readCommittedCandleAppend(file, { id, lastCandleTime, baseSha256 }) {
@@ -604,11 +609,14 @@ export function createRawResourceStore({ rootDir }) {
     if (cleanupFailure) throw cleanupFailure;
     inventoryCache.delete(file.id);
     const committed = cacheItem({ id, dataPath, metaPath }, metadata, snapshot, timeframeSeconds);
-    if (!corrections.length && !gapCandles.length && suffix.length <= MAX_APPEND_BYTES) {
+    if (!corrections.length && !gapCandles.length) {
       const key = appendKey(committed.chartId, snapshot.dataSha256);
       recentAppends.delete(key);
       recentAppends.set(key, { file: { id, chartId: committed.chartId, metadata: { dataSha256: snapshot.dataSha256 } },
-        base: previous.dataSha256, previousId: file.id, previousTo: file.to, bytes: suffix.subarray(0, -1) });
+        base: previous.dataSha256, previousId: file.id, previousTo: file.to,
+        // Event monitoring needs chronology proof even when a catch-up is too
+        // large to keep the incremental Engine input in memory.
+        bytes: suffix.length <= MAX_APPEND_BYTES ? suffix.subarray(0, -1) : null });
       if (recentAppends.size > MAX_RECENT_APPENDS) recentAppends.delete(recentAppends.keys().next().value);
     }
     return committed;
@@ -706,6 +714,6 @@ export function createRawResourceStore({ rootDir }) {
     inventoryCache.delete(item.id);
     return true;
   }
-  return { root, resolve, version, get, getListed, findReadSuccessor, write, list, read, prepareVerificationSnapshot, readForVerification, rebaseVerification, appendLatest, readAppendDelta,
+  return { root, resolve, version, get, getListed, findReadSuccessor, write, list, read, prepareVerificationSnapshot, readForVerification, rebaseVerification, appendLatest, readAppendDelta, hasCommittedAppend,
     readCommittedCandleAppend, canServeAppendSnapshot, cut, recordFarazCoverage, remove };
 }

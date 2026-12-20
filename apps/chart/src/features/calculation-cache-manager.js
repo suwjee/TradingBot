@@ -1,4 +1,5 @@
 import { cacheSize, collectProjectCacheUsage } from "./project-cache-usage.js";
+import { shortChartId } from "../ui/symbol-format.js";
 
 const appCacheGroups = [
   ["Browser", "web", [
@@ -89,6 +90,7 @@ export function cacheManagerMarkup(icon) {
               </label>
             </th>
             <th scope="col" role="columnheader">Cache name</th>
+            <th class="indicator-cache-chart-id" scope="col" role="columnheader">Chart ID</th>
             <th class="indicator-cache-analysis" scope="col" role="columnheader">Analysis</th>
             <th class="indicator-cache-from" scope="col" role="columnheader">From</th>
             <th class="indicator-cache-to" scope="col" role="columnheader">To</th>
@@ -230,6 +232,7 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
       return description;
     }
     add("Direction", entry.direction === "bearish" ? "Bearish" : "Bullish");
+    add("Chart ID", shortChartId(entry.chartId)).title = entry.chartId || "";
     add("Analysis timeframe", resolution(entry.timeframe));
     add("Chart timeframe", resolution(entry.chartTimeframe));
     add("RAW timeframe", resolution(entry.rawTimeframeSeconds));
@@ -415,6 +418,11 @@ export function mountCalculationCacheManager({ root, icon, getChart, getActiveId
     feedback.className = "indicator-cache-name-status";
     name.onclick = () => editName(entry, name, label, feedback);
     identity.append(identityLine, symbol, feedback);
+    const chartIdentity = cell(row, "chart-id", "Chart ID");
+    const chartIdValue = document.createElement("span");
+    chartIdValue.textContent = shortChartId(entry.chartId);
+    chartIdentity.append(chartIdValue);
+    chartIdentity.title = entry.chartId || "";
     const analysis = cell(row, "analysis", "Analysis");
     const metrics = document.createElement("div");
     metrics.className = "indicator-cache-metrics";

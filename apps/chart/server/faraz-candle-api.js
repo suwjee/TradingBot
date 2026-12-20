@@ -38,6 +38,22 @@ const AUTOMATIC_VERIFICATION_PACKETS = 8;
 const RECENT_VERIFICATION_LOOKBACK = 1_000;
 const SESSION_FILE_VERSION = 3;
 const LEGACY_DPAPI_SESSION_VERSION = 2;
+const SESSION_TRANSFER_LIMIT = 8 * 1024 * 1024;
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+function isLocalSessionTransfer(req) {
+  const peer = req.socket?.remoteAddress;
+  if (!["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(peer) ||
+      req.headers["x-tradingbot-session-transfer"] !== "1" ||
+      (req.headers["sec-fetch-site"] && req.headers["sec-fetch-site"] !== "same-origin")) return false;
+  try {
+    const origin = new URL(req.headers.origin);
+    return LOOPBACK_HOSTS.has(origin.hostname) &&
+      origin.origin === `${req.socket.encrypted ? "https" : "http"}://${req.headers.host}`;
+  } catch {
+    return false;
+  }
+}
 
 export function parseResolutionToSeconds(value) {
   const resolution = String(value ?? "").trim().toUpperCase();
@@ -505,6 +521,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
   let historyAuth = null;
   let credentials = { xAccessToken: "", farazSession: "" };
   let loginCapture = null;
+  let sessionClearRevision = 0;
   let passiveAuthProbe = null;
   const explicitAuthChecks = new Map();
   let nextChartHistoryRequestAt = 0;
@@ -614,6 +631,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
   }
 
   async function clearStoredSession() {
+    sessionClearRevision += 1;
     cancelAuthStatusChecks();
     historyAuth = null;
     credentials = { xAccessToken: "", farazSession: "" };
@@ -633,27 +651,29 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
     });
   }
 
-  function sessionHeaders() {
-    const storageState = loadStoredSession();
+  function sessionHeaders(candidate) {
+    const storageState = candidate ? candidate.storageState : loadStoredSession();
     if (!storageState) throw new Error("The FARAZ session file is missing. Sign in again.");
     const now = Date.now() / 1000;
     const cookie = (storageState?.cookies || [])
       .filter((item) => item?.name && item?.value && /(^|\.)faraz\.io$/i.test(item.domain || "") && (!Number.isFinite(item.expires) || item.expires < 0 || item.expires > now))
       .map((item) => `${item.name}=${item.value}`)
       .join("; ");
+    const accessToken = (candidate?.credentials || credentials).xAccessToken;
     return {
       Accept: "application/json, text/plain, */*",
       ...(cookie ? { Cookie: cookie } : {}),
-      ...(credentials.xAccessToken ? { "x-access-token": credentials.xAccessToken } : {}),
+      ...(accessToken ? { "x-access-token": accessToken } : {}),
     };
   }
 
-  async function directRequest(url, { timeoutMs = REQUEST_TIMEOUT_MS, controller = new AbortController(), signal, fresh = false,
+  async function directRequest(url, { timeoutMs = REQUEST_TIMEOUT_MS, controller = new AbortController(), signal, fresh = false, candidate,
     readResponse = response => response } = {}) {
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const requestSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
-      const response = await fetchImpl(url, { method: "GET", signal: requestSignal, headers: sessionHeaders(), ...(fresh ? { cache: "no-store" } : {}) });
+      const response = await fetchImpl(url, { method: "GET", signal: requestSignal, headers: sessionHeaders(candidate),
+        ...(candidate ? { redirect: "error" } : {}), ...(fresh ? { cache: "no-store" } : {}) });
       return await readResponse(response);
     } finally {
       clearTimeout(timeout);
@@ -872,19 +892,20 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
       checkedCount, correctedCount: corrections.length + correctedNewCount };
   }
 
-  async function probeStoredSession(symbolName = "FXCM:USOIL", signal) {
-    const host = safeHost(historyAuth?.host);
-    const url = new URL(historyAuth?.endpoint && new URL(historyAuth.endpoint).host === host
-      ? historyAuth.endpoint
+  async function probeStoredSession(symbolName = "FXCM:USOIL", signal, candidate) {
+    const auth = candidate ? candidate.historyAuth : historyAuth;
+    const host = safeHost(auth?.host);
+    const url = new URL(auth?.endpoint && new URL(auth.endpoint).host === host
+      ? auth.endpoint
       : `https://${host}${HISTORY_PATH}`);
     const to = Math.floor(Date.now() / 1000);
     for (const [key, value] of Object.entries({
-      symbolName: endpointSymbolName(symbolName), resolution: historyAuth?.resolution || "30S",
+      symbolName: endpointSymbolName(symbolName), resolution: auth?.resolution || "30S",
       from: to - 86_400, to, countback: 1, firstDataRequest: true, latest: true,
-      adjustType: historyAuth?.adjustType || "2", json: true,
+      adjustType: auth?.adjustType || "2", json: true,
     })) url.searchParams.set(key, String(value));
     const startedAt = Date.now();
-    const response = await directRequest(url, { signal });
+    const response = await directRequest(url, { signal, candidate });
     const contentType = response.headers?.get?.("content-type") || "";
     void response.body?.cancel().catch(() => {});
     return {
@@ -1075,7 +1096,9 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
       if (capture) {
         await capturePendingBrowserLogin();
         if (loginCapture === capture) {
-          if (sessionFileIdentity() === capture.identity) return { connected: false, state: "waiting_for_login" };
+          if (sessionFileIdentity() === capture.identity) {
+            return { connected: false, state: "waiting_for_login", hasSavedSession: capture.identity !== null };
+          }
           await closeBrowserContext();
         }
       }
@@ -1083,7 +1106,7 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
         if (context && !loginCapture) await closeBrowserContext();
         credentials = { xAccessToken: "", farazSession: "" };
         historyAuth = null;
-        return { connected: false, state: loginCapture ? "waiting_for_login" : "not_connected" };
+        return { connected: false, state: loginCapture ? "waiting_for_login" : "not_connected", hasSavedSession: false };
       }
       const storageState = loadStoredSession();
       const verifiedIdentity = sessionFileIdentity();
@@ -1112,7 +1135,8 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
       };
     } catch (error) {
       if (!fs.existsSync(secretPath) && !loginCapture) return { connected: false, state: "not_connected" };
-      return { connected: false, state: loginCapture ? "waiting_for_login" : "expired_session", error: error.message };
+      return { connected: false, state: loginCapture ? "waiting_for_login" : "expired_session",
+        hasSavedSession: fs.existsSync(secretPath), error: error.message };
     }
   }
 
@@ -1178,6 +1202,80 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
 
   async function logoutFromLoginBrowser() {
     await clearStoredSession();
+  }
+
+  function canImportSession() {
+    return !shuttingDown && !sessionFileIdentity();
+  }
+
+  async function importSession(req, res) {
+    if (!canImportSession()) return json(res, 409, { error: "Import requires an empty local FARAZ session slot." });
+    const revision = sessionClearRevision;
+    let candidate;
+    try {
+      const payload = await readJson(req, SESSION_TRANSFER_LIMIT);
+      if (payload?.format !== "clear-text" ||
+          (payload.version !== undefined && payload.version !== SESSION_FILE_VERSION)) {
+        return json(res, 400, { error: "Choose a FARAZ session JSON exported by TradingBot." });
+      }
+      candidate = normalizeClearTextSession(payload);
+      if (!candidate) return json(res, 400, { error: "The file does not contain a FARAZ session." });
+      const isFarazDomain = domain => typeof domain === "string" && /^\.?(?:[a-z0-9-]+\.)*faraz\.io$/i.test(domain);
+      candidate.storageState.cookies = candidate.storageState.cookies.filter(cookie => isFarazDomain(cookie?.domain));
+      candidate.storageState.origins = candidate.storageState.origins.filter(entry => {
+        try {
+          const url = new URL(entry?.origin);
+          return url.protocol === "https:" && entry.origin === url.origin && isFarazDomain(url.hostname);
+        } catch { return false; }
+      });
+      if (candidate.historyAuth) {
+        const { host } = candidate.historyAuth;
+        candidate.historyAuth = { ...candidate.historyAuth, protocol: "https:", endpoint: `https://${host}${HISTORY_PATH}` };
+      }
+    } catch {
+      return json(res, 400, { error: "The FARAZ session file is invalid or too large." });
+    }
+
+    try {
+      const probe = await probeStoredSession(undefined, undefined, candidate);
+      if (!probe.connected) {
+        const rejected = probe.status === 401 || probe.status === 403;
+        return json(res, rejected ? 422 : 502, { error: rejected
+          ? "FARAZ rejected this session. Choose a valid export."
+          : "FARAZ could not verify this session. Try again when the service is available." });
+      }
+      if (!canImportSession() || revision !== sessionClearRevision) {
+        return json(res, 409, { error: "The local FARAZ session changed during import. Try again." });
+      }
+      persistStorageState(candidate.storageState, candidate.credentials, candidate.historyAuth);
+      cancelAuthStatusChecks();
+      if (loginCapture) await closeBrowserContext();
+      json(res, 200, { ok: true });
+    } catch {
+      json(res, 502, { error: "The FARAZ session could not be verified and saved." });
+    }
+  }
+
+  async function exportSession(res) {
+    try {
+      const identity = sessionFileIdentity();
+      if (!identity) return json(res, 404, { error: "There is no saved FARAZ session." });
+      const bytes = fs.readFileSync(secretPath);
+      if (JSON.parse(bytes.toString("utf8")).format !== "clear-text")
+        return json(res, 409, { error: "Refresh the FARAZ session before exporting." });
+      const status = await checkAuthStatus();
+      if (!status.connected || identity !== sessionFileIdentity())
+        return json(res, 409, { error: "Verify the current FARAZ session before exporting." });
+      res.writeHead(200, {
+        "Content-Type": "application/octet-stream",
+        "Content-Disposition": 'attachment; filename="faraz-session.json"',
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      });
+      res.end(bytes);
+    } catch {
+      json(res, 500, { error: "The saved FARAZ session could not be exported." });
+    }
   }
 
   function publicJob(job) {
@@ -1702,6 +1800,13 @@ export function createFarazCandleApi({ workspaceRoot = path.resolve(path.dirname
       useApiRoute(server.middlewares, "/api/faraz/auth/logout", ["POST"], async (_req, res) => {
         try { await logoutFromLoginBrowser(); json(res, 200, { ok: true, state: "not_connected" }); }
         catch (error) { json(res, 500, { error: error.message }); }
+      });
+      useApiRoute(server.middlewares, "/api/faraz/auth/session", ["POST"], async (req, res) => {
+        if (!isLocalSessionTransfer(req)) return json(res, 403, { error: "Transfer FARAZ sessions from the local TradingBot workstation." });
+        const action = new URL(req.url || "", "http://localhost").searchParams.get("action");
+        if (action === "import") return importSession(req, res);
+        if (action === "export") return exportSession(res);
+        json(res, 400, { error: "Select a FARAZ session transfer action." });
       });
       useApiRoute(server.middlewares, "/api/faraz/candles/temporary", ["DELETE"], (req, res) => {
         const kind = new URL(req.url || "", "http://localhost").searchParams.get("kind");

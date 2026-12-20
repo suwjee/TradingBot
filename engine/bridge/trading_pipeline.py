@@ -50,8 +50,8 @@ _DTFMT = "{:04d}-{:02d}-{:02d} {:02d}:{:02d}:{:02d}"
 
 
 TRADING_PIPELINE_VERSION = "1.16.0"
-TRADING_PIPELINE_IMPLEMENTATION_VERSION = "1.23.7"
-TRADING_PIPELINE_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
+TRADING_PIPELINE_IMPLEMENTATION_VERSION = "1.23.8"
+TRADING_PIPELINE_LAST_MODIFIED = "2026-12-20T11:16:45+03:30"
 MBL_EXTENSION_CANDLES = 400
 _WORKER_GC_THRESHOLD = 48_000
 
@@ -3638,6 +3638,25 @@ def merge_regime_outputs(regimes):
     return output
 
 
+def publish_primary_stop_times(direction_payloads, first_crossing):
+    """Expose the strict RAW stop of a confirmed PH/PL within its own regime."""
+    reversal_times = {
+        (row["previousDirection"], row["sourceTime"]): row["eventTime"]
+        for group in direction_payloads.values()
+        for row in group.get("trendTransitions", ())
+    }
+    for direction, group in direction_payloads.items():
+        for segment in group.get("calculationSegments", (group,)):
+            end = segment.get("calculationEndTime")
+            boundary = reversal_times.get((direction, end), end)
+            for collection, stop_direction in (("primaryHighs", "bearish"), ("primaryLows", "bullish")):
+                for row in segment.get(collection, ()):
+                    stopped = first_crossing(stop_direction, row["decisionEventTime"] + 1, row["price"])
+                    row["stopEventTime"] = stopped if stopped is not None and (
+                        boundary is None or stopped <= boundary
+                    ) else None
+
+
 def build_reversed_trend_outputs(args, engines, market, transition, timings, *,
                                  live=None, closed_regime=None, project_extended=None):
     """Alternate fresh directional regimes without carrying prior input/state."""
@@ -3843,6 +3862,7 @@ def build_response_payload(
     through = (market.candles[market.end_index].timestamp
                + market.chronology.timeframe - timedelta(seconds=1))
     find_repair = repair_crossing_lookup(market.lower_index, local_datetime, epoch, through=through)
+    publish_primary_stop_times(payload["directions"], find_repair)
     raw_timeframe = getattr(args, "raw_timeframe", 1)
     closed_through = min(epoch(through) + 1, epoch(market.seconds[-1].timestamp) + raw_timeframe)
 

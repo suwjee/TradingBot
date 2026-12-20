@@ -41,11 +41,11 @@ async function listenForApi(t, api) {
   throw new Error("Unable to allocate a browser-compatible test port");
 }
 
-function fakeFarazLoginBrowser({ logoutStatus = 200, profileStatusAfterLogout = 401 } = {}) {
+function fakeFarazLoginBrowser({ logoutStatus = 200, profileStatusAfterLogout = 401, signedIn = true } = {}) {
   let closed = false;
   const siteRequests = [];
   const browserProbeEndpoints = [];
-  const cookies = [{ name: "farazSession", value: "test-browser-cookie", domain: ".faraz.io", path: "/", expires: -1 }];
+  const cookies = signedIn ? [{ name: "farazSession", value: "test-browser-cookie", domain: ".faraz.io", path: "/", expires: -1 }] : [];
   let pageUrl = "about:blank";
   const page = {
     url: () => pageUrl,
@@ -126,6 +126,58 @@ async function realtimeFixture(t, fetchImpl, { nowSeconds = 120, last = 100, row
       fetchImpl, now: () => nowSeconds * 1000 }));
   } };
 }
+
+test("FARAZ session transfer accepts an authenticated local import and exports the exact saved bytes", async t => {
+  const workspaceRoot = fs.mkdtempSync(path.join(os.tmpdir(), "faraz-session-transfer-"));
+  t.after(() => fs.rmSync(workspaceRoot, { recursive: true, force: true }));
+  const sessionPath = path.join(workspaceRoot, "apps", "chart", "state", "secret", "faraz-session.dpapi.json");
+  let probes = 0;
+  const login = fakeFarazLoginBrowser({ signedIn: false });
+  const api = createFarazCandleApi({ workspaceRoot, launchBrowser: async () => login, async fetchImpl(url, options) {
+    probes++;
+    assert.equal(url.origin, "https://faraz.io");
+    if (url.pathname.endsWith("/me")) return Response.json({ _id: "fixture" });
+    if (options.headers["x-access-token"] !== "fixture-valid-session") return new Response(null, { status: 401 });
+    assert.match(options.headers.Cookie, /farazSession=fixture-cookie/);
+    return historyResponse([]);
+  } });
+  const origin = await listenForApi(t, api);
+  const payload = {
+    format: "clear-text", version: 3, "x-access-token": "fixture-valid-session", farazSession: "fixture-cookie",
+    storageState: { cookies: [{ name: "unrelated", value: "fixture", domain: "example.com" }], origins: [] },
+    historyAuth: { host: "faraz.io", endpoint: "https://example.com/fixture" },
+  };
+  const transfer = (action, body, requestOrigin = origin, site = "same-origin") =>
+    fetch(`${origin}/api/faraz/auth/session?action=${action}`, {
+      method: "POST", headers: { Origin: requestOrigin, "Sec-Fetch-Site": site,
+        "X-TradingBot-Session-Transfer": "1", "Content-Type": "application/json" },
+      ...(body && { body: JSON.stringify(body) }),
+    });
+  assert.equal((await transfer("import", payload, "https://example.com", "cross-site")).status, 403);
+  assert.equal((await transfer("export", null, "http://localhost:8000", "same-site")).status, 403);
+  assert.equal(probes, 0);
+  assert.equal((await fetch(`${origin}/api/faraz/auth/open`, { method: "POST" })).status, 200);
+  const waiting = await fetch(`${origin}/api/faraz/auth/status`).then(response => response.json());
+  assert.equal(waiting.state, "waiting_for_login");
+  assert.equal(waiting.hasSavedSession, false);
+  assert.equal((await transfer("import", { ...payload, version: 2 })).status, 400);
+  assert.equal((await transfer("import", { ...payload, "x-access-token": "fixture-expired" })).status, 422);
+  assert.equal(fs.existsSync(sessionPath), false);
+  assert.equal(login.isClosed(), false);
+  assert.equal((await transfer("import", payload)).status, 200);
+  assert.equal(login.isClosed(), true);
+  const saved = fs.readFileSync(sessionPath);
+  assert.equal(JSON.parse(saved).storageState.cookies.some(cookie => cookie.domain === "example.com"), false);
+  assert.equal((await transfer("import", payload)).status, 409);
+  const connected = await fetch(`${origin}/api/faraz/auth/status`).then(response => response.json());
+  assert.equal(connected.state, "saved_session");
+  const exported = await transfer("export");
+  assert.equal(exported.status, 200);
+  assert.equal(exported.headers.get("cache-control"), "no-store");
+  assert.deepEqual(Buffer.from(await exported.arrayBuffer()), saved);
+  assert.equal((await fetch(`${origin}/api/faraz/auth/logout`, { method: "POST" })).status, 200);
+  assert.equal((await transfer("import", { ...payload, version: undefined })).status, 200);
+});
 
 test("bounded Full verification commits repairs without dropping candles appended while it was running", async t => {
   const scanning = deferred();

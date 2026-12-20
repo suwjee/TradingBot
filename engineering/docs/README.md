@@ -3,10 +3,12 @@ title: TradingBot Engineering Documentation
 document_role: reference
 lifecycle: maintained
 owner: documentation
-last_modified_at: 2026-12-13T22:59:37+03:30
+last_modified_at: 2026-12-20T08:49:18+03:30
 ---
 
 # Engineering documentation
+
+For Codex, Claude, Gemini, Copilot, Cursor, Windsurf, Cline, Roo Code or a portable chat-based assistant, begin at the [AI instruction library](ai/README.md). It contains shared project instructions, commands, domain retrieval and mirroring, user-established decisions, and the historical instruction archive.
 
 This directory is the maintained documentation entry point. Root [`AGENTS.md`](../../AGENTS.md) governs project authority and safety; [Documentation Governance](documentation-governance.md) governs document classification, lifecycle, ownership, placement, duplication, archiving, generated-material policy, and maintenance triggers.
 
@@ -16,6 +18,7 @@ This directory is the maintained documentation entry point. Root [`AGENTS.md`](.
 | AI-assisted work | [Root project instructions](../../AGENTS.md), [AI engineering workflow](ai/engineering-workflow.md), [Gemini entry point](../../GEMINI.md), [Portable task protocol](../../GPT_bot/TradingBot_AI_Operating_Protocol.md) |
 | Architecture | [Technical Architecture](architecture/technical-architecture.md), [UI/UX Reference](architecture/ui-ux-reference.md) |
 | Source/reference engineering | [Algorithm Reference Maintenance](development/algorithm-reference-maintenance.md), [Zero-Difference Refactor](development/zero-difference-refactor.md) |
+| Android planning and APK build | [راهنمای مهندسی ساخت APK](development/android-apk-guide.fa.md) |
 | Testing / verification | [Project Test Map](development/project-test-map.md), [Testing](development/testing.md), [Repository Integrity](verification/repository-integrity.md) |
 | Operations and publication | [Local State](operations/local-state.md), [Release Operations](../../scripts/git/README.md) |
 

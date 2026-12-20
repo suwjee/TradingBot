@@ -1,4 +1,5 @@
 const WORKSPACES = new Set(["chart", "faraz", "alert", "cooking"]);
+const INDEPENDENT_WORKSPACES = new Set(["faraz", "alert"]);
 const LEGACY_ALGORITHM_HASH = /^#algorithm-[a-z0-9_-]+$/i;
 const WORKSPACE_PANELS = new Set(["news", "errors", "cache", "cache-current", "cache-app"]);
 
@@ -17,6 +18,7 @@ export function workspacePanelUrl(currentUrl, panel) {
 export function workspaceFromUrl(currentUrl) {
   const url = new URL(String(currentUrl || "/"), "http://localhost");
   const workspace = url.pathname.replace(/^\/|\/$/g, "");
+  if (workspace === "advanced-alert" || workspace === "advance-alert") return "alert";
   if (WORKSPACES.has(workspace)) return workspace;
   return workspace === "algorithm" || LEGACY_ALGORITHM_HASH.test(url.hash) ? "chart" : null;
 }
@@ -24,7 +26,11 @@ export function workspaceFromUrl(currentUrl) {
 export function workspaceTabUrl(currentUrl, workspace) {
   const url = new URL(String(currentUrl || "/"), "http://localhost");
   if (WORKSPACES.has(workspace)) {
-    url.pathname = `/${workspace}`;
+    url.pathname = workspace === "alert" ? "/advanced-alert" : `/${workspace}`;
+    if (INDEPENDENT_WORKSPACES.has(workspace)) {
+      url.searchParams.delete("chartId");
+      url.searchParams.delete("tf");
+    }
     if (LEGACY_ALGORITHM_HASH.test(url.hash)) url.hash = "";
   }
   return `${url.pathname}${url.search}${url.hash}`;
@@ -44,6 +50,7 @@ export function resolveChartTabState(search, { inventory = [], timeframes = [] }
 
 export function chartTabUrl(currentUrl, { chartId = null, timeframe = null } = {}) {
   const url = new URL(String(currentUrl || "/"), "http://localhost");
+  if (INDEPENDENT_WORKSPACES.has(workspaceFromUrl(currentUrl))) return workspaceTabUrl(currentUrl, workspaceFromUrl(currentUrl));
   if (chartId) url.searchParams.set("chartId", String(chartId));
   else url.searchParams.delete("chartId");
   if (Number.isSafeInteger(Number(timeframe)) && Number(timeframe) > 0) {

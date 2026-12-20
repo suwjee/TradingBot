@@ -23,9 +23,11 @@ export function measureRangeText(stats, precision) {
   };
 }
 
-export function paintMeasureLabel(ctx, stats, { left, right, top, bottom }, plotWidth, plotHeight, precision, formatDate = formatTehranTimestamp) {
-  const margin = 4, padding = 11, height = 67, gap = 8;
-  const dateY = 14, priceY = 33, detailsY = 55;
+export function paintMeasureLabel(ctx, stats, { left, right, top, bottom }, plotWidth, plotHeight, precision,
+  formatDate = formatTehranTimestamp, compact = false) {
+  const margin = 4, padding = compact ? 8 : 11, height = compact ? 59 : 67, gap = compact ? 5 : 8;
+  const dateY = compact ? 12 : 14, priceY = compact ? 28 : 33, detailsY = compact ? 47 : 55;
+  const dateEnd = compact ? 20 : 23, priceEnd = compact ? 37 : 43;
   if (plotWidth <= margin * 2 || plotHeight < height + margin * 2) return;
 
   const { startPrice, endPrice } = measureRangeText(stats, precision);
@@ -48,7 +50,7 @@ export function paintMeasureLabel(ctx, stats, { left, right, top, bottom }, plot
     rangeWidth + 18 + ctx.measureText(count).width,
     ctx.measureText(stats.durationLabel).width + 18 + ctx.measureText(change).width,
   );
-  const naturalWidth = Math.ceil(contentWidth + padding * 2);
+  const naturalWidth = compact ? 282 : Math.ceil(contentWidth + padding * 2);
   const width = Math.min(naturalWidth, plotWidth - margin * 2);
   const x = Math.max(margin, Math.min(plotWidth - width - margin, (left + right - width) / 2));
   const below = bottom + gap, above = top - gap - height;
@@ -67,17 +69,47 @@ export function paintMeasureLabel(ctx, stats, { left, right, top, bottom }, plot
   ctx.arcTo(0, height, 0, 0, 7);
   ctx.arcTo(0, 0, width, 0, 7);
   ctx.closePath();
-  ctx.fillStyle = "#f7faff";
-  ctx.strokeStyle = "#c8d7f0";
+  const glass = ctx.createLinearGradient(0, 0, 0, height);
+  glass.addColorStop(0, "rgba(248, 251, 255, .86)");
+  glass.addColorStop(1, "rgba(239, 247, 255, .78)");
+  ctx.fillStyle = glass;
+  ctx.strokeStyle = "rgba(187, 206, 237, .9)";
   ctx.fill();
   ctx.stroke();
   ctx.beginPath();
-  ctx.moveTo(padding, 43.5);
-  ctx.lineTo(width - padding, 43.5);
+  ctx.moveTo(padding, priceEnd + .5);
+  ctx.lineTo(width - padding, priceEnd + .5);
   ctx.strokeStyle = "#e0e9f7";
   ctx.stroke();
+  ctx.shadowColor = "rgba(255,255,255,.92)";
+  ctx.shadowBlur = 1.5;
 
-  // Keep the aligned timestamp and quote columns on narrow viewports.
+  if (compact) {
+    const middle = width / 2;
+    const columnWidth = Math.max(1, middle - padding - 12);
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#334863";
+    ctx.font = `500 10.5px ${fontFamily}`;
+    ctx.fillText(start, padding, dateY, columnWidth);
+    ctx.textAlign = "right";
+    ctx.fillText(end, width - padding, dateY, columnWidth);
+    ctx.font = valueFont;
+    ctx.fillText(endPrice, width - padding, priceY, columnWidth);
+    ctx.textAlign = "left";
+    ctx.fillText(startPrice, padding, priceY, columnWidth);
+    ctx.fillText(`${count} · ${stats.durationLabel}`, padding, detailsY, Math.max(1, middle - padding - 4));
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#526881";
+    ctx.fillText("→", middle, dateY);
+    ctx.textAlign = "right";
+    ctx.fillStyle = stats.priceDelta > 0 ? "#08745e" : stats.priceDelta < 0 ? "#ad2945" : "#334863";
+    ctx.fillText(change, width - padding, detailsY, Math.max(1, middle - padding - 4));
+    ctx.restore();
+    return { left: x, right: x + width, top: y, bottom: y + height, dateEnd: y + dateEnd, priceEnd: y + priceEnd };
+  }
+
+  // Keep the aligned timestamp and quote columns when a desktop panel is docked.
   ctx.scale(width / naturalWidth, 1);
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
@@ -103,5 +135,5 @@ export function paintMeasureLabel(ctx, stats, { left, right, top, bottom }, plot
   ctx.fillStyle = stats.priceDelta > 0 ? "#08745e" : stats.priceDelta < 0 ? "#ad2945" : "#334863";
   ctx.fillText(change, naturalWidth - padding, detailsY);
   ctx.restore();
-  return { left: x, right: x + width, top: y, bottom: y + height, dateEnd: y + 23, priceEnd: y + 43 };
+  return { left: x, right: x + width, top: y, bottom: y + height, dateEnd: y + dateEnd, priceEnd: y + priceEnd };
 }

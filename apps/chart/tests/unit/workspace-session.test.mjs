@@ -75,12 +75,16 @@ test("chart tab URL preserves unrelated query values and the workspace hash", ()
   ), "/?mode=review&chartId=11111111-1111-4111-8111-111111111111&tf=30#algorithm-overview");
 });
 
-test("workspace URLs retain chart identity and retire legacy Algorithm links", () => {
+test("chart and Cooking retain chart identity while standalone workspaces have independent URLs", () => {
   for (const workspace of ["chart", "faraz", "alert", "cooking"]) {
     const url = workspaceTabUrl("/?chartId=chart-a&tf=30", workspace);
-    assert.equal(url, `/${workspace}?chartId=chart-a&tf=30`);
+    const expected = { chart: "/chart?chartId=chart-a&tf=30", faraz: "/faraz", alert: "/advanced-alert", cooking: "/cooking?chartId=chart-a&tf=30" };
+    assert.equal(url, expected[workspace]);
     assert.equal(workspaceFromUrl(url), workspace);
   }
+  assert.equal(workspaceFromUrl("/advance-alert"), "alert");
+  assert.equal(workspaceFromUrl("/alert"), "alert");
+  assert.equal(chartTabUrl("/advanced-alert?chartId=old&tf=30", { chartId: "new", timeframe: 60 }), "/advanced-alert");
   assert.equal(workspaceFromUrl("/#algorithm-overview"), "chart");
   assert.equal(workspaceFromUrl("/algorithm/"), "chart");
   assert.equal(workspaceFromUrl("/faraz#algorithm-overview"), "faraz");

@@ -16,6 +16,68 @@ const chart = fileURLToPath(new URL("../../", import.meta.url));
 const chromiumPath = [process.env.TRADINGBOT_TEST_CHROMIUM,
   "C:/Program Files/Google/Chrome/Application/chrome.exe",
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].filter(Boolean);
+
+test("enabled Advanced Alert continues only its selected cache without a browser", { timeout: 60_000 }, async () => {
+  const tmp = path.join(chart, "state", "tmp");
+  await fs.mkdir(tmp, { recursive: true });
+  const stateRoot = await fs.mkdtemp(path.join(tmp, "advanced-alert-background-"));
+  const store = createRawResourceStore({ rootDir: path.join(stateRoot, "data", "raw") });
+  const start = Math.floor(Date.now() / 5000) * 5 - 800;
+  const rows = Array.from({ length: 170 }, (_, index) => {
+    const price = 100 + index * 13 % 41;
+    return { time: start + index * 5, open: price, high: price + 2, low: price - 2, close: price + 1 };
+  });
+  const raw = store.get(store.write({ broker: "TEST", symbol: "ALERT", timeframe: "5S", candles: rows.slice(0, 130) }).id);
+  const marketFixture = path.join(stateRoot, "market.json");
+  const secret = path.join(stateRoot, "secret");
+  let server;
+  try {
+    await fs.mkdir(secret);
+    await fs.writeFile(path.join(secret, "faraz-session.dpapi.json"), JSON.stringify({ format: "clear-text",
+      "x-access-token": "test-token", farazSession: "test-session", storageState: { cookies: [], origins: [] } }));
+    await fs.writeFile(marketFixture, JSON.stringify(rows));
+    server = await launch(stateRoot, marketFixture);
+    const request = { id: raw.id, chartId: raw.chartId, liveSession: true, direction: "bullish",
+      timeframe: 5, chartTimeframe: 5, from: raw.from, to: raw.to, blueLines: true };
+    const target = await server.post("", { ...request, tabId: "alert-target" });
+    await indicator(target);
+    const cacheId = target.headers.get("X-QG-Cache-Id");
+    const unrelated = await server.post("", { ...request, tabId: "alert-other", direction: "bearish" });
+    await indicator(unrelated);
+    const otherId = unrelated.headers.get("X-QG-Cache-Id");
+    const rules = [{ id: "background-alert", name: "Background alert", enabled: true, sound: false, seconds: 3,
+      scope: { chartId: raw.chartId, cacheId, timeframe: 5, chartTimeframe: 5, chartName: "TEST:ALERT", direction: "bullish" },
+      steps: [{ behavior: "a", action: "verify" }], operators: [] }];
+    const patch = async (key, value) => {
+      const response = await fetch(`${server.origin}/api/workspace-preferences`, { method: "PATCH",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, value }) });
+      assert.equal(response.status, 200);
+      await response.json();
+    };
+    await patch(`realtime:${raw.chartId}`, { enabled: false, indicatorCalculation: false, intervalMs: 5000 });
+    await patch("alert-rules", rules);
+    async function until(read, predicate, timeout = 30_000) {
+      const deadline = Date.now() + timeout;
+      let actual;
+      while (Date.now() < deadline) {
+        actual = await read();
+        if (predicate(actual)) return actual;
+        await new Promise(resolve => setTimeout(resolve, 300));
+      }
+      assert.fail(`Background observation timed out: ${JSON.stringify(actual)}`);
+    }
+    const cacheList = async () => (await (await fetch(`${server.origin}/api/reactions/caches?chartId=${raw.chartId}`)).json()).entries;
+    const state = async () => (await fetch(`${server.origin}/api/advanced-alert/state`)).json();
+    const entries = await until(cacheList, entries => entries.find(entry => entry.cacheId === cacheId)?.to > raw.to);
+    assert.equal(entries.find(entry => entry.cacheId === otherId).to, raw.to);
+    await patch("alert-rules", [{ ...rules[0], enabled: false }]);
+    await until(state, value => !Object.hasOwn(value.statuses, cacheId), 10_000);
+    assert.equal((await cacheList()).find(entry => entry.cacheId === otherId).to, raw.to);
+  } finally {
+    await server?.stop();
+    await fs.rm(stateRoot, { recursive: true, force: true });
+  }
+});
 const startVite = `
   import { createServer } from "vite";
   import fs from "node:fs/promises";
@@ -772,8 +834,8 @@ test("parallel results from one chart persist independently and continue under t
   assert.deepEqual(new Set((await list()).map(entry => entry.cacheId)), new Set([...ids, otherId]));
   const initialEntries = await list(raw.chartId);
   assert.equal(initialEntries.length, 3);
-  assert.deepEqual(new Set(initialEntries.map(entry => entry.name)), new Set(["unknown-1", "unknown-2", "unknown-3"]));
-  assert.equal((await list()).find(entry => entry.cacheId === otherId).name, "unknown-1");
+  assert.deepEqual(new Set(initialEntries.map(entry => entry.name)), new Set([`${raw.broker}:${raw.symbol} ${raw.chartId.slice(0, 8).toUpperCase()}`]));
+  assert.equal((await list()).find(entry => entry.cacheId === otherId).name, `${other.broker}:${other.symbol} ${other.chartId.slice(0, 8).toUpperCase()}`);
   async function rename(cacheId, name) {
     const response = await fetch(`${server.origin}/api/reactions/caches`, {
       method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cacheId, name }),
@@ -828,7 +890,7 @@ test("parallel results from one chart persist independently and continue under t
       assert.equal(await rows.count(), 4);
       assert.equal(await dialog.getByRole("dialog", { name: "Project cache" }).count(), 1);
       assert.deepEqual((await dialog.getByRole("columnheader").allTextContents()).slice(1, -1),
-        ["Cache name", "Analysis", "From", "To", "Saved", "Size"]);
+        ["Cache name", "Chart ID", "Analysis", "From", "To", "Saved", "Size"]);
       const currentRow = dialog.locator('[data-cache-entry][aria-current="true"]');
       assert.equal(await currentRow.locator(".indicator-cache-identity-line").getByText("Loaded", { exact: true }).count(), 1);
       if (process.env.TRADINGBOT_CACHE_SCREENSHOT) {
@@ -837,9 +899,15 @@ test("parallel results from one chart persist independently and continue under t
       const brokerHeadings = await dialog.locator(".indicator-cache-broker bdi").allTextContents();
       assert.ok(["FOREXCOM", "FXCM", "NEWBROKER", "OTHER", "TEST"].every(broker => brokerHeadings.includes(broker)));
       const editedRow = rows.filter({ has: page.locator(`[data-cache-load="${ids[2]}"]`) });
+      assert.equal(await editedRow.locator(".indicator-cache-chart-id").getAttribute("title"), raw.chartId);
+      assert.equal(await editedRow.locator(".indicator-cache-chart-id span").last().textContent(), raw.chartId.slice(0, 8).toUpperCase());
       await editedRow.locator(".indicator-cache-name").click();
       const nameInput = editedRow.getByRole("textbox", { name: "Cache name" });
-      await nameInput.fill("تحلیل طلا");
+      await nameInput.fill("تحلیل طلا").catch(async error => {
+        const focus = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 180));
+        const markup = await editedRow.locator(".indicator-cache-identity-line").innerHTML();
+        throw new Error(JSON.stringify({ focus, markup, pageErrors }), { cause: error });
+      });
       await page.waitForFunction(() => document.activeElement.value === "تحلیل طلا (3)");
       assert.equal(await nameInput.getAttribute("dir"), "auto");
       assert.equal((await list(raw.chartId)).find(entry => entry.cacheId === ids[2]).name, "تحلیل طلا (3)");
@@ -903,7 +971,7 @@ test("parallel results from one chart persist independently and continue under t
       assert.ok(await panel.evaluate(panel => panel.scrollWidth === panel.clientWidth));
       assert.equal(await target.locator("time:visible").count(), 3);
       assert.deepEqual(await target.locator(".indicator-cache-compact-label:visible").allTextContents(),
-        ["Analysis", "From", "To", "Saved", "Size"]);
+        ["Chart ID", "Analysis", "From", "To", "Saved", "Size"]);
       await page.setViewportSize({ width: 700, height: 375 });
       assert.ok(await panel.evaluate(panel => panel.scrollWidth === panel.clientWidth));
       assert.equal(await dialog.locator("[data-cache-resume]").count(), 0);
@@ -1262,7 +1330,7 @@ test("latest applied and live results survive server restart and are isolated by
         return [footer.getBoundingClientRect().right - clock.getBoundingClientRect().right,
           Number.parseFloat(getComputedStyle(footer).paddingRight)];
       });
-      assert.deepEqual(clockInset, [6, 6]);
+      assert.deepEqual(clockInset, [8, 8]);
       await tab.setViewportSize({ width: 1280, height: 720 });
       await tab.waitForSelector('#realtimeStatusFooter[data-state="active"]');
       assert.equal(await tab.locator("#liveCalculationStatusFooter").getAttribute("data-state"), "inactive");
@@ -1317,7 +1385,7 @@ test("latest applied and live results survive server restart and are isolated by
 
       const [report] = await Promise.all([tab.waitForEvent("popup"), tab.locator("#reportBtn").click()]);
       assert.equal(new URL(report.url()).searchParams.get("follow"), "1");
-      await report.waitForSelector('#timeline');
+      await report.waitForSelector('#review-timeline');
       const initialHash = await report.locator("body").getAttribute("data-payload-hash");
       const reportId = new URL(report.url()).pathname.slice("/info/".length);
       const latestUrl = `${server.origin}/api/info/${reportId}?latest=1`;

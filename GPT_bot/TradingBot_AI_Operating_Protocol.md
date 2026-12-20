@@ -3,10 +3,12 @@ title: TradingBot Portable AI Task Protocol
 document_role: procedure
 lifecycle: maintained
 owner: ai-engineering-workflow
-last_modified_at: 2026-12-13T22:48:41+03:30
+last_modified_at: 2026-12-19T22:13:08+03:30
 ---
 
 # TradingBot portable AI task protocol
+
+For a new assistant, use the [portable library](../engineering/docs/ai/README.md), [project instructions](../engineering/docs/ai/project-instructions.md), [knowledge and mirror procedure](../engineering/docs/ai/knowledge-and-mirror.md), [commands](../engineering/docs/ai/commands-and-verification.md) and relevant [project decisions](../engineering/docs/ai/project-decisions.md). Client-specific entry points route here. No prior local assistant profile is necessary to read these documents.
 
 Use this form in a ChatGPT project or another assistant session with a partial view of TradingBot. Include the [root project instructions](../AGENTS.md), the [engineering workflow](../engineering/docs/ai/engineering-workflow.md), and the source or selected references needed for the task.
 

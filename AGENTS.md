@@ -1,8 +1,10 @@
 # TradingBot project instructions
 
-**last_modified_at:** `2026-12-13T22:52:37+03:30`
+**last_modified_at:** `2026-12-19T22:13:08+03:30`
 
 Read this file and any nearer applicable `AGENTS.md` before substantial work. Start at the [engineering documentation index](engineering/docs/README.md) to find the owner of the affected contract. Use the [AI engineering workflow](engineering/docs/ai/engineering-workflow.md) for execution steps, including packages, detached workspaces, and documentation audits.
+
+The maintained [portable AI instruction library](engineering/docs/ai/README.md) is required for project onboarding in any assistant. Follow its [project instructions](engineering/docs/ai/project-instructions.md), [knowledge and mirror procedure](engineering/docs/ai/knowledge-and-mirror.md), [command guide](engineering/docs/ai/commands-and-verification.md), and [user decision register](engineering/docs/ai/project-decisions.md) where applicable. They carry project-specific standing instructions independently of Codex or a prior account. Historical notes remain evidence under the authority order below.
 
 ## Authority and conflicts
 

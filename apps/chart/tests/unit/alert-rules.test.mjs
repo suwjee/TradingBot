@@ -1,6 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { alertEventLabel, alertObservedEventLabel, createAlertMonitor, normalizeAlertRule } from "../../src/features/alerts/rules.js";
+import { alertEventLabel, alertObservedEventLabel, alertStepSummary, createAlertMonitor, normalizeAlertRule, normalizeAlertStep } from "../../src/features/alerts/rules.js";
+
+test("dashboard step summaries keep selected qualifiers and omit unrestricted options", () => {
+  const summary = step => alertStepSummary(normalizeAlertStep(step));
+  assert.equal(summary({ behavior: "a", direction: "bullish", action: "verify" }), "A bullish");
+  assert.equal(summary({ behavior: "stopall", direction: "bullish", action: "verify", verdict: "T" }), "StopAll bullish (T)");
+  assert.equal(summary({ behavior: "e", action: "verify", number: 0 }), "E");
+  assert.equal(summary({ behavior: "e", family: "blue", number: 2, direction: "bearish", verdict: "F", action: "stop" }), "E blue 2 bearish (F) Stop");
+  assert.equal(summary({ behavior: "stopall", action: "verify", na: "active" }), "StopAll N/A active");
+  assert.equal(summary({ behavior: "change-direction", changeTo: "bearish" }), "Change direction to bearish");
+  assert.equal(summary(["bullish:s-red@T", "bearish:s-blue"]), "S Red bullish (T) or S Blue bearish");
+});
 
 const rule = normalizeAlertRule({
   id: "rule-1", name: "rule-1", enabled: true, sound: true, seconds: 3,
@@ -224,4 +235,108 @@ test("history revalidation clears a partial sequence when its required verdict c
   const corrected = payload([{ ...initial, trueFalse: "T" }], [{ ...s("red", 12), trueFalse: "T" }]);
   assert.deepEqual(monitor.advance([advanced], corrected, 12, { revalidateHistory: true }), []);
   assert.equal(monitor.progress(rule.id), 0);
+});
+
+const behaviorRule = (id, steps, operators = []) => normalizeAlertRule({ ...rule, id, steps, operators });
+const behavior = (kind, action = "verify", extra = {}) => ({ behavior: kind, action, ...extra });
+
+test("new rules require an action, every connector and a direction-change target", () => {
+  assert.equal(behaviorRule("missing", [{ behavior: "s" }]), null);
+  assert.equal(behaviorRule("missing", [behavior("s"), behavior("e")]), null);
+  assert.equal(behaviorRule("missing", [behavior("s"), behavior("e")], [""]), null);
+  assert.equal(behaviorRule("missing", [{ behavior: "change-direction" }]), null);
+  assert.equal(behaviorRule("invalid", [behavior("change-direction", "stop", { changeTo: "bullish" })]), null);
+  assert.equal(behaviorRule("invalid", [behavior("a", "verify", { verdict: "T" })]), null);
+  assert.equal(behaviorRule("invalid", [behavior("e", "stop", { number: -1 })]), null);
+  assert.ok(behaviorRule("valid", [{ behavior: "change-direction", changeTo: "bearish" }]));
+  assert.equal(behaviorRule("previous-direction", [{ behavior: "change-direction", direction: "bearish", changeTo: "bearish" }]).steps[0].direction, "");
+  assert.ok(behaviorRule("valid", [behavior("e", "stop", { family: "red", number: 0 })]));
+});
+
+test("new AND and OR connectors evaluate left-to-right and strictly later events can mix directions", () => {
+  const first = behaviorRule("first", [behavior("s"), behavior("e"), behavior("stopall")], ["AND", "OR"]);
+  const second = behaviorRule("second", [behavior("s"), behavior("e"), behavior("stopall")], ["OR", "AND"]);
+  const monitor = createAlertMonitor();
+  monitor.baseline(10);
+  const result = { directions: {
+    bullish: { sZones: [s("red", 12)], stopAlls: [stop(3, 11), stop(4, 15)] },
+    bearish: { eZones: [{ ...stop(2, 12), family: "blue" }, { ...stop(3, 14), family: "red" }] },
+  } };
+  assert.deepEqual(monitor.advance([first, second], result, 15).map(match => [match.rule.id, match.events.map(event => event.time)]), [
+    ["first", [11]], ["first", [12, 14]], ["first", [15]], ["second", [12, 15]],
+  ]);
+  assert.equal(monitor.progress(second.id), 0);
+  assert.deepEqual(monitor.advance([first, second], result, 16), []);
+});
+
+test("new filters distinguish verify and stop, family, exact number, verdict and N/A", () => {
+  const rules = [
+    behaviorRule("e-any", [behavior("e", "verify", { number: 0 })]),
+    behaviorRule("red2-stop", [behavior("e", "stop", { direction: "bullish", family: "red", number: 2, verdict: "F" })]),
+    behaviorRule("s-stop", [behavior("s", "stop", { family: "blue" })]),
+    behaviorRule("a-stop", [behavior("a", "stop")]),
+    behaviorRule("stopall-active", [behavior("stopall", "verify", { na: "active" })]),
+    behaviorRule("stopall-deactive", [behavior("stopall", "stop", { na: "deactive" })]),
+  ];
+  const monitor = createAlertMonitor();
+  monitor.baseline(10);
+  const eventTime = seconds => `1970-01-01 03:30:${String(seconds).padStart(2, "0")}`;
+  const result = { directions: { bullish: {
+    aZones: [{ sourceTime: 1, reactionBreakTime: 11 }],
+    sZones: [s("blue", 12)],
+    eZones: [{ ...stop(2, 13), family: "red", trueFalse: "F" }, { ...stop(1, 14), family: "blue" },
+      { ...stop(undefined, 17), family: "red" }],
+    stopAlls: [{ ...stop(1, 15), trueFalseRepeated: true }, { ...stop(2, 16), trueFalse: "T", stopEventTime: 24 }],
+    bridgeOutput: {
+      aZones: [{ stop: { eventTime: eventTime(20) } }],
+      sZones: [{ stop: { eventTime: eventTime(21) } }],
+      eZones: [{ stop: { eventTime: eventTime(22) } }, { stop: { eventTime: null } }],
+    },
+  } } };
+  assert.deepEqual(monitor.advance(rules, result, 25).map(({ rule, events }) => [rule.id, events[0].time]), [
+    ["e-any", 13], ["e-any", 14], ["stopall-active", 15], ["a-stop", 20], ["s-stop", 21], ["red2-stop", 22], ["stopall-deactive", 24],
+  ]);
+});
+
+test("new sequence progress is cleared when historical correction changes a selected filter", () => {
+  const configured = behaviorRule("revalidate", [behavior("stopall", "verify", { na: "active" }), behavior("s")], ["AND"]);
+  const monitor = createAlertMonitor();
+  monitor.baseline(10);
+  const initial = { ...stop(3, 11), trueFalseRepeated: true };
+  monitor.advance([configured], payload([initial], []), 11);
+  assert.equal(monitor.progress(configured.id), 1);
+  const corrected = { ...initial, trueFalse: "T", trueFalseRepeated: false };
+  assert.deepEqual(monitor.advance([configured], payload([corrected], [s("red", 12)]), 12, { revalidateHistory: true }), []);
+  assert.equal(monitor.progress(configured.id), 0);
+});
+
+test("Order Audit, PH/PL, trend changes and active liquidity use their own exact events", () => {
+  const rules = [
+    behaviorRule("order-verify", [behavior("order-audit", "verify", { direction: "bearish" })]),
+    behaviorRule("order-stop", [behavior("order-audit", "stop")]),
+    behaviorRule("ph-stop", [behavior("ph", "stop", { number: 3, direction: "bearish" })]),
+    behaviorRule("pl-verify", [behavior("pl", "verify", { direction: "bullish" })]),
+    behaviorRule("pl-stop", [behavior("pl", "stop")]),
+    behaviorRule("reverse", [{ behavior: "change-direction", changeTo: "bullish" }]),
+    behaviorRule("reverse-legacy", [{ behavior: "change-direction", direction: "bullish", changeTo: "bullish" }]),
+    behaviorRule("wrong-target", [{ behavior: "change-direction", changeTo: "bearish" }]),
+    behaviorRule("liquidity-verify", [behavior("active-liquidity")]),
+    behaviorRule("liquidity-stop", [behavior("active-liquidity", "stop")]),
+  ];
+  const monitor = createAlertMonitor();
+  monitor.baseline(10);
+  const result = { directions: {
+    bearish: { orderAudit: [{ direction: "bullish", firstTime: 1, breakTime: 5, stopHitEventTime: 14 }],
+      bridgeOutput: { orderAudit: [{ structure: { breakoutCandle: { eventTime: "1970-01-01 03:30:12" } } }] },
+      primaryHighs: [{ ...stop(3, 16), stopEventTime: 20 }],
+      liquidity: [{ sourceTime: 8, activeLineVisibleFrom: 13, visibleFrom: 12, collectedTime: 19 },
+        { sourceTime: 9, activeLineVisibleFrom: null, visibleFrom: 15, collectedTime: 18 }],
+    },
+    bullish: { trendTransitions: [{ previousDirection: "bearish", direction: "bullish", sourceTime: 18, eventTime: 20 }],
+      primaryLows: [{ ...stop(2, 21), stopEventTime: 22 }] },
+  } };
+  assert.deepEqual(monitor.advance(rules, result, 23).map(({ rule, events }) => [rule.id, events[0].time]), [
+    ["order-verify", 12], ["liquidity-verify", 13], ["order-stop", 14], ["liquidity-stop", 19],
+    ["ph-stop", 20], ["reverse", 20], ["reverse-legacy", 20], ["pl-verify", 21], ["pl-stop", 22],
+  ]);
 });

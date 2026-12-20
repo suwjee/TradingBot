@@ -1,8 +1,8 @@
 # TradingBot Bearish Algorithm Reference — Current Standalone Specification
 
 **Document Version:** `5.4.33`  
-**Last Modified:** `2026-12-17T01:15:43+03:30`  
-**last_modified_at:** `2026-12-17T01:15:43+03:30`  
+**Last Modified:** `2026-12-20T11:20:40+03:30`  
+**last_modified_at:** `2026-12-20T11:20:40+03:30`  
 **document_role:** `reference`  
 **lifecycle:** `maintained`  
 **owner:** `engine/algorithms`  
@@ -134,7 +134,7 @@ The position algorithm reference defines [Foundation liquidity](TradingBot_Posit
 | `__init__.py` | Engine package marker | `unversioned` | 0 | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
 | `bridge/__init__.py` | Bridge package marker | `unversioned` | 1 | 64 | `2bc59770b9d4313c0e6306287d074487b9e1672dbaf3ada9a8be381e7123f0b8` |
 | `bridge/live_pipeline.py` | Production module | `1.3.2` | 545 | 24975 | `c3ae1bab0952b651c5efc80614b1f9b363e8ff5d50ecb00ce5386a495450fe9a` |
-| `bridge/trading_pipeline.py` | Final reconciled calculation objects | `1.16.0 (impl 1.23.7)` | 4015 | 164419 | `27c7f4971cfbe7983e4aa47ecdc462a987668be1c87f8f2750317f89e96370b3` |
+| `bridge/trading_pipeline.py` | Final reconciled calculation objects | `1.16.0 (impl 1.23.8)` | 4035 | 165522 | `9a56e62fb69b0b1bcb675f53950c963090893f98e6e796e3510c34a3e9f85fc4` |
 | `pipeline/__init__.py` | Compatibility package wrapper | `unversioned` | 28 | 653 | `d22a1b81495a6c97b5eccc4d921b1ba4b709bfbcd39be6ef34b9014690b9f460` |
 | `pipeline/a_zone_detector.py` | BlueState and first-stop/inherited/double-stop routes | `1.7.0 (impl 1.8.1)` | 1069 | 43435 | `a77c57d1c2e148461e5c9a5f1f9ea569a1a66c64e5b97b08380ec0d6a16d8593` |
 | `pipeline/blue_line_detector.py` | Confirmed Reaction/Reset, Fibonacci, exact confirmation prefix | `2.4.1` | 590 | 21498 | `0171a1bfc48bc40b3b82781ac935614b75905a740e69b703ef3654d897d76df5` |
@@ -467,7 +467,7 @@ Legacy serialization contains no trading recalculation. Decimal prices are strin
 
 ### 13.3 Response envelope
 
-The envelope contains `engine`, `version`, `pipelineVersion`, nullable `primaryVersion`, `blueLineVersion`, `aVersion`, `sVersion`, nullable `eVersion` and `stopAllVersion`, enablement booleans, `timeframe`, `actualFrom`, `actualTo`, and `directions`. The runtime telemetry is `timings.phasesMs` and `timings.bridgeTotalMs`. `activeDirection` is added only when a reversal is published within the request horizon. Each calculated direction owns its finalized Reaction/Reset/Blue/A/S/E/StopAll/OrderAudit arrays. Section 13.10 specifies the subsequent verdict annotations.
+The envelope contains `engine`, `version`, `pipelineVersion`, nullable `primaryVersion`, `blueLineVersion`, `aVersion`, `sVersion`, nullable `eVersion` and `stopAllVersion`, enablement booleans, `timeframe`, `actualFrom`, `actualTo`, and `directions`. The runtime telemetry is `timings.phasesMs` and `timings.bridgeTotalMs`. `activeDirection` is added only when a reversal is published within the request horizon. Each calculated direction owns its finalized Reaction/Reset/Blue/A/S/E/StopAll/OrderAudit arrays. Section 13.10 specifies the subsequent verdict annotations. The finalized PH and PL rows expose nullable `stopEventTime` for the first strict RAW crossing after their decision within their owning regime, including its exact reversal event.
 
 ### 13.4 Optional Bridge Output
 
@@ -863,8 +863,8 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 - Assignment `_PIPELINE_DIR = _ENGINE_ROOT / 'pipeline'` (L35).
 - Assignment `_DTFMT = '{:04d}-{:02d}-{:02d} {:02d}:{:02d}:{:02d}'` (L49).
 - Assignment `TRADING_PIPELINE_VERSION = '1.16.0'` (L52).
-- Assignment `TRADING_PIPELINE_IMPLEMENTATION_VERSION = '1.23.7'` (L53).
-- Assignment `TRADING_PIPELINE_LAST_MODIFIED = '2026-12-17T01:15:43+03:30'` (L54).
+- Assignment `TRADING_PIPELINE_IMPLEMENTATION_VERSION = '1.23.8'` (L53).
+- Assignment `TRADING_PIPELINE_LAST_MODIFIED = '2026-12-20T11:16:45+03:30'` (L54).
 - Assignment `MBL_EXTENSION_CANDLES = 400` (L55).
 - Assignment `_WORKER_GC_THRESHOLD = 48000` (L56).
 - Assignment `TEHRAN = ZoneInfo('Asia/Tehran')` (L58).
@@ -1052,20 +1052,21 @@ MBL retains the red dotted line, fixed source/price, 9px label and maximum 400 a
 - Function `calculate_primary_structures.commit_high(point)` (L3499-L3507).
 - Function `build_direction_output(direction: str, args, engines: EngineBundle, market: MarketContext, state: PipelineState, timings: dict[str, float], *, omit_replaced=False)` (L3536-L3610).
 - Function `merge_regime_outputs(regimes)` (L3612-L3638).
-- Function `build_reversed_trend_outputs(args, engines, market, transition, timings, *, live=None, closed_regime=None, project_extended=None)` (L3641-L3746).
-- Function `build_reversed_trend_outputs.calculate(context, direction, continuation=None, *, omit_replaced=False)` (L3654-L3663).
-- Function `build_reversed_trend_outputs.publish(group, index_offset, first_time, *, stopped=False)` (L3665-L3682).
-- Function `build_reversed_trend_outputs.calculate_closed(current=current, boundary=boundary, current_direction=current_direction)` (L3689-L3705).
-- Function `build_reversed_trend_outputs.empty_lists(item)` (L3715-L3720).
-- Function `build_response_payload(args, engines: EngineBundle, market: MarketContext, state: PipelineState, timings: dict[str, float], pipeline_started: float, *, closed_regime=None)` (L3749-L3903).
-- Function `build_response_payload.project_extended(context, candidate, reversal)` (L3802-L3829).
-- Function `build_response_payload.stopall_confirmation_closed(row)` (L3849-L3850).
-- Function `_market_calculation_scope(reaction)` (L3907-L3921).
-- Function `calculate_live_from_raw(args, engines: EngineBundle, rows: list[dict], *, report_stage=None)` (L3924-L3928).
-- Function `calculate_live_from_buckets(args, engines: EngineBundle, buckets: LiveMarketBuckets, *, live_views: LiveMarketViews | None=None, bucket_delta: BucketAppend | None=None, report_stage=None, live_stages=None)` (L3931-L3946).
-- Function `_run_live_calculation(args, engines, prepare_market, market_inputs, report_stage, *, closed_regime=None, live_stages=None, dirty=0)` (L3949-L3965).
-- Function `configure_calculation_worker()` (L3968-L3972).
-- Function `main()` (L3975-L4007).
+- Function `publish_primary_stop_times(direction_payloads, first_crossing)` (L3641-L3657).
+- Function `build_reversed_trend_outputs(args, engines, market, transition, timings, *, live=None, closed_regime=None, project_extended=None)` (L3660-L3765).
+- Function `build_reversed_trend_outputs.calculate(context, direction, continuation=None, *, omit_replaced=False)` (L3673-L3682).
+- Function `build_reversed_trend_outputs.publish(group, index_offset, first_time, *, stopped=False)` (L3684-L3701).
+- Function `build_reversed_trend_outputs.calculate_closed(current=current, boundary=boundary, current_direction=current_direction)` (L3708-L3724).
+- Function `build_reversed_trend_outputs.empty_lists(item)` (L3734-L3739).
+- Function `build_response_payload(args, engines: EngineBundle, market: MarketContext, state: PipelineState, timings: dict[str, float], pipeline_started: float, *, closed_regime=None)` (L3768-L3923).
+- Function `build_response_payload.project_extended(context, candidate, reversal)` (L3821-L3848).
+- Function `build_response_payload.stopall_confirmation_closed(row)` (L3869-L3870).
+- Function `_market_calculation_scope(reaction)` (L3927-L3941).
+- Function `calculate_live_from_raw(args, engines: EngineBundle, rows: list[dict], *, report_stage=None)` (L3944-L3948).
+- Function `calculate_live_from_buckets(args, engines: EngineBundle, buckets: LiveMarketBuckets, *, live_views: LiveMarketViews | None=None, bucket_delta: BucketAppend | None=None, report_stage=None, live_stages=None)` (L3951-L3966).
+- Function `_run_live_calculation(args, engines, prepare_market, market_inputs, report_stage, *, closed_regime=None, live_stages=None, dirty=0)` (L3969-L3985).
+- Function `configure_calculation_worker()` (L3988-L3992).
+- Function `main()` (L3995-L4027).
 
 #### `pipeline/__init__.py`
 - Assignment `_pipeline_dir = str(Path(__file__).resolve().parent)` (L10).
@@ -3133,9 +3134,9 @@ if __name__ == "__main__":
 
 ### 16.4 `bridge/trading_pipeline.py` — Final reconciled calculation objects
 
-**SHA-256:** `27c7f4971cfbe7983e4aa47ecdc462a987668be1c87f8f2750317f89e96370b3`  
-**Bytes:** `164419`  
-**LF count:** `4015`
+**SHA-256:** `9a56e62fb69b0b1bcb675f53950c963090893f98e6e796e3510c34a3e9f85fc4`  
+**Bytes:** `165522`  
+**LF count:** `4035`
 
 <!-- EXACT-SOURCE-BEGIN:bridge/trading_pipeline.py -->
 ````python
@@ -3191,8 +3192,8 @@ _DTFMT = "{:04d}-{:02d}-{:02d} {:02d}:{:02d}:{:02d}"
 
 
 TRADING_PIPELINE_VERSION = "1.16.0"
-TRADING_PIPELINE_IMPLEMENTATION_VERSION = "1.23.7"
-TRADING_PIPELINE_LAST_MODIFIED = "2026-12-17T01:15:43+03:30"
+TRADING_PIPELINE_IMPLEMENTATION_VERSION = "1.23.8"
+TRADING_PIPELINE_LAST_MODIFIED = "2026-12-20T11:16:45+03:30"
 MBL_EXTENSION_CANDLES = 400
 _WORKER_GC_THRESHOLD = 48_000
 
@@ -6779,6 +6780,25 @@ def merge_regime_outputs(regimes):
     return output
 
 
+def publish_primary_stop_times(direction_payloads, first_crossing):
+    """Expose the strict RAW stop of a confirmed PH/PL within its own regime."""
+    reversal_times = {
+        (row["previousDirection"], row["sourceTime"]): row["eventTime"]
+        for group in direction_payloads.values()
+        for row in group.get("trendTransitions", ())
+    }
+    for direction, group in direction_payloads.items():
+        for segment in group.get("calculationSegments", (group,)):
+            end = segment.get("calculationEndTime")
+            boundary = reversal_times.get((direction, end), end)
+            for collection, stop_direction in (("primaryHighs", "bearish"), ("primaryLows", "bullish")):
+                for row in segment.get(collection, ()):
+                    stopped = first_crossing(stop_direction, row["decisionEventTime"] + 1, row["price"])
+                    row["stopEventTime"] = stopped if stopped is not None and (
+                        boundary is None or stopped <= boundary
+                    ) else None
+
+
 def build_reversed_trend_outputs(args, engines, market, transition, timings, *,
                                  live=None, closed_regime=None, project_extended=None):
     """Alternate fresh directional regimes without carrying prior input/state."""
@@ -6984,6 +7004,7 @@ def build_response_payload(
     through = (market.candles[market.end_index].timestamp
                + market.chronology.timeframe - timedelta(seconds=1))
     find_repair = repair_crossing_lookup(market.lower_index, local_datetime, epoch, through=through)
+    publish_primary_stop_times(payload["directions"], find_repair)
     raw_timeframe = getattr(args, "raw_timeframe", 1)
     closed_through = min(epoch(through) + 1, epoch(market.seconds[-1].timestamp) + raw_timeframe)
 

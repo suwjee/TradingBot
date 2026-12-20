@@ -352,8 +352,8 @@
 .panel-resize-handle:focus-visible::after { background: var(--ui-accent); }
 
 @media (max-width: 760px) {
-  .object-tree,
-  .object-tree.is-pinned {
+  :where(:root:not([data-desktop-site])) .object-tree,
+  :where(:root:not([data-desktop-site])) .object-tree.is-pinned {
     position: fixed;
     top: calc(var(--ui-topbar-height) + var(--ui-shell-gap));
     right: 0;
@@ -366,19 +366,19 @@
     box-shadow: var(--ui-shadow-panel);
   }
 
-  .panel-resize-handle { display: none; }
+  :where(:root:not([data-desktop-site])) .panel-resize-handle { display: none; }
 }
 
 @media (max-width: 520px) {
-  .object-tree,
-  .object-tree.is-pinned {
+  :where(:root:not([data-desktop-site])) .object-tree,
+  :where(:root:not([data-desktop-site])) .object-tree.is-pinned {
     width: calc(100vw - var(--ui-rail-width));
     min-width: 0;
   }
 
-  .object-row { grid-template-columns: 4px minmax(0, 1fr) var(--ui-touch-target); }
-  .object-row > .object-quick-action { display: none; }
-  .object-row > .object-context,
-  .object-row > .object-context > .object-more { width: var(--ui-touch-target); height: var(--ui-touch-target); }
-  .object-context-mobile { display: flex !important; }
+  :where(:root:not([data-desktop-site])) .object-row { grid-template-columns: 4px minmax(0, 1fr) var(--ui-touch-target); }
+  :where(:root:not([data-desktop-site])) .object-row > .object-quick-action { display: none; }
+  :where(:root:not([data-desktop-site])) .object-row > .object-context,
+  :where(:root:not([data-desktop-site])) .object-row > .object-context > .object-more { width: var(--ui-touch-target); height: var(--ui-touch-target); }
+  :where(:root:not([data-desktop-site])) .object-context-mobile { display: flex !important; }
 }
