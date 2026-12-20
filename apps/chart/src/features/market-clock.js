@@ -11,6 +11,7 @@ export function mountMarketClock({ trigger, getInstrument }) {
   const clockDate = clock.querySelector("[data-clock-date]");
   const clockTime = clock.querySelector("[data-clock-time]");
   trigger.title = "Tehran time · Market hours";
+  trigger.insertAdjacentHTML("beforeend", `<span class="market-clock-compact"><span data-market-clock-label></span><b data-market-clock-value></b></span>`);
   trigger.insertAdjacentHTML("afterend", `
     <section class="market-clock-popup hidden" id="marketClockPopup" popover="manual" aria-labelledby="marketClockTitle">
       <header>
@@ -24,11 +25,18 @@ export function mountMarketClock({ trigger, getInstrument }) {
         <span data-market-transition></span>
         <b data-market-remaining></b>
       </div>
+      <div class="market-clock-local">
+        <span>Tehran time</span>
+        <time data-market-local-time></time>
+      </div>
       <footer>
         <a data-market-source target="_blank" rel="noopener noreferrer">Source</a>
       </footer>
     </section>`);
   const menu = trigger.nextElementSibling;
+  const compactLabel = trigger.querySelector("[data-market-clock-label]");
+  const compactValue = trigger.querySelector("[data-market-clock-value]");
+  const localTime = menu.querySelector("[data-market-local-time]");
   const instrumentLabel = menu.querySelector("[data-market-instrument]");
   const status = menu.querySelector("[data-market-status]");
   const transition = menu.querySelector("[data-market-transition]");
@@ -64,13 +72,19 @@ export function mountMarketClock({ trigger, getInstrument }) {
     }
     if (status.textContent !== statusText) status.textContent = statusText;
     if (session.nextAt) {
-      transition.textContent = session.state === "open" ? "Closes in" : "Opens in";
-      remaining.textContent = marketCountdown(session.nextAt, now);
+      const label = session.state === "open" ? "Closes in" : "Opens in";
+      const countdown = marketCountdown(session.nextAt, now);
+      if (transition.textContent !== label) transition.textContent = label;
+      if (compactLabel.textContent !== label) compactLabel.textContent = label;
+      remaining.textContent = countdown;
+      compactValue.textContent = countdown;
     } else {
       transition.textContent = session.continuous ? "24/7 trading"
         : session.reason === "holiday" ? "Holiday hours unavailable"
         : instrument ? "Schedule unavailable for this instrument" : "Select a symbol to see its session";
       remaining.textContent = "";
+      if (compactLabel.textContent) compactLabel.textContent = "";
+      if (compactValue.textContent !== statusText) compactValue.textContent = statusText;
     }
     source.hidden = !session.source;
     menu.querySelector("footer").hidden = !session.source;
@@ -83,6 +97,8 @@ export function mountMarketClock({ trigger, getInstrument }) {
     const [date, time] = formatTehranMetadataTime(Math.floor(now / 1000)).split(" ");
     if (clockDate.textContent !== date) clockDate.textContent = date;
     if (clockTime.textContent !== time) clockTime.textContent = time;
+    localTime.dateTime = clock.dateTime;
+    localTime.textContent = `${date} ${time}`;
     refreshMenu(now);
   }
 
@@ -95,7 +111,7 @@ export function mountMarketClock({ trigger, getInstrument }) {
   function setOpen(nextOpen) {
     clearTimeout(closeTimer);
     if (nextOpen) {
-      refreshMenu(Date.now());
+      tick();
       if (!open) {
         menu.classList.remove("hidden");
         menu.showPopover?.();
@@ -143,7 +159,7 @@ export function mountMarketClock({ trigger, getInstrument }) {
   });
   document.addEventListener("pointerdown", event => {
     if (open && !includes(event.target)) setOpen(false);
-  });
+  }, true);
   document.addEventListener("keydown", event => {
     if (!open || event.key !== "Escape") return;
     if (menu.contains(document.activeElement)) trigger.focus();
@@ -155,4 +171,5 @@ export function mountMarketClock({ trigger, getInstrument }) {
   document.addEventListener("fullscreenchange", () => setOpen(false));
   document.addEventListener("visibilitychange", () => tick());
   scheduleTick();
+  return { refresh: tick };
 }

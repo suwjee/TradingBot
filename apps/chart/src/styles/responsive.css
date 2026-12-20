@@ -1,0 +1,433 @@
+/* Adaptive workstation chrome. Desktop controls retain their original locations. */
+.compact-trigger, .compact-scrim, .compact-sheet, .compact-fullscreen-exit, .compact-symbol-label, .compact-symbol-heading { display: none; }
+
+@media (max-width: 1024px), (max-width: 1366px) and (pointer: coarse) {
+  :root:where(:not([data-desktop-site])) {
+    --ui-topbar-height: 42px;
+    --ui-statusbar-height: 36px;
+    --ui-rail-width: 0px;
+    --compact-bottom-height: var(--ui-statusbar-height);
+    --ui-text-2xs: 11px;
+    --ui-text-xs: 12px;
+    --ui-text-sm: 13px;
+    --ui-text-base: 14px;
+    --ui-text-md: 14px;
+    --ui-text-lg: 16px;
+    --ui-text-muted: #596575;
+  }
+  :where(:root:not([data-desktop-site])) .app {
+    --ui-topbar-height: 42px;
+    --ui-statusbar-height: 36px;
+    --ui-rail-width: 0px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "header" "workspace" "status";
+    grid-template-rows: var(--ui-topbar-height) minmax(0, 1fr) var(--ui-statusbar-height);
+    gap: 0;
+  }
+  :where(:root:not([data-desktop-site])) .app .topbar {
+    grid-area: header;
+    display: block;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ui-border-strong) transparent;
+    scroll-padding-inline: 40px 8px;
+    overscroll-behavior-inline: contain;
+    touch-action: pan-x;
+    border-bottom: 1px solid var(--ui-border-subtle);
+  }
+  :where(:root:not([data-desktop-site])) .app .topbar::after { display: none; }
+  :where(:root:not([data-desktop-site])) .app .topbar-scroll {
+    display: flex;
+    align-items: center;
+    width: max-content;
+    min-width: 100%;
+    min-height: 36px;
+    height: 100%;
+    gap: 8px;
+    padding: 0 max(6px, env(safe-area-inset-right)) 0 max(6px, env(safe-area-inset-left));
+  }
+  :where(:root:not([data-desktop-site])) button, :where(:root:not([data-desktop-site])) summary, :where(:root:not([data-desktop-site])) select, :where(:root:not([data-desktop-site])) input, :where(:root:not([data-desktop-site])) a { -webkit-tap-highlight-color: transparent; }
+  :where(:root:not([data-desktop-site])) button:enabled:active, :where(:root:not([data-desktop-site])) summary:active { background-color: var(--ui-bg-active); }
+  :where(:root:not([data-desktop-site])) :is(.btn.primary, .cooking-primary, .candle-button.primary, .candle-icon-button.primary):enabled:active { background-color: var(--ui-accent-active); }
+  :where(:root:not([data-desktop-site])) .app .topbar .compact-trigger {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    display: grid;
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: var(--ui-bg-surface);
+    color: var(--ui-text-primary);
+  }
+  :where(:root:not([data-desktop-site])) .compact-trigger svg { width: 17px; height: 17px; }
+  :where(:root:not([data-desktop-site])) .app .topbar .compact-trigger[aria-expanded="true"] { background: var(--ui-accent-soft); color: var(--ui-accent); border-color: var(--ui-border-selected); }
+  :where(:root:not([data-desktop-site])) .app .topbar-left {
+    display: flex;
+    flex: 0 0 auto;
+    max-width: none;
+    overflow: visible;
+    gap: 8px;
+    align-items: center;
+  }
+  :where(:root:not([data-desktop-site])) .app .status-scroll[data-scroll-after] { mask-image: linear-gradient(90deg, black calc(100% - 14px), transparent); }
+  :where(:root:not([data-desktop-site])) .app .status-scroll[data-scroll-before] { mask-image: linear-gradient(90deg, transparent, black 10px); }
+  :where(:root:not([data-desktop-site])) .app .status-scroll[data-scroll-before][data-scroll-after] { mask-image: linear-gradient(90deg, transparent, black 10px, black calc(100% - 14px), transparent); }
+  :where(:root:not([data-desktop-site])) .app .status-scroll:focus-within { mask-image: none; }
+  :where(:root:not([data-desktop-site])) .topbar-left .symbol-control {
+    flex: 0 0 auto;
+    min-width: 0;
+    max-width: 148px;
+    font-size: 13px;
+    font-weight: 650;
+    min-height: 34px;
+    gap: 3px;
+    padding-inline: 4px;
+  }
+  :where(:root:not([data-desktop-site])) .app .topbar-left .symbol-control[data-compact-symbol] { font-size: 0; }
+  :where(:root:not([data-desktop-site])) .symbol-control .compact-symbol-label { display: grid; order: -1; min-width: 0; text-align: start; }
+  :where(:root:not([data-desktop-site])) .compact-symbol-label strong { font-size: 12px; font-weight: 650; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; }
+  :where(:root:not([data-desktop-site])) .compact-symbol-label small { height: 0; visibility: hidden; font-size: 10px; line-height: 1.2; color: var(--ui-text-secondary); overflow: hidden; text-overflow: ellipsis; }
+  :where(:root:not([data-desktop-site])) .topbar[data-scrolled] .compact-symbol-label small:not(:empty) { height: auto; visibility: visible; }
+  :where(:root:not([data-desktop-site])) .symbol-control[data-compact-symbol] .ui-icon { flex: 0 0 13px; width: 13px; }
+  :where(:root:not([data-desktop-site])) .topbar-scroll .topbar-left .divider { display: none; }
+  :where(:root:not([data-desktop-site])) .timeframes { gap: 0; }
+  :where(:root:not([data-desktop-site])) .timeframes .tf, :where(:root:not([data-desktop-site])) .timeframes .timeframe-menu-button { min-width: 32px; min-height: 34px; padding-inline: 4px; font-size: 11px; border-radius: 6px; }
+  :where(:root:not([data-desktop-site])) .timeframes .timeframe-menu-button {
+    order: -1;
+    display: inline-flex;
+    align-items: center;
+    gap: 1px;
+    padding-inline: 5px;
+    border-color: var(--ui-border-selected);
+    background: var(--ui-accent-soft);
+    color: var(--ui-accent);
+  }
+  :where(:root:not([data-desktop-site])) .timeframe-menu-button::before { content: attr(data-current-timeframe); }
+  :where(:root:not([data-desktop-site])) .app .topbar-left .timeframes .tf.active { display: none; }
+  :where(:root:not([data-desktop-site])) .app .topbar-scroll :is(.top-drawing-tools, .top-actions) {
+    position: static;
+    transform: none;
+    display: flex;
+    flex: 0 0 auto;
+    width: max-content;
+    min-width: max-content;
+    max-width: none;
+    align-items: center;
+    gap: 0;
+    overflow: visible;
+    overscroll-behavior-inline: auto;
+    touch-action: pan-x;
+  }
+  :where(:root:not([data-desktop-site])) .app .topbar-scroll .top-drawing-tools { padding: 1px; border-radius: 8px; border-color: var(--ui-border-subtle); }
+  :where(:root:not([data-desktop-site])) .app .topbar-scroll .top-actions { padding-inline-start: 4px; border-inline-start: 1px solid var(--ui-border-subtle); }
+  :where(:root:not([data-desktop-site])) .app .topbar-scroll .top-drawing-tools .tool, :where(:root:not([data-desktop-site])) .app .topbar-scroll .top-actions .icon-btn {
+    flex: 0 0 34px;
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+    border-radius: 7px;
+    touch-action: pan-x;
+  }
+  :where(:root:not([data-desktop-site])) .app .topbar-scroll :is(.top-drawing-tools, .top-actions) button :is(svg, .ui-icon) { width: 16px; height: 16px; }
+  :where(:root:not([data-desktop-site])) .app .topbar-scroll .realtime-chart-icon { width: 19px; height: 19px; }
+  :where(:root:not([data-desktop-site])) .app .topbar-scroll .top-drawing-tools .tool::after { display: none; }
+  :where(:root:not([data-desktop-site])) .app .topbar-scroll .top-actions .divider { display: block; height: 18px; margin-inline: 4px; }
+  :where(:root:not([data-desktop-site])) .app .workspace-header-slot { flex: 1 1 0; min-width: 0; height: 100%; overflow-x: auto; }
+  :where(:root:not([data-desktop-site])) .workspace-header-slot :is(h1, .candle-export-heading) { white-space: normal; }
+  :where(:root:not([data-desktop-site])) .workspace-header-slot :is(.candle-export-header, .cooking-header, .alert-workspace-header) { height: 100%; gap: 12px; border: 0; padding-inline: 0; }
+  :where(:root:not([data-desktop-site])) .workspace-header-slot h1 { font-size: 15px; font-weight: 650; letter-spacing: -.015em; }
+  :where(:root:not([data-desktop-site])) .workspace-header-slot :is(.candle-export-logo, .alert-title-icon) { width: 30px; height: 30px; border-radius: 8px; }
+  :where(:root:not([data-desktop-site])) .workspace-header-slot .cooking-header > svg { width: 30px; height: 30px; padding: 6px; border-radius: 8px; background: var(--ui-accent-soft); }
+  :where(:root:not([data-desktop-site])) .app :is(.workspace, .workspace.has-pinned-panel) { grid-area: workspace; grid-template-columns: minmax(0, 1fr); gap: 0; }
+  :where(:root:not([data-desktop-site])) .app .chart-shell { grid-column: 1; grid-row: 1; }
+
+  /* The workspace menu has its own vertical overflow on short screens. */
+  :where(:root:not([data-desktop-site])) .app[data-compact-menu] .topbar { z-index: calc(var(--ui-z-panel) + 10); }
+  :where(:root:not([data-desktop-site])) .app .compact-scrim { display: block; position: fixed; inset: 0; background: var(--ui-scrim); z-index: calc(var(--ui-z-panel) + 5); }
+  :where(:root:not([data-desktop-site])) .app .compact-sheet {
+    position: fixed;
+    z-index: calc(var(--ui-z-dropdown) - 2);
+    inset: calc(var(--ui-topbar-height) + 6px) max(8px, env(safe-area-inset-right)) auto auto;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    width: min(440px, calc(100% - 16px));
+    max-height: calc(var(--app-viewport-height, 100dvh) - var(--ui-topbar-height) - var(--ui-statusbar-height) - 12px);
+    overflow: hidden;
+    border: 1px solid var(--ui-border);
+    border-radius: 18px;
+    background: var(--ui-bg-surface);
+    box-shadow: var(--ui-shadow-dialog);
+  }
+  :where(:root:not([data-desktop-site])) .app .compact-sheet-navigation { inset-inline: max(8px, env(safe-area-inset-left)) auto; width: min(332px, calc(100% - 16px)); }
+  :where(:root:not([data-desktop-site])) .compact-nav-heading { margin: 10px 12px 2px; padding-top: 12px; border-top: 1px solid var(--ui-border-subtle); color: var(--ui-text-secondary); font-size: 12px; font-weight: 600; }
+  :where(:root:not([data-desktop-site])) .compact-sheet-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 4px 8px 4px 16px; border-bottom: 1px solid var(--ui-border-subtle); }
+  :where(:root:not([data-desktop-site])) .compact-sheet-heading h2 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.02em; }
+  :where(:root:not([data-desktop-site])) .compact-sheet-close { width: 44px; height: 44px; border-radius: 10px; }
+  :where(:root:not([data-desktop-site])) .compact-sheet-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 8px; scrollbar-width: thin; }
+  :where(:root:not([data-desktop-site])) .app .compact-sheet .leftbar {
+    position: static;
+    width: 100%;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  :where(:root:not([data-desktop-site])) .compact-sheet .leftbar .tool {
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    width: 100%;
+    min-width: 0;
+    min-height: 48px;
+    height: auto;
+    margin: 0;
+    border: 1px solid transparent;
+    border-bottom-color: var(--ui-border-subtle);
+    border-radius: 8px;
+    text-align: start;
+    touch-action: manipulation;
+    white-space: normal;
+  }
+  :where(:root:not([data-desktop-site])) .app .compact-sheet .tool.active { border-color: var(--ui-border-selected); background: var(--ui-accent-soft); color: var(--ui-accent); }
+  :where(:root:not([data-desktop-site])) .compact-sheet .leftbar button :is(svg, .ui-icon) { flex-shrink: 0; width: 20px; height: 20px; }
+  :where(:root:not([data-desktop-site])) .compact-sheet .nav-item.active::before { display: none; }
+  :where(:root:not([data-desktop-site])) .compact-sheet .nav-item::after {
+    content: attr(data-label);
+    position: static;
+    transform: none;
+    margin: 0;
+    padding: 0;
+    font: 550 13px/1.4 var(--ui-font-sans);
+    color: inherit;
+    background: transparent;
+    opacity: 1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+  }
+  :where(:root:not([data-desktop-site])) .compact-sheet .leftbar #navLogs { margin-top: 0; }
+  :where(:root:not([data-desktop-site])) .compact-sheet .leftbar :is(#dashboardBtn, #historyBtn, #profileBtn) { display: none; }
+  /* Runtime status stays scrollable; chart range metadata belongs to desktop. */
+  :where(:root:not([data-desktop-site])) .app .statusbar { grid-area: status; gap: 6px; padding: 0 max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left)); }
+  :where(:root:not([data-desktop-site])) .app .status-market, :where(:root:not([data-desktop-site])) .app .status-separator { display: none !important; }
+  :where(:root:not([data-desktop-site])) .app .status-scroll {
+    height: 100%;
+    zoom: 1;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ui-border-strong) transparent;
+    touch-action: pan-x;
+    scroll-snap-type: x proximity;
+  }
+  :where(:root:not([data-desktop-site])) .app .status-runtime { min-height: 32px; gap: 3px; padding: 0; border: 0; background: transparent; }
+  :where(:root:not([data-desktop-site])) .app .status-runtime > .status-group { min-height: 32px; padding-inline: 6px; gap: 4px; scroll-snap-align: start; border: 1px solid var(--ui-border-subtle); border-radius: 7px; background: var(--ui-bg-subtle); white-space: nowrap; }
+  :where(:root:not([data-desktop-site])) .app .status-runtime > .status-group:enabled:hover { background: var(--ui-bg-hover); }
+  :where(:root:not([data-desktop-site])) .app .status-runtime > .status-group b { font-size: 11px; font-weight: 600; }
+  :where(:root:not([data-desktop-site])) .app #cacheStatusFooter b { font-size: 0; }
+  :where(:root:not([data-desktop-site])) .app #cacheStatusFooter b::after { content: "Cache"; font-size: 11px; }
+  :where(:root:not([data-desktop-site])) .app .status-runtime .dot { flex-basis: 10px; height: 10px; }
+  :where(:root:not([data-desktop-site])) .app .status-runtime .dot::after { width: 5px; height: 5px; }
+  :where(:root:not([data-desktop-site])) .app .status-clock { min-height: 32px; padding-inline: 6px; border-radius: 7px; }
+  :where(:root:not([data-desktop-site])) .app .status-clock[data-market-state="open"] { border-color: var(--ui-border); box-shadow: inset 2px 0 var(--ui-positive); }
+  :where(:root:not([data-desktop-site])) .app .status-clock[data-market-state="closed"] { border-color: var(--ui-border); box-shadow: inset 2px 0 var(--ui-danger); }
+  :where(:root:not([data-desktop-site])) .app .statusbar .forex-trigger { min-width: 32px; min-height: 32px; border-radius: 7px; }
+  :where(:root:not([data-desktop-site])) .chart-head { left: 12px; top: 10px; max-width: calc(100% - 60px); gap: 6px; }
+  :where(:root:not([data-desktop-site])) .chart-shell:has(.indicator-range-handles:not(.hidden)) .chart-head { top: 28px; }
+  :where(:root:not([data-desktop-site])) .chart-head .instrument { display: none; }
+  :where(:root:not([data-desktop-site])) .ohlc { max-width: 100%; flex-wrap: wrap; gap: 4px 8px; padding: 5px 8px; font-size: 11px; border-radius: 8px; box-shadow: none; }
+  :where(:root:not([data-desktop-site])) .ohlc b { font-size: inherit; }
+  :where(:root:not([data-desktop-site])) .chart-nav-wrap { gap: 0; bottom: 29px; padding: 1px; border: 1px solid var(--ui-border-subtle); border-radius: 8px; background: color-mix(in srgb, var(--ui-bg-surface) 92%, transparent); box-shadow: var(--ui-shadow-sm); }
+  :where(:root:not([data-desktop-site])) .chart-nav-btn { width: 36px; height: 32px; opacity: 1; box-shadow: none; border-radius: 6px; background: transparent; }
+  :where(:root:not([data-desktop-site])) .chart-nav-btn .ui-icon { width: 15px; height: 15px; }
+  :where(:root:not([data-desktop-site])) .range-handle { top: 0; min-width: 44px; height: 36px; }
+  :where(:root:not([data-desktop-site])) .app :is(.object-tree, .object-tree.is-pinned, .indicator-backdrop, #indicatorModal.is-pinned) {
+    position: fixed;
+    inset: calc(var(--ui-topbar-height) + 8px) 8px calc(var(--compact-bottom-height) + 8px) auto;
+    width: min(520px, calc(100% - 16px));
+    min-width: 0;
+    height: auto;
+    max-height: none;
+    padding: 0;
+    border-radius: 12px;
+  }
+  :where(:root:not([data-desktop-site])) .app :is(.indicator-panel, #indicatorModal.is-pinned .indicator-panel) {
+    width: 100%;
+    min-width: 0;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    border-radius: 12px;
+    box-shadow: var(--ui-shadow-dialog);
+  }
+  :where(:root:not([data-desktop-site])) .app .panel-resize-handle { display: none; }
+  :where(:root:not([data-desktop-site])) .indicator-header { min-height: 56px; padding: 6px 12px; }
+  :where(:root:not([data-desktop-site])) .indicator-header strong, :where(:root:not([data-desktop-site])) .object-tree header strong { font-size: 15px; }
+  :where(:root:not([data-desktop-site])) .indicator-header .master-switch, :where(:root:not([data-desktop-site])) .indicator-panel .toggle-row { display: flex; align-items: center; min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .indicator-panel .module-row, :where(:root:not([data-desktop-site])) .indicator-panel [data-indicator-page="inputs"] .style-group-body .module-row { min-height: 48px; gap: 12px; }
+  :where(:root:not([data-desktop-site])) .indicator-panel .module-toggle, :where(:root:not([data-desktop-site])) .indicator-header .master-switch > span {
+    flex-shrink: 0;
+    width: 48px;
+    height: 24px;
+    padding-inline: 5px;
+    font-size: 10px;
+  }
+  :where(:root:not([data-desktop-site])) .indicator-panel .module-toggle::after, :where(:root:not([data-desktop-site])) .indicator-header .master-switch > span::after {
+    top: 2px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+  }
+  :where(:root:not([data-desktop-site])) .indicator-panel .module-toggle-input:checked + .module-toggle::after,
+  :where(:root:not([data-desktop-site])) .indicator-header .master-switch input:checked + span::after { transform: translateX(22px); }
+  :where(:root:not([data-desktop-site])) .indicator-panel .module-row b, :where(:root:not([data-desktop-site])) .indicator-panel .toggle-row strong { font-size: 13px; }
+  :where(:root:not([data-desktop-site])) .indicator-panel .toggle-row > span { width: 42px; height: 24px; flex-shrink: 0; }
+  :where(:root:not([data-desktop-site])) .indicator-panel .toggle-row > span::after { width: 18px; height: 18px; top: 2px; left: 2px; }
+  :where(:root:not([data-desktop-site])) .indicator-panel .toggle-row > input:checked + span::after { transform: translateX(18px); }
+  :where(:root:not([data-desktop-site])) .indicator-panel .range-calendar { flex-basis: 44px; min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .indicator-panel .range-shortcuts button { min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .indicator-panel .style-group-header, :where(:root:not([data-desktop-site])) .indicator-panel .style-module-header { min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .indicator-panel .style-module-actions button { min-width: 44px; min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .indicator-tabs { min-height: 48px; overflow-x: auto; gap: 6px; background: var(--ui-bg-subtle); padding-inline: 12px; }
+  :where(:root:not([data-desktop-site])) .indicator-tabs button { min-height: 44px; white-space: nowrap; }
+  :where(:root:not([data-desktop-site])) .indicator-panel > footer { min-height: 56px; flex-wrap: wrap; gap: 8px; padding: 6px 12px; }
+  :where(:root:not([data-desktop-site])) .indicator-panel > footer :is(button, .tpl-bar-btn) { min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .app :is(.indicator-close, .panel-pin, .object-tree header button, .object-tree footer button) { min-height: 44px; min-width: 44px; }
+  :where(:root:not([data-desktop-site])) .object-list .object-row { min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .drawing-toolbar { max-width: calc(100% - 16px); min-height: 36px; }
+  :where(:root:not([data-desktop-site])) .drawing-toolbar :is(button, select, input[type="text"]) { min-height: 34px; }
+  :where(:root:not([data-desktop-site])) .drawing-toolbar button { min-width: 34px; }
+  :where(:root:not([data-desktop-site])) .drawing-toolbar .toolbar-grip { min-width: 24px; }
+  :where(:root:not([data-desktop-site])) .indicator-panel .color-swatch-trigger { min-width: 44px; min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .qg-color-picker { width: min(360px, calc(100% - 16px)); max-height: calc(var(--app-viewport-height, 100dvh) - 16px); overflow: auto; }
+  :where(:root:not([data-desktop-site])) .qg-palette { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; }
+  :where(:root:not([data-desktop-site])) .qg-palette button { width: 100%; height: 30px; }
+  :where(:root:not([data-desktop-site])) .qg-custom-color { min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .qg-custom-color input { min-width: 44px; min-height: 44px; }
+  :where(:root:not([data-desktop-site])) :is(.range-label, .qg-opacity-row, .opacity-control) input[type="range"] { min-height: 32px; }
+  :where(:root:not([data-desktop-site])) :is(.range-label, .qg-opacity-row, .opacity-control) input[type="range"]::-webkit-slider-thumb { width: 18px; height: 18px; margin-top: -8px; }
+  :where(:root:not([data-desktop-site])) :is(.range-label, .qg-opacity-row, .opacity-control) input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; }
+  :where(:root:not([data-desktop-site])) :is(.modal, .settings-panel, .picker-card, .candle-decision-dialog) { max-width: 100%; max-height: calc(var(--app-viewport-height, 100dvh) - 16px); border-radius: 16px; }
+  :where(:root:not([data-desktop-site])) .modal { overflow: auto; }
+  :where(:root:not([data-desktop-site])) .modal-actions { flex-wrap: wrap; }
+  :where(:root:not([data-desktop-site])) :is(.modal, .settings-panel, .picker-card, .popover, .candle-export-view, .alert-workspace, .cooking-workspace, .price-alert-dialog) :is(.btn, .icon-btn, .date-field, .candle-button, .candle-icon-button) { min-height: 44px; }
+  :where(:root:not([data-desktop-site])) :is(.modal, .settings-panel, .picker-card, .popover, .price-alert-dialog) .icon-btn { min-width: 44px; }
+  :where(:root:not([data-desktop-site])) .candle-export-view .candle-icon-button { min-width: 44px; }
+  :where(:root:not([data-desktop-site])) :is(.modal, .settings-panel, .picker-card, .popover, .indicator-panel, .candle-export-view, .alert-workspace, .cooking-workspace, .price-alert-dialog) :is(select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"]), textarea) { font-size: 16px; max-width: 100%; }
+  :where(:root:not([data-desktop-site])) :is(.modal, .settings-panel, .picker-card, .indicator-panel, .candle-export-view, .alert-workspace, .price-alert-dialog) :is(select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"])) { min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .chart-pref-tabs button, :where(:root:not([data-desktop-site])) .modern-chart-settings > footer button, :where(:root:not([data-desktop-site])) .chart-pref { min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .modern-chart-settings > footer .primary { background: var(--ui-accent); color: var(--ui-text-on-accent); }
+  :where(:root:not([data-desktop-site])) .chart-pref-body { padding: 16px; }
+  :where(:root:not([data-desktop-site])) .chart-pref-tabs button { border-radius: 10px; }
+  :where(:root:not([data-desktop-site])) .chart-pref-group h3 { font-size: 15px; margin-bottom: 10px; }
+  :where(:root:not([data-desktop-site])) .chart-pref { padding: 10px 12px; gap: 10px; font-size: 13px; }
+  :where(:root:not([data-desktop-site])) .chart-pref small { font-size: 12px; }
+  :where(:root:not([data-desktop-site])) .chart-pref input[role="switch"] { min-height: 24px; width: 40px; }
+  :where(:root:not([data-desktop-site])) .chart-pref input[role="switch"]::after { width: 18px; height: 18px; }
+  :where(:root:not([data-desktop-site])) .chart-pref input[role="switch"]:checked::after { transform: translateX(14px); }
+  :where(:root:not([data-desktop-site])) .timeframe-menu {
+    max-height: min(600px, calc(var(--app-viewport-height, 100dvh) - var(--ui-topbar-height) - 16px));
+  }
+  :where(:root:not([data-desktop-site])) .timeframe-menu-row { grid-template-columns: minmax(0, 1fr) 44px; }
+  :where(:root:not([data-desktop-site])) .timeframe-menu-row button { min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .symbol-menu { top: calc(var(--ui-topbar-height) + 6px); bottom: auto; display: grid; grid-template-rows: auto minmax(0, 1fr); border-radius: 14px; max-height: calc(var(--app-viewport-height, 100dvh) - var(--ui-topbar-height) - var(--ui-statusbar-height) - 12px); }
+  :where(:root:not([data-desktop-site])) .compact-symbol-heading { display: flex; align-items: center; justify-content: space-between; min-height: 54px; padding: 4px 8px 4px 16px; border-bottom: 1px solid var(--ui-border-subtle); }
+  :where(:root:not([data-desktop-site])) .compact-symbol-heading h2 { margin: 0; font-size: 16px; font-weight: 650; }
+  :where(:root:not([data-desktop-site])) #symbolList { min-height: 0; max-height: none; overflow-y: auto; }
+  :where(:root:not([data-desktop-site])) .symbol-group-toggle { min-height: 44px; font-size: 14px; }
+  :where(:root:not([data-desktop-site])) .symbol-row :is(.symbol-bookmark, .symbol-delete, .symbol-copy-id) { min-width: 44px; min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .symbol-menu .symbol-row { grid-template-columns: minmax(0, 1fr) repeat(3, 44px); }
+  :where(:root:not([data-desktop-site])) .picker-card > :is(header, footer) button, :where(:root:not([data-desktop-site])) .month-nav button { min-height: 44px; min-width: 44px; }
+  :where(:root:not([data-desktop-site])) .picker-days button { width: 100%; min-height: 40px; }
+  :where(:root:not([data-desktop-site])) .alert-dashboard, :where(:root:not([data-desktop-site])) .cooking-layout { gap: 16px; padding: clamp(12px, 2.5vw, 24px); }
+  :where(:root:not([data-desktop-site])) .alert-rule-row, :where(:root:not([data-desktop-site])) .cooking-panel { border-radius: 14px; box-shadow: var(--ui-shadow-sm); }
+  :where(:root:not([data-desktop-site])) .alert-dialog-header h2, :where(:root:not([data-desktop-site])) .cooking-panel h2 { font-size: 17px; }
+  :where(:root:not([data-desktop-site])) .alert-step-body { border-radius: 12px; }
+  :where(:root:not([data-desktop-site])) .alert-workspace :is(input:not([type="checkbox"]), select) { border-radius: 9px; }
+  :where(:root:not([data-desktop-site])) .alert-workspace .alert-toggle, :where(:root:not([data-desktop-site])) .alert-rule-row { min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .alert-step-head .alert-actions { gap: 4px; }
+  :where(:root:not([data-desktop-site])) .cooking-workspace :is(button, summary) { min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .cooking-panel { padding: 16px; }
+  :where(:root:not([data-desktop-site])) .cooking-context { line-height: 1.55; margin: 12px 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--ui-border-subtle); background: var(--ui-bg-subtle); font-size: 13px; }
+  :where(:root:not([data-desktop-site])) .cooking-workspace textarea { font-size: 15px; height: clamp(240px, 42dvh, 430px); min-height: 200px; border-radius: 10px; line-height: 1.55; }
+  :where(:root:not([data-desktop-site])) .cooking-actions { margin-top: 12px; }
+  :where(:root:not([data-desktop-site])) .cooking-actions .cooking-primary { min-height: 48px; border-radius: 10px; }
+  :where(:root:not([data-desktop-site])) .cooking-reference summary { align-content: center; }
+  :where(:root:not([data-desktop-site])) .toast { bottom: calc(var(--ui-statusbar-height) + 8px); grid-template-columns: 32px minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
+  :where(:root:not([data-desktop-site])) .toast #toastClose, :where(:root:not([data-desktop-site])) .launcher-release-notice button { min-width: 44px; min-height: 44px; }
+  :where(:root:not([data-desktop-site])) :is(button, select, input, textarea):focus-visible { scroll-margin-block: 8px; }
+  :where(:root:not([data-desktop-site])):fullscreen .app { grid-template-areas: "workspace"; grid-template-rows: minmax(0, 1fr); }
+  :where(:root:not([data-desktop-site])):fullscreen .compact-fullscreen-exit {
+    display: grid;
+    position: fixed;
+    z-index: var(--ui-z-toolbar);
+    top: max(8px, env(safe-area-inset-top));
+    right: max(8px, env(safe-area-inset-right));
+    width: 44px;
+    height: 44px;
+    background: var(--ui-bg-surface);
+    border: 1px solid var(--ui-border);
+    box-shadow: var(--ui-shadow-sm);
+  }
+}
+
+@media (max-width: 840px) {
+  :where(:root:not([data-desktop-site])) .alert-dashboard { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 600px) {
+  :where(:root:not([data-desktop-site])) .topbar-left .symbol-control { max-width: 120px; }
+  :where(:root:not([data-desktop-site])) .app .topbar-scroll { padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+  :where(:root:not([data-desktop-site])) .app :is(.object-tree, .object-tree.is-pinned, .indicator-backdrop, #indicatorModal.is-pinned) { width: calc(100% - 16px); }
+  :where(:root:not([data-desktop-site])) .indicator-heading strong { font-size: 13px; }
+  :where(:root:not([data-desktop-site])) .indicator-header { gap: 4px; padding-inline: 8px; }
+  :where(:root:not([data-desktop-site])) .indicator-panel > footer { justify-content: space-between; }
+  :where(:root:not([data-desktop-site])) .indicator-panel > footer #indicatorStatus { display: none; }
+  :where(:root:not([data-desktop-site])) .indicator-panel > footer button { padding-inline: 8px; }
+  :where(:root:not([data-desktop-site])) .position-toggle-groups { grid-template-columns: minmax(0, 1fr); }
+  :where(:root:not([data-desktop-site])) .drawing-toolbar { left: 8px; right: 8px; }
+  :where(:root:not([data-desktop-site])) .symbol-menu .symbol-row { grid-template-columns: minmax(0, 1fr); padding: 12px; border: 1px solid var(--ui-border-subtle); border-radius: 12px; margin-bottom: 8px; }
+  :where(:root:not([data-desktop-site])) .symbol-menu .symbol-select { grid-template-columns: minmax(0, 1fr); }
+  :where(:root:not([data-desktop-site])) .symbol-menu .symbol-row :is(.symbol-bookmark, .symbol-delete, .symbol-copy-id) { position: static; }
+  :where(:root:not([data-desktop-site])) .symbol-menu .symbol-row { grid-template-columns: minmax(0, 1fr) repeat(3, 44px); }
+  :where(:root:not([data-desktop-site])) .symbol-menu .symbol-select { grid-column: 1 / -1; }
+  :where(:root:not([data-desktop-site])) .symbol-menu .symbol-updated { position: static; max-width: none; }
+  :where(:root:not([data-desktop-site])) .symbol-menu .symbol-updated { grid-column: 1; grid-row: 2; align-self: center; }
+  :where(:root:not([data-desktop-site])) .symbol-menu .symbol-bookmark { grid-column: 2; grid-row: 2; }
+  :where(:root:not([data-desktop-site])) .symbol-menu .symbol-copy-id { grid-column: 3; grid-row: 2; }
+  :where(:root:not([data-desktop-site])) .symbol-menu .symbol-delete { grid-column: 4; grid-row: 2; }
+  :where(:root:not([data-desktop-site])) .symbol-menu .symbol-meta { white-space: normal; }
+  :where(:root:not([data-desktop-site])) .symbol-menu .symbol-title { display: flex; flex-wrap: wrap; }
+  :where(:root:not([data-desktop-site])) .symbol-menu .symbol-range { grid-template-columns: minmax(0, 1fr); }
+  :where(:root:not([data-desktop-site])) .symbol-menu .symbol-range i { display: none; }
+  :where(:root:not([data-desktop-site])) .symbol-menu .symbol-range small span { white-space: normal; overflow-wrap: anywhere; }
+  :where(:root:not([data-desktop-site])) .alert-dashboard, :where(:root:not([data-desktop-site])) .cooking-layout { padding: 12px; }
+  :where(:root:not([data-desktop-site])) .alert-workspace .alert-actions { justify-content: flex-start; }
+  :where(:root:not([data-desktop-site])) .alert-form-intro .alert-field { flex-basis: 100%; max-width: none; }
+  :where(:root:not([data-desktop-site])) .cooking-panel { padding: 14px; }
+  :where(:root:not([data-desktop-site])) .cooking-workspace textarea { height: clamp(220px, 39dvh, 340px); }
+  :where(:root:not([data-desktop-site])) .cooking-actions { align-items: center; flex-direction: column-reverse; }
+  :where(:root:not([data-desktop-site])) .cooking-actions .cooking-primary { width: 100%; }
+  :where(:root:not([data-desktop-site])) .cooking-actions .cooking-help { margin: 0; font-size: 12px; }
+  :where(:root:not([data-desktop-site])) .chart-pref-tabs { scrollbar-width: thin; }
+  :where(:root:not([data-desktop-site])) .chart-pref { flex-wrap: wrap; }
+  :where(:root:not([data-desktop-site])) .chart-pref :is(select, input[type="number"]) { max-width: 100%; }
+  :where(:root:not([data-desktop-site])) .price-alert-actions { flex-wrap: wrap; }
+}
+
+@media (max-width: 380px) {
+  :where(:root:not([data-desktop-site])) .app .topbar-left .symbol-control { max-width: 116px; }
+  :where(:root:not([data-desktop-site])) .picker-card .picker-days { gap: 2px; }
+}

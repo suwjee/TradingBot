@@ -63,9 +63,9 @@
 }
 .modern-chart-settings > footer .primary { border-color: var(--ui-accent); }
 @media (max-width: 540px) {
-  .chart-pref-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .chart-pref-tabs { display: flex; border-inline-end: 0; border-bottom: 1px solid var(--ui-border-subtle); padding: 6px; }
-  .chart-pref-body { padding: 12px; }
+  :where(:root:not([data-desktop-site])) .chart-pref-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  :where(:root:not([data-desktop-site])) .chart-pref-tabs { display: flex; border-inline-end: 0; border-bottom: 1px solid var(--ui-border-subtle); padding: 6px; }
+  :where(:root:not([data-desktop-site])) .chart-pref-body { padding: 12px; }
 }
 
 .indicator-range-field { min-width: 0; }

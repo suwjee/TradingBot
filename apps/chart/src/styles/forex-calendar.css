@@ -156,27 +156,27 @@
 .forex-mobile-sections { display: none; }
 .forex-dialog :focus-visible, .forex-settings :focus-visible, .forex-marker-detail :focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
 @media (max-width: 660px) {
-  .forex-calendar-list { grid-template-columns: minmax(0, 1fr); }
-  .forex-event-group { max-height: none; overflow: visible; }
-  .forex-event-group > h3 { position: static; }
-  .forex-dialog-header, .forex-calendar-body { padding-inline: 12px; }
-  .forex-next { flex-wrap: wrap; }
-  .forex-mobile-sections {
+  :where(:root:not([data-desktop-site])) .forex-calendar-list { grid-template-columns: minmax(0, 1fr); }
+  :where(:root:not([data-desktop-site])) .forex-event-group { max-height: none; overflow: visible; }
+  :where(:root:not([data-desktop-site])) .forex-event-group > h3 { position: static; }
+  :where(:root:not([data-desktop-site])) .forex-dialog-header, :where(:root:not([data-desktop-site])) .forex-calendar-body { padding-inline: 12px; }
+  :where(:root:not([data-desktop-site])) .forex-next { flex-wrap: wrap; }
+  :where(:root:not([data-desktop-site])) .forex-mobile-sections {
     display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 3px; margin: 0 0 8px;
     border: 1px solid var(--ui-border-subtle); border-radius: 9px; background: var(--ui-bg-subtle);
   }
-  .forex-mobile-sections button {
+  :where(:root:not([data-desktop-site])) .forex-mobile-sections button {
     min-height: 36px; border: 1px solid transparent; border-radius: 6px; cursor: pointer;
     color: var(--ui-text-secondary); background: transparent; font: 650 max(12px, .8125rem) var(--ui-font-sans);
   }
-  .forex-mobile-sections button[aria-pressed="true"] { border-color: var(--ui-border-selected); background: var(--ui-bg-surface); color: var(--ui-focus); }
-  .forex-calendar-list[data-group="upcoming"] > #forex-past,
-  .forex-calendar-list[data-group="past"] > #forex-upcoming { display: none; }
+  :where(:root:not([data-desktop-site])) .forex-mobile-sections button[aria-pressed="true"] { border-color: var(--ui-border-selected); background: var(--ui-bg-surface); color: var(--ui-focus); }
+  :where(:root:not([data-desktop-site])) .forex-calendar-list[data-group="upcoming"] > #forex-past,
+  :where(:root:not([data-desktop-site])) .forex-calendar-list[data-group="past"] > #forex-upcoming { display: none; }
 }
 @media (pointer: coarse) {
-  .forex-filter, .forex-settings .forex-open-calendar, .forex-calendar-options summary, .forex-mobile-sections button { min-height: 44px; }
-  .forex-event { grid-template-columns: minmax(4.5rem, auto) minmax(0, 1fr) 44px; }
-  .forex-source-link { width: 44px; height: 44px; }
+  :where(:root:not([data-desktop-site])) .forex-filter, :where(:root:not([data-desktop-site])) .forex-settings .forex-open-calendar, :where(:root:not([data-desktop-site])) .forex-calendar-options summary, :where(:root:not([data-desktop-site])) .forex-mobile-sections button { min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .forex-event { grid-template-columns: minmax(4.5rem, auto) minmax(0, 1fr) 44px; }
+  :where(:root:not([data-desktop-site])) .forex-source-link { width: 44px; height: 44px; }
 }
 
 .launcher-disconnected[hidden] { display: none; }

@@ -39,3 +39,11 @@ export function setAnchoredPopoverOpen({ menu, trigger, open, ...position }) {
   if (open) positionAnchoredPopover({ menu, trigger, ...position });
   return open;
 }
+
+export function dismissDialogOnBackdrop(dialog, close = () => dialog.close()) {
+  dialog.addEventListener("click", event => {
+    if (!dialog.open || event.target !== dialog) return;
+    const { left, right, top, bottom } = dialog.getBoundingClientRect();
+    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) close();
+  });
+}

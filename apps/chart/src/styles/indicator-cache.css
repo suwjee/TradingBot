@@ -89,6 +89,8 @@
 .indicator-cache-table thead th { border-block-end: 1px solid var(--ui-border); }
 .indicator-cache-table thead .indicator-cache-pick { width: 46px; }
 .indicator-cache-table thead .indicator-cache-analysis { width: 12%; }
+.indicator-cache-table thead .indicator-cache-chart-id { width: 11%; }
+.indicator-cache-chart-id { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .indicator-cache-table thead :is(.indicator-cache-from, .indicator-cache-to, .indicator-cache-saved) { width: 12%; }
 .indicator-cache-table thead .indicator-cache-size { width: 10%; }
 .indicator-cache-table thead .indicator-cache-actions { width: 88px; }
@@ -293,9 +295,9 @@
 .indicator-cache-detail code { font: var(--ui-text-2xs) var(--ui-font-mono); overflow-wrap: anywhere; }
 .indicator-cache-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (max-width: 800px) {
-  .indicator-cache-dialog { --cache-gutter: var(--ui-space-3); }
-  .indicator-cache-table, .indicator-cache-table thead, .indicator-cache-table tbody, .indicator-cache-table tr { display: block; }
-  .indicator-cache-table thead th:not(.indicator-cache-pick) {
+  :where(:root:not([data-desktop-site])) .indicator-cache-dialog { --cache-gutter: var(--ui-space-3); }
+  :where(:root:not([data-desktop-site])) .indicator-cache-table, :where(:root:not([data-desktop-site])) .indicator-cache-table thead, :where(:root:not([data-desktop-site])) .indicator-cache-table tbody, :where(:root:not([data-desktop-site])) .indicator-cache-table tr { display: block; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-table thead th:not(.indicator-cache-pick) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -303,19 +305,19 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .indicator-cache-table thead .indicator-cache-pick {
+  :where(:root:not([data-desktop-site])) .indicator-cache-table thead .indicator-cache-pick {
     display: block;
     width: auto;
     padding: var(--ui-space-1) var(--ui-space-3);
   }
-  .indicator-cache-compact-label { display: block; color: var(--ui-text-secondary); font-weight: var(--ui-weight-semibold); }
-  .indicator-cache-table .indicator-cache-broker th { display: block; padding-inline: var(--ui-space-3); }
-  .indicator-cache-table tr[data-cache-entry] {
+  :where(:root:not([data-desktop-site])) .indicator-cache-compact-label { display: block; color: var(--ui-text-secondary); font-weight: var(--ui-weight-semibold); }
+  :where(:root:not([data-desktop-site])) .indicator-cache-table .indicator-cache-broker th { display: block; padding-inline: var(--ui-space-3); }
+  :where(:root:not([data-desktop-site])) .indicator-cache-table tr[data-cache-entry] {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
     grid-template-areas:
       "pick identity identity actions"
-      "analysis analysis analysis analysis"
+      "chart-id chart-id analysis analysis"
       "from from to to"
       "saved saved size size";
     align-items: center;
@@ -323,20 +325,21 @@
     padding: var(--ui-space-3);
     border-block-end: 1px solid var(--ui-border);
   }
-  .indicator-cache-table tr[aria-current="true"] { box-shadow: inset 2px 0 var(--ui-accent); }
-  .indicator-cache-table tr[aria-current="true"] .indicator-cache-pick { box-shadow: none; }
-  .indicator-cache-table tbody tr:last-child { border-block-end: 0; }
-  .indicator-cache-table tr td { display: block; min-width: 0; padding: 0; border: 0; }
-  .indicator-cache-table td:is(.indicator-cache-pick, .indicator-cache-actions) { padding-inline: 0; }
-  .indicator-cache-pick { grid-area: pick; }
-  .indicator-cache-identity { grid-area: identity; }
-  .indicator-cache-actions { grid-area: actions; }
-  .indicator-cache-analysis { grid-area: analysis; }
-  .indicator-cache-from { grid-area: from; }
-  .indicator-cache-to { grid-area: to; }
-  .indicator-cache-saved { grid-area: saved; }
-  .indicator-cache-size { grid-area: size; text-align: start; }
-  .indicator-cache-table .indicator-cache-analysis {
+  :where(:root:not([data-desktop-site])) .indicator-cache-table tr[aria-current="true"] { box-shadow: inset 2px 0 var(--ui-accent); }
+  :where(:root:not([data-desktop-site])) .indicator-cache-table tr[aria-current="true"] .indicator-cache-pick { box-shadow: none; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-table tbody tr:last-child { border-block-end: 0; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-table tr td { display: block; min-width: 0; padding: 0; border: 0; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-table td:is(.indicator-cache-pick, .indicator-cache-actions) { padding-inline: 0; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-pick { grid-area: pick; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-identity { grid-area: identity; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-chart-id { grid-area: chart-id; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-actions { grid-area: actions; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-analysis { grid-area: analysis; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-from { grid-area: from; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-to { grid-area: to; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-saved { grid-area: saved; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-size { grid-area: size; text-align: start; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-table .indicator-cache-analysis {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -344,23 +347,45 @@
     padding-block-start: var(--ui-space-2);
     border-block-start: 1px solid var(--ui-border-subtle);
   }
-  .indicator-cache-table .indicator-cache-timestamp { line-height: var(--ui-leading-normal); }
-  .indicator-cache-metrics { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ui-space-1) var(--ui-space-2); }
+  :where(:root:not([data-desktop-site])) .indicator-cache-table .indicator-cache-timestamp { line-height: var(--ui-leading-normal); }
+  :where(:root:not([data-desktop-site])) .indicator-cache-metrics { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ui-space-1) var(--ui-space-2); }
 }
 @media (max-width: 540px) {
-  .indicator-cache-dialog { --cache-gutter: var(--ui-space-2); }
-  .indicator-app-cache-groups { grid-template-columns: minmax(0, 1fr); padding-inline: var(--ui-space-3); }
+  :where(:root:not([data-desktop-site])) .indicator-cache-dialog { --cache-gutter: var(--ui-space-2); }
+  :where(:root:not([data-desktop-site])) .indicator-app-cache-groups { grid-template-columns: minmax(0, 1fr); padding-inline: var(--ui-space-3); }
 }
 @media (pointer: coarse) {
-  .indicator-cache-dialog :is(.btn, .icon-btn, .indicator-cache-name, .indicator-app-cache-option, .indicator-cache-pick-control) {
+  :where(:root:not([data-desktop-site])) .indicator-cache-dialog :is(.btn, .icon-btn, .indicator-cache-name, .indicator-app-cache-option, .indicator-cache-pick-control) {
     min-height: var(--ui-touch-target);
   }
-  .indicator-cache-dialog :is(.icon-btn, .indicator-cache-pick-control) { min-width: var(--ui-touch-target); }
-  .indicator-cache-table thead .indicator-cache-actions { width: 112px; }
-  .indicator-cache-table thead .indicator-cache-pick { width: 64px; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-dialog :is(.icon-btn, .indicator-cache-pick-control) { min-width: var(--ui-touch-target); }
+  :where(:root:not([data-desktop-site])) .indicator-cache-table thead .indicator-cache-actions { width: 112px; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-table thead .indicator-cache-pick { width: 64px; }
 }
 @media (max-width: 800px) and (pointer: coarse) {
-  .indicator-cache-table thead .indicator-cache-pick { width: auto; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-table thead .indicator-cache-pick { width: auto; }
+}
+@media (max-width: 800px) {
+  :where(:root:not([data-desktop-site])) #indicatorCacheManager {
+    --cache-inset: 8px;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+  :where(:root:not([data-desktop-site])) #indicatorCacheManager .indicator-cache-dialog { --cache-gutter: 10px; overflow: hidden; border-radius: 12px; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-dialog > .modal-title { padding-block: 6px 4px; font-size: 15px; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-dialog .transfer-heading-icon { width: 30px; height: 30px; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-dialog .indicator-cache-toolbar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; padding-bottom: 8px; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-dialog .indicator-cache-scope { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 3px; }
+  :where(:root:not([data-desktop-site])) #indicatorCacheManager .indicator-cache-dialog :is(.btn, .icon-btn, .indicator-cache-pick-control) { min-height: 34px; font-size: 12px; }
+  :where(:root:not([data-desktop-site])) #indicatorCacheManager .indicator-cache-dialog .icon-btn { width: 34px; min-width: 34px; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-dialog .indicator-cache-scope .btn { min-width: 0; gap: 4px; padding-inline: 3px; white-space: normal; line-height: 1.15; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-dialog .indicator-cache-scope svg { flex: 0 0 12px; width: 12px; height: 12px; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-dialog tr[data-cache-entry] { padding: 8px; gap: 6px; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-dialog .indicator-cache-footer { padding-block: 6px; }
+  :where(:root:not([data-desktop-site])) .indicator-cache-dialog .indicator-app-cache-option { padding-block: 7px; }
+}
+@media (max-width: 380px) {
+  :where(:root:not([data-desktop-site])) .indicator-cache-dialog .indicator-cache-scope svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .indicator-cache-dialog :is(.btn, .icon-btn) { transition: none; }

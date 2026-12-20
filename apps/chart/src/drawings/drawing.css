@@ -16,6 +16,10 @@
 .drawing-layer.draw-mode { cursor: crosshair; }
 .drawing-layer.selection-active { cursor: move; }
 
+/* The chart consumes pan and pinch itself. Native touch scrolling must not
+   cancel a pointer that is editing a drawing over one of its canvases. */
+.chart, .drawing-layer { touch-action: none; }
+
 .drawing-toolbar {
   position: fixed;
   z-index: var(--ui-z-toolbar);
@@ -206,20 +210,20 @@
 .top-drawing-tools .tool.is-dragging { opacity: .42; }
 
 @media (max-width: 760px) {
-  .drawing-toolbar {
+  :where(:root:not([data-desktop-site])) .drawing-toolbar {
     right: 8px;
     left: calc(var(--ui-rail-width) + 8px);
     max-width: none;
   }
 
-  .opacity-control span {
+  :where(:root:not([data-desktop-site])) .opacity-control span {
     display: none;
   }
 
-  .opacity-control { min-width: 78px; }
+  :where(:root:not([data-desktop-site])) .opacity-control { min-width: 78px; }
 }
 
 @media (max-width: 520px) {
-  .drawing-toolbar input[type="text"] { width: 86px; }
-  .drawing-toolbar select { max-width: 78px; }
+  :where(:root:not([data-desktop-site])) .drawing-toolbar input[type="text"] { width: 86px; }
+  :where(:root:not([data-desktop-site])) .drawing-toolbar select { max-width: 78px; }
 }

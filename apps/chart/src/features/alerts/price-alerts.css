@@ -260,11 +260,11 @@
   color: var(--ui-positive);
 }
 @media (pointer: coarse) {
-  .price-alert-menu-group summary,
-  .price-alert-menu-heading .btn { min-height: 44px; }
-  .price-alert-menu-delete,
-  .price-alert-menu-heading .icon-btn { width: 44px; height: 44px; }
-  .price-alert-menu-row { grid-template-columns: minmax(0, 1fr) 44px; }
+  :where(:root:not([data-desktop-site])) .price-alert-menu-group summary,
+  :where(:root:not([data-desktop-site])) .price-alert-menu-heading .btn { min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .price-alert-menu-delete,
+  :where(:root:not([data-desktop-site])) .price-alert-menu-heading .icon-btn { width: 44px; height: 44px; }
+  :where(:root:not([data-desktop-site])) .price-alert-menu-row { grid-template-columns: minmax(0, 1fr) 44px; }
 }
 
 .price-alert-trigger,
@@ -422,7 +422,7 @@
 .price-alert-announcement .icon-btn { width: 27px; height: 27px; }
 .price-alert-announcements:empty { display: none; }
 @media (max-width: 760px) {
-  .price-alert-announcements { top: 54px; }
+  :where(:root:not([data-desktop-site])) .price-alert-announcements { top: 54px; }
 }
 
 .price-alert-dialog {
@@ -607,8 +607,37 @@ label.price-alert-channel { cursor: pointer; }
 .price-alert-spacer { flex: 1; }
 .price-alert-enabled input { accent-color: var(--ui-accent); vertical-align: middle; }
 @media (max-width: 540px) {
-  .price-alert-columns, .price-alert-identity { grid-template-columns: minmax(0, 1fr); }
-  .price-alert-heading, .price-alert-body, .price-alert-actions { padding-inline: var(--ui-space-3); }
+  :where(:root:not([data-desktop-site])) .price-alert-columns, :where(:root:not([data-desktop-site])) .price-alert-identity { grid-template-columns: minmax(0, 1fr); }
+  :where(:root:not([data-desktop-site])) .price-alert-heading, :where(:root:not([data-desktop-site])) .price-alert-body, :where(:root:not([data-desktop-site])) .price-alert-actions { padding-inline: var(--ui-space-3); }
+}
+@media (max-width: 1024px), (max-width: 1366px) and (pointer: coarse) {
+  :where(:root:not([data-desktop-site])) .price-alert-menu,
+  :where(:root:not([data-desktop-site])) .price-alert-manager {
+    width: min(336px, calc(100vw - 16px));
+    max-height: min(480px, calc(var(--app-viewport-height, 100dvh) - 16px));
+    border-radius: 12px;
+    font-size: 12px;
+  }
+  :where(:root:not([data-desktop-site])) .price-alert-menu-heading { gap: 5px; padding: 5px 8px; }
+  :where(:root:not([data-desktop-site])) .price-alert-menu-heading h2 { font-size: 13px; font-weight: 650; }
+  :where(:root:not([data-desktop-site])) :is(.price-alert-menu, .price-alert-manager) .price-alert-menu-heading :is(.btn, .icon-btn) { min-height: 34px; font-size: 12px; }
+  :where(:root:not([data-desktop-site])) :is(.price-alert-menu, .price-alert-manager) .price-alert-menu-heading .icon-btn { width: 34px; min-width: 34px; }
+  :where(:root:not([data-desktop-site])) .price-alert-menu-groups { gap: 6px; padding: 2px 8px 8px; }
+  :where(:root:not([data-desktop-site])) .price-alert-menu-group summary { min-height: 34px; }
+  :where(:root:not([data-desktop-site])) .price-alert-dialog {
+    inline-size: min(600px, calc(100vw - 16px));
+    max-block-size: calc(var(--app-viewport-height, 100dvh) - 16px);
+    border-radius: 12px;
+  }
+  :where(:root:not([data-desktop-site])) .price-alert-dialog :is(.price-alert-heading, .price-alert-body, .price-alert-actions) { padding: 8px 10px; gap: 8px; }
+  :where(:root:not([data-desktop-site])) .price-alert-heading h2 { font-size: 15px; }
+  :where(:root:not([data-desktop-site])) .price-alert-heading p { font-size: 12px; }
+  :where(:root:not([data-desktop-site])) .price-alert-emblem { inline-size: 30px; block-size: 30px; border-radius: 8px; }
+  :where(:root:not([data-desktop-site])) .price-alert-emblem svg { width: 16px; height: 16px; }
+  :where(:root:not([data-desktop-site])) .price-alert-dialog .price-alert-heading .icon-btn { min-width: 34px; min-height: 34px; width: 34px; }
+  :where(:root:not([data-desktop-site])) .price-alert-dialog .price-alert-actions .btn { min-height: 36px; font-size: 12px; }
+  :where(:root:not([data-desktop-site])) .price-alert-card { padding: 8px; gap: 8px; }
+  :where(:root:not([data-desktop-site])) .price-alert-card h3 { font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .price-alert-line-actions, .price-alert-price-label { transition: none; }

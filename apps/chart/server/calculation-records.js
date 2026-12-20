@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { writeAtomicCalculationCache } from "./calculation-cache.js";
+import { formatSymbolWithBroker, shortChartId } from "../src/ui/symbol-format.js";
 
 export const isCacheId = id => typeof id === "string" && /^[a-f0-9]{32}$/.test(id);
 
@@ -83,10 +84,17 @@ export function updateCalculationNames(root, entries, rename) {
   }
   for (const identity of Object.keys(next)) if (!occupied.has(identity)) delete next[identity];
 
-  for (const { cacheId } of entries.slice().reverse()) {
+  for (const entry of entries.slice().reverse()) {
+    const { cacheId } = entry;
     if (names[cacheId]) continue;
     const identity = identities.get(cacheId);
     const used = occupied.get(identity);
+    if (entry.chartId && entry.symbol) {
+      const name = `${formatSymbolWithBroker(entry)} ${shortChartId(entry.chartId)}`;
+      names[cacheId] = name;
+      used.add(name.toLowerCase());
+      continue;
+    }
     let number = next[identity] || 1;
     let name;
     do { name = `unknown-${number++}`; } while (used.has(name));
@@ -97,10 +105,10 @@ export function updateCalculationNames(root, entries, rename) {
 
   if (rename) {
     const { cacheId, name } = rename;
-    const used = occupied.get(identities.get(cacheId));
-    used.delete(names[cacheId].toLowerCase());
+    const used = new Set([...identities].filter(([id, identity]) => id !== cacheId && identity === identities.get(cacheId))
+      .map(([id]) => names[id].toLowerCase()));
     let candidate = name;
-    for (let number = 2; used.has(candidate.toLowerCase()); number++) {
+    for (let number = 2; name !== names[cacheId] && used.has(candidate.toLowerCase()); number++) {
       const suffix = ` (${number})`;
       const prefix = name.slice(0, cacheNameLimit - suffix.length).replace(/[\uD800-\uDBFF]$/u, "");
       candidate = prefix + suffix;

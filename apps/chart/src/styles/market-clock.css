@@ -11,6 +11,33 @@
   gap: 12px;
 }
 
+.market-clock-compact, .market-clock-local { display: none; }
+
+@media (max-width: 1024px), (max-width: 1366px) and (pointer: coarse) {
+  :where(:root:not([data-desktop-site])) .statusbar .status-clock > time { display: none; }
+  :where(:root:not([data-desktop-site])) .market-clock-compact {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    min-width: 62px;
+    line-height: 1.15;
+  }
+  :where(:root:not([data-desktop-site])) .market-clock-compact > span { font-size: 10px; color: var(--ui-text-secondary); }
+  :where(:root:not([data-desktop-site])) .market-clock-compact > span:empty { display: none; }
+  :where(:root:not([data-desktop-site])) .market-clock-compact > b { font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  :where(:root:not([data-desktop-site])) .market-clock-local {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 3px 8px;
+    padding-block: 6px;
+    border-top: 1px solid var(--ui-border-subtle);
+    color: var(--ui-text-secondary);
+    font-size: var(--ui-text-xs);
+  }
+  :where(:root:not([data-desktop-site])) .market-clock-local time { color: var(--ui-text-primary); font-variant-numeric: tabular-nums; }
+}
+
 .statusbar .status-clock[data-market-state="open"] { border-color: #16a34a; }
 .statusbar .status-clock[data-market-state="closed"] { border-color: #dc2626; }
 

@@ -39,6 +39,10 @@ export function formatSymbolWithBroker(item = {}) {
   return `${broker}:${symbol}`;
 }
 
+export function shortChartId(id) {
+  return typeof id === "string" && id ? id.slice(0, 8).toUpperCase() : "—";
+}
+
 const fxCurrencies = new Set("AUD CAD CHF CNH CZK DKK EUR GBP HKD HUF JPY MXN NOK NZD PLN SAR SEK SGD THB TRY USD ZAR".split(" "));
 const commodityPipSizes = new Map([
   ["XAUUSD", 0.01],

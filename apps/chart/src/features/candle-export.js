@@ -7,6 +7,8 @@ import { parseTehranMetadataTime } from "./raw-file-contract.js";
 import { DEFAULT_FARAZ_SYMBOLS, normalizeFarazSymbol, parseFarazSymbolInput } from "./faraz-symbol.js";
 import { shortChartId } from "../ui/chart-identity.js";
 import { isLocalTransportFailure } from "./runtime-diagnostics.js";
+import { dismissDialogOnBackdrop } from "../ui/popover.js";
+import { compactWorkstationQuery } from "../ui/compact-workstation.js";
 
 const $id = (root, id) => root.querySelector(`#${id}`);
 const CANDLE_EXPORT_STATE_KEY = "qg:candle-export:v1";
@@ -14,6 +16,9 @@ const DEFAULT_ACTION_HINT = "Completed RAW is saved locally.";
 const AUTH_ACTIVE_INTERVAL_MS = 5_000;
 const AUTH_IDLE_INTERVAL_MS = 15_000;
 const AUTH_BACKGROUND_INTERVAL_MS = 60_000;
+const SESSION_TRANSFER_HEADERS = { "X-TradingBot-Session-Transfer": "1" };
+const RAW_SORT_LABELS = { filename: "File name", symbol: "Symbol", broker: "Broker", timeframe: "Timeframe",
+  from: "From", to: "To", createdAt: "Created", updatedAt: "Updated", count: "Candles", bytes: "Size" };
 const VALIDATION_CHECKS = [
   ["chronology", "Timestamp order"],
   ["firstLast", "First and last candle"],
@@ -48,8 +53,14 @@ function markup(icon) {
         <div class="candle-auth-row">
           <span id="candleAuthBadge" class="candle-auth-badge" data-state="locked"><i></i><b>Authentication required</b></span>
           <span id="candleAuthDetail" class="candle-auth-detail">Sign in before configuring an export.</span>
-          <button id="candleSignIn" class="candle-icon-button session primary" type="button" aria-label="Sign in to FARAZ" title="Sign in to FARAZ">${icon("login", 18)}</button>
-          <button id="candleOpenFaraz" class="candle-icon-button external" type="button" aria-label="Open FARAZ in browser" title="Open FARAZ in browser">${icon("external", 18)}</button><button id="candleCheckSession" class="candle-icon-button refresh" type="button" aria-label="Refresh FARAZ session" title="Refresh FARAZ session">${icon("refresh", 18)}</button>
+          <div class="candle-auth-actions">
+            <button id="candleSignIn" class="candle-icon-button session primary" type="button" aria-label="Sign in to FARAZ" title="Sign in to FARAZ">${icon("login", 18)}</button>
+            <button id="candleOpenFaraz" class="candle-icon-button external" type="button" aria-label="Open FARAZ in browser" title="Open FARAZ in browser">${icon("external", 18)}</button>
+            <button id="candleCheckSession" class="candle-icon-button refresh" type="button" aria-label="Refresh FARAZ session" title="Refresh FARAZ session">${icon("refresh", 18)}</button>
+            <button id="candleImportSession" class="candle-icon-button" type="button" aria-label="Import FARAZ session" title="Import FARAZ session" hidden>${icon("upload", 18)}</button>
+            <button id="candleExportSession" class="candle-icon-button" type="button" aria-label="Export FARAZ session" title="Export FARAZ session" hidden>${icon("download", 18)}</button>
+          </div>
+          <input id="candleSessionFile" type="file" accept=".json,application/json" hidden>
         </div>
       </section>
 
@@ -60,12 +71,15 @@ function markup(icon) {
           <section class="candle-export-card" aria-labelledby="candleSourceTitle">
             <div class="candle-section-title"><span>${icon("candles", 18)}</span><div><h2 id="candleSourceTitle">Data source</h2></div></div>
             <div class="candle-form-grid">
-              <label><span>Symbol</span><span class="candle-select-actions"><select id="candleExportSymbol" aria-label="Symbol">${DEFAULT_FARAZ_SYMBOLS.map(symbol => `<option>${symbol}</option>`).join("")}</select><button id="candleSymbolAdd" class="candle-icon-button add" type="button" aria-label="Add a symbol" title="Add a symbol">${icon("plus", 16)}</button><button id="candleSymbolRemove" class="candle-icon-button remove" type="button" aria-label="Remove selected symbol" title="Remove selected symbol">${icon("trash", 16)}</button></span></label>
+              <div class="candle-symbol-field"><label for="candleExportSymbol">Symbol</label><span class="candle-select-actions"><select id="candleExportSymbol">${DEFAULT_FARAZ_SYMBOLS.map(symbol => `<option>${symbol}</option>`).join("")}</select><button id="candleSymbolAdd" class="candle-icon-button add" type="button" aria-label="Add a symbol" title="Add a symbol">${icon("plus", 16)}</button><button id="candleSymbolRemove" class="candle-icon-button remove" type="button" aria-label="Remove selected symbol" title="Remove selected symbol">${icon("trash", 16)}</button></span></div>
               <label><span>Timeframe</span><select id="candleExportResolution">${[1, 3, 5, 10, 15, 30, 60, 180, 300, 600, 900, 1800, 2700, 3600, 14400, 86400].map((seconds) => `<option value="${timeframeLabel(seconds).toUpperCase()}"${seconds === 30 ? " selected" : ""}>${timeframeLabel(seconds)}</option>`).join("")}</select></label>
               <label><span>History host</span><select id="candleExportHost"><option value="faraz.io">faraz.io</option><option value="ir3.faraz.io">ir3.faraz.io</option><option value="ir4.faraz.io">ir4.faraz.io</option></select></label>
-              <label><span>Packet size</span><input id="candleExportPacketSize" type="number" min="1" max="1000" value="1000"></label>
-              <label><span>Rate limit</span><span class="candle-unit-input"><input id="candleExportRate" type="number" min="30" max="60000" value="30"><em>ms</em></span></label>
-              <label><span>Total attempts</span><input id="candleExportRetryCount" type="number" value="4" readonly aria-readonly="true"></label>
+              <button id="candleAdvancedToggle" class="candle-advanced-toggle" type="button" aria-expanded="false" aria-controls="candleAdvancedFields">${icon("settings", 15)}<span>Request settings</span>${icon("chevron", 14)}</button>
+              <div id="candleAdvancedFields" class="candle-advanced-fields">
+                <label><span>Packet size</span><input id="candleExportPacketSize" type="number" min="1" max="1000" value="1000"></label>
+                <label><span>Rate limit</span><span class="candle-unit-input"><input id="candleExportRate" type="number" min="30" max="60000" value="30"><em>ms</em></span></label>
+                <label><span>Total attempts</span><input id="candleExportRetryCount" type="number" value="4" readonly aria-readonly="true"></label>
+              </div>
             </div>
           </section>
 
@@ -77,12 +91,12 @@ function markup(icon) {
             </div>
             <div id="candleCountMode" class="candle-mode-panel hidden">
               <label class="candle-inline-field"><span>Number of candles</span><input id="candleExportCount" type="number" min="1" value="1000"></label>
-              <div class="candle-toggle-row"><span><b>End at current time</b><output class="candle-current-time" data-current-time-output="count" aria-live="off"><time data-current-time>—</time> <span>Asia/Tehran</span></output></span><input id="candleCountToNow" type="checkbox" checked aria-label="End at current time"></div>
+              <label class="candle-toggle-row" for="candleCountToNow"><span><b>End at current time</b><span class="candle-current-time" data-current-time-output="count" aria-live="off"><time data-current-time>—</time> <span>Asia/Tehran</span></span></span><input id="candleCountToNow" type="checkbox" checked aria-label="End at current time"></label>
               <div id="candleCountToRow" class="candle-date-row hidden"><span>End</span><span class="candle-date-control"><button id="candleCountToButton" class="candle-date-button" type="button"><b id="candleCountToDisplay">Select date & time</b>${icon("calendar", 16)}</button><output id="candleCountToReadable" class="candle-readable-time">—</output></span><input id="candleCountTo" type="hidden"></div>
             </div>
-            <div id="candleRangeMode" class="candle-mode-panel hidden">
+            <div id="candleRangeMode" class="candle-mode-panel">
               <div class="candle-date-row"><span>From</span><span class="candle-date-control"><button id="candleRangeFromButton" class="candle-date-button" type="button"><b id="candleRangeFromDisplay">Select date & time</b>${icon("calendar", 16)}</button><output id="candleRangeFromReadable" class="candle-readable-time">—</output></span><input id="candleRangeFrom" type="hidden"></div>
-              <div class="candle-toggle-row"><span><b>End at current time</b><output class="candle-current-time" data-current-time-output="range" aria-live="off"><time data-current-time>—</time> <span>Asia/Tehran</span></output></span><input id="candleRangeToNow" type="checkbox" checked aria-label="End at current time"></div>
+              <label class="candle-toggle-row" for="candleRangeToNow"><span><b>End at current time</b><span class="candle-current-time" data-current-time-output="range" aria-live="off"><time data-current-time>—</time> <span>Asia/Tehran</span></span></span><input id="candleRangeToNow" type="checkbox" checked aria-label="End at current time"></label>
               <div id="candleRangeToRow" class="candle-date-row hidden"><span>To</span><span class="candle-date-control"><button id="candleRangeToButton" class="candle-date-button" type="button"><b id="candleRangeToDisplay">Select date & time</b>${icon("calendar", 16)}</button><output id="candleRangeToReadable" class="candle-readable-time">—</output></span><input id="candleRangeTo" type="hidden"></div>
               <label class="candle-toggle-row"><span><b>Save available candles</b><small>Save automatically if FARAZ has gaps in this date range.</small></span><input id="candleSaveAvailable" type="checkbox" checked></label>
             </div>
@@ -99,18 +113,25 @@ function markup(icon) {
             </div>
             <div class="candle-progress-caption"><span id="candleProgressText">0 / 0 packets</span><b id="candleProgressPercent">0%</b></div>
             <div class="candle-progress-track" role="progressbar" aria-label="Candle extraction progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="candleProgressFill"></i></div>
+            <div class="candle-mobile-job-feedback"></div>
           </section><section class="candle-export-card candle-info-card" aria-labelledby="candleInfoTitle"><div class="candle-section-title"><span>${icon("server", 18)}</span><div><h2 id="candleInfoTitle">Connection info</h2></div></div><dl class="candle-info-list"><div><dt>Endpoint</dt><dd id="candleInfoEndpoint">—</dd></div><div><dt>Site</dt><dd id="candleInfoSite">Unavailable</dd></div><div><dt>Ping</dt><dd id="candleInfoPing" data-state="unavailable"><i aria-hidden="true"></i><span>Unavailable</span></dd></div><div><dt>User ID</dt><dd id="candleInfoUser">—</dd></div><div><dt>User name</dt><dd id="candleInfoUserName">—</dd></div><div><dt>Phone</dt><dd id="candleInfoPhone">—</dd></div></dl></section><section class="candle-export-card candle-validation-card" aria-labelledby="candleValidationTitle"><div class="candle-section-title"><span>${icon("shield", 18)}</span><div><h2 id="candleValidationTitle">Saved file check</h2></div></div><div id="candleValidationList" class="candle-validation-list" aria-live="polite"></div></section></aside>
         </div>
         <section class="candle-export-card candle-log-card" aria-labelledby="candleLogTitle"><div class="candle-section-title"><span>${icon("history", 18)}</span><div><h2 id="candleLogTitle">Detailed log</h2></div><button id="candleCopyLog" class="candle-log-copy" type="button" title="Copy extraction report" aria-label="Copy extraction report">${icon("copy", 17)}</button></div><div id="candlePacketLog" class="candle-packet-log" aria-live="polite"><p>No packet activity yet.</p></div></section>
-        <div class="candle-action-bar">
+        <fieldset class="candle-action-bar" disabled>
+          <legend class="sr-only">Extraction actions</legend>
           <p id="candleActionHint">Completed RAW is saved locally.</p>
-          <div><button id="candleReset" class="candle-button" type="button">${icon("restart", 17)}<span>Reset</span></button><button id="candleCancel" class="candle-button danger" type="button" disabled>${icon("close", 17)}<span>Cancel</span></button><button id="candleOpenFile" class="candle-button success hidden" type="button">${icon("folder", 17)}<span>Open file</span></button><button id="candleStart" class="candle-button primary" type="button">${icon("play", 17)}<span>Start extraction</span></button></div>
-        </div>
+          <div><button id="candleReset" class="candle-button" type="button" aria-label="Reset" title="Reset extraction settings">${icon("restart", 17)}<span>Reset</span></button><button id="candleCancel" class="candle-button danger" type="button" aria-label="Cancel" title="Cancel extraction" disabled>${icon("close", 17)}<span>Cancel</span></button><button id="candleOpenFile" class="candle-button success hidden" type="button" aria-label="Open file" title="Open saved file">${icon("folder", 17)}<span>Open file</span></button><button id="candleStart" class="candle-button primary" type="button">${icon("play", 17)}<span>Start extraction</span></button></div>
+        </fieldset>
       </fieldset>
       <section class="candle-raw-inventory" aria-labelledby="candleRawInventoryTitle">
         <div class="candle-section-title"><span>${icon("folder", 18)}</span><div><h2 id="candleRawInventoryTitle">Local RAW files</h2></div><button id="candleRawRefresh" class="candle-log-copy" type="button" aria-label="Refresh local RAW files" title="Refresh local RAW files">${icon("refresh", 17)}</button></div>
         <p id="candleRawInventoryStatus" class="candle-raw-status">Checking local storage…</p>
-        <div class="candle-raw-table-wrap" tabindex="0"><table class="candle-raw-table"><thead><tr><th><button type="button" data-raw-sort-key="filename">File name</button></th><th><button type="button" data-raw-sort-key="symbol">Symbol</button></th><th><button type="button" data-raw-sort-key="broker">Broker</button></th><th><button type="button" data-raw-sort-key="timeframe">Timeframe</button></th><th>Chart ID</th><th><button type="button" data-raw-sort-key="from">From</button></th><th><button type="button" data-raw-sort-key="to">To</button></th><th><button type="button" data-raw-sort-key="createdAt">Created</button></th><th><button type="button" data-raw-sort-key="updatedAt">Updated</button></th><th><button type="button" data-raw-sort-key="count">Candles</button></th><th><button type="button" data-raw-sort-key="bytes">Size</button></th><th><span class="sr-only">Actions</span></th></tr></thead><tbody id="candleRawInventoryList" aria-live="polite"></tbody></table></div>
+        <div class="candle-raw-sort">
+          <label for="candleRawSort">Sort by</label>
+          <select id="candleRawSort">${Object.entries(RAW_SORT_LABELS).map(([key, label]) => `<option value="${key}">${label}</option>`).join("")}</select>
+          <button id="candleRawSortDirection" class="candle-icon-button" type="button" aria-label="Descending file order" aria-pressed="true" title="Toggle sort direction">${icon("chevron", 16)}</button>
+        </div>
+        <div class="candle-raw-table-wrap" tabindex="0"><table class="candle-raw-table" role="table" aria-label="Local RAW files"><thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader"><button type="button" data-raw-sort-key="filename">File name</button></th><th scope="col" role="columnheader"><button type="button" data-raw-sort-key="symbol">Symbol</button></th><th scope="col" role="columnheader"><button type="button" data-raw-sort-key="broker">Broker</button></th><th scope="col" role="columnheader"><button type="button" data-raw-sort-key="timeframe">Timeframe</button></th><th scope="col" role="columnheader">Chart ID</th><th scope="col" role="columnheader"><button type="button" data-raw-sort-key="from">From</button></th><th scope="col" role="columnheader"><button type="button" data-raw-sort-key="to">To</button></th><th scope="col" role="columnheader"><button type="button" data-raw-sort-key="createdAt">Created</button></th><th scope="col" role="columnheader"><button type="button" data-raw-sort-key="updatedAt">Updated</button></th><th scope="col" role="columnheader"><button type="button" data-raw-sort-key="count">Candles</button></th><th scope="col" role="columnheader"><button type="button" data-raw-sort-key="bytes">Size</button></th><th scope="col" role="columnheader"><span class="sr-only">Actions</span></th></tr></thead><tbody id="candleRawInventoryList" role="rowgroup" aria-live="polite"></tbody></table></div>
       </section>
     </div>
     <dialog id="candleSymbolDialog" class="candle-decision-dialog candle-symbol-dialog" aria-labelledby="candleSymbolTitle">
@@ -135,18 +156,25 @@ export function initCandleExport({ root, headerRoot, icon, toast, getDefaults, i
   const view = $id(root, "candleExportView");
   const header = view.querySelector(".candle-export-header");
   const controls = $id(view, "candleExportControls");
+  const actionBar = view.querySelector(".candle-action-bar");
+  const actionHint = $id(view, "candleActionHint");
+  const mobileFeedback = view.querySelector(".candle-mobile-job-feedback");
+  const compactLayout = window.matchMedia(compactWorkstationQuery);
   const lockedNotice = $id(view, "candleLockedNotice");
   const authBadge = $id(view, "candleAuthBadge");
   const authDetail = $id(view, "candleAuthDetail");
   const signIn = $id(view, "candleSignIn");
   const checkSession = $id(view, "candleCheckSession");
+  const importSession = $id(view, "candleImportSession");
+  const exportSession = $id(view, "candleExportSession");
+  const sessionFile = $id(view, "candleSessionFile");
   const openFarazButton = $id(view, "candleOpenFaraz");
   let connected = false;
   const notifyActivity = (activity, detail) => {
     const notice = farazActivityNotice(activity, detail);
     if (notice) toast(notice.message, notice.type);
   };
-  let mode = "count";
+  let mode = "range";
   let currentJobId = null;
   let visible = false;
   let waitingForLogin = false;
@@ -159,7 +187,20 @@ export function initCandleExport({ root, headerRoot, icon, toast, getDefaults, i
   let followLogTail = true;
   let lastRenderedJob = null;
   let coverageDecisionLastFocus = null;
+  let rawInventoryItems = [];
   let rawInventorySort = { key: "updatedAt", direction: "desc" };
+
+  function syncActionLayout() {
+    if (compactLayout.matches) {
+      view.append(actionBar);
+      mobileFeedback.append(actionHint);
+    } else {
+      controls.append(actionBar);
+      actionBar.insertBefore(actionHint, actionBar.querySelector("div"));
+    }
+  }
+  compactLayout.addEventListener("change", syncActionLayout);
+  syncActionLayout();
 
   function inventoryTime(value) {
     const numeric = Number(value);
@@ -183,12 +224,15 @@ export function initCandleExport({ root, headerRoot, icon, toast, getDefaults, i
     view.querySelectorAll("[data-raw-sort-key]").forEach((button) => {
       const active = button.dataset.rawSortKey === rawInventorySort.key;
       button.setAttribute("aria-sort", active ? (rawInventorySort.direction === "asc" ? "ascending" : "descending") : "none");
-      const labels = { filename: "File name", symbol: "Symbol", broker: "Broker", timeframe: "Timeframe", from: "From", to: "To", createdAt: "Created", updatedAt: "Updated", count: "Candles", bytes: "Size" };
-      button.textContent = `${labels[button.dataset.rawSortKey] || button.dataset.rawSortKey}${active ? (rawInventorySort.direction === "asc" ? " ↑" : " ↓") : ""}`;
+      button.textContent = `${RAW_SORT_LABELS[button.dataset.rawSortKey] || button.dataset.rawSortKey}${active ? (rawInventorySort.direction === "asc" ? " ↑" : " ↓") : ""}`;
     });
+    $id(view, "candleRawSort").value = rawInventorySort.key;
+    const direction = $id(view, "candleRawSortDirection");
+    direction.setAttribute("aria-pressed", String(rawInventorySort.direction === "desc"));
   }
 
-  function renderRawInventory(items) {
+  function renderRawInventory(items = rawInventoryItems) {
+    rawInventoryItems = items;
     const list = $id(view, "candleRawInventoryList");
     const status = $id(view, "candleRawInventoryStatus");
     list.replaceChildren();
@@ -198,12 +242,16 @@ export function initCandleExport({ root, headerRoot, icon, toast, getDefaults, i
       return;
     }
     status.textContent = `${items.length.toLocaleString("en-US")} local RAW file${items.length === 1 ? "" : "s"}`;
+    const labels = ["File name", "Symbol", "Broker", "Timeframe", "Chart ID", "From", "To", "Created", "Updated", "Candles", "Size"];
     for (const item of sortRawInventory(items, rawInventorySort)) {
       const row = rawInventoryPresentation(item, inventoryTime);
       const element = document.createElement("tr");
+      element.setAttribute("role", "row");
       const cells = [row.filename, row.symbol, String(item.broker || "UNKNOWN"), String(item.timeframe || "—"), shortChartId(row.chartId), inventoryTime(item.from), inventoryTime(item.to), metadataTime(item.createdAt), metadataTime(item.updatedAt || item.savedAt), Number(item.count || 0).toLocaleString("en-US"), bytesLabel(item.bytes)];
       for (const [index, value] of cells.entries()) {
         const cell = document.createElement("td");
+        cell.setAttribute("role", "cell");
+        cell.dataset.label = labels[index];
         cell.textContent = value;
         if (index === 4) cell.title = row.chartId;
         element.append(cell);
@@ -229,6 +277,7 @@ export function initCandleExport({ root, headerRoot, icon, toast, getDefaults, i
         }
       };
       const actions = document.createElement("td");
+      actions.setAttribute("role", "cell");
       actions.append(remove);
       element.append(actions);
       list.append(element);
@@ -340,15 +389,18 @@ export function initCandleExport({ root, headerRoot, icon, toast, getDefaults, i
   function setConnected(status) {
     connected = Boolean(status.connected);
     waitingForLogin = status.state === "waiting_for_login";
+    importSession.hidden = connected || !(status.state === "not_connected" || (waitingForLogin && status.hasSavedSession === false));
+    exportSession.hidden = !connected || status.state !== "saved_session";
     controls.disabled = !connected;
+    actionBar.disabled = !connected;
     lockedNotice.classList.toggle("hidden", connected);
     authBadge.dataset.state = connected ? "connected" : "locked";
     authBadge.querySelector("b").textContent = connected ? "Session connected" : "Authentication required";
     authDetail.textContent = connected
       ? `${status.host || "faraz.io"} · Session verified from the local secret file`
-      : farazLoginWaitingDetail(status) || (status.error ? summarizeUiError(status.error)
+      : (waitingForLogin && !importSession.hidden ? "Finish signing in or import a saved session." : farazLoginWaitingDetail(status)) || (status.error ? summarizeUiError(status.error)
         : status.state === "expired_session" ? "FARAZ rejected the saved session. Select Sign in to renew it."
-          : "Sign in before configuring an export.");
+          : "Sign in or import a valid FARAZ session.");
     signIn.classList.toggle("danger", connected);
     signIn.classList.toggle("primary", !connected);
     signIn.setAttribute("aria-label", connected ? "Sign out of FARAZ" : "Sign in to FARAZ");
@@ -809,6 +861,18 @@ export function initCandleExport({ root, headerRoot, icon, toast, getDefaults, i
       refreshRawInventory();
     };
   });
+  $id(view, "candleRawSort").onchange = event => {
+    rawInventorySort = { ...rawInventorySort, key: event.target.value };
+    renderRawInventory();
+  };
+  $id(view, "candleRawSortDirection").onclick = () => {
+    rawInventorySort = { ...rawInventorySort, direction: rawInventorySort.direction === "desc" ? "asc" : "desc" };
+    renderRawInventory();
+  };
+  $id(view, "candleAdvancedToggle").onclick = event => {
+    const button = event.currentTarget;
+    button.setAttribute("aria-expanded", String(button.getAttribute("aria-expanded") !== "true"));
+  };
   signIn.onclick = openLogin;
   checkSession.onclick = async () => {
     setActionBusy(checkSession, true);
@@ -820,6 +884,59 @@ export function initCandleExport({ root, headerRoot, icon, toast, getDefaults, i
     }
   };
   openFarazButton.onclick = openFaraz;
+  function localTransferAvailable() {
+    if (["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)) return true;
+    toast("Transfer FARAZ sessions in TradingBot on the host computer using its localhost address.", "info");
+    return false;
+  }
+  importSession.onclick = () => { if (localTransferAvailable()) sessionFile.click(); };
+  sessionFile.onchange = async () => {
+    const file = sessionFile.files?.[0];
+    sessionFile.value = "";
+    if (!file) return;
+    setActionBusy(importSession, true);
+    try {
+      await request("/api/faraz/auth/session?action=import", { method: "POST",
+        headers: { ...SESSION_TRANSFER_HEADERS, "Content-Type": "application/json" }, body: file });
+      cancelAuthRefresh();
+      const status = await refreshAuth({ fresh: true });
+      toast(status?.connected ? "FARAZ session imported and connected" : "FARAZ session imported. Refresh to check the connection.",
+        status?.connected ? "success" : "info");
+    } catch (error) {
+      toast(error.message, "error");
+    } finally {
+      setActionBusy(importSession, false);
+    }
+  };
+  exportSession.onclick = async () => {
+    if (!localTransferAvailable()) return;
+    if (typeof window.showSaveFilePicker !== "function") {
+      toast("Choose a save location using Chrome or Edge with the file picker enabled.", "error");
+      return;
+    }
+    setActionBusy(exportSession, true);
+    let output;
+    try {
+      const destination = await window.showSaveFilePicker({ suggestedName: "faraz-session.json",
+        types: [{ description: "FARAZ session JSON", accept: { "application/json": [".json"] } }] });
+      const response = await fetch("/api/faraz/auth/session?action=export", { method: "POST",
+        headers: SESSION_TRANSFER_HEADERS, cache: "no-store" });
+      if (!response.ok) {
+        const problem = await response.json().catch(() => ({}));
+        throw new Error(problem.error || "Could not read the saved FARAZ session.");
+      }
+      const bytes = await response.blob();
+      output = await destination.createWritable();
+      await output.write(bytes);
+      await output.close();
+      toast("FARAZ session exported. Keep this sign-in file private.", "success");
+    } catch (error) {
+      await output?.abort().catch(() => {});
+      if (error.name !== "AbortError") toast(error.message, "error");
+    } finally {
+      setActionBusy(exportSession, false);
+    }
+  };
   $id(view, "candleModeCount").onclick = () => setMode("count");
   $id(view, "candleModeRange").onclick = () => setMode("range");
   $id(view, "candleCountToNow").onchange = (event) => { $id(view, "candleCountToRow").classList.toggle("hidden", event.target.checked); renderReadableTimes(); };
@@ -859,6 +976,7 @@ export function initCandleExport({ root, headerRoot, icon, toast, getDefaults, i
     symbolDialog.showModal();
   };
   $id(view, "candleSymbolCancel").onclick = () => symbolDialog.close();
+  dismissDialogOnBackdrop(symbolDialog);
   $id(view, "candleSymbolPaste").onclick = async () => {
     try { symbolInput.value = await navigator.clipboard.readText(); symbolError.textContent = ""; }
     catch { symbolError.textContent = "Use Ctrl+V to paste the link."; }

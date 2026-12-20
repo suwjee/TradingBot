@@ -103,5 +103,5 @@
 .cooking-targets th, .cooking-targets td { padding: var(--ui-space-2); border-bottom: 1px solid var(--ui-border); text-align: start; white-space: nowrap; }
 .cooking-targets thead th { color: var(--ui-text-secondary); }
 @media (max-width: 960px) {
-  .cooking-layout { grid-template-columns: minmax(0, 1fr); }
+  :where(:root:not([data-desktop-site])) .cooking-layout { grid-template-columns: minmax(0, 1fr); }
 }

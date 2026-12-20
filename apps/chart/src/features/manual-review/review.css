@@ -57,8 +57,8 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: calc(13px * va
 .execution-rows li > strong { color: var(--activity-level, var(--ui-text-secondary)); }
 .execution-empty { margin: 5px 0; color: var(--muted); font-size: .91em; }
 @media (max-width: 540px) {
-  .execution-rows li { grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(0, auto); gap: 2px 8px; padding: 7px; }
-  .execution-rows li > :nth-child(3) { grid-row: 2; grid-column: 1 / -1; }
+  :where(:root:not([data-desktop-site])) .execution-rows li { grid-template-columns: minmax(0, auto) minmax(0, 1fr) minmax(0, auto); gap: 2px 8px; padding: 7px; }
+  :where(:root:not([data-desktop-site])) .execution-rows li > :nth-child(3) { grid-row: 2; grid-column: 1 / -1; }
 }
 
 button, input, select, textarea { font: inherit; }
@@ -155,21 +155,21 @@ small { font-size: calc(11px * var(--report-font-scale)); color: var(--ui-text-m
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 [hidden] { display: none !important; }
 @media (max-width: 900px) {
-  header, main, .calculation-execution { width: min(100% - 24px, 720px); }
-  .report-shell { grid-template-columns: 1fr; }
-  .filter-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .event { grid-template-columns: minmax(0, 1fr); align-items: start; }
-  .event-label { grid-column: 1; }
-  .bridge-output { grid-column: 1 / -1; }
+  :where(:root:not([data-desktop-site])) header, :where(:root:not([data-desktop-site])) main, :where(:root:not([data-desktop-site])) .calculation-execution { width: min(100% - 24px, 720px); }
+  :where(:root:not([data-desktop-site])) .report-shell { grid-template-columns: 1fr; }
+  :where(:root:not([data-desktop-site])) .filter-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :where(:root:not([data-desktop-site])) .event { grid-template-columns: minmax(0, 1fr); align-items: start; }
+  :where(:root:not([data-desktop-site])) .event-label { grid-column: 1; }
+  :where(:root:not([data-desktop-site])) .bridge-output { grid-column: 1 / -1; }
 }
 @media (max-width: 560px) {
-  header { padding-top: 20px; }
-  .calculation-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .calculation-meta > div:nth-child(odd) { border-left: 0; }
-  .calculation-meta > div:last-child { grid-column: 1 / -1; border-top: 1px solid var(--line); }
-  .filter-groups { grid-template-columns: 1fr; }
-  .filter-dates { grid-template-columns: 1fr; }
-  .filter-dates button { grid-column: auto; }
+  :where(:root:not([data-desktop-site])) header { padding-top: 20px; }
+  :where(:root:not([data-desktop-site])) .calculation-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :where(:root:not([data-desktop-site])) .calculation-meta > div:nth-child(odd) { border-left: 0; }
+  :where(:root:not([data-desktop-site])) .calculation-meta > div:last-child { grid-column: 1 / -1; border-top: 1px solid var(--line); }
+  :where(:root:not([data-desktop-site])) .filter-groups { grid-template-columns: 1fr; }
+  :where(:root:not([data-desktop-site])) .filter-dates { grid-template-columns: 1fr; }
+  :where(:root:not([data-desktop-site])) .filter-dates button { grid-column: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0ms !important; }
@@ -256,13 +256,13 @@ small { font-size: calc(11px * var(--report-font-scale)); color: var(--ui-text-m
 .bridge-yaml { max-height: 410px; margin: 0; padding: 9px 0; border-color: var(--review-hairline); border-radius: 5px; background: #fbfcfe; color: #273449; font: calc(10.5px * var(--report-font-scale))/1.5 var(--ui-font-mono); }
 
 @media (max-width: 900px) {
-  header, main, .calculation-execution { width: min(100% - 24px, 740px); }
-  .report-shell { grid-template-columns: 1fr; }
-  .filter-groups { display: block; }
-  .event { grid-template-columns: minmax(0, 1fr); }
-  .event-label { grid-column: 1; }
-  .bridge-output { grid-column: 2; }
-  .bridge-output[open] { grid-column: 1 / -1; }
+  :where(:root:not([data-desktop-site])) header, :where(:root:not([data-desktop-site])) main, :where(:root:not([data-desktop-site])) .calculation-execution { width: min(100% - 24px, 740px); }
+  :where(:root:not([data-desktop-site])) .report-shell { grid-template-columns: 1fr; }
+  :where(:root:not([data-desktop-site])) .filter-groups { display: block; }
+  :where(:root:not([data-desktop-site])) .event { grid-template-columns: minmax(0, 1fr); }
+  :where(:root:not([data-desktop-site])) .event-label { grid-column: 1; }
+  :where(:root:not([data-desktop-site])) .bridge-output { grid-column: 2; }
+  :where(:root:not([data-desktop-site])) .bridge-output[open] { grid-column: 1 / -1; }
 }
 
 /* Fidelity pass for the supplied manual-review reference. */
@@ -336,23 +336,23 @@ button { font-weight: 550; }
 .yaml-value { color: #465a74; font-weight: 400; }
 .calculation-execution { margin-top: 15px; padding-top: 11px; border-color: var(--review-hairline); }
 @media (max-width: 900px) {
-  header, main, .calculation-execution { width: min(100% - 24px, 740px); }
-  .report-shell { grid-template-columns: 1fr; }
-  .event { grid-template-columns: minmax(140px, 174px) minmax(110px, 1fr) 112px; }
-  .bridge-output { grid-column: 3; }
-  .bridge-output[open] { grid-column: 1 / -1; }
+  :where(:root:not([data-desktop-site])) header, :where(:root:not([data-desktop-site])) main, :where(:root:not([data-desktop-site])) .calculation-execution { width: min(100% - 24px, 740px); }
+  :where(:root:not([data-desktop-site])) .report-shell { grid-template-columns: 1fr; }
+  :where(:root:not([data-desktop-site])) .event { grid-template-columns: minmax(140px, 174px) minmax(110px, 1fr) 112px; }
+  :where(:root:not([data-desktop-site])) .bridge-output { grid-column: 3; }
+  :where(:root:not([data-desktop-site])) .bridge-output[open] { grid-column: 1 / -1; }
 }
 @media (max-width: 590px) {
-  header { padding-top: 13px; }
-  h1 { font-size: calc(19px * var(--report-font-scale)); }
-  .calculation-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .filter-groups { grid-template-columns: 1fr; }
-  .filter-dates { grid-template-columns: 1fr 1fr; }
-  .filter-dates button { grid-column: 1 / -1; }
-  .event { grid-template-columns: minmax(0, 1fr) 94px; gap: 5px 6px; }
-  .event-label { grid-column: 1; }
-  .bridge-output { grid-column: 2; grid-row: 1 / span 2; }
-  .bridge-output[open] { grid-column: 1 / -1; grid-row: auto; margin-left: 0; }
+  :where(:root:not([data-desktop-site])) header { padding-top: 13px; }
+  :where(:root:not([data-desktop-site])) h1 { font-size: calc(19px * var(--report-font-scale)); }
+  :where(:root:not([data-desktop-site])) .calculation-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :where(:root:not([data-desktop-site])) .filter-groups { grid-template-columns: 1fr; }
+  :where(:root:not([data-desktop-site])) .filter-dates { grid-template-columns: 1fr 1fr; }
+  :where(:root:not([data-desktop-site])) .filter-dates button { grid-column: 1 / -1; }
+  :where(:root:not([data-desktop-site])) .event { grid-template-columns: minmax(0, 1fr) 94px; gap: 5px 6px; }
+  :where(:root:not([data-desktop-site])) .event-label { grid-column: 1; }
+  :where(:root:not([data-desktop-site])) .bridge-output { grid-column: 2; grid-row: 1 / span 2; }
+  :where(:root:not([data-desktop-site])) .bridge-output[open] { grid-column: 1 / -1; grid-row: auto; margin-left: 0; }
 }
 
 /* Larger report typography keeps a separate, responsive reading layout. */
@@ -362,14 +362,14 @@ button { font-weight: 550; }
 .filter-dates { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .filter-sidebar-title { white-space: normal; }
 @media (max-width: 1000px) {
-  .report-shell { grid-template-columns: minmax(0, 1fr); }
+  :where(:root:not([data-desktop-site])) .report-shell { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 680px) {
-  .filter-dates { grid-template-columns: minmax(0, 1fr); }
-  .event { grid-template-columns: minmax(0, 1fr); }
-  .event-time, .event-label { grid-column: 1; overflow-wrap: anywhere; }
-  .bridge-output { grid-column: 1; grid-row: auto; }
-  .bridge-output[open] { grid-column: 1 / -1; }
+  :where(:root:not([data-desktop-site])) .filter-dates { grid-template-columns: minmax(0, 1fr); }
+  :where(:root:not([data-desktop-site])) .event { grid-template-columns: minmax(0, 1fr); }
+  :where(:root:not([data-desktop-site])) .event-time, :where(:root:not([data-desktop-site])) .event-label { grid-column: 1; overflow-wrap: anywhere; }
+  :where(:root:not([data-desktop-site])) .bridge-output { grid-column: 1; grid-row: auto; }
+  :where(:root:not([data-desktop-site])) .bridge-output[open] { grid-column: 1 / -1; }
 }
 
 .report-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 16px; }
@@ -402,8 +402,8 @@ button { font-weight: 550; }
 .archive-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .archive-dialog-actions button { min-height: 40px; padding-inline: 14px; }
 @media (max-width: 380px) {
-  .archive-formats { grid-template-columns: minmax(0, 1fr); }
-  .archive-format { min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .archive-formats { grid-template-columns: minmax(0, 1fr); }
+  :where(:root:not([data-desktop-site])) .archive-format { min-height: 44px; }
 }
 .event-time { min-height: 24px; }
 .event-time:hover { color: var(--ui-accent); }
@@ -417,6 +417,7 @@ button { font-weight: 550; }
 @media (min-width: 591px) {
   .calculation-meta { grid-template-columns: minmax(0, .75fr) minmax(0, 2fr) minmax(0, .8fr) minmax(0, .8fr) minmax(0, 1.8fr) minmax(0, 1fr); }
 }
+html[data-desktop-site] .calculation-meta { grid-template-columns: minmax(0, .75fr) minmax(0, 2fr) minmax(0, .8fr) minmax(0, .8fr) minmax(0, 1.8fr) minmax(0, 1fr); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }
@@ -426,3 +427,72 @@ button { font-weight: 550; }
 .record-search input { flex: 1; min-width: 0; min-height: 34px; }
 .record-search small:empty { display: none; }
 .event[data-located] { outline: 2px solid #3157d5; outline-offset: -2px; }
+#report-filter-body { display: contents; }
+.compact-filter-toggle { display: none; }
+
+@media (max-width: 1024px), (max-width: 1366px) and (pointer: coarse) {
+  :root:where(:not([data-desktop-site])) { --ui-text-muted: #596575; }
+  html:where(:not([data-desktop-site])), :where(:root:not([data-desktop-site])) body { background: var(--ui-bg-canvas); }
+  :where(:root:not([data-desktop-site])) body { font-size: calc(14px * var(--report-font-scale)); }
+  :where(:root:not([data-desktop-site])) button, :where(:root:not([data-desktop-site])) summary, :where(:root:not([data-desktop-site])) a { -webkit-tap-highlight-color: transparent; }
+  :where(:root:not([data-desktop-site])) button:enabled:active, :where(:root:not([data-desktop-site])) summary:active { background-color: var(--ui-bg-active); }
+  :where(:root:not([data-desktop-site])) .archive-primary:enabled:active { background-color: var(--ui-accent-active); }
+  :where(:root:not([data-desktop-site])) header, :where(:root:not([data-desktop-site])) main, :where(:root:not([data-desktop-site])) .calculation-execution { width: min(100% - 32px, 960px); }
+  :where(:root:not([data-desktop-site])) header { padding-block: 18px 16px; }
+  :where(:root:not([data-desktop-site])) .report-shell { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  :where(:root:not([data-desktop-site])) .report-heading { margin-bottom: 14px; }
+  :where(:root:not([data-desktop-site])) .report-heading h1 { margin-block: 3px 6px; }
+  :where(:root:not([data-desktop-site])) .report-heading .archive-controls { gap: 8px; }
+  :where(:root:not([data-desktop-site])) .archive-primary { border-radius: 10px; }
+  :where(:root:not([data-desktop-site])) .calculation-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 14px; gap: 1px; background: var(--line); }
+  :where(:root:not([data-desktop-site])) .calculation-meta > div:nth-child(n) { min-width: 0; padding: 12px; border: 0; background: var(--surface); }
+  :where(:root:not([data-desktop-site])) .calculation-meta dt { font-size: 11px; color: var(--ui-text-secondary); }
+  :where(:root:not([data-desktop-site])) .calculation-meta dd { margin-top: 6px; font-size: 12px; line-height: 1.5; }
+  :where(:root:not([data-desktop-site])) .calculation-meta > div:nth-child(2) dd { display: block; overflow: visible; }
+  :where(:root:not([data-desktop-site])) .filter-sidebar-head, :where(:root:not([data-desktop-site])) .report-heading { flex-wrap: wrap; gap: 8px; }
+  :where(:root:not([data-desktop-site])) .filter-sidebar { padding: 14px; border-radius: 14px; }
+  :where(:root:not([data-desktop-site])) .compact-filter-toggle { display: inline-flex; align-items: center; margin-inline-start: auto; font-size: 13px; border-radius: 10px; background: var(--ui-bg-subtle); }
+  :where(:root:not([data-desktop-site])) .filter-footer { margin: 12px -14px -14px; padding: 10px 14px; border-radius: 0 0 14px 14px; }
+  :where(:root:not([data-desktop-site])) .filter-sidebar[data-compact-filters="collapsed"] :is(#report-filter-body, .filter-actions) { display: none; }
+  :where(:root:not([data-desktop-site])) .filter-sidebar[data-compact-filters="collapsed"] .filter-sidebar-head { margin-bottom: 4px; }
+  :where(:root:not([data-desktop-site])) .filter-dates label, :where(:root:not([data-desktop-site])) .record-search { min-width: 0; }
+  :where(:root:not([data-desktop-site])) :is(button, input:not([type="checkbox"]), select, .filter-group > summary, .day-head, .filter-option, .filter-all-row, .bridge-output > summary, .archive-format, .archive-option) { min-height: 44px; }
+  :where(:root:not([data-desktop-site])) :is(input:not([type="checkbox"]), select) { font-size: 16px; max-width: 100%; }
+  :where(:root:not([data-desktop-site])) .filter-all-toggle, :where(:root:not([data-desktop-site])) .yaml-copy { width: 44px; min-height: 44px; }
+  :where(:root:not([data-desktop-site])) .filter-option { padding-block: 8px; }
+  :where(:root:not([data-desktop-site])) .day, :where(:root:not([data-desktop-site])) .execution-card { background: var(--surface); border-radius: 12px; }
+  :where(:root:not([data-desktop-site])) .day-head { padding: 12px 14px; }
+  :where(:root:not([data-desktop-site])) .event { min-width: 0; padding: 8px 12px; }
+  :where(:root:not([data-desktop-site])) .event-time { min-height: 44px; display: inline-flex; align-items: center; }
+  :where(:root:not([data-desktop-site])) .bridge-output > summary { align-content: center; }
+  :where(:root:not([data-desktop-site])) .execution-rows li { min-width: 0; }
+  :where(:root:not([data-desktop-site])) .archive-dialog { overflow: auto; border-radius: 16px; }
+  :where(:root:not([data-desktop-site])) .archive-dialog-actions { flex-wrap: wrap; }
+  :where(:root:not([data-desktop-site])) .report-heading .archive-controls { margin-bottom: 0; }
+}
+@media (max-width: 600px) {
+  :where(:root:not([data-desktop-site])) header, :where(:root:not([data-desktop-site])) main, :where(:root:not([data-desktop-site])) .calculation-execution { width: calc(100% - 24px); }
+  :where(:root:not([data-desktop-site])) .report-heading { align-items: flex-start; }
+  :where(:root:not([data-desktop-site])) .report-heading > div:first-child { flex: 1 1 170px; }
+  :where(:root:not([data-desktop-site])) .calculation-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :where(:root:not([data-desktop-site])) .calculation-meta > div:nth-child(1) { grid-column: 1; grid-row: 1; }
+  :where(:root:not([data-desktop-site])) .calculation-meta > div:nth-child(3) { grid-column: 2; grid-row: 1; }
+  :where(:root:not([data-desktop-site])) .calculation-meta > div:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  :where(:root:not([data-desktop-site])) .calculation-meta > div:nth-child(4) { grid-column: 1; grid-row: 3; }
+  :where(:root:not([data-desktop-site])) .calculation-meta > div:nth-child(6) { grid-column: 2; grid-row: 3; }
+  :where(:root:not([data-desktop-site])) .calculation-meta > div:nth-child(5) { grid-column: 1 / -1; grid-row: 4; }
+  :where(:root:not([data-desktop-site])) .filter-sidebar, :where(:root:not([data-desktop-site])) .report-content { min-width: 0; }
+  :where(:root:not([data-desktop-site])) .filter-dates, :where(:root:not([data-desktop-site])) .filter-groups { grid-template-columns: minmax(0, 1fr); }
+  :where(:root:not([data-desktop-site])) .filter-dates input { width: 100%; }
+  :where(:root:not([data-desktop-site])) .record-search { flex-basis: 100%; }
+  :where(:root:not([data-desktop-site])) .record-search input { width: 100%; flex-basis: 160px; }
+  :where(:root:not([data-desktop-site])) .event { grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: 4px 10px; }
+  :where(:root:not([data-desktop-site])) .event-time { grid-column: 1 / -1; grid-row: 1; }
+  :where(:root:not([data-desktop-site])) .event-label { grid-column: 1; grid-row: 2; }
+  :where(:root:not([data-desktop-site])) .bridge-output { grid-column: 2; grid-row: 2; }
+  :where(:root:not([data-desktop-site])) .bridge-output[open] { grid-column: 1 / -1; grid-row: 3; }
+  :where(:root:not([data-desktop-site])) .event-time { justify-content: flex-start; }
+  :where(:root:not([data-desktop-site])) .event-label, :where(:root:not([data-desktop-site])) .event-label .chip { max-width: 100%; flex-wrap: wrap; overflow-wrap: anywhere; }
+  :where(:root:not([data-desktop-site])) .bridge-output { margin-inline: 0; }
+  :where(:root:not([data-desktop-site])) .archive-dialog { padding: 14px; }
+}

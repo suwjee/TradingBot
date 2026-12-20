@@ -87,11 +87,16 @@ export function installRuntimeDiagnostics(record, {
           if (emittedRequests.size > 500) emittedRequests.clear();
           emittedRequests.add(requestId);
         }
-        emit("API", response.status >= 500 ? "ERROR" : "WARN", "API_REQUEST_FAILED", {
+        const level = response.status >= 500 ? "ERROR" : "WARN";
+        const time = new Date().toISOString();
+        const action = level === "ERROR" ? "Check Error log for the server cause." : "Check the operation, route and required inputs.";
+        print(scrubDiagnostic({ scope: "API", level, event: "API_REQUEST_FAILED", time,
           method, route, requestId, status: response.status, code: body?.code,
-          error: body?.error || `HTTP ${response.status} ${response.statusText}`,
-          action: response.status >= 500 ? "Check Error log for the server cause." : "Check the operation, route and required inputs.",
-        }, !requestId);
+          error: body?.error || `HTTP ${response.status} ${response.statusText}`, action }));
+        if (level === "ERROR" && !requestId) {
+          record({ scope: "API", level, event: "API_REQUEST_FAILED", time,
+            status: response.status, error: `Local API request failed with HTTP ${response.status}.`, action });
+        }
       })();
       return response;
     } catch (error) {
@@ -104,9 +109,12 @@ export function installRuntimeDiagnostics(record, {
         void (async () => {
           if (isLocalTransportFailure(error) && isRuntimeAvailable && !(await isRuntimeAvailable())) return;
           if (repeated(`${method} ${route} transport`, 60_000)) return;
-          emit("API", "ERROR", "API_CONNECTION_FAILED", {
-            method, route, ...errorDetails(error), action: "Retry the operation and check whether this local API route is responding.",
-          });
+          const time = new Date().toISOString();
+          const action = "Retry the operation and check whether the local API is responding.";
+          print(scrubDiagnostic({ scope: "API", level: "ERROR", event: "API_CONNECTION_FAILED", time,
+            method, route, ...errorDetails(error), action }));
+          record({ scope: "API", level: "ERROR", event: "API_CONNECTION_FAILED", time,
+            error: "Could not connect to the local API.", action });
         })();
       }
       throw error;

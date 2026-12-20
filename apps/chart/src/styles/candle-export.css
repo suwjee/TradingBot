@@ -133,6 +133,7 @@
 .candle-section-title > div { min-width: 0; min-height: 28px; display: flex; align-items: center; }
 .candle-section-title h2 { font-size: var(--ui-text-sm); line-height: 18px; }
 .candle-auth-row { flex-wrap: wrap; gap: var(--ui-space-2); margin-top: var(--ui-space-3); }
+.candle-auth-actions { display: flex; flex: none; align-items: center; gap: var(--ui-space-2); }
 .candle-auth-badge {
   min-height: 28px;
   gap: 7px;
@@ -207,11 +208,15 @@
 .candle-validation-card { grid-column: 7 / -1; grid-row: 3; }
 .candle-action-bar { grid-column: 1 / -1; grid-row: 4; }
 .candle-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ui-space-3); margin-top: var(--ui-space-3); }
-.candle-form-grid label:first-child { grid-column: 1 / -1; }
+.candle-symbol-field { grid-column: 1 / -1; }
+.candle-advanced-fields { display: contents; }
+.candle-advanced-toggle, .candle-raw-sort, .candle-mobile-job-feedback { display: none; }
 .candle-form-grid label,
+.candle-symbol-field,
 .candle-inline-field,
 .candle-date-row { min-width: 0; display: grid; gap: 5px; }
 .candle-form-grid label > span:first-child,
+.candle-symbol-field > label,
 .candle-inline-field > span,
 .candle-date-row > span { color: var(--ui-text-secondary); font-size: var(--ui-text-xs); font-weight: var(--ui-weight-medium); }
 
@@ -343,7 +348,7 @@
 .candle-log-card { min-height: 190px; }
 .candle-log-card .candle-packet-log { min-height: 132px; height: 180px; }
 
-.candle-action-bar { position: static; justify-content: space-between; gap: var(--ui-space-3); margin-top: 0; padding: var(--ui-space-2) var(--ui-space-3); box-shadow: none; }
+.candle-action-bar { position: static; justify-content: space-between; gap: var(--ui-space-3); margin: 0; min-inline-size: 0; padding: var(--ui-space-2) var(--ui-space-3); box-shadow: none; }
 .candle-action-bar > div { flex-wrap: wrap; justify-content: flex-end; gap: var(--ui-space-2); }
 .candle-action-bar p { max-width: 520px; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
@@ -397,48 +402,187 @@
 .candle-decision-dialog .candle-decision-note { color: var(--ui-text-muted); }
 .candle-decision-dialog footer { display: flex; justify-content: flex-end; gap: var(--ui-space-2); margin-top: var(--ui-space-5); }
 @media (max-width: 440px) {
-  .candle-decision-backdrop { padding: var(--ui-space-2); }
-  .candle-decision-dialog { width: 100%; padding: var(--ui-space-4); }
-  .candle-decision-summary { grid-template-columns: 1fr; }
-  .candle-decision-dialog footer { align-items: stretch; flex-direction: column-reverse; }
-  .candle-decision-dialog footer .candle-button { width: 100%; }
+  :where(:root:not([data-desktop-site])) .candle-decision-backdrop { padding: var(--ui-space-2); }
+  :where(:root:not([data-desktop-site])) .candle-decision-dialog { width: 100%; padding: var(--ui-space-4); }
+  :where(:root:not([data-desktop-site])) .candle-decision-summary { grid-template-columns: 1fr; }
+  :where(:root:not([data-desktop-site])) .candle-decision-dialog footer { align-items: stretch; flex-direction: column-reverse; }
+  :where(:root:not([data-desktop-site])) .candle-decision-dialog footer .candle-button { width: 100%; }
 }
 
 @media (max-width: 1180px) {
-  .candle-export-controls { grid-template-columns: 1fr; grid-template-rows: auto; }
-  .candle-export-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ui-space-3); }
-  .candle-side-stack { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ui-space-3); }
-  .candle-export-grid > .candle-export-card:nth-child(-n + 2),
-  .candle-status-card,
-  .candle-info-card,
-  .candle-log-card,
-  .candle-validation-card,
-  .candle-action-bar { grid-column: auto; grid-row: auto; height: auto; }
-  .candle-log-card,
-  .candle-validation-card { min-height: 190px; }
+  :where(:root:not([data-desktop-site])) .candle-export-controls { grid-template-columns: 1fr; grid-template-rows: auto; }
+  :where(:root:not([data-desktop-site])) .candle-export-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ui-space-3); }
+  :where(:root:not([data-desktop-site])) .candle-side-stack { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ui-space-3); }
+  :where(:root:not([data-desktop-site])) .candle-export-grid > .candle-export-card:nth-child(-n + 2),
+  :where(:root:not([data-desktop-site])) .candle-status-card,
+  :where(:root:not([data-desktop-site])) .candle-info-card,
+  :where(:root:not([data-desktop-site])) .candle-log-card,
+  :where(:root:not([data-desktop-site])) .candle-validation-card,
+  :where(:root:not([data-desktop-site])) .candle-action-bar { grid-column: auto; grid-row: auto; height: auto; }
+  :where(:root:not([data-desktop-site])) .candle-log-card,
+  :where(:root:not([data-desktop-site])) .candle-validation-card { min-height: 190px; }
 }
 
 @media (max-width: 760px) {
-  .candle-export-scroll { padding: var(--ui-space-2); }
-  .candle-export-grid { grid-template-columns: 1fr; }
-  .candle-side-stack { grid-column: auto; grid-template-columns: 1fr; }
-  .candle-form-grid { grid-template-columns: 1fr; }
-  .candle-auth-row { align-items: stretch; }
-  .candle-auth-detail { flex-basis: 100%; }
-  .candle-auth-row .candle-button { flex: 1 1 150px; }
-  .candle-action-bar { align-items: stretch; flex-direction: column; }
-  .candle-action-bar > div { justify-content: stretch; }
-  .candle-action-bar .candle-button { flex: 1 1 130px; }
+  :where(:root:not([data-desktop-site])) .candle-export-grid,
+  :where(:root:not([data-desktop-site])) .candle-side-stack { grid-template-columns: minmax(0, 1fr); }
 }
 
-@media (max-width: 440px) {
-  .candle-export-header { padding-inline: var(--ui-space-2); }
-  .candle-export-heading p { display: none; }
-  .candle-status-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .candle-status-metrics > div:nth-child(n) { grid-column: span 1; }
-  .candle-mode-switch { grid-template-columns: 1fr; }
-  .candle-date-control { grid-template-columns: 1fr; }
-  .candle-readable-time { min-width: 0; }
+@media (max-width: 1024px), (max-width: 1366px) and (pointer: coarse) {
+  :where(:root:not([data-desktop-site])) .candle-export-view {
+    --candle-gutter: clamp(10px, 2vw, 18px);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  :where(:root:not([data-desktop-site])) .candle-export-scroll {
+    overscroll-behavior: contain;
+    overflow-x: hidden;
+    padding: 10px max(var(--candle-gutter), env(safe-area-inset-right)) 12px max(var(--candle-gutter), env(safe-area-inset-left));
+  }
+  :where(:root:not([data-desktop-site])) .candle-export-controls {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 10px;
+    margin-top: 10px;
+  }
+  :where(:root:not([data-desktop-site])) .candle-export-controls:disabled { opacity: .76; }
+  :where(:root:not([data-desktop-site])) .candle-export-grid,
+  :where(:root:not([data-desktop-site])) .candle-side-stack { display: grid; gap: 10px; }
+  :where(:root:not([data-desktop-site])) .candle-side-stack { grid-column: 1 / -1; }
+  :where(:root:not([data-desktop-site])) .candle-export-view :is(.candle-export-grid > .candle-export-card, .candle-status-card, .candle-info-card, .candle-log-card, .candle-validation-card) {
+    grid-area: auto;
+    height: auto;
+    min-height: 0;
+  }
+  :where(:root:not([data-desktop-site])) .candle-export-view :is(.candle-auth-card, .candle-export-card, .candle-raw-inventory) {
+    padding: 11px;
+    min-width: 0;
+    border-radius: 10px;
+    background: var(--ui-bg-surface);
+  }
+  :where(:root:not([data-desktop-site])) .candle-export-view .candle-section-title { gap: 7px; }
+  :where(:root:not([data-desktop-site])) .candle-export-view .candle-section-title > span {
+    width: 26px; height: 26px; flex-basis: 26px; border-radius: 6px;
+  }
+  :where(:root:not([data-desktop-site])) .candle-export-view .candle-section-title svg { width: 15px; height: 15px; }
+  :where(:root:not([data-desktop-site])) .candle-export-view .candle-section-title h2 { font-size: 14px; line-height: 1.3; }
+  :where(:root:not([data-desktop-site])) .candle-auth-row { gap: 6px 10px; margin-top: 8px; align-items: center; }
+  :where(:root:not([data-desktop-site])) .candle-auth-badge { min-height: 24px; padding: 2px 8px; font-size: 11px; }
+  :where(:root:not([data-desktop-site])) .candle-auth-detail { min-width: 135px; font-size: 12px; line-height: 1.45; }
+  :where(:root:not([data-desktop-site])) .candle-auth-actions { gap: 6px; }
+  :where(:root:not([data-desktop-site])) .candle-export-view :is(.candle-icon-button, .candle-log-copy) { width: 44px; min-width: 44px; height: 44px; }
+  :where(:root:not([data-desktop-site])) .candle-export-view :is(.candle-icon-button, .candle-log-copy, .candle-button) svg { width: 16px; height: 16px; flex-shrink: 0; }
+  :where(:root:not([data-desktop-site])) .candle-locked-notice { margin-top: 10px; justify-content: flex-start; padding: 7px 10px; gap: 7px; font-size: 12px; line-height: 1.4; }
+  :where(:root:not([data-desktop-site])) .candle-locked-notice svg { width: 14px; height: 14px; flex: none; }
+  :where(:root:not([data-desktop-site])) .candle-form-grid,
+  :where(:root:not([data-desktop-site])) .candle-mode-panel { gap: 8px; margin-top: 8px; }
+  :where(:root:not([data-desktop-site])) .candle-form-grid label > span:first-child,
+  :where(:root:not([data-desktop-site])) .candle-symbol-field > label,
+  :where(:root:not([data-desktop-site])) .candle-inline-field > span,
+  :where(:root:not([data-desktop-site])) .candle-date-row > span:first-child { color: var(--ui-text-primary); font-size: 12px; }
+  :where(:root:not([data-desktop-site])) .candle-export-view :is(select, input[type="number"], .candle-date-button) { min-height: 44px; border-radius: 7px; }
+  :where(:root:not([data-desktop-site])) .candle-select-actions { grid-template-columns: minmax(0, 1fr) 44px 44px; gap: 4px; }
+  :where(:root:not([data-desktop-site])) .candle-advanced-toggle {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 44px;
+    padding: 5px 8px;
+    border: 0;
+    border-top: 1px solid var(--ui-border-subtle);
+    background: transparent;
+    text-align: start;
+    color: var(--ui-text-secondary);
+    font: 600 12px var(--ui-font-sans);
+  }
+  :where(:root:not([data-desktop-site])) .candle-advanced-toggle svg:last-child { margin-inline-start: auto; }
+  :where(:root:not([data-desktop-site])) .candle-advanced-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+  :where(:root:not([data-desktop-site])) .candle-advanced-toggle[aria-expanded="false"] + .candle-advanced-fields { display: none; }
+  :where(:root:not([data-desktop-site])) .candle-mode-switch { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 8px; border-radius: 8px; }
+  :where(:root:not([data-desktop-site])) .candle-mode-switch button { min-height: 44px; padding-inline: 5px; font-size: 12px; line-height: 1.25; }
+  :where(:root:not([data-desktop-site])) .candle-date-control { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  :where(:root:not([data-desktop-site])) .candle-date-button b { font-size: 12px; }
+  :where(:root:not([data-desktop-site])) .candle-date-row > span:first-child { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
+  :where(:root:not([data-desktop-site])) .candle-date-row > span:first-child::after { content: "Asia/Tehran"; font-size: 11px; color: var(--ui-text-secondary); }
+  :where(:root:not([data-desktop-site])) .candle-readable-time { display: none; }
+  :where(:root:not([data-desktop-site])) .candle-toggle-row { min-height: 44px; padding: 6px 8px; }
+  :where(:root:not([data-desktop-site])) .candle-toggle-row b { font-size: 12px; }
+  :where(:root:not([data-desktop-site])) .candle-toggle-row input[type="checkbox"] { width: 20px; height: 20px; }
+  :where(:root:not([data-desktop-site])) .candle-toggle-row small { font-size: 11px; line-height: 1.35; }
+  :where(:root:not([data-desktop-site])) .candle-status-metrics { gap: 5px; margin-top: 8px; }
+  :where(:root:not([data-desktop-site])) .candle-status-metrics > div { padding: 6px 7px; }
+  :where(:root:not([data-desktop-site])) .candle-status-metrics b { margin-top: 2px; font-size: 12px; }
+  :where(:root:not([data-desktop-site])) .candle-progress-caption { margin-top: 8px; }
+  :where(:root:not([data-desktop-site])) .candle-info-list { gap: 0 8px; }
+  :where(:root:not([data-desktop-site])) .candle-info-list div { grid-template-columns: minmax(0, 1fr); padding: 5px 0; }
+  :where(:root:not([data-desktop-site])) .candle-log-card .candle-packet-log { min-height: 72px; max-height: 144px; height: auto; margin-top: 8px; }
+  :where(:root:not([data-desktop-site])) .candle-validation-item { padding: 6px; gap: 5px; }
+  :where(:root:not([data-desktop-site])) .candle-mobile-job-feedback { display: block; }
+  :where(:root:not([data-desktop-site])) .candle-mobile-job-feedback p {
+    margin: 7px 0 0; color: var(--ui-text-secondary); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere;
+  }
+  :where(:root:not([data-desktop-site])) .candle-export-view > .candle-action-bar {
+    grid-area: 2 / 1;
+    display: block;
+    background: var(--ui-bg-surface);
+    padding: 5px max(var(--candle-gutter), env(safe-area-inset-right)) 5px max(var(--candle-gutter), env(safe-area-inset-left));
+    border: 0;
+    border-top: 1px solid var(--ui-border);
+    border-radius: 0;
+  }
+  :where(:root:not([data-desktop-site])) .candle-action-bar > div { flex-wrap: nowrap; gap: 6px; justify-content: flex-end; }
+  :where(:root:not([data-desktop-site])) .candle-action-bar .candle-button { min-width: 44px; min-height: 44px; padding-inline: 10px; font-size: 12px; border-radius: 7px; }
+  :where(:root:not([data-desktop-site])) .candle-action-bar #candleCancel[disabled] { display: none; }
+  :where(:root:not([data-desktop-site])) .candle-action-bar #candleStart { min-width: 144px; line-height: 1.15; }
+  :where(:root:not([data-desktop-site])) .candle-raw-inventory { margin-top: 10px; }
+  :where(:root:not([data-desktop-site])) .candle-raw-sort { display: grid; grid-template-columns: auto minmax(0, 200px) 44px; gap: 6px; align-items: center; margin-top: 6px; }
+  :where(:root:not([data-desktop-site])) .candle-raw-sort label { font-size: 12px; }
+  :where(:root:not([data-desktop-site])) #candleRawSortDirection[aria-pressed="false"] svg { transform: rotate(180deg); }
+  :where(:root:not([data-desktop-site])) .candle-raw-table-wrap { border: 0; }
+  :where(:root:not([data-desktop-site])) .candle-raw-table { display: block; min-width: 0; }
+  :where(:root:not([data-desktop-site])) .candle-raw-table thead { display: none; }
+  :where(:root:not([data-desktop-site])) .candle-raw-table tbody { display: grid; gap: 8px; }
+  :where(:root:not([data-desktop-site])) .candle-raw-table tbody tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 7px;
+    padding: 8px;
+    border: 1px solid var(--ui-border-subtle);
+    border-radius: 7px;
+  }
+  :where(:root:not([data-desktop-site])) .candle-raw-table tbody td {
+    min-width: 0; padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; font-size: 11px; line-height: 1.4;
+  }
+  :where(:root:not([data-desktop-site])) .candle-raw-table tbody td[data-label]::before {
+    content: attr(data-label); display: block; color: var(--ui-text-secondary); font: 600 11px/1.35 var(--ui-font-sans);
+  }
+  :where(:root:not([data-desktop-site])) .candle-raw-table tbody td:first-child {
+    grid-column: 1 / -1; max-width: none; min-height: 41px; padding: 1px 48px 5px 0; border-bottom: 1px solid var(--ui-border-subtle);
+    font-size: 12px; font-weight: 600;
+  }
+  :where(:root:not([data-desktop-site])) .candle-raw-table tbody td:first-child::before { display: none; }
+  :where(:root:not([data-desktop-site])) .candle-raw-table tbody td:last-child {
+    position: absolute; inset: 3px 4px auto auto; width: auto;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1024px), (min-width: 761px) and (max-width: 1366px) and (pointer: coarse) {
+  :where(:root:not([data-desktop-site])) .candle-export-grid,
+  :where(:root:not([data-desktop-site])) .candle-side-stack,
+  :where(:root:not([data-desktop-site])) .candle-raw-table tbody { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :where(:root:not([data-desktop-site])) .candle-export-view .candle-side-stack .candle-validation-card { grid-column: 1 / -1; }
+  :where(:root:not([data-desktop-site])) .candle-validation-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  :where(:root:not([data-desktop-site])) .candle-auth-detail { flex-basis: 100%; }
+  :where(:root:not([data-desktop-site])) .candle-action-bar .candle-button:not(#candleStart) { width: 44px; padding: 0; }
+  :where(:root:not([data-desktop-site])) .candle-action-bar .candle-button:not(#candleStart) span { display: none; }
+  :where(:root:not([data-desktop-site])) .candle-action-bar #candleStart { flex: 1; min-width: 0; }
+}
+@media (max-width: 380px) {
+  :where(:root:not([data-desktop-site])) .candle-export-view #candleExportSymbol { font-size: 14px; padding-inline: 6px 3px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

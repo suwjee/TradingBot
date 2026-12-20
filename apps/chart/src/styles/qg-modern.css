@@ -61,11 +61,11 @@
 }
 
 @media (max-width: 1180px) {
-  .top-drawing-tools .tool { width: 28px; min-width: 28px; }
+  :where(:root:not([data-desktop-site])) .top-drawing-tools .tool { width: 28px; min-width: 28px; }
 }
 
 @media (max-width: 760px) {
-  .top-drawing-tools .tool { width: 30px; min-width: 30px; height: 30px; }
+  :where(:root:not([data-desktop-site])) .top-drawing-tools .tool { width: 30px; min-width: 30px; height: 30px; }
 }
 
 

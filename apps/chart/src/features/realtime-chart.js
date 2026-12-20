@@ -180,6 +180,7 @@ export function createRealtimeChartScheduler({ runUpdate, render, onVerification
       verifyingAll: verifyAllWaiting || Boolean(currentVerification || verificationRetry),
       nextPollAt: nextDue,
       remainingMs: nextDue === null ? null : Math.max(0, nextDue - time),
+      verifyAllAt: Number.isFinite(verificationDue) ? verificationDue : null,
       verifyAllRemainingMs, verifyAllState,
       verifyAllProgress: verifyAllState === "queued" ? null : verifyAllProgress,
     });
@@ -606,6 +607,20 @@ function formatCountdown(ms) {
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+export function formatVerificationCountdown(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const days = Math.floor(total / 86_400);
+  const hours = Math.floor(total / 3600) % 24;
+  const minutes = Math.floor(total / 60) % 60;
+  const seconds = total % 60;
+  return [
+    days && `${days}d`,
+    (days || hours) && `${hours}h`,
+    (days || hours || minutes) && `${minutes}m`,
+    `${seconds}s`,
+  ].filter(Boolean).join(" ");
+}
+
 export async function readRealtimeUpdate(response, reportProgress) {
   if (!response.headers?.get("Content-Type")?.startsWith("application/x-ndjson")) {
     return { status: response.status, result: await response.json() };
@@ -789,8 +804,23 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
   let enabled = false;
   let anchor = trigger;
   let previewTimer;
+  let verificationTimer;
+  let verificationClock = { deadline: null, state: "idle", hasChart: false };
   let currentPreferences;
   let preferredIndicatorCalculation = false;
+
+  function renderVerificationCountdown() {
+    window.clearTimeout(verificationTimer);
+    const { deadline, state, hasChart } = verificationClock;
+    const remaining = deadline === null ? null : Math.max(0, deadline - Date.now());
+    const time = state === "queued" ? "Queued" : remaining === null
+      ? (hasChart ? "Paused" : "—") : remaining === 0 && state === "running"
+        ? "After this run" : formatVerificationCountdown(remaining);
+    updateText(verifyCountdown, time);
+    updateText(previewVerification, state === "running" ? "Verifying…" : time);
+    if (state !== "queued" && remaining > 0 && (open || !preview.hidden) && !document.hidden)
+      verificationTimer = window.setTimeout(renderVerificationCountdown, remaining % 1000 || 1000);
+  }
 
   function setOpen(next, restoreFocus = false, nextAnchor = anchor) {
     if (restoreFocus) anchor.focus();
@@ -798,18 +828,21 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
     anchor = nextAnchor;
     open = setAnchoredPopoverOpen({ menu, trigger: anchor, open: next });
     if (open) hidePreview();
+    else renderVerificationCountdown();
   }
 
   function showPreview() {
     window.clearTimeout(previewTimer);
     if (open) return;
     preview.hidden = false;
+    renderVerificationCountdown();
     positionAnchoredPopover({ menu: preview, trigger: footerTrigger, gap: 5 });
   }
 
   function hidePreview() {
     window.clearTimeout(previewTimer);
     preview.hidden = true;
+    renderVerificationCountdown();
   }
 
   function queuePreviewHide() {
@@ -901,15 +934,12 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
       trigger.setAttribute("aria-label", view.standby ? "Real-time Chart · Standby (market closed)" : "Real-time Chart");
       verification.dataset.state = verificationStatus || "idle";
       verifyAll.disabled = !view.hasChart || view.verifyingAll;
-      const { verifyAllState, verifyAllProgress, verifyAllRemainingMs } = view;
+      const { verifyAllState, verifyAllProgress, verifyAllAt } = view;
       verifyPanel.dataset.state = verifyAllState;
       updateText(verifyAll, verifyAllState === "queued" ? "Queued" : verifyAllState === "running" ? "Verifying…"
         : verifyAllState === "retrying" ? "Retry scheduled" : "Verify All");
-      const verificationTime = verifyAllState === "queued" ? "Queued" : verifyAllRemainingMs === null
-        ? (view.hasChart ? "Paused" : "—") : verifyAllRemainingMs === 0 && verifyAllState === "running"
-          ? "After this run" : formatCountdown(verifyAllRemainingMs);
-      updateText(verifyCountdown, verificationTime);
-      updateText(previewVerification, verifyAllState === "running" ? "Verifying…" : verificationTime);
+      verificationClock = { deadline: verifyAllAt, state: verifyAllState, hasChart: view.hasChart };
+      renderVerificationCountdown();
       verifyMeter.hidden = verifyAllProgress === null;
       verifyProgress.hidden = verifyMeter.hidden;
       verifyResult.hidden = !verifyMeter.hidden;
@@ -977,13 +1007,15 @@ export function mountRealtimeChart({ trigger, footerTrigger, runUpdate, getChart
   verifyAll.addEventListener("click", scheduler.verifyAll);
 
   function closeOutside(event) {
-    if (open && !menu.contains(event.target) && !triggers.some(button => button.contains(event.target))) setOpen(false);
+    if (menu.contains(event.target) || triggers.some(button => button.contains(event.target))) return;
+    if (open) setOpen(false);
+    if (!preview.hidden && !preview.contains(event.target)) hidePreview();
   }
   function reposition(event) {
     if (open && !(event.target instanceof window.Node && menu.contains(event.target))) setOpen(true);
     if (!preview.hidden) showPreview();
   }
-  document.addEventListener("click", closeOutside);
+  document.addEventListener("pointerdown", closeOutside, true);
   document.addEventListener("focusin", closeOutside);
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || (!open && preview.hidden)) return;

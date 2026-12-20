@@ -74,6 +74,8 @@ import "./drawings/object-tree.css";
 import "../../../engine/styles/reaction-detector.css";
 import "./styles/qg-modern.css";
 import "./styles/chart-settings.css";
+import "./styles/responsive.css";
+import { mountCompactWorkstation, compactWorkstationQuery } from "./ui/compact-workstation.js";
 
 function allowsCheckboxLabelToggle(label) {
   return Boolean(label?.matches(".master-switch, .module-row, .alert-toggle, .indicator-app-cache-option, .forex-filter, .chart-pref"));
@@ -476,7 +478,7 @@ document.querySelector("#app").innerHTML = `<main class="app">
    <div class="status-cluster status-runtime" aria-label="Runtime status">
      <button class="status-group status-state status-health" id="healthStatus" type="button" data-state="healthy" title="Application health"><i class="dot" aria-hidden="true"></i><b id="healthLabel">Healthy</b></button>
      <button class="status-group status-state status-indicator" id="indicatorStatusFooter" type="button" data-state="inactive" title="Open indicator settings" aria-label="Open indicator settings"><i class="dot" aria-hidden="true"></i><b>Indicator</b></button>
-     <button class="status-group status-state status-cache" id="cacheStatusFooter" type="button" data-state="idle" title="Project cache" aria-haspopup="dialog" aria-controls="indicatorCacheManager"><i class="dot" aria-hidden="true"></i><b>Project cache</b></button>
+     <button class="status-group status-state status-cache" id="cacheStatusFooter" type="button" data-state="idle" title="Project cache" aria-label="Project cache" aria-haspopup="dialog" aria-controls="indicatorCacheManager"><i class="dot" aria-hidden="true"></i><b>Project cache</b></button>
      <button class="status-group status-state status-faraz" id="farazStatusFooter" type="button" data-state="inactive" title="Open FARAZ Exporter" aria-label="Open FARAZ Exporter"><i class="dot" aria-hidden="true"></i><b>FARAZ</b></button>
      <button class="status-group status-state status-realtime" id="realtimeStatusFooter" type="button" data-state="inactive" aria-label="Real-Time · Disabled"><i class="dot" aria-hidden="true"></i><b>Real-Time</b></button>
      <span class="status-group status-state status-live-calculation" id="liveCalculationStatusFooter" data-state="inactive" title="Live-Calculation is disabled"><i class="dot" aria-hidden="true"></i><b>Live-Calculation</b></span>
@@ -490,7 +492,7 @@ document.querySelector("#app").innerHTML = `<main class="app">
   </div>
    <button class="status-cluster status-clock" id="clock" type="button" aria-controls="marketClockPopup" aria-expanded="false"><time><span data-clock-date></span> <span data-clock-time></span></time></button>
  </footer></main>
- <div id="symbolMenu" class="popover symbol-menu hidden" role="dialog" aria-label="Local symbols"><div id="symbolList" role="list"></div></div>
+ <div id="symbolMenu" class="popover symbol-menu hidden" role="dialog" aria-label="Local symbols"><header class="compact-symbol-heading"><h2>Local symbols</h2><button id="closeCompactSymbols" class="icon-btn" type="button" aria-label="Close local symbols">${icon("close", 20)}</button></header><div id="symbolList" role="list"></div></div>
  ${cacheManagerMarkup(icon)}
  <div id="gotoModal" class="modal-backdrop hidden"><div class="modal goto-dialog" role="dialog" aria-modal="true" aria-labelledby="gotoTitle"><div class="modal-title"><span id="gotoTitle">Go to date and time</span><button class="icon-btn modal-close" aria-label="Close">${icon("close")}</button></div><p>Jump to an exact candle in Tehran time.</p><div class="field"><label>Tehran date & time</label><button class="date-field" id="gotoPickerButton"><b id="gotoInputDisplay">Select date & time</b>${icon("calendar",16)}</button><input type="hidden" id="gotoInput"></div><div class="modal-actions"><button class="btn modal-close">Cancel</button><button class="btn primary" id="gotoApply">Go to candle</button></div></div></div>
  ${chartSettingsMarkup(icon)}<div id="toast" class="toast hidden" aria-atomic="true"><span id="toastIcon" class="toast-icon" aria-hidden="true"></span><span class="toast-copy"><strong id="toastTitle"></strong><span id="toastMessage"></span></span><button id="toastClose" type="button" aria-label="Close notification">${icon("close", 16)}</button><i class="toast-progress" aria-hidden="true"></i></div><div id="errorLogModal" class="modal-backdrop error-log-backdrop hidden"><section class="modal error-log-dialog" role="dialog" aria-modal="true" aria-labelledby="errorLogTitle"><header class="modal-title"><div><strong id="errorLogTitle">Error log</strong><small id="errorLogSummary">No errors recorded</small></div><button id="closeErrorLog" class="icon-btn" type="button" aria-label="Close error log">${icon("close", 18)}</button></header><div id="errorLogList" class="error-log-list"></div><footer class="modal-actions"><button id="clearErrorLogs" class="icon-btn" type="button" title="Clear all errors" aria-label="Clear all errors"><span class="material-symbols-outlined">delete_sweep</span></button><button id="copyErrorLogs" class="icon-btn" type="button" title="Copy all errors" aria-label="Copy all errors"><span class="material-symbols-outlined">content_copy</span></button></footer></section></div>`;
@@ -520,6 +522,8 @@ $(".topbar-scroll").insertAdjacentHTML(
   '<div class="workspace-header-slot" data-workspace-group="workspace" hidden aria-hidden="true"></div>',
 );
 const appRoot = $(".app");
+const compactWorkstation = mountCompactWorkstation(appRoot, { icon });
+const compactChartLayout = window.matchMedia(compactWorkstationQuery);
 function replaceMaterialIcons(root = document) {
   root.querySelectorAll?.(".material-symbols-outlined").forEach((element) => {
     const wrapper = document.createElement("template");
@@ -568,10 +572,14 @@ function setWorkspaceState(name, { persist = true, history = "replace" } = {}) {
   const topbar = $(".topbar");
   const scrollLeft = topbar.scrollLeft;
   applyWorkspaceState(appRoot, name);
+  compactWorkstation.close({ focus: name !== "fullscreen-chart" });
   if (persist && name !== "fullscreen-chart") {
     workspaceNavigated = true;
     persistWorkspaceRefresh(name);
-    const next = workspaceTabUrl(window.location.href, name);
+    let next = workspaceTabUrl(window.location.href, name);
+    if (["chart", "cooking"].includes(name) && history === "push" && state.file?.chartId) {
+      next = chartTabUrl(next, { chartId: state.file.chartId, timeframe: state.tf });
+    }
     const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (next !== current) window.history[history === "push" ? "pushState" : "replaceState"](window.history.state, "", next);
   }
@@ -581,7 +589,7 @@ function setWorkspaceState(name, { persist = true, history = "replace" } = {}) {
 }
 setWorkspaceState("chart", { persist: false });
 $(".topbar").addEventListener("focusin", (event) => {
-  if (window.matchMedia("(max-width: 760px)").matches) {
+  if (window.matchMedia(compactWorkstationQuery).matches) {
     event.target?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }
 });
@@ -685,11 +693,11 @@ refreshRuntimeHealth();
 function renderDrawingToolbar(focusTool) {
   const toolbar = $(".top-drawing-tools");
   if (!toolbar) return;
-  const reorderEnabled = !window.matchMedia("(max-width: 760px)").matches;
+  const reorderEnabled = !window.matchMedia(compactWorkstationQuery).matches;
   toolbar.innerHTML = drawingTools.map((id) => {
     const label = drawingToolById.get(id);
     const reorderHint = reorderEnabled ? ". Drag to reorder; Alt plus Left or Right Arrow also reorders." : "";
-    return `<button class="tool ${state.tool === id ? "active" : ""}" type="button" draggable="${reorderEnabled}" data-tool="${id}" data-drawing-tool="${id}" data-label="${label}" title="${label}" aria-label="${label}${reorderHint}">${stitchDrawingIcon(id)}</button>`;
+    return `<button class="tool ${state.tool === id ? "active" : ""}" type="button" draggable="${reorderEnabled}" data-tool="${id}" data-drawing-tool="${id}" data-label="${label}" title="${label}" aria-label="${label}${reorderHint}" aria-pressed="${state.tool === id}">${stitchDrawingIcon(id)}</button>`;
   }).join("");
   if (focusTool) toolbar.querySelector(`[data-drawing-tool="${focusTool}"]`)?.focus();
 }
@@ -1020,7 +1028,6 @@ let realtimeChart = null;
 let realtimeUpdateOwner = null;
 let realtimePublicationRevision = 0;
 let alertLiveView;
-let alertLiveReady = false;
 let farazFooterConnection;
 function setFooterState(id, status, label, { nativeTitle = true } = {}) {
   const element = $(id);
@@ -1077,19 +1084,6 @@ const cookingController = mountCooking({
     };
   },
 });
-function syncAlertMonitoring() {
-  const { hasChart, enabled, indicatorCalculation } = alertLiveView || {};
-  const hasResult = state.indicator.enabled && Boolean(state.indicator.resultContext);
-  const ready = Boolean(hasChart && hasResult && enabled && indicatorCalculation);
-  if (alertLiveReady !== ready) {
-    alertLiveReady = ready;
-    alertController.baseline(ready ? state.raw.at(-1)?.time : null);
-  }
-  alertController.setLiveStatus(!hasChart ? "Open a RAW chart to monitor alerts."
-    : !hasResult ? "Apply the indicator on the current chart."
-      : !ready ? "Enable Live calculation in Real-time Chart."
-        : `Monitoring ${formatSymbolWithBroker(state.file)} · ${state.indicator.resultContext.direction}`);
-}
 function selectWorkspaceNavigation(activeId) {
   $$(".leftbar .nav-item:enabled").forEach((button) => {
     const active = button.id === activeId;
@@ -1221,7 +1215,7 @@ function closeChartTransfer({ restoreFocus = true } = {}) {
   $("#chartTransferModal").classList.add("hidden");
   chartTransferTrigger?.setAttribute("aria-expanded", "false");
   setChartTransferBusy(false);
-  if (restoreFocus) chartTransferLastTrigger?.focus();
+  if (restoreFocus) compactWorkstation.restoreFocus(chartTransferLastTrigger);
 }
 function transferSegment(value, fallback = "chart") {
   const cleaned = String(value || "").trim().replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 72);
@@ -1567,7 +1561,10 @@ function isUniversalColorTarget(target) {
 // the shared picker instead of a platform-specific dialog.
 document.addEventListener("pointerdown", (event) => {
   const colorInput = isUniversalColorTarget(event.target);
-  if (!colorInput) return;
+  if (!colorInput) {
+    if (!event.target.closest('#qgColorPicker, input[type="color"]')) closeUniversalColorPicker(false);
+    return;
+  }
   event.preventDefault();
   event.stopPropagation();
   openUniversalColorPicker(colorInput);
@@ -1582,8 +1579,6 @@ document.addEventListener("click", (event) => {
   if (isUniversalColorTarget(event.target)) return;
   const swatch = event.target.closest("[data-qg-color]");
   if (swatch) previewColor(swatch.dataset.qgColor);
-  else if (!event.target.closest("#qgColorPicker") && !event.target.closest('input[type="color"]'))
-    closeUniversalColorPicker(false);
 });
 replaceNativeColorControls();
 initializeRangeProgress();
@@ -1886,10 +1881,18 @@ function renderChartIdentity(item = state.file) {
     $("#chartIdFooter").title = id;
   }
   if ($("#chartSymbol")) $("#chartSymbol").textContent = symbol;
-  if ($("#symbolBtn")) $("#symbolBtn").innerHTML = `${escapeHtml(symbol)} ${materialIcon("expand_more")}`;
+  if ($("#symbolBtn")) {
+    const parts = symbol.split(":");
+    const ticker = parts.at(-1);
+    const broker = parts.slice(0, -1).join(":");
+    $("#symbolBtn").innerHTML = `${escapeHtml(symbol)} ${materialIcon("expand_more")}<span class="compact-symbol-label" aria-hidden="true"><strong>${escapeHtml(ticker)}</strong><small>${escapeHtml(broker)}</small></span>`;
+    $("#symbolBtn").dataset.compactSymbol = ticker;
+    $("#symbolBtn").title = symbol;
+  }
   const range = $("#copyRawFilename");
   range.disabled = !item;
   range.title = item ? `Copy RAW filename · ${item.id.split("/").at(-1)}` : "Open a RAW chart to copy its filename";
+  marketClock.refresh();
   cookingController.refresh();
 }
 function sourceTimeframeSeconds(item = state.file) {
@@ -1921,6 +1924,7 @@ function renderTimeframeControls(keepMenuOpen = false) {
     .filter(Boolean);
   container.innerHTML = `${pinned.map((item) => `<button class="tf ${state.tf === item.s ? "active" : ""}" type="button" data-tf="${item.s}" ${item.s < minimum ? "disabled" : ""} aria-pressed="${state.tf === item.s}">${item.l}</button>`).join("")}<button id="timeframeMenuButton" class="timeframe-menu-button ${pinnedTimeframes.includes(state.tf) ? "" : "active"}" type="button" aria-label="Open timeframe menu" aria-haspopup="menu" aria-expanded="false">${materialIcon("expand_more")}</button><div id="timeframeMenu" class="timeframe-menu hidden" role="menu">${timeframeGroups().map(([title, items]) => `<section class="timeframe-group"><h3>${title}</h3>${items.map((item) => `<div class="timeframe-menu-row ${state.tf === item.s ? "selected" : ""}"><button type="button" data-timeframe-select="${item.s}" role="menuitem" ${item.s < minimum ? "disabled" : ""}><span>${timeframeLongLabel(item)}</span><small>${item.l}</small></button><button type="button" class="timeframe-star ${pinnedTimeframes.includes(item.s) ? "active" : ""}" data-timeframe-pin="${item.s}" aria-label="${pinnedTimeframes.includes(item.s) ? "Unpin" : "Pin"} ${timeframeLongLabel(item)}" aria-pressed="${pinnedTimeframes.includes(item.s)}">${materialIcon("star")}</button></div>`).join("")}</section>`).join("")}</div>`;
   if (keepMenuOpen) requestAnimationFrame(() => setTimeframeMenuOpen(true));
+  $("#timeframeMenuButton").dataset.currentTimeframe = TF.find(item => item.s === state.tf)?.l || "TF";
 }
 function updateTimeframeAvailability() {
   const minimum = sourceTimeframeSeconds();
@@ -2343,10 +2347,11 @@ function scheduleTimeframeMenuPosition() {
   if ($("#timeframeMenu")?.classList.contains("hidden") || timeframePositionFrame) return;
   timeframePositionFrame = requestAnimationFrame(() => {
     timeframePositionFrame = 0;
-    setTimeframeMenuOpen(true);
+    if (!$("#timeframeMenu")?.classList.contains("hidden")) setTimeframeMenuOpen(true);
   });
 }
 $(".topbar").addEventListener("scroll", scheduleTimeframeMenuPosition, { passive: true });
+$(".topbar-left").addEventListener("scroll", scheduleTimeframeMenuPosition, { passive: true });
 window.addEventListener("resize", scheduleTimeframeMenuPosition, { passive: true });
 window.visualViewport?.addEventListener("resize", scheduleTimeframeMenuPosition, { passive: true });
 window.visualViewport?.addEventListener("scroll", scheduleTimeframeMenuPosition, { passive: true });
@@ -2402,13 +2407,14 @@ function setSymbolMenuOpen(open, { restoreFocus = false } = {}) {
   if (!open && restoreFocus) $("#symbolBtn").focus();
 }
 $("#symbolBtn").onclick = () => setSymbolMenuOpen($("#symbolMenu").classList.contains("hidden"));
-document.addEventListener("click", (e) => {
+$("#closeCompactSymbols").onclick = () => setSymbolMenuOpen(false, { restoreFocus: true });
+document.addEventListener("pointerdown", (e) => {
   if (!e.target.closest(".timeframes")) {
     setTimeframeMenuOpen(false);
   }
   if (e.target.closest("#symbolBtn,#symbolMenu")) return;
   setSymbolMenuOpen(false);
-});
+}, true);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !$("#timeframeMenu")?.classList.contains("hidden")) {
     event.preventDefault();
@@ -2611,9 +2617,12 @@ document.addEventListener("visibilitychange", () => {
 });
 scheduleSymbolInventoryRefresh();
 $("#gotoPickerButton").onclick = () => openDateTimePicker("#gotoInput");
-$$(".modal-close").forEach(
+$$("#gotoModal .modal-close").forEach(
   (x) => (x.onclick = () => $("#gotoModal").classList.add("hidden")),
 );
+$("#gotoModal").addEventListener("click", event => {
+  if (event.target === $("#gotoModal")) $("#gotoModal").classList.add("hidden");
+});
 $("#gotoApply").onclick = () => {
   const t = parseTehranInput($("#gotoInput").value);
   if (!Number.isFinite(t)) {
@@ -2670,7 +2679,7 @@ function openChartSettings(trigger, tab) {
 }
 function closeChartSettings() {
   chartSettingsPanel.classList.add("hidden");
-  chartSettingsTrigger?.focus();
+  compactWorkstation.restoreFocus(chartSettingsTrigger);
 }
 $("#settingsNavBtn").onclick = event => openChartSettings(event.currentTarget);
 $("#navLogs").onclick = event => openChartSettings(event.currentTarget, "logs");
@@ -2771,7 +2780,7 @@ const priceAlerts = mountPriceAlerts({
   toast,
   notificationSettings: () => chartSettings,
 });
-const chartControl = target => target.closest?.(".price-alert-trigger, .price-alert-dialog, .price-alert-line, .price-alert-stop, .price-alert-announcements, .chart-nav-wrap");
+const chartControl = target => target.closest?.(".price-alert-trigger, .price-alert-dialog, .price-alert-line, .price-alert-stop, .price-alert-announcements, .advanced-alert-announcements, .chart-nav-wrap");
 const drawingStyleDefaults = Object.freeze({
   stroke: "#2962ff",
   fill: "#2962ff",
@@ -3144,7 +3153,7 @@ function restoreHistorySnapshot(snapshot) {
   renderObjectTree();
   drawAll();
 }
-const interfaceScale = () => chartSettings.zoom / 100;
+const interfaceScale = () => Number(document.documentElement.style.zoom) || chartSettings.zoom / 100;
 function resize() {
   const width = chartElement.clientWidth, height = chartElement.clientHeight;
   const pixels = devicePixelRatio * interfaceScale();
@@ -3422,7 +3431,7 @@ async function copyChartLabel(text, message) {
   }
 }
 
-function drawOne(d, selected, width, height) {
+function drawOne(d, selected, width, height, measureCards) {
   if (d.type === INDICATOR_COPY) {
     drawIndicatorCopy(ctx, d, indicatorCopyCoordinate, height);
     if (selected) {
@@ -3577,11 +3586,7 @@ function drawOne(d, selected, width, height) {
     ctx.moveTo(middleX, top);
     ctx.lineTo(middleX, bottom);
     ctx.stroke();
-    const pipSize = symbolPipSize(state.file?.symbol);
-    const stats = calculateMeasureStats(d.a, d.b || d.a, state.data, pipSize);
-    const bounds = paintMeasureLabel(ctx, stats, { left: leftAnchor, right: rightAnchor, top, bottom }, width, height, chartSettings.priceDecimals,
-      time => formatChartAxisTime(time, chartSettings.labelTimeFormat));
-    if (bounds && d !== state.draft && d !== state.interaction?.preview) measureLabelHits.set(d, bounds);
+    measureCards.push({ drawing: d, area: { left: leftAnchor, right: rightAnchor, top, bottom } });
     ctx.beginPath();
   } else if (d.type === "text") {
     ctx.font = `600 ${d.textSize || 12 + s.width * 2}px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
@@ -4003,6 +4008,9 @@ async function cutCurrentFile(mode) {
 $("#cutCandlesBtn").onclick = openCutCandlesModal;
 $("#closeCutCandles").onclick = closeCutCandlesModal;
 $("#cancelCutCandles").onclick = closeCutCandlesModal;
+$("#cutCandlesModal").addEventListener("click", event => {
+  if (event.target === $("#cutCandlesModal") && !$("#confirmCutCandles").disabled) closeCutCandlesModal();
+});
 $("#confirmCutCandles").onclick = () => cutCurrentFile($("input[name='cutCandlesMode']:checked")?.value || "replace");
 function indicatorTimeToCoordinate(time) {
   const target = Number(time);
@@ -4139,11 +4147,12 @@ function drawOverlay(width, height, plotWidth, plotHeight) {
   for (const hitBox of state.indicator.hitBoxes) hitBox.viewRevision = state.chartViewRevision;
   drawIndicatorSelection();
   const selectedIds = state.selectedIds.length ? new Set(state.selectedIds) : null;
+  const measureCards = [];
   for (const d of state.drawings)
-    if (!d.hidden) drawOne(d, d.id === state.selected || selectedIds?.has(d.id), plotWidth, plotHeight);
-  if (state.draft) drawOne(state.draft, false, plotWidth, plotHeight);
+    if (!d.hidden) drawOne(d, d.id === state.selected || selectedIds?.has(d.id), plotWidth, plotHeight, measureCards);
+  if (state.draft) drawOne(state.draft, false, plotWidth, plotHeight, measureCards);
   if (state.interaction?.preview && drawingCopyIsCurrent(state.interaction)) {
-    drawOne(state.interaction.preview, false, plotWidth, plotHeight);
+    drawOne(state.interaction.preview, false, plotWidth, plotHeight, measureCards);
   }
   if (state.selectionBox) {
     const { a, b } = state.selectionBox;
@@ -4164,6 +4173,15 @@ function drawOverlay(width, height, plotWidth, plotHeight) {
       pixelRatio: (window.devicePixelRatio || 1) * interfaceScale(),
     });
   drawLastPrice(plotWidth, plotHeight);
+  if (measureCards.length) {
+    const pipSize = symbolPipSize(state.file?.symbol);
+    for (const { drawing, area } of measureCards) {
+      const stats = calculateMeasureStats(drawing.a, drawing.b || drawing.a, state.data, pipSize);
+      const bounds = paintMeasureLabel(ctx, stats, area, plotWidth, plotHeight, chartSettings.priceDecimals,
+        time => formatChartAxisTime(time, chartSettings.labelTimeFormat), compactChartLayout.matches);
+      if (bounds && drawing !== state.draft && drawing !== state.interaction?.preview) measureLabelHits.set(drawing, bounds);
+    }
+  }
   if (state.selected || state.indicator.selectedObjectId)
     scheduleDrawingToolbarPosition();
 }
@@ -4218,7 +4236,7 @@ function distSeg(p, a, b) {
     );
   return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
 }
-function hitTest(p) {
+function hitTest(p, touch = false) {
   for (const drawing of [...measureLabelHits.keys()].reverse()) {
     if (!drawing.hidden && measureLabelContains(drawing, p)) return drawing;
   }
@@ -4242,13 +4260,14 @@ function hitTest(p) {
     if (d.type === "hline") hit = Math.abs(p.y - a.y) < 8;
     else if (d.type === "hray") hit = p.x >= a.x - 8 && Math.abs(p.y - a.y) < 8;
     else if (d.type === "vline") hit = Math.abs(p.x - a.x) < 8;
-    else if (d.type === "rect")
+    else if (["rect", "measure"].includes(d.type)) {
+      const reach = touch && d.id === state.selected && !d.locked ? 14 : 7;
       hit =
-        p.x >= Math.min(a.x, b.x) - 7 &&
-        p.x <= Math.max(a.x, b.x) + 7 &&
-        p.y >= Math.min(a.y, b.y) - 7 &&
-        p.y <= Math.max(a.y, b.y) + 7;
-    else if (d.type === "circle") {
+        p.x >= Math.min(a.x, b.x) - reach &&
+        p.x <= Math.max(a.x, b.x) + reach &&
+        p.y >= Math.min(a.y, b.y) - reach &&
+        p.y <= Math.max(a.y, b.y) + reach;
+    } else if (d.type === "circle") {
       const rx = Math.abs(b.x - a.x) / 2 || 1,
         ry = Math.abs(b.y - a.y) / 2 || 1,
         cx = (a.x + b.x) / 2,
@@ -4268,7 +4287,7 @@ function hitTest(p) {
           const y = overlayPriceCoordinate(price);
           return Number.isFinite(y) && Math.abs(p.y - y) < 7;
         });
-    } else if (["rect", "measure", "long", "short"].includes(d.type))
+    } else if (["long", "short"].includes(d.type))
       hit =
         p.x >= Math.min(a.x, b.x) - 7 &&
         p.x <= Math.max(a.x, b.x) + 7 &&
@@ -4607,6 +4626,7 @@ const twoClickTools = new Set([
   "measure",
 ]);
 let measureShortcutPress = null;
+let drawingTouchPress = null;
 function constrainLinePoint(anchor, next, shiftKey) {
   if (!shiftKey || anchor?.price == null || !Number.isFinite(Number(anchor.price))) return next;
   return { ...next, price: anchor.price };
@@ -4625,9 +4645,11 @@ function finishDraft() {
   state.draft = null;
   // Brush remains armed for consecutive strokes; all other tools return to Cursor.
   state.tool = completed.type === "brush" ? "brush" : "cursor";
-  $$("[data-tool]").forEach((item) =>
-    item.classList.toggle("active", item.dataset.tool === state.tool),
-  );
+  $$("[data-tool]").forEach((item) => {
+    const active = item.dataset.tool === state.tool;
+    item.classList.toggle("active", active);
+    item.setAttribute("aria-pressed", String(active));
+  });
   canvas.classList.toggle("draw-mode", state.tool !== "cursor");
   selectDrawing(id);
   saveDrawings();
@@ -4689,9 +4711,11 @@ function selectDrawingTool(tool) {
   if (state.tool !== tool) state.draft = null;
   state.tool = tool;
   if (tool === "cursor") concealDrawingCrosshair();
-  $$("[data-tool]").forEach((item) =>
-    item.classList.toggle("active", item.dataset.tool === tool),
-  );
+  $$("[data-tool]").forEach((item) => {
+    const active = item.dataset.tool === tool;
+    item.classList.toggle("active", active);
+    item.setAttribute("aria-pressed", String(active));
+  });
   canvas.classList.toggle("draw-mode", state.tool !== "cursor");
   if (state.tool !== "cursor") selectDrawing(null);
   log.chart.info("DRAWING_TOOL_SELECTED", { tool: state.tool });
@@ -4716,6 +4740,7 @@ function setDrawingToolsActive(active) {
 function cancelDrawingTool(reason, { preservePath = false } = {}) {
   cancelDrawingCopy();
   measureShortcutPress = null;
+  drawingTouchPress = null;
   if (preservePath && state.draft?.type === "path" && state.draft.points.length > 1) {
     const id = state.draft.id;
     finishDraft();
@@ -4751,8 +4776,9 @@ let toolbarTouch = null;
 let suppressToolbarClick = false;
 drawingToolbar.addEventListener("pointerdown", (event) => {
   suppressToolbarClick = false;
-  toolbarTouch = event.pointerType !== "mouse" && window.matchMedia("(max-width: 760px)").matches
-    ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+  const tool = event.target.closest("[data-drawing-tool]");
+  toolbarTouch = tool && event.isPrimary && event.pointerType !== "mouse" && compactChartLayout.matches
+    ? { id: event.pointerId, x: event.clientX, y: event.clientY, tool } : null;
 }, { passive: true });
 drawingToolbar.addEventListener("pointermove", (event) => {
   if (toolbarTouch?.id === event.pointerId &&
@@ -4763,7 +4789,18 @@ drawingToolbar.addEventListener("pointercancel", () => {
   if (toolbarTouch) suppressToolbarClick = true;
   toolbarTouch = null;
 }, { passive: true });
-drawingToolbar.addEventListener("pointerup", () => { toolbarTouch = null; }, { passive: true });
+drawingToolbar.addEventListener("pointerup", (event) => {
+  const press = toolbarTouch;
+  if (press?.id !== event.pointerId) return;
+  toolbarTouch = null;
+  const target = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-drawing-tool]");
+  if (!suppressToolbarClick && target === press.tool && chartWorkspaceActive()) {
+    // A compact toolbar tap can follow a captured plot gesture without a
+    // synthesized click. Resolve it once here and keep keyboard clicks intact.
+    suppressToolbarClick = true;
+    selectDrawingTool(target.dataset.drawingTool);
+  }
+}, { passive: true });
 drawingToolbar.addEventListener("click", (event) => {
   if (suppressToolbarClick && event.detail !== 0) {
     event.preventDefault();
@@ -4771,10 +4808,13 @@ drawingToolbar.addEventListener("click", (event) => {
   }
   suppressToolbarClick = false;
 }, true);
-window.matchMedia("(max-width: 760px)").addEventListener("change", () => renderDrawingToolbar());
+compactChartLayout.addEventListener("change", () => {
+  renderDrawingToolbar();
+  drawAll();
+});
 let draggedDrawingTool = null;
 drawingToolbar.addEventListener("dragstart", (event) => {
-  if (window.matchMedia("(max-width: 760px)").matches) return;
+  if (window.matchMedia(compactWorkstationQuery).matches) return;
   const button = event.target.closest("[data-drawing-tool]");
   if (!button) return;
   draggedDrawingTool = button.dataset.drawingTool;
@@ -4787,10 +4827,10 @@ drawingToolbar.addEventListener("dragend", (event) => {
   draggedDrawingTool = null;
 });
 drawingToolbar.addEventListener("dragover", (event) => {
-  if (!window.matchMedia("(max-width: 760px)").matches) event.preventDefault();
+  if (!window.matchMedia(compactWorkstationQuery).matches) event.preventDefault();
 });
 drawingToolbar.addEventListener("drop", (event) => {
-  if (window.matchMedia("(max-width: 760px)").matches) return;
+  if (window.matchMedia(compactWorkstationQuery).matches) return;
   event.preventDefault();
   const target = event.target.closest("[data-drawing-tool]");
   const source = draggedDrawingTool || event.dataTransfer.getData("text/plain");
@@ -4804,7 +4844,7 @@ drawingToolbar.addEventListener("drop", (event) => {
 });
 drawingToolbar.addEventListener("keydown", (event) => {
   const button = event.target.closest("[data-drawing-tool]");
-  if (window.matchMedia("(max-width: 760px)").matches || !button || !event.altKey || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+  if (window.matchMedia(compactWorkstationQuery).matches || !button || !event.altKey || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
   event.preventDefault();
   moveDrawingTool(button.dataset.drawingTool, event.key === "ArrowLeft" ? -1 : 1);
 });
@@ -4975,6 +5015,7 @@ shell.addEventListener(
   "pointerdown",
   (event) => {
     if (!chartWorkspaceActive() || chartControl(event.target)) return;
+    if (event.pointerType === "touch" && !event.isPrimary) return;
     if (state.tool === "cursor") {
       if (event.button !== 0 || event.pointerType !== "mouse" || !event.shiftKey ||
           event.altKey || event.ctrlKey || event.metaKey || state.interaction ||
@@ -5002,14 +5043,24 @@ shell.addEventListener(
     }
     event.preventDefault();
     event.stopImmediatePropagation();
+    const previousDraft = state.draft;
     canvas.onpointerdown(event);
+    if (event.pointerType === "touch") {
+      const start = point(event);
+      if (isDrawingSurface(start)) {
+        const dragDraft = !previousDraft && twoClickTools.has(state.tool) ? state.draft : null;
+        drawingTouchPress = { id: event.pointerId, start, dragDraft };
+        if (dragDraft) shell.setPointerCapture(event.pointerId);
+      }
+    }
   },
   true,
 );
 shell.addEventListener(
   "pointermove",
   (event) => {
-    if (!state.draft || state.tool === "cursor" || chartControl(event.target)) return;
+    if (!state.draft || state.tool === "cursor" || chartControl(event.target) ||
+        (event.pointerType === "touch" && event.pointerId !== drawingTouchPress?.id)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     canvas.onpointermove(event);
@@ -5019,9 +5070,26 @@ shell.addEventListener(
 shell.addEventListener(
   "pointerup",
   (event) => {
+    const touchPress = event.pointerId === drawingTouchPress?.id ? drawingTouchPress : null;
+    if (touchPress) drawingTouchPress = null;
+    if (event.pointerType === "touch" && !touchPress) return;
     if (!state.draft || state.tool === "cursor" || chartControl(event.target)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
+    if (touchPress?.dragDraft === state.draft) {
+      const end = point(event);
+      if (Math.hypot(end.x - touchPress.start.x, end.y - touchPress.start.y) >= 4) {
+        if (!isDrawingSurface(end) || !validDrawingPoint(end) ||
+            (state.draft.type === "measure" && !validMeasureEnd(state.draft, end))) {
+          cancelDrawingTool("invalid_touch_drawing_range");
+          return;
+        }
+        if (isPosition(state.draft)) updatePositionDraft(state.draft, end);
+        else state.draft.b = end;
+        finishDraft();
+        return;
+      }
+    }
     if (measureShortcutPress?.id === event.pointerId) {
       const start = measureShortcutPress;
       measureShortcutPress = null;
@@ -5041,8 +5109,25 @@ shell.addEventListener(
   true,
 );
 shell.addEventListener("pointercancel", (event) => {
-  if (measureShortcutPress?.id === event.pointerId) cancelDrawingTool("pointercancel");
+  if (measureShortcutPress?.id === event.pointerId || drawingTouchPress?.id === event.pointerId)
+    cancelDrawingTool("pointercancel");
 }, true);
+
+// Lightweight Charts listens to Touch Events separately from Pointer Events. Keep
+// the whole touch sequence with the drawing owner, including the final touchend.
+let chartTouchOwnedByDrawing = false;
+shell.addEventListener("touchstart", event => {
+  if (!chartTouchOwnedByDrawing && !drawingTouchPress && !state.interaction) return;
+  chartTouchOwnedByDrawing = true;
+  event.stopImmediatePropagation();
+}, { capture: true, passive: true });
+for (const type of ["touchmove", "touchend", "touchcancel"]) {
+  shell.addEventListener(type, event => {
+    if (!chartTouchOwnedByDrawing) return;
+    event.stopImmediatePropagation();
+    if (!event.touches.length) chartTouchOwnedByDrawing = false;
+  }, { capture: true, passive: true });
+}
 shell.addEventListener(
   "dblclick",
   (event) => {
@@ -5102,7 +5187,8 @@ window.addEventListener("pointercancel", endLockedChartGesture, true);
 shell.addEventListener(
   "pointerdown",
   (e) => {
-    if (state.tool !== "cursor" || e.target === canvas || e.button !== 0 || chartControl(e.target)) return;
+    if (state.tool !== "cursor" || e.target === canvas || e.button !== 0 || chartControl(e.target) ||
+        (e.pointerType === "touch" && !e.isPrimary)) return;
     // The floating editor lives above the chart but is still inside the shell.
     // Do not treat a click on one of its controls (including the drag grip) as
     // an empty-chart click that clears the selected drawing.
@@ -5110,7 +5196,8 @@ shell.addEventListener(
     const p = point(e);
     if (!isDrawingSurface(p)) return;
     const duplicate = e.ctrlKey || e.metaKey;
-    const d = hitTest(p);
+    const touch = e.pointerType === "touch";
+    const d = hitTest(p, touch);
     if (duplicate && !d && startGroupSelection(e)) return;
     const positionHandle = d ? null : selectedIndicatorPositionHandle(p);
     const selectedOverlay = selectedIndicatorObject();
@@ -5143,10 +5230,15 @@ shell.addEventListener(
         selectDrawing(null);
       return;
     }
-    if (measureLabelContains(d, p) && !duplicate) {
+    const onMeasureLabel = measureLabelContains(d, p) && !duplicate;
+    if (onMeasureLabel && (!touch || d.locked)) {
       e.preventDefault();
       e.stopPropagation();
       selectDrawing(d.id);
+      if (touch) {
+        drawingTouchPress = { id: e.pointerId, start: p, dragDraft: null };
+        shell.setPointerCapture(e.pointerId);
+      }
       return;
     }
     if (d.locked && !duplicate) {
@@ -5183,15 +5275,16 @@ shell.addEventListener(
     if (isPosition(d)) {
       const corner = positionHandleAt(positionGeometry(d)?.handles, p);
       if (corner) mode = `position-${corner.level}`;
-    } else if (!isFreeform && Math.hypot(p.x - a.x, p.y - a.y) < 7) mode = "a";
-    else if (
-      !isFreeform &&
-      Math.hypot(p.x - b.x, p.y - b.y) < 9 &&
-      !["hline", "vline", "text"].includes(d.type)
-    )
-      mode = "b";
+    } else if (!isFreeform && !onMeasureLabel) {
+      const fromA = Math.hypot(p.x - a.x, p.y - a.y);
+      const fromB = Math.hypot(p.x - b.x, p.y - b.y);
+      const canGrabA = fromA < (touch ? 14 : 7);
+      const canGrabB = fromB < (touch ? 14 : 9) && !["hline", "vline", "text"].includes(d.type);
+      if (canGrabA && (!touch || !canGrabB || fromA <= fromB)) mode = "a";
+      else if (canGrabB) mode = "b";
+    }
     const start = isPosition(d) ? point(e, true) : p;
-    state.interaction = { id: d.id, mode, start, last: start, vertexIndex, beforeEdit: historySnapshot() };
+    state.interaction = { id: d.id, mode, start, last: start, vertexIndex, onMeasureLabel, beforeEdit: historySnapshot() };
     canvas.classList.add("selection-active");
     shell.setPointerCapture(e.pointerId);
   },
@@ -5200,12 +5293,15 @@ shell.addEventListener(
 shell.addEventListener(
   "pointermove",
   (e) => {
-    if (!state.interaction) return;
+    if (!state.interaction || (e.pointerType === "touch" && !e.isPrimary)) return;
     e.preventDefault();
     e.stopPropagation();
     const interaction = state.interaction;
     const p = point(e, interaction.mode.startsWith("indicator-position-"));
     if (!isDrawingSurface(p)) return;
+    if (interaction.onMeasureLabel &&
+        Math.hypot(p.x - interaction.start.x, p.y - interaction.start.y) < 4 &&
+        interaction.last === interaction.start) return;
     if (interaction.mode === "copy") {
       if (e.pointerId !== interaction.pointerId || !drawingCopyIsCurrent(interaction) || !validDrawingPoint(p)) return;
       const { start, source } = interaction;
@@ -5322,7 +5418,7 @@ shell.addEventListener(
 shell.addEventListener(
   "pointerup",
   (e) => {
-    if (!state.interaction) return;
+    if (!state.interaction || (e.pointerType === "touch" && !e.isPrimary)) return;
     e.preventDefault();
     e.stopPropagation();
     const interaction = state.interaction;
@@ -5427,13 +5523,13 @@ shell.addEventListener("pointercancel", (event) => {
     return;
   }
   const interaction = state.interaction;
-  const generatedPosition = interaction?.mode.startsWith("indicator-position-");
-  if (!generatedPosition && (!interaction?.id || !isPosition(selected()))) return;
+  if (!interaction || (event.pointerType === "touch" && !event.isPrimary)) return;
   recordDrawingInteraction(interaction);
   state.interaction = null;
+  state.selectionBox = null;
   canvas.classList.remove("selection-active");
-  if (generatedPosition) saveIndicatorObjectOverrides();
-  else saveDrawings();
+  if (interaction.indicatorId) saveIndicatorObjectOverrides();
+  else if (interaction.id) saveDrawings();
   updateToolbar();
   drawAll();
 });
@@ -5634,7 +5730,7 @@ $("#deleteDrawing").onclick = () => {
 };
 let latestRightClickAt = 0;
 shell.addEventListener("contextmenu", (event) => {
-  if (shell.classList.contains("candle-export-active")) return;
+  if (!chartWorkspaceActive()) return;
   event.preventDefault();
   const now = performance.now();
   const isDoubleRightClick = now - latestRightClickAt <= 360;
@@ -5875,7 +5971,7 @@ window.addEventListener("resize", () => {
   if (pinnedPanel)
     applyPinnedPanelWidth(pinnedPanel, panelWidths[pinnedPanel.id], false, false);
 });
-$("#chart").addEventListener("pointerdown", closeTransientPanels);
+shell.addEventListener("pointerdown", closeTransientPanels, true);
 $("#objectSearch").oninput = renderObjectTree;
 function objectByTreeId(id) {
   return state.drawings.find((drawing) => drawing.id === id) || indicatorObject(id);
@@ -6426,7 +6522,6 @@ function eventDetails(direction, group, type) {
 function setIndicatorVisibility(enabled, { persist = true, redraw = true } = {}) {
   state.indicator.enabled = Boolean(enabled && state.indicator.results);
   if (!state.indicator.enabled) releaseActiveLiveIndicator();
-  syncAlertMonitoring();
   if (persist) saveChartIndicatorContext();
   $("#indicatorBtn").classList.toggle("active", state.indicator.enabled);
   const footer = $("#indicatorStatusFooter");
@@ -7038,8 +7133,6 @@ async function calculateIndicator({ retryStaleSource = true } = {}) {
     const renderStarted = performance.now();
     drawAll();
     const renderCompleted = performance.now();
-    syncAlertMonitoring();
-    if (alertLiveReady) alertController.baseline(state.raw.at(-1)?.time);
     progressTimer.recordEvent({
       status: "completed",
       label: "Canvas render",
@@ -7303,7 +7396,6 @@ async function continueRealtimeIndicator(context, file, signal, operationIsCurre
 }
 
 async function fetchAndApplyRealtimeIndicator({ context, file, signal, isCurrent, keepAlive, repairOnly, rawTo, requestId, activationToInput }) {
-  const monitoringAlerts = alertLiveReady;
   const rebuild = repairOnly || context.needsCandleRepair;
   const proof = context.liveProof || { chartId: file.chartId, tabId: liveIndicatorTabId, to: context.to,
     request: { from: context.from, to: context.to, direction: context.direction,
@@ -7387,11 +7479,6 @@ async function fetchAndApplyRealtimeIndicator({ context, file, signal, isCurrent
   if ($("#indicatorModal:not(.hidden)") && $('[data-indicator-tab="info"].active'))
     renderIndicatorInfo();
   scheduleDraw();
-  if (monitoringAlerts && alertLiveReady) {
-    const refreshedEngine = context.needsSourceRefresh || (context.sourceFingerprint && context.sourceFingerprint !== sourceFingerprint);
-    if (rebuild || refreshedEngine) alertController.baseline(rawTo);
-    else alertController.advance(state.indicator.results, rawTo, formatSymbolWithBroker(file));
-  }
   publishReportRevision(state.indicator.resultContext.calculationId);
   return true;
 }
@@ -8321,14 +8408,14 @@ $("#templateClose").onclick = () => {
   $("#templateBtn").focus();
 };
 $("#templateSearch").oninput = () => renderTemplates();
-document.addEventListener("click", (e) => {
+document.addEventListener("pointerdown", (e) => {
   const m = $("#templateMenu");
   if (!m || m.classList.contains("hidden")) return;
   if (!e.target.closest("#templateMenu") && !e.target.closest("#templateBtn")) {
     m.classList.add("hidden");
     $("#templateBtn").setAttribute("aria-expanded", "false");
   }
-});
+}, true);
 $("#templateMenu").onclick = async (event) => {
   const delEl = event.target.closest("[data-template-delete]");
   if (delEl) {
@@ -8517,7 +8604,7 @@ document.addEventListener("keydown", (e) => {
     $("#redoBtn").click();
   }
 }, true);
-mountMarketClock({
+const marketClock = mountMarketClock({
   trigger: $("#clock"),
   getInstrument: () => state.file,
 });
@@ -8565,7 +8652,6 @@ realtimeChart = mountRealtimeChart({
     if (alertLiveView?.enabled && !view.enabled) releaseActiveLiveIndicator();
     alertLiveView = view;
     updateLiveFooter();
-    syncAlertMonitoring();
   },
   onVerificationComplete({ checkedCount, correctedCount, recoveredCount }) {
     toast(`${checkedCount.toLocaleString("en-US")} candles checked · ${correctedCount.toLocaleString("en-US")} corrected · ${recoveredCount.toLocaleString("en-US")} missing candles restored`, "info");

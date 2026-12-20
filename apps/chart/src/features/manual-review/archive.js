@@ -2,6 +2,7 @@ import { strToU8, zip } from "fflate";
 import { engineCalculationDuration } from "../indicator-lifecycle.js";
 import { reportExportFormats, reportFamilyOrder, reviewEventLabels, reviewRuntimeSource } from "./render.js";
 import { reviewView } from "./view.js";
+import { browserRequestsDesktopSite, workstationScale } from "../../platform/layout-mode.js";
 
 function filenamePart(value, fallback) {
   return String(value || "").replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^[.-]+|[.-]+$/g, "").slice(0, 64) || fallback;
@@ -153,6 +154,13 @@ const scriptJson = value => JSON.stringify(value).replaceAll("<", "\\u003c");
 
 function offlineHtml({ body, bridgeData }, css, view) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Indicator Info</title><style>${css}</style></head><body><div id="app">${body}</div><script>
+const desktopSite = (${browserRequestsDesktopSite.toString()})();
+if (desktopSite) {
+  document.documentElement.setAttribute("data-desktop-site", "");
+  const fitDesktop = () => { document.documentElement.style.zoom = (${workstationScale.toString()})(100, document.documentElement.clientWidth, true); };
+  fitDesktop();
+  addEventListener("resize", fitDesktop, { passive: true });
+}
 ${reviewRuntimeSource()}
 (${reviewView.toString()})(document.getElementById("app"), ${scriptJson(view ?? null)});
 const exportButton = document.getElementById("export-zip");
